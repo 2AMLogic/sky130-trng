@@ -6,6 +6,67 @@ Chronological record of recently merged pull requests and closed issues.
 
 - [2026-09](work_log/WORK_LOG_2026-09.md)
 
+### 2026-11-29
+
+- **PR #807**: chore: resync installed Loom surfaces
+
+### 2026-11-28
+
+- **PR #820**: feat: measure the slow-corner coupled runtime, keep the grid margin
+- **PR #819**: refactor: split pure estimate logic out of physical_estimates.py
+- **Issue #818** (closed): Split ~530 lines of klayout-free estimate logic out of physical_estimates.py into physical_estimates_lib.py
+- **PR #817**: feat(sim): emit the coupled grid per matrix point and reduce sampler strobes
+- **PR #816**: feat(sim): cross-check ngspice gate model against Icarus + SDF at tt_025C_1v80
+- **Issue #815** (closed): Generate per-point coupled grid decks and reduce captured sampler strobes
+- **Issue #814** (closed): Grid unit timeout uses a 2.0x declared margin where 2.69x fits: measure or widen before submitting the 12-point matrix
+- **PR #813**: feat(sim): measure the coupled whole block, size the grid timeouts
+- **Issue #812** (closed): Cross-check one gate-model digital response against the Icarus + SDF timed run at tt_025C_1v80 (residual of #486)
+- **PR #811**: docs: record permanent, repo-owned pin in generate-agents-md.sh header
+- **Issue #809** (closed): generate-agents-md.sh header still says its pin ends when upstream lands a fix
+- **Issue #806** (closed): Dedupe MCV estimator: wakeup.py mcv() duplicates bitstream_stats.mcv_estimate
+- **PR #805**: refactor(sim): consolidate whole-block measurement builders and oracle checks into program.py
+- **Issue #804** (closed): Consolidate whole-block measurement builders and oracle checks into program.py
+- **PR #802**: fix(sim): name the shared raw-bit model library in minted tools.model
+- **Issue #800** (closed): behavioral_replay.py mints tools.model naming a file it no longer imports
+- **Issue #431** (closed): DR-0017 follow-up: analog-chain-only feasibility probe, then gate-level co-simulation generator and reducer for the whole-block PVT matrix
+
+### 2026-11-27
+
+- **PR #803**: fix(sim): attribute minted stats and MCV prose to raw_bit_model and bitstream_stats
+- **Issue #801** (closed): Correct stats and MCV attribution in behavioral record prose and campaign README
+- **Issue #799** (closed): create-pr.sh exits 126 when a Loom config tier exceeds the 128 KiB per-argument limit (jq: Argument list too long)
+- **PR #798**: refactor(sim): extract the behavioral raw-bit model into a shared sim/bin library
+- **Issue #797** (closed): Extract shared behavioral raw-bit model and calibration library from behavioral_raw_bit.py
+
+### 2026-11-26
+
+- **PR #795**: refactor(sim): extract a shared bitstream statistics library
+- **Issue #794** (closed): Extract shared SP 800-22/90B bitstream stats library from raw-bit-battery.py and raw-bit-entropy.py
+- **PR #793**: refactor(sim): share whole-block bus read measurements
+- **Issue #792** (closed): Share the bus-read measurement loop between whole-block deck generators
+- **PR #791**: refactor(sim): share the verified raw-bit volume reader
+- **Issue #790** (closed): Extract the verified volume-stream reader from the raw-bit battery CLI
+- **PR #789**: test: discover layout/bin scripts in the no-fork guards
+- **PR #788**: refactor(sim): run wake_stream and wake_ring_bits through one shared four-ring phase core
+- **Issue #787** (closed): Strip pre-DR-0021 item-9 diffs from the 5 open PRs that carry them
+- **Issue #785** (closed): Share the four-ring phase update between the wake-up margin study and noisy cross-check
+- **Issue #784** (closed): Extend the #535/#613 no-fork guards to the *_lib.py sibling libraries in layout/bin
+- **PR #783**: refactor: split PDK-free composition logic out of compose-whole.py into compose_whole_lib.py
+- **PR #782**: refactor(sim): split the Verilog/Liberty/NLDM frontend into gate_model_lib.py
+- **PR #781**: test: dispose whole-block reducer temp dirs via addCleanup
+- **Issue #779** (closed): Clean up temporary reports after whole-block reducer tests
+- **PR #778**: fix: allocate synthesis fallback workdir only when --keep is omitted
+- **Issue #777** (closed): Avoid allocating an unused synthesis scratch directory when --keep is supplied
+- **Issue #776** (closed): Split ~580 lines of stdlib-only Verilog/Liberty/NLDM parsing out of make-gate-model.py into gate_model_lib.py
+- **Issue #775** (closed): Split ~980 lines of PDK-free composition logic out of compose-whole.py into compose_whole_lib.py
+- **PR #774**: docs: write the 2026-10-15 #262 aging ruling into ROADMAP and sim docs
+- **PR #770**: refactor: share one serial pair evaluation between both battery rows
+- **Issue #769** (closed): Write the 2026-10-15 aging ruling (#262) into ROADMAP and the sim README
+- **PR #768**: fix(sim): report observed synthesis outcomes, not a fixed equivalence claim
+- **Issue #766** (closed): Remove the unconditional equivalence claim from synthesis reports
+- **Issue #765** (closed): Compute both serial-test p-values once per battery segment
+- **Issue #262** (closed): Operator decision request: end-of-life Vth-drift sensitivity vs DR-0003 Q margin and DR-0004 health cutoffs (from #254)
+
 ### 2026-11-24
 
 - **PR #756**: docs(layout): align sampler_core README latest-increment stats with committed evidence
