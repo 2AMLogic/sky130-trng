@@ -589,6 +589,8 @@ def deck_body(cycles: list[dict], header: list[str], rate_probe_stop: float | No
         # leaf clock's edge detector; nodes saved for the same reason
         meas = [*meas, *fifo.census_cards(len(cycles), P.t_edge_ns, P.RDATA_NS),
                 *fifo.clock_cards(len(cycles), P.t_edge_ns, P.t_stop_ns(cycles))]
+        if fifo.edge_times:
+            meas = [*meas, *fifo.edge_cards(len(cycles), P.t_edge_ns)]
         save = sorted([*save, *fifo.save()])
     body.append("* ---- saved trace set (memory: only measured nets) ----")
     for i in range(0, len(save), 8):
@@ -625,7 +627,7 @@ def make_request(name: str, outdir: Path, *, processes: list[str], temp_c: float
                  rate_probe_stop: float | None = None,
                  analog_only: bool = False, gate: CoupledDeck | None = None,
                  gate_model_pvt: dict | None = None, timeouts: dict | None = None,
-                  probe: bool = False, fifo: FifoProbe | None = None) -> None:
+                  probe: bool = False, fifo: FifoProbe | None = None, waveforms: bool = False) -> None:
     if cycles is None:
         cycles, _ = P.build_program()
     if gate is not None:
@@ -657,7 +659,7 @@ def make_request(name: str, outdir: Path, *, processes: list[str], temp_c: float
         "options": {"timeout_s": timeout_s, "keep_artifacts": True,
                     "save_mode": "netlist"},
     }
-    if probe:
+    if probe or waveforms:
         # the probe's evidence is its waveforms: klt brings the rawfile home
         # from the batch only with both options set
         request["options"]["waveforms"] = True
@@ -749,6 +751,16 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--clock-leaf", default=None, metavar="NET",
                     help="--set fifo-probe: the leaf clock the edge detector reads (default: "
                          "the one clocking raw_count[0])")
+    ap.add_argument("--bridge", default=[], action="append", metavar="NET",
+                    help="--set fifo-probe: a digital net to bridge and save as a waveform only "
+                         "(a data cone, another leaf); repeatable. dn_clk and the root / "
+                         "intermediate clock nets are refused (#843)")
+    ap.add_argument("--edge-times", action="store_true",
+                    help="--set fifo-probe: also read every censused flop output's first rise and "
+                         "fall after each edge (when each bit moved)")
+    ap.add_argument("--waveforms", action="store_true",
+                    help="--set fifo-probe: bring the rawfile home (klt options.waveforms); "
+                         "refused with more bridged nodes than the runner's cap allows")
     ap.add_argument("--cycles", type=int, default=X_PROBE_CYCLES,
                     help=f"--set x-probe: program cycles to run (default {X_PROBE_CYCLES})")
     ap.add_argument("--libs-ref", default=None, metavar="DIR",
@@ -849,7 +861,8 @@ def main(argv: list[str] | None = None) -> int:
             deck = point_gate_model(libs_ref_dir, proc, temp, supply)
             gate_model_pvt = PVT.plan_entry([proc], temp, supply, libs_ref_dir=libs_ref_dir)
             fifo = FifoProbe(GateModelNets(deck.text), census=args.census,
-                             clock_leaf=args.clock_leaf)
+                             clock_leaf=args.clock_leaf, wave_nets=args.bridge,
+                             edge_times=args.edge_times, waveforms=args.waveforms)
         except PVT.DeckMapError as exc:
             ap.error(str(exc))
         except GateModelError as exc:
@@ -868,7 +881,8 @@ def main(argv: list[str] | None = None) -> int:
         make_request(name, reqdir / name, processes=[proc], temp_c=temp, supply=supply,
                      backend="batch", timeout_s=timeout_s, poll_timeout_s=poll_timeout_s,
                      analysis_args=f"{stop:.0f}n", header=hdr, cycles=cycles, gate=deck,
-                     gate_model_pvt=gate_model_pvt, timeouts=grid_timeout_basis(), fifo=fifo)
+                     gate_model_pvt=gate_model_pvt, timeouts=grid_timeout_basis(), fifo=fifo,
+                     waveforms=args.waveforms)
         print(f"wrote {reqdir/name}")
         return 0
 

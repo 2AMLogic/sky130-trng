@@ -538,7 +538,7 @@ def render_md(res: dict, title: str) -> str:
            f"- leaf arrival: {_fmt(c['leaf_arrival_min_ps'])} .. {_fmt(c['leaf_arrival_max_ps'])} ps, "
            f"spread **{_fmt(c['leaf_spread_ps'])} ps**",
            f"- flop clk->Q in this deck: {_fmt(res['clk_to_q_ps']['min'])} .. {_fmt(res['clk_to_q_ps']['max'])} ps "
-           f"(rise/fall pairs: {', '.join(f'{a}/{b}' for a, b in res['clk_to_q_ps']['pairs'])})",
+           f"({len(res['clk_to_q_ps']['pairs'])} distinct rise/fall pairs over {c['flops']} flops; the JSON lists them)",
            f"- clock period Ts = {res['params']['ts_ns']:.0f} ns; the sky130_fd_sc_hd decks carry no setup/hold "
            "constraint arcs, so the d_dff samples D exactly at its edge and both thresholds are 0 ps",
            "", "## Register-to-register paths", ""]

@@ -1349,6 +1349,10 @@ FIFO_PROBE_FALL_AFTER_NS = 52.0
 FIFO_PROBE_NEXT_RISE_AFTER_NS = 2.0
 #: the leaf nets of the clock tree (``_clock_tree_order``'s third tier)
 FIFO_PROBE_LEAF_PREFIX = X_PROBE_CLOCK_PREFIX + "leaf_"
+#: bridged nodes ``--waveforms`` allows: the deck saves ~84 of its own and
+#: the runner brings a rawfile home under 1 GiB (the #843 X probe's 584 +
+#: 128 nodes over 42 cycles was 3.04 GB and lost its waveforms)
+FIFO_PROBE_WAVEFORM_MAX_NODES = 64
 
 
 class FifoProbe:
@@ -1361,11 +1365,27 @@ class FifoProbe:
     """
 
     def __init__(self, nets: GateModelNets, census: str = "fifo",
-                 clock_leaf: str | None = None):
+                 clock_leaf: str | None = None, wave_nets=(), edge_times: bool = False,
+                 waveforms: bool = False):
         if census not in (*FIFO_PROBE_CENSUSES, "all"):
             raise GateModelError(f"census {census!r} is not one of {(*FIFO_PROBE_CENSUSES, 'all')}")
         self.nets = nets
         self.census = census
+        #: extra digital nets bridged and saved as ``xp_`` waveforms only (a
+        #: data cone, a second leaf): read off the rawfile, not by a card
+        self.wave_nets = list(dict.fromkeys(wave_nets))
+        for n in self.wave_nets:
+            if n == "dn_clk" or (n in nets.clock_tree and not n.startswith(FIFO_PROBE_LEAF_PREFIX)):
+                raise GateModelError(f"--bridge {n!r}: dn_clk and the root / intermediate clock nets "
+                                     "are not bridged (#843); a leaf is")
+            if n not in nets.driver and n not in nets.boundary and n not in nets.tb_inputs:
+                raise GateModelError(f"--bridge {n!r} is not a net of this model")
+        #: per-cycle rise / fall times of every censused flop output (cards
+        #: with ``on_unreached``: a flop output need not move every cycle)
+        self.edge_times = edge_times
+        #: bring the rawfile home (klt ``options.waveforms``): only with few
+        #: enough saved nodes to stay under the runner's ``waveform_max_bytes``
+        self.waveforms = waveforms
         flop_outs = sorted({n for outs in nets.flops.values() for n in outs})
         if census == "all":
             self.census_nets = flop_outs
@@ -1392,6 +1412,11 @@ class FifoProbe:
         #: every net through a probe dac_bridge, in one card order
         self.bridged = sorted(set(self.census_nets) | {clock_leaf})
         self.clock_node = X_PROBE_Q_PREFIX + clock_leaf
+        if waveforms and (len(self.bridged) + len(self.wave_nets)) > FIFO_PROBE_WAVEFORM_MAX_NODES:
+            raise GateModelError(
+                f"--waveforms with {len(self.bridged) + len(self.wave_nets)} bridged nodes: the "
+                f"rawfile would exceed the runner's waveform cap (keep it under "
+                f"{FIFO_PROBE_WAVEFORM_MAX_NODES}; the #843 X probe's 584 lost its waveforms)")
 
     def cards(self) -> list[str]:
         """The probe's ``dac_bridge`` A-cards and model, to append to the gate model."""
@@ -1400,6 +1425,7 @@ class FifoProbe:
             "* ---- through the X probe's dac_bridge: 0 V = 0, 1 V = 1, 5 V = X ----",
             f"* ---- (the leaf {self.clock_leaf[len('dn_'):]} only; dn_clk and the tree are not bridged, #843) ----",
             *XProbe._dac_cards("xdac_fifo", self.bridged, X_PROBE_Q_PREFIX),
+            *(XProbe._dac_cards("xdac_wave", self.wave_nets, X_PROBE_PREFIX) if self.wave_nets else []),
             f".model {X_PROBE_DAC} dac_bridge(out_low=0 out_high={_eng(X_PROBE_OUT_HIGH_V)} "
             f"out_undef={_eng(X_PROBE_UNDEF_V)} t_rise={_eng(X_PROBE_EDGE_S)} "
             f"t_fall={_eng(X_PROBE_EDGE_S)})",
@@ -1408,7 +1434,25 @@ class FifoProbe:
     def save(self) -> list[str]:
         """The analog nodes the census and edge cards read (under ``save_mode:
         netlist`` a ``.meas`` sees only saved vectors, #843)."""
-        return [X_PROBE_Q_PREFIX + n for n in self.bridged]
+        return [X_PROBE_Q_PREFIX + n for n in self.bridged] + [X_PROBE_PREFIX + n for n in self.wave_nets]
+
+    def edge_cards(self, n_cycles: int, t_edge) -> list[dict]:
+        """``xq_<flop output>_{rise,fall}_k<k>``: the first rise and the first
+        fall of every censused flop output after ``t_edge(k) +
+        FIFO_PROBE_CLOCK_TD_NS`` -- when each bit actually moved, so a bit
+        that moved late (or twice) is read off the cards. A bit that did not
+        move is ``not_reached`` (``on_unreached: "null"``), not an error."""
+        out: list[dict] = []
+        for net in self.census_nets:
+            for k in range(n_cycles):
+                td = t_edge(k) + FIFO_PROBE_CLOCK_TD_NS
+                for sense in ("rise", "fall"):
+                    name = f"{X_PROBE_Q_PREFIX}{net[3:]}_{sense}_k{k}"
+                    out.append({"name": name,
+                                "spice": f".meas tran {name} WHEN v({X_PROBE_Q_PREFIX}{net})"
+                                         f"={_eng(FIFO_PROBE_CLOCK_LEVEL_V)} {sense.upper()}=1 TD={td:.1f}n",
+                                "on_unreached": "null"})
+        return out
 
     def census_cards(self, n_cycles: int, t_edge, at_ns: float) -> list[dict]:
         """``xq_<flop output>_k<k>``: every censused flop output at
@@ -1457,6 +1501,8 @@ class FifoProbe:
                         "out_undef": X_PROBE_UNDEF_V, "edge_s": X_PROBE_EDGE_S},
                 "levels": "0 V = 0, 1 V = 1, 5 V = UNKNOWN (XSPICE dac_bridge out_undef)",
                 "census_node_prefix": X_PROBE_Q_PREFIX, "census_nodes_saved": True,
+                "waveform_nets": self.wave_nets, "waveform_node_prefix": X_PROBE_PREFIX,
+                "edge_times": self.edge_times, "waveforms": self.waveforms,
                 "dac_nodes_per_card": X_PROBE_DAC_WIDTH,
                 "clock_tree_nets": len(self.nets.clock_tree), "clock_tree_bridged": "one leaf only (#843)",
                 "credit": "none: a localisation deck, not a matrix point"}
