@@ -56,7 +56,7 @@ _REPO_ROOT = _HERE.parent
 sys.path.insert(0, str(_REPO_ROOT / "design"))
 sys.path.insert(0, str(_HERE / "bin"))
 from _hashing import sha256_file  # noqa: E402
-from _test_check import Checker  # noqa: E402
+from _test_check import Checker, import_with_refused  # noqa: E402
 import drc_coverage_audit as A  # noqa: E402
 import physical_estimates as PE  # noqa: E402
 import physical_estimates_lib as PEL  # noqa: E402
@@ -388,27 +388,6 @@ def _public_names(module) -> list[str]:
             and type(v).__module__ != "__future__"]
 
 
-def _import_with_refused(module: str, refused: tuple[str, ...]):
-    """Import *module* (``layout/bin`` on ``sys.path``) in a fresh interpreter
-    whose import machinery refuses every root named in *refused*."""
-    import subprocess  # noqa: PLC0415
-
-    probe = (
-        "import sys\n"
-        "refused = set(sys.argv[2:])\n"
-        "class Refuse:\n"
-        "    def find_spec(self, name, path=None, target=None):\n"
-        "        if name.split('.')[0] in refused:\n"
-        "            raise ImportError(f'refused for the seam test: {name}')\n"
-        "        return None\n"
-        "sys.meta_path.insert(0, Refuse())\n"
-        "sys.path.insert(0, sys.argv[1])\n"
-        f"import {module}\n"
-    )
-    return subprocess.run([sys.executable, "-c", probe, str(_HERE / "bin"), *refused],
-                          capture_output=True, text=True, check=False)
-
-
 def check_physical_estimates_library_seam() -> None:
     """Issue #818: the klayout-free half of the estimates is the library
     ``physical_estimates_lib.py``. It must import with nothing but the
@@ -431,10 +410,10 @@ def check_physical_estimates_library_seam() -> None:
             roots.add((node.module or "").split(".")[0])
     _check("the pure library imports nothing but __future__ and math",
            roots == {"__future__", "math"}, sorted(roots))
-    alone = _import_with_refused("physical_estimates_lib", _ENTRY_POINT_ONLY_IMPORTS)
+    alone = import_with_refused(_HERE / "bin", "physical_estimates_lib", _ENTRY_POINT_ONLY_IMPORTS)
     _check("the pure library imports with klayout, _gds_geometry, _hashing and _klt_common refused",
            alone.returncode == 0, alone.stderr.strip()[-400:])
-    ctl = _import_with_refused("physical_estimates", _ENTRY_POINT_ONLY_IMPORTS)
+    ctl = import_with_refused(_HERE / "bin", "physical_estimates", _ENTRY_POINT_ONLY_IMPORTS)
     _check("the refusal is live: the entry point, which does import the geometry stack, is refused naming it",
            ctl.returncode != 0 and any(f"refused for the seam test: {m}" in ctl.stderr
                                        for m in _ENTRY_POINT_ONLY_IMPORTS),
