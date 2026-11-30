@@ -41,28 +41,61 @@ compose its later stages over the *committed* earlier stages and report
 "rebuild matches committed evidence" no matter what drifted in stage 1 --
 i.e. the reproducibility guarantee would silently become vacuous for exactly
 the multi-stage cells that need it most.
+
+The third group is the library seam itself (issue #831). The two groups
+above run against ``layout/bin/compose_cell_lib.py``, the importable
+pure-Python half of ``compose-cell.py`` (whose hyphenated name needs an
+``importlib.util`` loader to import at all -- which is why the pure half was
+split out). The seam check pins that the library imports nothing but the
+stdlib plus ``BuildError`` from ``_klt_common`` (no ``klayout``, no ``klt``
+driver, no ``subprocess`` of its own), and that ``compose-cell.py``
+re-exports each of its public functions as the *same object* -- a
+copied-back fork would pass every behavioural check above and still drift.
+The one remaining loader in this file loads the entry point for exactly
+that identity check and nothing else.
 """
 
 from __future__ import annotations
 
-import importlib.util
+import inspect
 import re
 import sys
 import tempfile
 from pathlib import Path
 
-_MODULE_PATH = Path(__file__).resolve().parent / "bin" / "compose-cell.py"
-_spec = importlib.util.spec_from_file_location("compose_cell", _MODULE_PATH)
-assert _spec and _spec.loader
-cc = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(cc)
-
-_REPO_ROOT = Path(__file__).resolve().parent.parent
+_HERE = Path(__file__).resolve().parent
+_REPO_ROOT = _HERE.parent
 sys.path.insert(0, str(_REPO_ROOT / "design"))
+sys.path.insert(0, str(_HERE / "bin"))
+from _klt_common import BuildError  # noqa: E402
 from _test_check import Checker  # noqa: E402
+import compose_cell_lib as cc  # noqa: E402
+
+_ENTRY_POINT = _HERE / "bin" / "compose-cell.py"
 
 _checker = Checker()
 _check = _checker.check
+
+#: The contracted pure surface of ``compose_cell_lib`` (issue #831): the six
+#: public functions ``compose-cell.py`` re-exports. A function added to the
+#: library but not re-exported by the entry point, or not listed here, fails
+#: the seam check.
+_LIB_SURFACE = (
+    "build_lvs_reference",
+    "build_reference",
+    "build_variant_reference",
+    "extract_subckt",
+    "repoint_variant_instances",
+    "resolve_cell_block",
+)
+
+#: Every import root the pure library may have: the stdlib ``re``/``Path``
+#: work plus ``BuildError`` from ``_klt_common`` -- never ``klayout``, never
+#: a ``klt`` driver, no ``subprocess`` of its own.
+_LIB_IMPORT_ROOTS = {"__future__", "re", "sys", "pathlib", "_klt_common"}
+
+#: What a fresh interpreter refuses while the pure library must still import.
+_KLT_ONLY_IMPORTS = ("klayout", "klt")
 
 #: Shaped exactly like design/ro_array_core.spice's own .subckt ro_stage --
 #: a starve pair sized by the subckt's own parameters, a fixed-size pair, and
@@ -567,7 +600,7 @@ def check_cell_block_from_stage_rejects_unknown_stage() -> None:
                 out_dir=Path("/repo/layout/ro_array_core"),
                 stage_responses=known,
             )
-        except cc.BuildError as exc:
+        except BuildError as exc:
             _check(
                 f"from_stage {name!r} raises BuildError naming the block and stage",
                 "core" in str(exc) and name in str(exc),
@@ -611,6 +644,88 @@ def check_cell_block_sibling_path_rule_is_unchanged() -> None:
     )
 
 
+def _import_with_refused(target: str, refused: tuple[str, ...]):
+    """Import *target* in a fresh interpreter whose import machinery refuses
+    every root named in *refused*. *target* is a module name under
+    ``layout/bin`` or a ``.py`` path (the hyphenated entry point, which has
+    no importable name)."""
+    import subprocess  # noqa: PLC0415
+
+    probe = (
+        "import importlib.util, sys\n"
+        "refused = set(sys.argv[3:])\n"
+        "class Refuse:\n"
+        "    def find_spec(self, name, path=None, target=None):\n"
+        "        if name.split('.')[0] in refused:\n"
+        "            raise ImportError(f'refused for the seam test: {name}')\n"
+        "        return None\n"
+        "sys.meta_path.insert(0, Refuse())\n"
+        "sys.path.insert(0, sys.argv[1])\n"
+        "target = sys.argv[2]\n"
+        "if target.endswith('.py'):\n"
+        "    spec = importlib.util.spec_from_file_location('seam_entry', target)\n"
+        "    module = importlib.util.module_from_spec(spec)\n"
+        "    spec.loader.exec_module(module)\n"
+        "else:\n"
+        "    __import__(target)\n"
+    )
+    return subprocess.run([sys.executable, "-c", probe, str(_HERE / "bin"), target, *refused],
+                          capture_output=True, text=True, check=False)
+
+
+def check_compose_cell_library_seam() -> None:
+    """Issue #831: the ``klt``-free half of ``compose-cell.py`` is the
+    library ``compose_cell_lib.py``. It must import nothing but the stdlib
+    plus ``BuildError`` (only -- never the ``run_klt`` driver) from
+    ``_klt_common``, so no ``klayout``, no ``klt`` and no ``subprocess`` of
+    its own: pinned on the module's own import list, and confirmed by
+    importing it in a fresh interpreter that refuses ``klayout`` and ``klt``.
+    ``compose-cell.py`` must then re-export each of the library's public
+    functions as the *same object* -- a copied-back fork of the rewrite
+    would pass every behavioural check above and still drift -- and one
+    ``BuildError`` class must serve entry point, library and ``_klt_common``
+    alike, or the entry point's ``except`` clause would stop catching. The
+    last check keeps the refusal honest: the entry point, which does import
+    the library by name, must fail to load once that name is refused."""
+    import ast  # noqa: PLC0415
+    import importlib.util  # noqa: PLC0415
+
+    tree = ast.parse((_HERE / "bin" / "compose_cell_lib.py").read_text())
+    roots, from_klt_common = set(), set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            roots.update(alias.name.split(".")[0] for alias in node.names)
+        elif isinstance(node, ast.ImportFrom):
+            roots.add((node.module or "").split(".")[0])
+            from_klt_common.update(alias.name for alias in node.names
+                                   if node.module == "_klt_common")
+    _check("the pure library imports nothing but __future__, re, sys, pathlib and _klt_common",
+           roots == _LIB_IMPORT_ROOTS, sorted(roots ^ _LIB_IMPORT_ROOTS))
+    _check("the pure library takes only BuildError from _klt_common (no run_klt driver)",
+           from_klt_common == {"BuildError"}, sorted(from_klt_common))
+    alone = _import_with_refused("compose_cell_lib", _KLT_ONLY_IMPORTS)
+    _check("the pure library imports with klayout and klt refused",
+           alone.returncode == 0, alone.stderr.strip()[-400:])
+    functions = {n for n, v in vars(cc).items()
+                 if not n.startswith("_") and inspect.isfunction(v)
+                 and v.__module__ == cc.__name__}
+    _check("the pure library's public functions are exactly the contracted six",
+           functions == set(_LIB_SURFACE), sorted(functions ^ set(_LIB_SURFACE)))
+    spec = importlib.util.spec_from_file_location("compose_cell_entry", _ENTRY_POINT)
+    assert spec and spec.loader
+    entry = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(entry)
+    _check("every public pure function on compose-cell.py is the same object from compose_cell_lib",
+           all(getattr(entry, n, None) is getattr(cc, n) for n in _LIB_SURFACE),
+           [n for n in _LIB_SURFACE if getattr(entry, n, None) is not getattr(cc, n)])
+    _check("one BuildError class serves entry point, library and _klt_common",
+           entry.BuildError is cc.BuildError is BuildError)
+    ctl = _import_with_refused(str(_ENTRY_POINT), ("compose_cell_lib",))
+    _check("the refusal is live: the entry point, which imports the library by name, is refused naming it",
+           ctl.returncode != 0 and "refused for the seam test: compose_cell_lib" in ctl.stderr,
+           ctl.stderr.strip()[-400:])
+
+
 def main() -> int:
     check_param_substitution_and_units()
     check_drop_prefixes()
@@ -625,6 +740,7 @@ def main() -> int:
     check_cell_block_from_stage_is_output_relative()
     check_cell_block_from_stage_rejects_unknown_stage()
     check_cell_block_sibling_path_rule_is_unchanged()
+    check_compose_cell_library_seam()
 
     return _checker.summary("layout/test_compose_cell.py")
 
