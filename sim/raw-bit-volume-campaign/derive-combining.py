@@ -8,7 +8,8 @@ behavioral_raw_bit.calibration() consumes them unchanged.
 
 REQDIR holds p1..pN/resp.json in the order of --points. The deck's own `let`
 figures are recomputed here with the deck's formulas (klt sim `expr` cannot read
-top-level .meas results). The raw response is kept at
+top-level .meas results), the shared `derive_combining` of
+sim/bin/ro_array_math.py. The raw response is kept at
 sim/ro-array-core-combining/corners/<id>/klt-sim.json. A failed corner is
 recorded with ok=false and its diagnostics -- never dropped.
 """
@@ -22,32 +23,9 @@ sys.path.insert(0, os.path.join(REPO, "sim", "bin"))
 from evidence_record import mint_record, new_record_id, reserve_corner_dir  # noqa: E402
 from loadmod import load_module  # noqa: E402
 from measurement_names import measurements_by_name  # noqa: E402  (#670: this deck's names are lifted from a template)
+from ro_array_math import derive_combining as derive  # noqa: E402  (issue #849: the one definition, shared with the Vth-drift and XOR-alternatives reductions)
 
 mr = load_module("make_requests", os.path.join(os.path.dirname(__file__), "make-requests.py"))
-
-
-def derive(m, vdd):
-    """The deck's .control `let` block, verbatim formulas. KeyError if a raw
-    measurement is missing (a failed .meas must not be papered over)."""
-    d = dict(m)
-    for i in (1, 2, 3, 4):
-        d[f"tr{i}"] = (m[f"t{i}b"] - m[f"t{i}a"]) / 10
-    d["f_ideal2"] = 1 / d["tr1"] + 1 / d["tr2"]
-    d["f_ideal"] = sum(1 / d[f"tr{i}"] for i in (1, 2, 3, 4))
-    d["skew_span"] = d["tr1"] / d["tr4"]
-    d["swing_frac_xo"] = (m["vxo_max"] - m["vxo_min"]) / vdd
-    d["f_xo"] = 48 / (m["txo_b"] - m["txo_a"])
-    d["edge_retention"] = d["f_xo"] / d["f_ideal"]
-    d["f_t1"] = 48 / (m["tt1b"] - m["tt1a"])
-    d["retention_n2"] = d["f_t1"] / d["f_ideal2"]
-    d["retention_n4"] = d["edge_retention"]
-    d["bias_xo"] = m["vxo_avg"] / vdd
-    d["bias_t1"] = m["vt1_avg"] / vdd
-    d["i_rings"] = -(m["i1"] + m["i2"] + m["i3"] + m["i4"])
-    d["i_block"] = -m["ib"]
-    d["i_array_total"] = d["i_rings"] + d["i_block"]
-    d["p_array_total"] = d["i_array_total"] * vdd
-    return d
 
 
 def main(reqdir, points):

@@ -18,6 +18,7 @@ D = os.path.join(HERE, "..", "xor-combining-alternatives")
 sys.path.insert(0, os.path.join(HERE, "..", "bin"))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from loadmod import load_module  # noqa: E402
+from ro_array_math import SWING_KEY, WIDTHS_DESC, interpolate_w90, load_ring5_points, load_xor_points  # noqa: E402
 
 
 MR = load_module("xa_mr", os.path.join(D, "make-requests.py"))
@@ -27,7 +28,7 @@ RD = load_module("xa_rd", os.path.join(D, "reduce.py"))
 def swing_curve(w90_target, vdd=1.8):
     """Raw vx*/vn* for a gate whose swing falls linearly across the 0.90 bar at w90_target."""
     raw = {}
-    for i, w in enumerate(RD.OP.WIDTHS_DESC, 1):
+    for i, w in enumerate(WIDTHS_DESC, 1):
         s = 1.0 if w >= w90_target + 50 else 0.0
         if w < w90_target + 50:
             s = 0.90 + (w - w90_target) / 50.0 * 0.10     # 1.0 at w90+50, 0.9 at w90
@@ -39,10 +40,10 @@ def swing_curve(w90_target, vdd=1.8):
 
 class Interpolation(unittest.TestCase):
     def test_w90_interpolation_matches_committed_rule(self):
-        m = {RD.OP.SWING_KEY[w]: s for w, s in zip(RD.OP.WIDTHS_DESC, [1.06, 1.05, 0.94, 0.68, 0.48, 0.38, 0.13, 0.13, 0.1])}
+        m = {SWING_KEY[w]: s for w, s in zip(WIDTHS_DESC, [1.06, 1.05, 0.94, 0.68, 0.48, 0.38, 0.13, 0.13, 0.1])}
         # between 200 ps (0.94) and 140 ps (0.68): 0.90 is (0.94-0.90)/(0.94-0.68) of the way down
         want = 200 + (0.94 - 0.90) / (0.94 - 0.68) * (140 - 200)
-        self.assertAlmostEqual(RD.OP.interpolate_w90(m), want, 9)
+        self.assertAlmostEqual(interpolate_w90(m), want, 9)
 
     def test_never_crossing_is_failure(self):
         raw = {f"vx{i}": 1.8 for i in range(1, 10)}
@@ -93,15 +94,15 @@ class Fixtures(unittest.TestCase):
                 RD.reduce_variant(p, self.sigma1, self.q_req)
 
     def test_baseline_control_passes_on_committed_values(self):
-        xo = {k: v["w90_s"] for k, v in RD.OP.load_xor_points().items()}
-        rg = {k: v["t0_loaded_s"] for k, v in RD.OP.load_ring5_points().items()}
+        xo = {k: v["w90_s"] for k, v in load_xor_points().items()}
+        rg = {k: v["t0_loaded_s"] for k, v in load_ring5_points().items()}
         rows = RD.check_baseline(self.pts, xo, rg)
         self.assertEqual(len(rows), 9)
         self.assertTrue(all(r["ok"] for r in rows))
 
     def _refs(self):
-        xo = {k: v["w90_s"] for k, v in RD.OP.load_xor_points().items()}
-        rg = {k: v["t0_loaded_s"] for k, v in RD.OP.load_ring5_points().items()}
+        xo = {k: v["w90_s"] for k, v in load_xor_points().items()}
+        rg = {k: v["t0_loaded_s"] for k, v in load_ring5_points().items()}
         return xo, rg
 
     def test_baseline_w90_tolerance_enforced(self):

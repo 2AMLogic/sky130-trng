@@ -321,7 +321,7 @@
     },
     "2.analog": {
       "file": "signoff/attest/2.analog.json",
-      "content_hash": "sha256:9f2c9accb593dfd8a043c7a8ae9fb50052539be2e39bf9090cd94bfd69c722a7"
+      "content_hash": "sha256:147e999c3d0bbd21e2b186c117431dac8ae9853a982f58f8b17c670a24d07285"
     },
     "2.digital": {
       "file": "signoff/attest/2.digital.json",
@@ -329,11 +329,11 @@
     },
     "9": {
       "file": "signoff/attest/9.json",
-      "content_hash": "sha256:078241e3c25ea917c0ae101565ce750e3ecff99e9b8dd3326fdfa473c7b53dbd"
+      "content_hash": "sha256:90b01b6817e29643abccdfd4df8480c9765ebe4242dd4a70b608f748682fe155"
     },
     "10": {
       "file": "signoff/attest/10.json",
-      "content_hash": "sha256:c086f039ccf89d8b0df0d26a86a9a264495ac99be74d4957174346fe9ad43d42"
+      "content_hash": "sha256:65662795f3ace8e1b91f1ad152713b47aa7b7913630b6e520192e8cb9cd22af7"
     },
     "8.analog": {
       "file": "signoff/characterization-envelope.json"

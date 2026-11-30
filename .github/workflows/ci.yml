@@ -268,6 +268,32 @@ name: CI
 #     keep no bare name-keyed dedupe, with a negative control that the
 #     detector fires. No ngspice, no PDK.
 #
+# sim/tests/test_replay_equal.py (issue #830) -- stdlib-only unit test of the
+#     one DR-0020 replay comparison rule (sim/bin/replay_equal.py:
+#     replay_equal, replay_diff, REPLAY_REL_TOL) every sim/ --check reducer
+#     compares a committed record with its re-derivation through. Pins: the
+#     CPython 3.11/3.12 builtin sum() split is absorbed, a 1e-9 relative
+#     change is not, zero versus any non-zero float is a difference (no
+#     absolute floor), replay_diff's strict_types/nan_equal presets, and the
+#     consolidation itself -- all eight consumers bind the shared function
+#     and no sim/ module re-declares the tolerance, calls isclose, or carries
+#     a private comparator, with negative controls that the detectors fire.
+#     Retires the six per-reducer ReplayTolerance copies. No ngspice, no PDK.
+#
+# sim/tests/test_ro_array_math.py (issue #849) -- stdlib-only unit test of the
+#     shared RO-array library (sim/bin/ro_array_math.py: the DR-0007 sizing
+#     laws, the w_90 interpolation rule, the combining-array derivation and
+#     their committed-record loaders) that array-sizing.py,
+#     operating-point.py and derive-combining.py re-export, and that
+#     ro-vth-drift-sensitivity/analysis/sensitivity.py and
+#     xor-combining-alternatives/reduce.py import instead of executing those
+#     CLIs by path. Pins the moved constants and known-answer laws, the CLI
+#     re-export identity, derive_job's exact delegation to derive_combining
+#     (pre-division period guard kept), each formula stated once, the
+#     library's stdlib-only / no-by-path / no-import-time-record-scan
+#     isolation, and a repo-wide no-by-path-load guard with negative
+#     controls. No ngspice, no PDK.
+#
 # tools/test_generate_agents_md.py (issue #533) -- stdlib-only unit test of
 #     the pinned .loom/scripts/generate-agents-md.sh generator's local
 #     install-date substitution. In this flattened install .loom/AGENTS.md is
@@ -280,6 +306,22 @@ name: CI
 #     run quietly de-substitutes two checked-in lines; every case stages its
 #     own .loom/ tree in a temp dir and never touches the live one. No
 #     install, pure bash+python: it belongs on the PR-blocking path.
+#
+# sim/post-layout-whole-block/test_first_x_census.py (issue #836) -- stdlib-only
+#     unit test of analysis/first-x.py's census reduction, the reduction the
+#     X probe's "which flop outputs read UNKNOWN, from which cycle" evidence is
+#     written from. PR #835's first two heads shipped it with `for k in census`
+#     where `for k in ks` was meant -- census_first_cycle a flop-name string and
+#     census_flops_x_at_first_cycle unconditionally empty -- and nothing raised:
+#     the file is imported by no test and the slip is valid Python, so no
+#     compile check sees it either. The reduction is now the pure function
+#     census_from_measurements and is pinned on synthetic census cards: an int
+#     first cycle with the exact sorted flop list X at it (the control, which
+#     fails on that form), the empty census, a flop first X only later, resolved
+#     and None values ignored, the at-or-above-X_LEVEL_V threshold, no file
+#     access, and that analyse()'s three census_* keys over a synthetic probe
+#     directory are that function's output. Nothing else about analyse() is
+#     pinned. No klt, no PDK, no ngspice.
 #
 # signoff-check (issue #155) -- the gap-to-T1 tier report staleness gate.
 #     `klt signoff --manifest signoff/block-manifest.json` re-renders this
@@ -491,6 +533,12 @@ jobs:
       - name: sim/tests/test_measurement_names.py (issue #670 shared measurement-name uniqueness guard; repeated name raises instead of silently displacing)
         run: python3 sim/tests/test_measurement_names.py
 
+      - name: sim/tests/test_replay_equal.py (issue #830 shared DR-0020 replay comparators + no per-reducer re-fork; retires the six per-reducer ReplayTolerance copies)
+        run: python3 sim/tests/test_replay_equal.py
+
+      - name: sim/tests/test_ro_array_math.py (issue #849 shared RO-array sizing / operating-point / combining library + no by-path CLI execution; retires three cross-campaign load_module calls and the inline combining-formula copy)
+        run: python3 sim/tests/test_ro_array_math.py
+
       - name: sim/tests/test_synthesis_report.py (issue #766 synthesis report prints observed outcomes only; no unconditional equivalence claim, record writer gated on a full pass)
         run: python3 sim/tests/test_synthesis_report.py
 
@@ -505,6 +553,15 @@ jobs:
 
       - name: sim/tests/test_active_power_budget.py (issue #604 budget reduction -- signed rail sums, headroom, anchor delta, strict verdict boundary, refusal paths)
         run: python3 sim/tests/test_active_power_budget.py
+
+      - name: sim/post-layout-whole-block/test_cross_check_icarus_sdf.py (issue #812 Icarus+SDF vs gate-model cross-check comparison unit test, fail-closed paths + pinned stimulus digests; previously not run by CI, issue #828)
+        run: python3 sim/post-layout-whole-block/test_cross_check_icarus_sdf.py
+
+      - name: sim/post-layout-whole-block/test_first_x.py (issue #837 first-x.py saved-net names keep the xp_ prefix; time order, never-UNKNOWN edge, render)
+        run: python3 sim/post-layout-whole-block/test_first_x.py
+
+      - name: sim/post-layout-whole-block/test_first_x_census.py (issue #836 analysis/first-x.py census reduction -- int first X cycle, exact sorted flops X at it, empty census, seam into analyse())
+        run: python3 sim/post-layout-whole-block/test_first_x_census.py
 
       - name: sim/tests/test_gate_model.py (issue #486 gate-level model generator -- routed-netlist correspondence, Liberty truth tables, NLDM interpolation, fail-closed paths)
         run: python3 sim/tests/test_gate_model.py

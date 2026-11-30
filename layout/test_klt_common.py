@@ -54,9 +54,15 @@ diverged in the failure direction:
   no ``startswith(str(REPO_ROOT))`` ``rel()`` fork, anywhere under
   ``layout/`` or ``sim/`` outside the named #502 carve-outs (#653's guard,
   after #597 regrew the banner read in sim/pex-sampler-core unnoticed).
+- the standalone ``test_*.py`` scripts must share one test harness: no
+  per-script ``def _check`` / ``def _raises`` fork (two had regrown after
+  #55, one ``_raises`` with its parameters swapped), and every PR-blocking
+  script imports ``design/_test_check.py`` (issue #845's guard).
 """
 from __future__ import annotations
 
+import ast
+import functools
 import json
 import os
 import re
@@ -84,24 +90,12 @@ from _klt_common import (  # noqa: E402
     run_klt_rc,
     write_json,
 )
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "design"))
+from _test_check import Checker, imports_of  # noqa: E402
 
-_RESULTS: list[bool] = []
-
-
-def _check(name, ok, detail=None) -> bool:
-    ok = bool(ok)
-    print(("PASS" if ok else "FAIL") + ": " + name + ("" if ok or detail is None
-                                                      else f"  [{detail!r}]"))
-    _RESULTS.append(ok)
-    return ok
-
-
-def _raises(name, fn, needle) -> bool:
-    try:
-        got = fn()
-    except BuildError as exc:
-        return _check(name, needle in str(exc), str(exc))
-    return _check(name, False, f"no BuildError; returned {got!r}")
+_checker = Checker()
+_check = _checker.check
+_raises = functools.partial(_checker.raises, exc_type=BuildError)
 
 
 def _fake_klt(directory: Path, body: str) -> str:
@@ -661,7 +655,10 @@ def _scanned_bin_scripts(bin_dir: Path, home: str) -> list[str]:
 
 _NO_FORK_ANCHORS = ("compose-whole.py", "drc_coverage_audit.py",
                     "physical_estimates.py", "verify-whole.py",
-                    "compose_whole_lib.py", "verify_whole_lib.py")
+                    "compose_whole_lib.py", "verify_whole_lib.py",
+                    "physical_estimates_lib.py", "compose-cell.py",
+                    "compose_cell_lib.py", "pex-netlist.py",
+                    "pex_netlist_lib.py")
 
 
 def check_the_consolidated_helpers_live_in_one_place() -> None:
@@ -739,6 +736,111 @@ def check_the_gds_geometry_helpers_live_in_one_place() -> None:
                          '"hashing", here / "_hashing.py")\n') is None)
 
 
+def _local_test_forks(path: Path) -> list[str]:
+    """Every ``def _check`` / ``def _raises`` in the module at *path*, by
+    AST and at any depth (nested, ``async`` and method definitions
+    included). A docstring or comment may name the helpers; a ``def`` may
+    not -- and the sanctioned ``_check = _checker.check`` /
+    ``partial(_checker.raises, ...)`` bindings are assignments, not defs."""
+    tree = ast.parse(path.read_text(), filename=str(path))
+    return sorted(f"{node.name} (line {node.lineno})"
+                  for node in ast.walk(tree)
+                  if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+                  and node.name in ("_check", "_raises"))
+
+
+#: The eight standalone ``test_*.py`` scripts on the PR-blocking CI path
+#: (``.github/workflows/ci.yml``). Found by glob, not listed; this only
+#: pins that the scan reaches every one of them.
+_TEST_CHECK_ANCHORS = (
+    "design/test_netlist_xschem_version.py",
+    "design/test_pdk_search.py",
+    "layout/test_compose_cell.py",
+    "layout/test_compose_whole.py",
+    "layout/test_hashing.py",
+    "layout/test_klt_common.py",
+    "layout/test_pex_netlist.py",
+    "layout/test_verify_whole.py",
+)
+
+#: The one standalone script excused from importing the harness: the
+#: xschem/PDK integration fixture, run under pdk-nightly, which skips itself
+#: without the tools and reports its own verdict.
+_TEST_CHECK_CARVE_OUTS = {"design/test_netlist_erc.py"}
+
+
+def check_standalone_tests_share_test_check() -> None:
+    """Issue #845's regression guard: ``design/_test_check.py`` (issue #55)
+    is the one test harness for the standalone ``test_*.py`` scripts under
+    ``design/`` and ``layout/``. After #55, two suites regrew a local
+    ``_check`` and three carried a local ``_raises`` -- one with its first
+    two parameters silently swapped, the exact hazard #55 retired -- so a
+    ``def`` of either must fail here, and every PR-blocking script must
+    import the shared harness. The carve-out must stay honest too: a
+    fixture that starts importing the harness makes it stale."""
+    repo = Path(__file__).resolve().parent.parent
+    scripts = sorted(path.relative_to(repo).as_posix()
+                     for folder in ("design", "layout")
+                     for path in (repo / folder).glob("test_*.py"))
+    for relpath in scripts:
+        forks = _local_test_forks(repo / relpath)
+        _check(f"{relpath} defines no local _check/_raises fork", not forks, forks)
+        roots, _ = imports_of(repo / relpath)
+        if relpath in _TEST_CHECK_CARVE_OUTS:
+            _check(f"{relpath} still does not import _test_check (else drop its carve-out)",
+                   "_test_check" not in roots)
+        else:
+            _check(f"{relpath} imports the shared _test_check harness",
+                   "_test_check" in roots)
+    _check("the scan covers the eight PR-blocking standalone scripts",
+           all(a in scripts for a in _TEST_CHECK_ANCHORS),
+           sorted(a for a in _TEST_CHECK_ANCHORS if a not in scripts))
+    _check("the carve-out names a script that exists",
+           all(c in scripts for c in _TEST_CHECK_CARVE_OUTS),
+           sorted(c for c in _TEST_CHECK_CARVE_OUTS if c not in scripts))
+    # Positive and negative controls (#617's convention): each fork shape must
+    # be shown catchable, and the sanctioned spellings that share a token but
+    # are not a def must stay silent, so the guard cannot rot into a no-op.
+    with tempfile.TemporaryDirectory() as td:
+        fork_shapes = {
+            "copied-_check": "def _check(name, ok, detail=None):\n    return ok\n",
+            "copied-_raises": "def _raises(label, fn, needle):\n    pass\n",
+            "parameter-swapped-_raises": "def _raises(fn, label, fragment) -> None:\n    pass\n",
+            "nested": "def run():\n    def _check(ok):\n        pass\n",
+            "async": "async def _raises(fn):\n    pass\n",
+            "method": "class T:\n    def _raises(self, fn):\n        pass\n",
+        }
+        near_misses = {
+            "checker-binding": ("_checker = Checker()\n_check = _checker.check\n"
+                                "_raises = partial(_checker.raises, exc_type=BuildError)\n"),
+            "longer-name": "def _checks():\n    pass\n\n\ndef _raises_build_error(fn):\n    pass\n",
+            "prose": ('"""A docstring may say _check and _raises live in _test_check."""\n'
+                      "# and so may a comment: def _check(name, ok)\n"),
+        }
+        for name, text in fork_shapes.items():
+            p = Path(td) / (name + ".py")
+            p.write_text(text)
+            found = _local_test_forks(p)
+            _check(f"the guard catches the {name} fork shape", len(found) == 1, found)
+        for name, text in near_misses.items():
+            p = Path(td) / (name + ".py")
+            p.write_text(text)
+            found = _local_test_forks(p)
+            _check(f"the guard stays silent on the {name} near-miss", found == [], found)
+        # the import probe: both spellings of importing the harness count,
+        # a look-alike module name does not
+        for name, text, wanted in (
+            ("from-import", "from _test_check import Checker\n", True),
+            ("plain-import", "import _test_check\n", True),
+            ("look-alike", "from _test_checks import Checker\n", False),
+        ):
+            p = Path(td) / (name + ".py")
+            p.write_text(text)
+            roots, _ = imports_of(p)
+            _check(f"the import probe {'sees' if wanted else 'stays silent on'} the {name} spelling",
+                   ("_test_check" in roots) == wanted, sorted(roots))
+
+
 def main() -> int:
     check_klt_version_is_bare()
     check_klt_version_fails_closed()
@@ -763,8 +865,8 @@ def main() -> int:
     check_dumps_matches_write_json()
     check_the_consolidated_helpers_live_in_one_place()
     check_the_gds_geometry_helpers_live_in_one_place()
-    print(f"\n{sum(_RESULTS)}/{len(_RESULTS)} checks passed")
-    return 0 if all(_RESULTS) else 1
+    check_standalone_tests_share_test_check()
+    return _checker.summary("layout/test_klt_common.py")
 
 
 if __name__ == "__main__":
