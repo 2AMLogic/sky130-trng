@@ -738,9 +738,19 @@ class TestEmittedStructure(unittest.TestCase):
                          ["dn_n1", "dn_clk", "null", "dn_pol0_rst_n", "dn_q1", "null"])
 
     def test_bridges_cover_every_port_once(self):
+        # issue #823: the sampler's raw pins have their own bridge and the
+        # clock / reset keep the banded boundary one; with the testbench
+        # bridge every input port is bridged exactly once, in a netlist order
+        # that does not depend on how the boundary is grouped into cards
         boundary = next(ln for ln in self.body if ln.startswith("Aadc_boundary "))
-        self.assertEqual(re.findall(r"\[(.*?)\]", boundary)[0].split(),
-                         ["clk", "raw_bit", "raw_valid", "rst_n"])
+        self.assertEqual(re.findall(r"\[(.*?)\]", boundary)[0].split(), ["clk", "rst_n"])
+        raw = next(ln for ln in self.body if ln.startswith("Aadc_raw "))
+        self.assertEqual(re.findall(r"\[(.*?)\]", raw)[0].split(), ["raw_bit", "raw_valid"])
+        tb = next(ln for ln in self.body if ln.startswith("Aadc_tb "))
+        self.assertEqual(re.findall(r"\[(.*?)\]", tb)[0].split(), ["bus_re"])
+        bridged = [n for ln in self.body if ln.startswith("Aadc_")
+                   for n in re.findall(r"\[(.*?)\]", ln)[0].split()]
+        self.assertEqual(sorted(bridged), sorted(self.design.port_bits("input")))
         dac = " ".join(self.text.splitlines()[
             next(i for i, ln in enumerate(self.body) if ln.startswith("Adac_obs ")):])
         # 'gated' is an assign alias of n2, so the bridge's digital side must be
@@ -759,6 +769,34 @@ class TestEmittedStructure(unittest.TestCase):
         self.assertAlmostEqual(r["adc_bridge_in_low_v"], 1.62 * 0.45)
         self.assertAlmostEqual(r["adc_bridge_in_high_v"], 1.62 * 0.55)
         self.assertAlmostEqual(r["dac_bridge_out_high_v"], 1.62)
+        self.assertAlmostEqual(r["adc_raw_bridge_in_v"], 1.62 * 0.5)
+
+    def test_raw_pin_bridge_is_a_zero_width_comparator(self):
+        # records/20261130-141500-823-x-probe.md: the sampler's output crosses
+        # the boundary band mid-transition in 7-19 ps, and a solver timepoint
+        # inside it latches UNKNOWN through the whole model. The decision is a
+        # bridge with no band on the raw pins only: in_low == in_high == the
+        # deck's own threshold, so every capture is deterministically 0 or 1.
+        raw = self.unwrapped("Aadc_raw ")
+        self.assertEqual(raw.split()[1:], ["[raw_bit", "raw_valid]",
+                                           "[dn_raw_bit", "dn_raw_valid]", "adc_raw"])
+        self.assertIn(".model adc_raw adc_bridge(in_low=0.9 in_high=0.9)", self.body)
+        self.assertAlmostEqual(self.model.manifest["reductions"]["adc_raw_bridge_in_v"], 0.9)
+        self.assertEqual(self.model.manifest["boundary"]["raw_pins"], ["raw_bit", "raw_valid"])
+        self.assertEqual(self.model.manifest["boundary"]["analog_digital"],
+                         ["clk", "raw_bit", "raw_valid", "rst_n"])
+
+    def test_clock_and_testbench_bridges_keep_their_band(self):
+        # #823: the raw-pin change touches that bridge only -- the clock and
+        # reset keep the Liberty-centred band, and so does every testbench
+        # input; both cards and the model are what the measured model carried
+        self.assertEqual(self.unwrapped("Aadc_boundary "),
+                         "Aadc_boundary [clk rst_n] [dn_clk dn_rst_n] adc_b")
+        self.assertEqual(self.unwrapped("Aadc_tb "), "Aadc_tb [bus_re] [dn_bus_re] adc_b")
+        self.assertIn(".model adc_b adc_bridge(in_low=0.81 in_high=0.99)", self.body)
+        r = self.model.manifest["reductions"]
+        self.assertAlmostEqual(r["adc_bridge_in_low_v"], 0.81)
+        self.assertAlmostEqual(r["adc_bridge_in_high_v"], 0.99)
 
     def unwrapped(self, prefix: str) -> str:
         """A single emitted card with its ``+`` continuations joined back up."""
@@ -1127,7 +1165,14 @@ class TestAgainstRealLiberty(unittest.TestCase):
         # path and compare the library filename, content hash and all model data.
         self.assertEqual(model.manifest["liberty_deck"], str(REAL_LIB))
         self.assertEqual(REAL_LIB.name, Path(committed["liberty_deck"]).name)
-        self.assertEqual(model.manifest, {**committed, "liberty_deck": str(REAL_LIB)},
+        # since #823 the live manifest also records the raw pins' bandless
+        # bridge: that is the whole of the difference from the measured one
+        live = json.loads(json.dumps(model.manifest))
+        raw_pins = live["boundary"].pop("raw_pins")
+        raw_in_v = live["reductions"].pop("adc_raw_bridge_in_v")
+        self.assertEqual(raw_pins, ["raw_bit", "raw_valid"])
+        self.assertEqual(raw_in_v, committed["reductions"]["supply_v"] * 0.5)
+        self.assertEqual(live, {**committed, "liberty_deck": str(REAL_LIB)},
                          "the committed manifest is not what the generator now emits")
 
 
