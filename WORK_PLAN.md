@@ -3,7 +3,7 @@
 This roadmap is generated from the current GitHub label state.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-11-29T21:24:14Z (snapshot; compare against live labels)_
+_Generated: 2026-11-30T09:48:56Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -22,7 +22,7 @@ Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human 
 
 `loom:very-important` (one counts per workspace); every stage takes these first.
 
-- **#307**: Run and record the 12-point coupled whole-block PVT matrix on the klt batch fleet
+- **#307**: Run and record the 12-point coupled whole-block PVT matrix on the klt batch fleet *(held)*
 
 ## Important
 
@@ -33,13 +33,13 @@ Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human 
 - **#314**: Re-pin open_pdks to f6eeac7 (ciel) — fleet retires volare c6d73a3
 - **#372**: Move the layout klt pin (pdk-nightly.yml, pdk.json, REPRODUCE.md) to klayout-tools 0.8.0 *(held)*
 - **#383**: pdk-nightly is red *(held)*
-- **#596**: Whole-block PVT (DR-0017 option b): build the coupled analog + gate-model deck and measure one fleet run to size the 12-point matrix *(held)*
+- **#823**: Coupled whole-block deck: the digital gate model latches X at tt/-40C/1.98V, ff/-40C/1.98V and ff/125C/1.98V -- localise the first X edge, fix the deck, re-run the three points *(held)*
 
 ## Ready
 
 Human-approved issues (`loom:issue`) ready for implementation — excluding held (`loom:blocked`/`loom:operator`/`loom:frozen`), `loom:building`, and issues with an open linked PR (native admission `OPEN_PR`; listed under Issues with Open PRs).
 
-- **#307**: Run and record the 12-point coupled whole-block PVT matrix on the klt batch fleet
+_None._
 
 ## Issues with Open PRs (Not Dispatchable)
 
@@ -98,7 +98,7 @@ Issues carrying `loom:curated`.
 - **#221**: Decision record request: local mismatch can cap tt raw-bit H below DR-0004's 0.5 floor; adjacent rings approach 1:1 *(curated)*
 - **#230**: CI: guard that every test_*.py is wired into a CI workflow and path filter *(curated)*
 - **#289**: Extend seeded transistor raw-bit model cross-checks beyond nominal PVT *(curated)* *(held)*
-- **#307**: Run and record the 12-point coupled whole-block PVT matrix on the klt batch fleet *(curated)*
+- **#307**: Run and record the 12-point coupled whole-block PVT matrix on the klt batch fleet *(curated)* *(held)*
 - **#314**: Re-pin open_pdks to f6eeac7 (ciel) — fleet retires volare c6d73a3 *(curated)*
 - **#347**: Adopt the common artifact store for sim evidence (manifests in git, bytes via klt artifact) *(curated)* *(held)*
 - **#371**: Regenerate composite layout cells, trng_digital/trng_whole and pex libraries under klayout-tools 0.8.0 *(curated)*
@@ -117,6 +117,7 @@ Issues carrying `loom:curated`.
 - **#767**: Remove the unconditional equivalence claim from RTL-cosim reports *(curated)*
 - **#773**: Infra: host defaults.json (208 KB) breaks loom_resolve_config's jq merge with E2BIG *(curated)* *(held)*
 - **#808**: Loom pin for generate-agents-md.sh now describes an unreachable exit condition (retired upstream) *(curated)*
+- **#823**: Coupled whole-block deck: the digital gate model latches X at tt/-40C/1.98V, ff/-40C/1.98V and ff/125C/1.98V -- localise the first X edge, fix the deck, re-run the three points *(curated)* *(held)*
 
 ## Proposed (Architect / Hermit)
 
@@ -137,12 +138,12 @@ Issues carrying `loom:curated`.
 | Operator merge-risk holds | 9 |
 | Very important | 1 |
 | Important | 6 |
-| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 1 |
+| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
 | In Progress (`loom:building`) | 13 |
 | Held, no other bucket | 18 |
 | PRs awaiting review | 0 |
 | Approved PRs awaiting merge | 10 |
-| Curated | 24 |
+| Curated | 25 |
 | Architect / Hermit proposals | 4 |
 | Active epics | 2 |
 <!-- guide:plan-body:end -->
