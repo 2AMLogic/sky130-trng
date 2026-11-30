@@ -1081,21 +1081,23 @@ def check_sampler_path(deck: str) -> None:
     analog = cards[cards.index(header):
                    next(i for i, c in enumerate(cards) if c.startswith(".ENDS"))]
     # issue #823: the sampler's raw pins cross the boundary through their own
-    # bridge -- no band (in_low == in_high == the deck threshold at this
-    # request's supply), so a solver timepoint mid-transition cannot read X --
-    # while the clock and reset keep the banded boundary bridge. The committed
-    # nominal model the coupled rate sets still carry has them on the boundary
-    # card, so the card is found by what it bridges, not by name.
+    # card. Issue #843: every adc_bridge is one comparator -- in_low ==
+    # in_high == the deck threshold at this request's supply, no UNKNOWN
+    # state, so a solver timepoint mid-transition cannot read X. The committed
+    # nominal model the coupled rate sets still carry has the raw pins on the
+    # banded boundary card, so the card is found by what it bridges, not by
+    # name, and only a deck with the raw pins' own card is held to #843.
     raw = next(c for c in cards if c.startswith("Aadc_")
-               and "raw_bit" in re.findall(r"\[([^\]]+)\]", c)[0].split())
+                and "raw_bit" in re.findall(r"\[([^\]]+)\]", c)[0].split())
     rsrc, rdst = (v.split() for v in re.findall(r"\[([^\]]+)\]", raw))
-    assert f".model {raw.split()[-1]} adc_bridge(" in deck
-    if raw.split()[-1] == "adc_raw":
+    model = raw.split()[-1]
+    assert f".model {model} adc_bridge(" in deck
+    bridge = next(c for c in cards if c.startswith("Aadc_boundary "))
+    if raw is not bridge:
         supply = float(next(c.split()[4] for c in cards if c.startswith("Vvdd ")))
         thr = re.search(r"in_low=([\d.]+) in_high=([\d.]+)",
-                        next(c for c in cards if c.startswith(".model adc_raw "))).groups()
+                        next(c for c in cards if c.startswith(f".model {model} "))).groups()
         assert thr[0] == thr[1] == _eng(0.5 * supply), thr
-    bridge = next(c for c in cards if c.startswith("Aadc_boundary "))
     src, dst = (v.split() for v in re.findall(r"\[([^\]]+)\]", bridge))
     assert "adc_b" == bridge.split()[-1] and ".model adc_b adc_bridge(" in deck
     assert src[:1] == ["clk"] and "rst_n" in src and ("raw_bit" in src) == (raw is bridge)
@@ -1348,34 +1350,6 @@ def gate_text_of(deck: str) -> str:
     return deck[i:j]
 
 
-def deck_before_raw_pin_bridge(deck: str) -> str:
-    """A coupled deck as it was before #823's raw-pin bridge change: the raw
-    pins back on the boundary card, the ``adc_raw`` card, comment and model
-    dropped, the header line as it was. Byte surgery on the deck itself, so
-    a deck the fleet measured -- of which only the sha256 is committed -- can
-    be shown to be the live one minus exactly that change."""
-    out: list[str] = []
-    lines = deck.split("\n")
-    i = 0
-    while i < len(lines):
-        ln = lines[i]
-        if ln.startswith("* bridge band: ") and "; sampler raw pins " in ln:
-            out.append(ln.split("; sampler raw pins")[0].rstrip())
-        elif ln.startswith("Aadc_boundary [clk rst_n] [dn_clk dn_rst_n] adc_b"):
-            assert lines[i + 1].startswith("* ---- sampler raw pins (adc_bridge"), lines[i + 1]
-            assert lines[i + 2] == ("Aadc_raw [raw_bit raw_valid] "
-                                    "[dn_raw_bit dn_raw_valid] adc_raw"), lines[i + 2]
-            out.append("Aadc_boundary [clk raw_bit raw_valid rst_n] "
-                       "[dn_clk dn_raw_bit dn_raw_valid dn_rst_n] adc_b")
-            i += 2
-        elif ln.startswith(".model adc_raw adc_bridge("):
-            pass
-        else:
-            out.append(ln)
-        i += 1
-    return "\n".join(out)
-
-
 def test_grid_emits_twelve_coupled_requests() -> None:
     """#815 AC1 / AC4: one runnable coupled deck per matrix point, offline.
 
@@ -1432,15 +1406,21 @@ def test_grid_emits_twelve_coupled_requests() -> None:
             scale = synth_factor(row["liberty_corner"])
             expected_rise = _eng(SYNTH_COMB_DELAY_NS[0] * 1e-9 * scale)
             assert f"rise_delay=[{expected_rise}]" in first_genlut, (name, first_genlut)
-            # -- rails: bridges and the logic supply move with the point
-            assert (f".model adc_b adc_bridge(in_low={_eng(0.45 * supply)} in_high={_eng(0.55 * supply)})"
+            # -- rails: bridges and the logic supply move with the point; #843:
+            #    every adc_bridge is one comparator at the deck threshold -- the
+            #    raw pins' own card (#823) names the same model as the clock,
+            #    reset and testbench cards, and no banded model remains
+            assert (f".model adc_b adc_bridge(in_low={_eng(0.5 * supply)} in_high={_eng(0.5 * supply)})"
                     in gate), name
-            # -- #823: the raw pins' bridge has no band, at the deck threshold
-            assert (f".model adc_raw adc_bridge(in_low={_eng(0.5 * supply)} in_high={_eng(0.5 * supply)})"
-                    in gate), name
-            assert re.search(r"^Aadc_raw \[raw_bit raw_valid\] \[dn_raw_bit dn_raw_valid\] adc_raw$",
+            assert re.findall(r"^\.model (adc_\S+) ", gate, re.M) == ["adc_b"], name
+            assert re.search(r"^Aadc_raw \[raw_bit raw_valid\] \[dn_raw_bit dn_raw_valid\] adc_b$",
                              gate, re.M), name
-            assert plan["reductions"]["adc_raw_bridge_in_v"] == 0.5 * supply, name
+            assert ("* bridge threshold: "
+                    f"{0.5 * supply:.4f} V (50 % of supply, the deck's own): every adc_bridge a "
+                    "comparator with no UNKNOWN state (issues #823, #843)") in gate, name
+            r = plan["reductions"]
+            assert (r["adc_bridge_in_low_v"], r["adc_bridge_in_high_v"]) == (0.5 * supply, 0.5 * supply), name
+            assert "adc_raw_bridge_in_v" not in r, name
             assert (f".model dac_b dac_bridge(out_low=0 out_high={_eng(supply)} out_undef={_eng(supply / 2)}"
                     in gate), name
             assert f"\nVvdd vdd 0 dc {supply}\n" in gate, name
@@ -1489,11 +1469,12 @@ def probe_cards(deck: str) -> list[str]:
 def test_x_probe_request() -> None:
     """#823: ``--set x-probe`` is ONE matrix point's own coupled deck -- the
     gate model, bridges and logic supply ``--set grid`` emits for it, byte
-    for byte -- truncated to ``--cycles`` and instrumented: the boundary, the
-    clock tree and the sampler pins' two-level fan-out read through a
+    for byte -- truncated to ``--cycles`` and instrumented: the boundary's
+    data and reset nets and the sampler pins' two-level fan-out read through a
     dac_bridge whose UNKNOWN level is outside the 0/1 swing and saved as
     waveforms, every flop output censused each cycle, and the boundary's first
-    UNKNOWN asked for by name."""
+    UNKNOWN asked for by name. The clock tree is NOT bridged (#843, see
+    ``test_x_probe_does_not_bridge_the_clock``)."""
     cycles, _ = P.build_program()
     n = 30
     probe_cycles, _ = P.build_program(limit=n)
@@ -1537,7 +1518,8 @@ def test_x_probe_request() -> None:
         check_sampler_path(deck)
         # -- the probe: every digital net of interest through one dac_bridge
         #    whose UNKNOWN sits outside the swing, in cards of at most
-        #    X_PROBE_DAC_WIDTH nodes, waveform nodes saved, census nodes not
+        #    X_PROBE_DAC_WIDTH nodes, waveform AND census nodes saved (#843:
+        #    a .meas reads only saved vectors under save_mode "netlist")
         nets = G.GateModelNets(gate_text_of(deck))
         xp = G.XProbe(nets)
         cards = probe_cards(deck)
@@ -1551,18 +1533,24 @@ def test_x_probe_request() -> None:
         assert f".model {G.X_PROBE_DAC} dac_bridge(out_low=0 out_high=1 out_undef=5 " in deck
         saved = " ".join(ln[len(".save "):] for ln in deck.splitlines() if ln.startswith(".save "))
         assert all(G.X_PROBE_PREFIX + n in saved.split() for n in xp.waveform_nets)
-        assert not any(tok.startswith(G.X_PROBE_Q_PREFIX) for tok in saved.split())
-        # -- what it observes: the boundary, the whole clock tree, the
-        #    sampler pins' cone, every flop output
+        assert all(G.X_PROBE_Q_PREFIX + n in saved.split() for n in xp.census_nets)
+        assert len([tok for tok in saved.split() if tok.startswith(G.X_PROBE_Q_PREFIX)]) == 456
+        assert xp.census_save() == [G.X_PROBE_Q_PREFIX + n for n in xp.census_nets]
+        assert plan["x_probe"]["census_nodes_saved"] is True
+        # -- what it observes: the boundary's data and reset nets, the
+        #    sampler pins' cone, every flop output; the clock tree (75 nets
+        #    read back from the model) is deliberately left out (#843)
         assert set(nets.boundary) == {"dn_clk", "dn_rst_n", "dn_raw_bit", "dn_raw_valid"}
         assert xp.sampler_pins == ["dn_raw_bit", "dn_raw_valid"]
         assert len(nets.clock_tree) == 75 and xp.cone_levels[0] == sorted(
             ["dn__0311_", "dn__1381_", "dn__1395_", "dn__1421_"])
-        assert set(nets.boundary + nets.clock_tree + [x for lv in xp.cone_levels for x in lv]) == set(
-            xp.waveform_nets)
+        assert set(xp.waveform_nets) == set(
+            ["dn_raw_bit", "dn_raw_valid", "dn_rst_n"] + [x for lv in xp.cone_levels for x in lv])
+        assert not any(n == "dn_clk" or n.startswith(G.X_PROBE_CLOCK_PREFIX) for n in xp.waveform_nets)
         assert len(xp.census_nets) == plan["gate_model_counts"]["primitives"]["d_dff"] == 456
         assert plan["x_probe"] == xp.describe()
         assert plan["x_probe"]["levels"].startswith("0 V = 0, 1 V = 1, 5 V = UNKNOWN")
+        assert plan["x_probe"]["clock_tree_bridged"] is False and plan["x_probe"]["clock_tree_nets"] == 75
         # -- the cards: the boundary's first UNKNOWN by name, the census at
         #    every cycle's mid-point, all inside the truncated transient
         meas = request["measurements"]
@@ -1572,7 +1560,14 @@ def test_x_probe_request() -> None:
         assert meas[:len(grid_meas)] == grid_meas          # the clipped matrix set first
         assert [m["spice"] for m in meas if m["name"].startswith("t_x_")] == [
             f".meas tran t_x_{b[3:]} WHEN v(xp_{b})={G._eng(G.X_PROBE_MID_V)} RISE=1"
-            for b in ("dn_clk", "dn_raw_bit", "dn_raw_valid", "dn_rst_n")]
+            for b in ("dn_raw_bit", "dn_raw_valid", "dn_rst_n")]
+        # #843: a boundary net that never reads X is the finding, so each
+        # t_x_* card declares its miss as data (klt measurements[].on_unreached
+        # "null": not_reached, not a corner error); every other card must
+        # resolve, so none of them carries it
+        t_x = [m for m in meas if m["name"].startswith("t_x_")]
+        assert len(t_x) == 3 and all(m.get("on_unreached") == "null" for m in t_x)
+        assert not any(m.get("on_unreached") for m in meas if not m["name"].startswith("t_x_"))
         census = [m for m in meas if m["name"].startswith(G.X_PROBE_Q_PREFIX)]
         assert len(census) == len(xp.census_nets) * n == 13680
         for net in xp.census_nets:
@@ -1610,6 +1605,57 @@ def test_x_probe_fails_closed() -> None:
         assert not out.exists()
 
 
+def test_x_probe_does_not_bridge_the_clock() -> None:
+    """#843: no probe ``dac_bridge`` reads a clock net, and the default cycle
+    count reaches past the residual X's first reading.
+
+    Why (measured on ngspice-47, the fleet's engine, locally at tt / -40 C /
+    1.98 V -- ``records/20261130-141500-823-x-probe.md`` aborts at 1.07095 us
+    on the committed deck): a ``dac_bridge`` posts a permanent breakpoint at
+    every digital event on its input, and the clock's 1 -> X event at each
+    falling edge lands on the solver's own 20 ps grid (the ``adc_bridge``
+    delay after the PULSE's fall-end breakpoint), so ngspice stops there and
+    restarts with a 2 ps step. In the ring-enable-low windows (the enables'
+    1 us pulse ends at 1005 ns; the first such edge is cycle 7's fall) that
+    restart does not converge at any cut -- ``timestep too small``,
+    ``vclk#branch`` -- at the same instant at all three UNMET points. A 100 ps
+    probe edge does not change it; taking ``dn_clk`` (or the whole clock tree)
+    out of the probe's bridges runs past it. The clock tree's reading was
+    settled by the first probe (X at every falling edge, benign, no X at any
+    rising edge) and is not what the census needs, so the probe no longer
+    bridges it; the boundary's data and reset nets and the sampler cone stay.
+    """
+    with tempfile.TemporaryDirectory(prefix="test-x-probe-clock-") as tmp:
+        with synthetic_pins():
+            rc, err = run_grid(Path(tmp) / "r", "--point", "ff:125:1.98", which="x-probe")
+        assert not isinstance(rc, SystemExit) and rc == 0, err
+        base = Path(tmp) / "r" / "x-probe-ff-125C-1.98V"
+        deck = (base / "netlist.cir").read_text()
+        request = json.loads((base / "request.json").read_text())
+        plan = json.loads((base / "plan.json").read_text())
+        cards = probe_cards(deck)
+        bridged = [n.lstrip("[") for c in cards for n in c.split("] [")[0].split()[1:]]
+        assert not any(n == "dn_clk" or n.startswith(G.X_PROBE_CLOCK_PREFIX) for n in bridged), bridged[:8]
+        assert "dn_raw_bit" in bridged and "dn_raw_valid" in bridged and "dn_rst_n" in bridged
+        # every card's node list is what the probe describes, and nothing else
+        assert len(bridged) == len(plan["x_probe"]["waveform_nets"]) + plan["x_probe"]["census_flop_outputs"]
+        # no card, save or measurement names a probe node the bridges do not drive
+        driven = {a.rstrip("]") for c in cards for a in c.split("] [")[1].split()[:-1]}
+        saved = " ".join(ln[len(".save "):] for ln in deck.splitlines() if ln.startswith(".save ")).split()
+        meas_nodes = re.findall(r"v\((x[pq]_\S+)\)", " ".join(m["spice"] for m in request["measurements"]))
+        probed = [n for n in saved + meas_nodes if n.startswith((G.X_PROBE_PREFIX, G.X_PROBE_Q_PREFIX))]
+        assert probed and all(n in driven for n in probed)
+        assert not re.search(r"\bxp_dn_clk\b|v\(xp_dn_clk\)|xp_dn_clknet_", deck + json.dumps(request))
+        # the default cycle count reaches past the first residual X reading
+        # (the cycle-37 RAW_DATA read, records/20261130-165141-e71effa5.md)
+        assert mr.X_PROBE_CYCLES >= 42
+        with synthetic_pins():
+            rc, err = run_grid(Path(tmp) / "d", "--point", "ff:125:1.98", which="x-probe")
+        assert not isinstance(rc, SystemExit) and rc == 0, err
+        assert json.loads((Path(tmp) / "d" / "x-probe-ff-125C-1.98V" / "plan.json").read_text())["program"][
+            "cycles"] == mr.X_PROBE_CYCLES
+
+
 def test_gate_model_nets_read_the_emitted_model() -> None:
     """#823: ``GateModelNets`` reads an emitted gate model back as its graph --
     the committed nominal model's 456 flops, 1808 genluts, 75 clock-tree nets
@@ -1629,13 +1675,13 @@ def test_gate_model_nets_read_the_emitted_model() -> None:
     assert nets.genlut_inputs["_1460_"] == ["dn_raw_bit"] and nets.genlut_out["_1460_"] == "dn__1421_"
     assert nets.flops["_3297_"] == ["dn_bus_rdata_r_0_"]
     xp = G.XProbe(nets)
-    assert [len(lv) for lv in xp.cone_levels] == [4, 19] and len(xp.waveform_nets) == 102
+    assert [len(lv) for lv in xp.cone_levels] == [4, 19] and len(xp.waveform_nets) == 26
     assert len(xp.census_nets) == 456
     a_cards = [c for c in xp.cards() if c.startswith("Axdac_")]
-    assert [c.split()[0] for c in a_cards] == [f"Axdac_wave_{i}" for i in range(2)] + \
-        [f"Axdac_q_{i}" for i in range(8)]            # 102 / 456 nets in cards of 64
+    assert [c.split()[0] for c in a_cards] == [f"Axdac_wave_{i}" for i in range(1)] + \
+        [f"Axdac_q_{i}" for i in range(8)]            # 26 / 456 nets in cards of 64
     assert xp.cards()[-1].startswith(".model x_probe_dac dac_bridge(")
-    assert xp.first_x_cards()[1]["spice"] == ".meas tran t_x_raw_bit WHEN v(xp_dn_raw_bit)=2.5 RISE=1"
+    assert xp.first_x_cards()[0]["spice"] == ".meas tran t_x_raw_bit WHEN v(xp_dn_raw_bit)=2.5 RISE=1"
 
 
 def test_grid_fails_closed_without_libs_ref() -> None:
@@ -1725,18 +1771,19 @@ class TestAgainstRealPdk(unittest.TestCase):
             plan, deck = self.points[(proc, temp, supply)]
             self.assertEqual(Path(plan["liberty_deck"]).name, deck_file)
             self.assertIn(f".model dac_b dac_bridge(out_low=0 out_high={_eng(supply)}", deck)
-            self.assertIn(f".model adc_b adc_bridge(in_low={_eng(0.45 * supply)} "
-                          f"in_high={_eng(0.55 * supply)})", deck)
-            # #823: the raw pins' bridge carries no band at the point's supply
-            self.assertIn(f".model adc_raw adc_bridge(in_low={_eng(0.5 * supply)} "
+            # #843: every bridge is the comparator at the point's supply
+            self.assertIn(f".model adc_b adc_bridge(in_low={_eng(0.5 * supply)} "
                           f"in_high={_eng(0.5 * supply)})", deck)
+            self.assertNotIn(".model adc_raw ", deck)
+            self.assertIn("Aadc_raw [raw_bit raw_valid] [dn_raw_bit dn_raw_valid] adc_b", deck)
 
-    def test_nominal_point_is_the_measured_model_plus_the_raw_pin_bridge(self):
+    def test_nominal_point_is_the_measured_model_plus_the_comparator_bridges(self):
         # the per-point builder at tt / 27 C / 1.8 V is the generator's emitter
-        # at the committed run's own operating point. Since #823 the live model
-        # differs from the one the fleet measured (records/20261128-coupled-rate.md)
-        # in exactly the raw pins' bridge and nothing else: every other line,
-        # bridge for bridge, is the measured one byte for byte.
+        # at the committed run's own operating point. Since #823 and #843 the
+        # live model differs from the one the fleet measured
+        # (records/20261128-coupled-rate.md) in exactly the bridges: the raw
+        # pins' own card (#823) and the one comparator every card names
+        # (#843). Every other line, cell for cell, is the measured one.
         plan, deck = self.points[("tt", 27.0, 1.8)]
         committed = gzip.decompress((HERE / "runs/20261114-gate-model-full/gate-model.cir.gz").read_bytes())
         manifest = json.loads((HERE / "corners/gate-model-full/gate-model.manifest.json").read_text())
@@ -1753,14 +1800,15 @@ class TestAgainstRealPdk(unittest.TestCase):
         self.assertEqual(removed, [
             "* bridge band: 0.8100 .. 0.9900 V (50 % +- 5 % of supply)",
             "Aadc_boundary [clk raw_bit raw_valid rst_n] [dn_clk dn_raw_bit dn_raw_valid dn_rst_n] adc_b",
+            ".model adc_b adc_bridge(in_low=0.81 in_high=0.99)",
         ])
         self.assertEqual(added, [
-            "* bridge band: 0.8100 .. 0.9900 V (50 % +- 5 % of supply); sampler raw pins "
-            "0.9000 .. 0.9000 V (no band, issue #823)",
+            "* bridge threshold: 0.9000 V (50 % of supply, the deck's own): every adc_bridge a "
+            "comparator with no UNKNOWN state (issues #823, #843)",
             "Aadc_boundary [clk rst_n] [dn_clk dn_rst_n] adc_b",
-            "* ---- sampler raw pins (adc_bridge, no band: a comparator with no UNKNOWN; issue #823) ----",
-            "Aadc_raw [raw_bit raw_valid] [dn_raw_bit dn_raw_valid] adc_raw",
-            ".model adc_raw adc_bridge(in_low=0.9 in_high=0.9)",
+            "* ---- sampler raw pins (their own card since #823; the same comparator as every bridge) ----",
+            "Aadc_raw [raw_bit raw_valid] [dn_raw_bit dn_raw_valid] adc_b",
+            ".model adc_b adc_bridge(in_low=0.9 in_high=0.9)",
         ])
         self.assertEqual(plan["gate_model_sha256"], sha256_text(live))
 
@@ -1782,13 +1830,13 @@ class TestAgainstRealPdk(unittest.TestCase):
             del request["batch"]["poll_timeout_s"]
         self.assertEqual(grid, measured)
         # the deck embeds the Liberty deck's install path: where that path is
-        # the recorded one, the measured deck IS the grid's deck, by sha256 --
-        # since #823, the live deck minus exactly the raw pins' bridge change
+        # the recorded one, the deck the #843 re-run executed at this point IS
+        # the live deck, by sha256 (the measured one above predates both
+        # bridge changes and is no longer reconstructible from the live deck)
         plan, deck = self.points[("ss", -40.0, 1.62)]
         if Path(plan["liberty_deck"]) == Path(measured_plan["liberty_deck"]):
             self.assertNotEqual(plan["netlist_sha256"], measured_plan["netlist_sha256"])
-            self.assertEqual(sha256_text(deck_before_raw_pin_bridge(deck)),
-                             measured_plan["netlist_sha256"])
+            self.assertEqual(sha256_text(deck), SS_M40C_162_DECK_SHA843)
 
     def test_explicit_libs_ref_matches_the_resolved_install(self):
         out = Path(self.tmp.name) / "explicit"
@@ -1798,6 +1846,12 @@ class TestAgainstRealPdk(unittest.TestCase):
         by_name = {plan["name"]: plan for plan, _ in self.points.values()}
         for p in sorted(out.glob("grid-*/plan.json")):
             self.assertEqual(json.loads(p.read_text()), by_name[p.parent.name], p.parent.name)
+
+
+#: the deck the #843 twelve-point re-run executed at ss / -40 C / 1.62 V
+#: (records/20261130-195809-ba5306bb, job klt-sim-16e0ef417e21), pinned so a
+#: later generator edit that moves the deck is seen
+SS_M40C_162_DECK_SHA843 = "97ab3c40aecffaa86fe54fd9e06bb1236ab75e368e983bae3d09de3ff6da3be9"
 
 
 def sha256_file_text(path: Path) -> str:
@@ -1829,6 +1883,7 @@ def main() -> int:
     test_gate_model_nets_read_the_emitted_model()
     test_x_probe_request()
     test_x_probe_fails_closed()
+    test_x_probe_does_not_bridge_the_clock()
     result = unittest.TextTestRunner(verbosity=1).run(
         unittest.defaultTestLoader.loadTestsFromTestCase(TestAgainstRealPdk))
     if not result.wasSuccessful():

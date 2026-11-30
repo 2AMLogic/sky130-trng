@@ -668,11 +668,6 @@ def load_liberty_cells(liberty_path: Path, wanted: set[str],
 # Gate model construction (the XSPICE emitter; issue #486, here since #815)
 # --------------------------------------------------------------------------
 
-#: half-width of the adc_bridge band, as a fraction of the supply. The band is
-#: centred on the Liberty deck's own 50 % delay-measurement threshold; this
-#: fraction is the generator's declared choice (a narrow band, so the bridged
-#: event time coincides with the deck's delay reference point).
-BRIDGE_BAND_FRAC = 0.05
 #: input slew operating point (ns) -- reduction 3 in make-gate-model.py's
 #: module docstring
 DEFAULT_SLEW_NS = 0.1
@@ -781,13 +776,18 @@ def build_gate_model(design: Design, lib: dict[str, CellModel], *, supply_v: flo
 
     # -- 3. emit ------------------------------------------------------------
     dn = lambda net: f"dn_{net}"  # noqa: E731  digital node namespace
-    in_low = supply_v * (threshold_pct / 100.0 - BRIDGE_BAND_FRAC)
-    in_high = supply_v * (threshold_pct / 100.0 + BRIDGE_BAND_FRAC)
-    # issue #823: the sampler's raw pins cross any band mid-transition (7-19 ps
-    # at Ts = 100 ns), and a solver timepoint inside it reads UNKNOWN through
-    # every flop downstream (records/20261130-141500-823-x-probe.md). Their
-    # bridge is a comparator: in_low == in_high == the deck's own threshold.
-    in_raw = supply_v * threshold_pct / 100.0
+    # issue #843: every adc_bridge is one comparator -- in_low == in_high at
+    # the Liberty deck's own threshold (read from the deck and asserted to be
+    # 50 %), no UNKNOWN state -- so the bridged event time is still the deck's
+    # delay reference point. The +-5 % band the first realisation put around
+    # it read X for ~20 ps whenever a solver timepoint fell inside (the clock
+    # at 0.9 V, 9 mV inside the band at 1.98 V; each PWL testbench input at
+    # its 100 ps edge by lot), and d_genlut -- X for any X input, no inertial
+    # cancellation, the recovery timed with the fall delay and the X with the
+    # rise delay -- left nets stuck at X on the fast decks for a flop to
+    # latch. #823 took the band off the sampler's raw pins alone; #843 takes
+    # it off the clock, reset and testbench inputs too.
+    in_low = in_high = supply_v * threshold_pct / 100.0
 
     bs = P.boundary_signals()
     raw_sorted = sorted(n for n, v in bs.items() if v["dir"] == "analog->digital")
@@ -812,9 +812,8 @@ def build_gate_model(design: Design, lib: dict[str, CellModel], *, supply_v: flo
         f"*   sha256 {liberty_sha256}",
         f"* realisation: timed-delay XSPICE netlist (d_genlut / d_dff + adc/dac bridges)",
         f"* operating point: slew {slew_ns} ns, port load {port_load_pf} pF, supply {supply_v} V",
-        f"* bridge band: {in_low:.4f} .. {in_high:.4f} V "
-        f"({threshold_pct:.0f} % +- {BRIDGE_BAND_FRAC * 100:.0f} % of supply); sampler raw pins "
-        f"{in_raw:.4f} .. {in_raw:.4f} V (no band, issue #823)",
+        f"* bridge threshold: {in_low:.4f} V ({threshold_pct:.0f} % of supply, the deck's own): "
+        "every adc_bridge a comparator with no UNKNOWN state (issues #823, #843)",
         "",
         "* ---- supplies: boundary nets by name. At gate level the supply enters",
         "* ---- only through the bridge levels and the Liberty deck (see record).",
@@ -824,13 +823,12 @@ def build_gate_model(design: Design, lib: dict[str, CellModel], *, supply_v: flo
         "* ---- DR-0017 analog/digital boundary (adc_bridge) ----",
         *wrap_card(f"Aadc_boundary [{' '.join(shared_in)}] "
                    f"[{' '.join(dn(n) for n in shared_in)}] adc_b"),
-        "* ---- sampler raw pins (adc_bridge, no band: a comparator with no UNKNOWN; issue #823) ----",
+        "* ---- sampler raw pins (their own card since #823; the same comparator as every bridge) ----",
         *wrap_card(f"Aadc_raw [{' '.join(raw_in)}] "
-                   f"[{' '.join(dn(n) for n in raw_in)}] adc_raw"),
+                   f"[{' '.join(dn(n) for n in raw_in)}] adc_b"),
         "* ---- testbench-driven digital inputs (adc_bridge) ----",
         *wrap_card(f"Aadc_tb [{' '.join(tb_in)}] [{' '.join(dn(n) for n in tb_in)}] adc_b"),
         f".model adc_b adc_bridge(in_low={_eng(in_low)} in_high={_eng(in_high)})",
-        f".model adc_raw adc_bridge(in_low={_eng(in_raw)} in_high={_eng(in_raw)})",
         "",
     ]
 
@@ -1010,7 +1008,6 @@ def build_gate_model(design: Design, lib: dict[str, CellModel], *, supply_v: flo
             "liberty_threshold_pct": threshold_pct,
             "adc_bridge_in_low_v": in_low,
             "adc_bridge_in_high_v": in_high,
-            "adc_raw_bridge_in_v": in_raw,
             "dac_bridge_out_high_v": supply_v,
             "nldm_reduction": "bilinear interpolation at (slew, C_load), clamped to the "
                               "table index range, max over every delay arc to the pin",
@@ -1055,7 +1052,10 @@ X_PROBE_UNDEF_V = 5.0
 #: ``WHEN v(x)=X_PROBE_MID_V RISE=1`` is "the first time this net went X"
 X_PROBE_MID_V = X_PROBE_UNDEF_V / 2.0
 #: the probe dac_bridge's edge (s): short, so the observed event time is the
-#: digital event's (the deck's own observed outputs use 100 ps)
+#: digital event's (the deck's own observed outputs use 100 ps). MEASURED for
+#: #843 on ngspice-47, the fleet's engine: a 100 ps edge does NOT cure the
+#: probe deck's abort (see ``XProbe``), so the edge stays what the first
+#: probe ran.
 X_PROBE_EDGE_S = 10e-12
 X_PROBE_DAC = "x_probe_dac"
 #: nodes per probe dac_bridge card. MEASURED on ngspice-47 (local, no PDK): a
@@ -1176,7 +1176,31 @@ def _clock_tree_order(net: str) -> tuple[int, int]:
 
 
 class XProbe:
-    """The probe's cards, its waveform-saved nets and its census cards."""
+    """The probe's cards, its waveform-saved nets and its census cards.
+
+    Bridged: the boundary's data and reset nets and the sampler pins' cone,
+    as waveforms, and every flop output, read by the census cards. NOT
+    bridged: the clock tree and ``dn_clk`` (#843). A dac_bridge posts a
+    permanent breakpoint at every digital event on its input, and the clock's
+    event at each edge lands on the solver's own 20 ps grid (the adc_bridge
+    delay after the PULSE's own breakpoint), so ngspice stops exactly there and
+    restarts with a 2 ps step; in the ring-enable-low windows (the enables'
+    1 us pulse ends at 1005 ns, so the first such edge is cycle 7's fall) that
+    restart does not converge at any cut: ``timestep_too_small``,
+    ``vclk#branch``, at 1.07095 us at all three UNMET points
+    (records/20261130-141500-823-x-probe.md), reproduced and localised on
+    ngspice-47 for #843 -- a 100 ps probe edge, ``itl4``, ``abstol`` and
+    ``gshunt`` change nothing; taking ``dn_clk`` (or the whole clock tree)
+    out of the bridges runs past it, and so does a breakpoint 10 ps earlier
+    that keeps the solver off the exact landing. The first probe settled what
+    the clock tree does (UNKNOWN at every falling edge, benign, no X at a
+    rising edge), so nothing the census needs is lost.
+
+    The census nodes are SAVED (#843): under ``save_mode: netlist`` a
+    ``.meas`` reads only the vectors the deck's own ``.save`` cards retain,
+    so an unsaved ``xq_*`` node makes every census card come back without a
+    value (the first probe never saw it: all three runs aborted first).
+    """
 
     def __init__(self, nets: GateModelNets, depth: int = X_PROBE_CONE_DEPTH):
         self.nets = nets
@@ -1184,10 +1208,13 @@ class XProbe:
                         if n.endswith("_raw_bit") or n.endswith("_raw_valid")]
         self.cone_levels = nets.fanout_cone(sampler_pins, depth)
         self.sampler_pins = sampler_pins
-        #: waveform-saved: the boundary, the clock tree and the cone, every one
-        #: a distinct net (the observed outputs the deck already saves itself)
+        #: the boundary nets bridged: everything but the clock
+        self.data_pins = [n for n in nets.boundary
+                          if n != "dn_clk" and not n.startswith(X_PROBE_CLOCK_PREFIX)]
+        #: waveform-saved: the bridged boundary and the cone, every one a
+        #: distinct net (the observed outputs the deck already saves itself)
         self.waveform_nets = list(dict.fromkeys(
-            nets.boundary + nets.clock_tree + [n for lv in self.cone_levels for n in lv]))
+            self.data_pins + [n for lv in self.cone_levels for n in lv]))
         #: census: every flop output, read at every cycle's mid-point
         self.census_nets = sorted({n for outs in nets.flops.values() for n in outs})
 
@@ -1207,6 +1234,7 @@ class XProbe:
         return [
             "* ---- X probe (issue #823): digital nets through a dac_bridge whose ----",
             "* ---- out_undef is outside the 0/1 swing: 0 V = 0, 1 V = 1, 5 V = X ----",
+            "* ---- (the clock tree is not bridged, issue #843) ----",
             *self._dac_cards("xdac_wave", self.waveform_nets, X_PROBE_PREFIX),
             *self._dac_cards("xdac_q", self.census_nets, X_PROBE_Q_PREFIX),
             f".model {X_PROBE_DAC} dac_bridge(out_low=0 out_high={_eng(X_PROBE_OUT_HIGH_V)} "
@@ -1218,12 +1246,19 @@ class XProbe:
         """The analog nodes to ``.save`` for the probe's waveforms."""
         return [X_PROBE_PREFIX + n for n in self.waveform_nets]
 
+    def census_save(self) -> list[str]:
+        """The analog nodes to ``.save`` for the census cards to read (#843:
+        under ``save_mode: netlist`` a ``.meas`` sees only saved vectors)."""
+        return [X_PROBE_Q_PREFIX + n for n in self.census_nets]
+
     def first_x_cards(self) -> list[dict]:
-        """``t_x_<net>``: the first time each boundary net reads UNKNOWN (no
-        value when it never does -- the finding the probe is after)."""
+        """``t_x_<net>``: the first time each bridged boundary net reads UNKNOWN.
+        A net that never does is the finding the probe is after, so each card
+        declares its miss as data (#843: klt's ``on_unreached: "null"`` grades
+        it ``not_reached`` with a null value instead of erroring the corner)."""
         return [{"name": f"t_x_{n[3:]}", "spice": f".meas tran t_x_{n[3:]} WHEN "
-                 f"v({X_PROBE_PREFIX}{n})={_eng(X_PROBE_MID_V)} RISE=1"}
-                for n in self.nets.boundary]
+                 f"v({X_PROBE_PREFIX}{n})={_eng(X_PROBE_MID_V)} RISE=1", "on_unreached": "null"}
+                for n in self.data_pins]
 
     def census(self, n_cycles: int, t_edge, at_ns: float) -> list[dict]:
         """``xq_<flop output>_k<k>``: every flop output at ``t_edge(k) + at_ns``,
@@ -1243,7 +1278,8 @@ class XProbe:
                 "levels": "0 V = 0, 1 V = 1, 5 V = UNKNOWN (XSPICE dac_bridge out_undef)",
                 "sampler_pins": self.sampler_pins, "cone_depth": len(self.cone_levels),
                 "cone_nets_per_level": [len(lv) for lv in self.cone_levels],
-                "clock_tree_nets": len(self.nets.clock_tree),
+                "clock_tree_nets": len(self.nets.clock_tree), "clock_tree_bridged": False,
                 "waveform_nets": self.waveform_nets, "waveform_node_prefix": X_PROBE_PREFIX,
                 "census_flop_outputs": len(self.census_nets), "census_node_prefix": X_PROBE_Q_PREFIX,
+                "census_nodes_saved": True,
                 "dac_nodes_per_card": X_PROBE_DAC_WIDTH}
