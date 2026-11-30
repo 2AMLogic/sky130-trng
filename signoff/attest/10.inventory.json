@@ -14,7 +14,7 @@
   "members": [
     {
       "path": ".github/workflows/ci.yml",
-      "sha256": "sha256:0a87266aae88115a8fe6749d3c20d2ad2a940d92aa48e5c7be31287656fe03ab"
+      "sha256": "sha256:d6abbbeb4bd4f0898c398a560bee6d4f3ec197675e789d64d23017fa211bcef4"
     },
     {
       "path": ".github/workflows/pdk-nightly.yml",
