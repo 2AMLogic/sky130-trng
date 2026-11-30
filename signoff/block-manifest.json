@@ -123,7 +123,7 @@
     "                    layout-regeneration chain (#371/#372) changes the",
     "                    GDS. Signoff CI compares the working GDS digest with",
     "                    the cited PEX input even for a failing report.",
-    "  7.digital          (issue #227) RETIRED by #701 (citation removed; the record below is kept as append-only history and describes the pre-#701 single-word-FIFO design). Was CITED: a native, SDF-annotated `klt",
+    "  7.digital          (issue #227) RETIRED by #701 (citation removed; the record below is kept as append-only history and describes the pre-#701 four-word-FIFO design). Was CITED: a native, SDF-annotated `klt",
     "                    functional-verification` report",
     "                    (sim/digital-sdf-timed-verification/runs/20261009-172301-8cbd26a/timed-declared.report.json):",
     "                    environment.sdf.annotated true, 13/13 tests, routed",

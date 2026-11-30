@@ -114,8 +114,11 @@ python3 sim/digital-synthesis/harness/synthesize-and-verify.py --emit-record   #
 are committed `klt synthesize` requests against `sky130_fd_sc_hd` at
 `tt_025C_1v80`: one unconstrained (`clock_period_ns: null`, the reproducible
 cell-count baseline), one at this block's own 50 kHz sample-clock period
-(`clock_period_ns: 20000`). Both map to 2320 instances (22203.80 µm² /
-22099.95 µm² respectively); `klt equiv` (`"yosys-sequential"` engine --
+(`clock_period_ns: 20000`). At the two-word FIFO depth (DR-0004 §4.4,
+#701) both map to 1748 instances (16264.35 µm² / 16179.27 µm²
+respectively; the pre-#701 four-word design mapped to 2320 instances,
+22203.80 µm² / 22099.95 µm², record `20260910-001436-a4c3194`, kept as
+append-only history); `klt equiv` (`"yosys-sequential"` engine --
 this design has flip-flops, so the default combinational engine is a hard
 scope error) proves both mapped netlists sequentially equivalent to the
 source RTL, and the same directed stimulus program

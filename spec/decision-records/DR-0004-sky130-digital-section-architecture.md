@@ -31,6 +31,12 @@ related: "#20 (this record), #21 (the raw-bitstream min-entropy simulation every
   question, the host-clock CDC, and FIFO depth vs. a measured area figure
   — none of those are touched by this addendum, and this entry does not
   edit the decision text above it.
+- 2026-11-30: **FIFO depth open question discharged (#610, #701).** The
+  entry above lists "FIFO depth vs. a measured area figure" as still open;
+  that item is closed by §4.4 (depth 2, operator ruling #610) and its
+  measured area effect (`sim/digital-synthesis/records/20261123-212218-18490379`).
+  The other items in that list remain open. Place-and-route, SDF timing and
+  the derived signoff rows are *not* re-run at depth 2 (#702).
 
 ## Context
 
@@ -317,6 +323,27 @@ yosys-sequential`) and reproduce the behavioural model over all 4,239 cycles
 of the directed program (`sim/digital-rtl-equivalence/records/20261123-212051-18490379`).
 Synthesis-level evidence only: no place-and-route, timing signoff or
 silicon claim.
+
+*Comparability caveat.* The two synthesis records were not minted on the
+same toolchain: the baseline `20260910-001436-a4c3194` used yosys 0.69+post
+with open_pdks `c6d73a35…`, the new record yosys 0.67+post with open_pdks
+`f6eeac7d…` (klt 0.4.0 in both). The raw cell/area subtraction therefore
+mixes a toolchain delta with the FIFO-depth delta and is reported as a
+measured difference, not as a pure depth effect. What does hold
+independently of the toolchain is the sequential term: removing
+2 paths x 2 words x 32 bits = 128 reset-type flops from the baseline's
+296 `dfrtp_1` + 32 `dfstp_1` composition predicts exactly the new record's
+`sequential_area_um2` (8247.9104 um2), so the dominant saving is
+structural. The combinational remainder (-2736.37 um2, 21.38 um2 per removed
+storage bit) is the part that could carry toolchain drift; a same-toolchain
+re-synthesis of the depth-4 RTL would isolate it and has not been run.
+
+Why two words and not one: the register read and the streaming port draw
+from the *same* per-path queue (both take word 0), so at depth 1 there is
+no elasticity behind the word in flight; depth 2 is the smallest depth that
+leaves one word of consumer slack (the gf180-trng DR-0020 reasoning). The
+1.28 ms / 10.24 ms read deadlines above hold at the block's present
+50 kbit/s raw rate and scale inversely with it.
 
 ### 5. The model is normative; the RTL is an implementation
 
