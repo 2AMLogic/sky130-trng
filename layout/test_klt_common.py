@@ -663,7 +663,8 @@ _NO_FORK_ANCHORS = ("compose-whole.py", "drc_coverage_audit.py",
                     "physical_estimates.py", "verify-whole.py",
                     "compose_whole_lib.py", "verify_whole_lib.py",
                     "physical_estimates_lib.py", "compose-cell.py",
-                    "compose_cell_lib.py")
+                    "compose_cell_lib.py", "pex-netlist.py",
+                    "pex_netlist_lib.py")
 
 
 def check_the_consolidated_helpers_live_in_one_place() -> None:

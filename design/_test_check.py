@@ -29,9 +29,20 @@ inserting ``REPO_ROOT / "design"``::
     REPO_ROOT = Path(__file__).resolve().parent.parent
     sys.path.insert(0, str(REPO_ROOT / "design"))
     from _test_check import Checker  # noqa: E402
+
+:func:`import_with_refused` is the shared form of the subprocess
+``sys.meta_path`` import-refusal probe the ``*_lib.py`` seam checks run
+(``layout/test_verify_whole.py`` since issue #818,
+``layout/test_compose_cell.py`` since #831): ``layout/test_compose_cell.py``
+and ``layout/test_verify_whole.py`` each carried a copy, and
+``layout/test_pex_netlist.py`` would have become a third (issue #834).
 """
 
 from __future__ import annotations
+
+import subprocess
+import sys
+from pathlib import Path
 
 
 class Checker:
@@ -60,3 +71,43 @@ class Checker:
             return 1
         print(f"PASS   {name}")
         return 0
+
+
+def import_with_refused(
+    search_dir: Path, target: str, refused: tuple[str, ...]
+) -> subprocess.CompletedProcess[str]:
+    """Import *target* in a fresh interpreter whose import machinery refuses
+    every root named in *refused*; return the child process for the caller
+    to judge.
+
+    *search_dir* is put on the child's ``sys.path``. *target* is a module
+    name found there (``compose_cell_lib``) or a ``.py`` path -- the
+    hyphenated entry point, which has no importable name. A refused import
+    surfaces as a non-zero exit whose stderr names the refusal
+    (``refused for the seam test: <name>``); the caller asserts on
+    ``returncode`` and ``stderr`` either way, so one probe serves both the
+    "the pure library imports with ``klt`` refused" check and its
+    "the refusal is live" control.
+    """
+    probe = (
+        "import importlib.util, sys\n"
+        "refused = set(sys.argv[3:])\n"
+        "class Refuse:\n"
+        "    def find_spec(self, name, path=None, target=None):\n"
+        "        if name.split('.')[0] in refused:\n"
+        "            raise ImportError(f'refused for the seam test: {name}')\n"
+        "        return None\n"
+        "sys.meta_path.insert(0, Refuse())\n"
+        "sys.path.insert(0, sys.argv[1])\n"
+        "target = sys.argv[2]\n"
+        "if target.endswith('.py'):\n"
+        "    spec = importlib.util.spec_from_file_location('seam_entry', target)\n"
+        "    module = importlib.util.module_from_spec(spec)\n"
+        "    spec.loader.exec_module(module)\n"
+        "else:\n"
+        "    __import__(target)\n"
+    )
+    return subprocess.run(
+        [sys.executable, "-c", probe, str(search_dir), target, *refused],
+        capture_output=True, text=True, check=False,
+    )

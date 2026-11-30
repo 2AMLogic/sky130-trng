@@ -68,7 +68,7 @@ _REPO_ROOT = _HERE.parent
 sys.path.insert(0, str(_REPO_ROOT / "design"))
 sys.path.insert(0, str(_HERE / "bin"))
 from _klt_common import BuildError  # noqa: E402
-from _test_check import Checker  # noqa: E402
+from _test_check import Checker, import_with_refused  # noqa: E402
 import compose_cell_lib as cc  # noqa: E402
 
 _ENTRY_POINT = _HERE / "bin" / "compose-cell.py"
@@ -644,35 +644,6 @@ def check_cell_block_sibling_path_rule_is_unchanged() -> None:
     )
 
 
-def _import_with_refused(target: str, refused: tuple[str, ...]):
-    """Import *target* in a fresh interpreter whose import machinery refuses
-    every root named in *refused*. *target* is a module name under
-    ``layout/bin`` or a ``.py`` path (the hyphenated entry point, which has
-    no importable name)."""
-    import subprocess  # noqa: PLC0415
-
-    probe = (
-        "import importlib.util, sys\n"
-        "refused = set(sys.argv[3:])\n"
-        "class Refuse:\n"
-        "    def find_spec(self, name, path=None, target=None):\n"
-        "        if name.split('.')[0] in refused:\n"
-        "            raise ImportError(f'refused for the seam test: {name}')\n"
-        "        return None\n"
-        "sys.meta_path.insert(0, Refuse())\n"
-        "sys.path.insert(0, sys.argv[1])\n"
-        "target = sys.argv[2]\n"
-        "if target.endswith('.py'):\n"
-        "    spec = importlib.util.spec_from_file_location('seam_entry', target)\n"
-        "    module = importlib.util.module_from_spec(spec)\n"
-        "    spec.loader.exec_module(module)\n"
-        "else:\n"
-        "    __import__(target)\n"
-    )
-    return subprocess.run([sys.executable, "-c", probe, str(_HERE / "bin"), target, *refused],
-                          capture_output=True, text=True, check=False)
-
-
 def check_compose_cell_library_seam() -> None:
     """Issue #831: the ``klt``-free half of ``compose-cell.py`` is the
     library ``compose_cell_lib.py``. It must import nothing but the stdlib
@@ -703,7 +674,7 @@ def check_compose_cell_library_seam() -> None:
            roots == _LIB_IMPORT_ROOTS, sorted(roots ^ _LIB_IMPORT_ROOTS))
     _check("the pure library takes only BuildError from _klt_common (no run_klt driver)",
            from_klt_common == {"BuildError"}, sorted(from_klt_common))
-    alone = _import_with_refused("compose_cell_lib", _KLT_ONLY_IMPORTS)
+    alone = import_with_refused(_HERE / "bin", "compose_cell_lib", _KLT_ONLY_IMPORTS)
     _check("the pure library imports with klayout and klt refused",
            alone.returncode == 0, alone.stderr.strip()[-400:])
     functions = {n for n, v in vars(cc).items()
@@ -720,7 +691,7 @@ def check_compose_cell_library_seam() -> None:
            [n for n in _LIB_SURFACE if getattr(entry, n, None) is not getattr(cc, n)])
     _check("one BuildError class serves entry point, library and _klt_common",
            entry.BuildError is cc.BuildError is BuildError)
-    ctl = _import_with_refused(str(_ENTRY_POINT), ("compose_cell_lib",))
+    ctl = import_with_refused(_HERE / "bin", str(_ENTRY_POINT), ("compose_cell_lib",))
     _check("the refusal is live: the entry point, which imports the library by name, is refused naming it",
            ctl.returncode != 0 and "refused for the seam test: compose_cell_lib" in ctl.stderr,
            ctl.stderr.strip()[-400:])
