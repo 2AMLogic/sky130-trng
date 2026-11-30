@@ -81,6 +81,8 @@ from gate_model_lib import (  # noqa: E402
     DEFAULT_PORT_LOAD_PF,
     DEFAULT_SLEW_NS,
     GateModelError,
+    GateModelNets,
+    XProbe,
     build_gate_model,
     load_liberty_cells,
     parse_verilog,
@@ -417,29 +419,28 @@ class _DeckCache:
         return path, cells, threshold_pct
 
 
-def point_gate_models(libs_ref_dir: Path) -> dict[tuple[str, float, float], CoupledDeck]:
-    """``{(process, temp_c, supply_v): CoupledDeck}`` for the 12 matrix points.
+class _PointModels:
+    """The 12 matrix points' gate models over one parse and one deck cache."""
 
-    Each digital half is the generator's emitter (``gate_model_lib``) applied
-    to the routed Verilog at the point's supply, from the Liberty deck
-    ``pvt_deck_map.py`` maps the point to, at the nominal model's operating
-    point (slew, port load) so every point's model is the measured nominal
-    one re-cornered and nothing else. An unmapped point raises
-    ``DeckMapError`` -- and nothing has been written.
-    """
-    design = parse_verilog(ROUTED_V)
-    decks = _DeckCache(libs_ref_dir, set(design.cell_histogram()))
-    out: dict[tuple[str, float, float], CoupledDeck] = {}
-    for temp, supply in GRID:
-        for proc in PVT.MATRIX_PROCESSES:
-            row = PVT.deck_row(proc, temp, supply)
-            path, cells, threshold_pct = decks.cells_for(row)
-            model = build_gate_model(
-                design, cells, supply_v=supply, slew_ns=DEFAULT_SLEW_NS,
-                port_load_pf=DEFAULT_PORT_LOAD_PF, liberty_path=path,
-                liberty_sha256=row["liberty_sha256"], threshold_pct=threshold_pct)
-            m = model.manifest
-            out[(proc, temp, supply)] = CoupledDeck(model.text(), {
+    def __init__(self, libs_ref_dir: Path):
+        self.design = parse_verilog(ROUTED_V)
+        self.decks = _DeckCache(libs_ref_dir, set(self.design.cell_histogram()))
+
+    def model(self, proc: str, temp: float, supply: float) -> CoupledDeck:
+        """One point's digital half: the generator's emitter (``gate_model_lib``)
+        applied to the routed Verilog at the point's supply, from the Liberty
+        deck ``pvt_deck_map.py`` maps it to, at the nominal model's operating
+        point (slew, port load) so every point's model is the measured nominal
+        one re-cornered and nothing else. An unmapped point raises
+        ``DeckMapError``."""
+        row = PVT.deck_row(proc, temp, supply)
+        path, cells, threshold_pct = self.decks.cells_for(row)
+        model = build_gate_model(
+            self.design, cells, supply_v=supply, slew_ns=DEFAULT_SLEW_NS,
+            port_load_pf=DEFAULT_PORT_LOAD_PF, liberty_path=path,
+            liberty_sha256=row["liberty_sha256"], threshold_pct=threshold_pct)
+        m = model.manifest
+        return CoupledDeck(model.text(), {
                 "gate_model_sha256": sha256_text(model.text()),
                 "routed_netlist_sha256": m["source_netlist_sha256"],
                 "liberty_deck": str(path), "liberty_sha256": row["liberty_sha256"],
@@ -454,7 +455,19 @@ def point_gate_models(libs_ref_dir: Path) -> dict[tuple[str, float, float], Coup
                 "boundary_load_option": PVT.boundary_load_block(),
                 "raw_source": "analog_sampler"},
                 lambda cycles, supply=supply: P.coupled_matrix_measurements(cycles, supply))
-    return out
+
+
+def point_gate_model(libs_ref_dir: Path, proc: str, temp: float, supply: float) -> CoupledDeck:
+    """One matrix point's coupled digital half (see ``_PointModels.model``)."""
+    return _PointModels(libs_ref_dir).model(proc, temp, supply)
+
+
+def point_gate_models(libs_ref_dir: Path) -> dict[tuple[str, float, float], CoupledDeck]:
+    """``{(process, temp_c, supply_v): CoupledDeck}`` for the 12 matrix points,
+    each ``_PointModels.model`` of that point."""
+    models = _PointModels(libs_ref_dir)
+    return {(proc, temp, supply): models.model(proc, temp, supply)
+            for temp, supply in GRID for proc in PVT.MATRIX_PROCESSES}
 
 
 _UNSET = object()
@@ -502,13 +515,23 @@ def coupled_analog() -> tuple[str, list[str]]:
 
 
 def deck_body(cycles: list[dict], header: list[str], rate_probe_stop: float | None = None,
-              analog_only: bool = False, gate: CoupledDeck | None = None):
+              analog_only: bool = False, gate: CoupledDeck | None = None,
+              probe: XProbe | None = None):
     ports = list(_subckt_ports())
     if gate is not None:
         analog, outputs = coupled_analog()
         ports.extend(outputs)
     else:
         analog = analog_netlist_text() if analog_only else _netlist_text()
+    if gate is not None and probe is not None:
+        # issue #823: the probe's dac_bridges sit at the end of the gate model,
+        # after the deck's own observed-output bridge
+        lines = gate.text.splitlines()
+        at = next(i for i, ln in enumerate(lines) if ln.startswith(".model dac_b "))
+        lines[at + 1:at + 1] = probe.cards()
+        gate_text = "\n".join(lines)
+    else:
+        gate_text = gate.text if gate is not None else ""
     body = ["* " + line for line in header]
     body += [
         "",
@@ -517,7 +540,7 @@ def deck_body(cycles: list[dict], header: list[str], rate_probe_stop: float | No
         analog.rstrip("\n"),
         "",
         "* ---- supplies (corners.supply_v alters the named sources) ----",
-        *(gate.text.splitlines() if gate is not None else ["Vvdd vdd 0 dc 1.8", "Vvss vss 0 dc 0"]),
+        *(gate_text.splitlines() if gate is not None else ["Vvdd vdd 0 dc 1.8", "Vvss vss 0 dc 0"]),
         "Vvddr1 vddr1 0 dc 1.8",
         "Vvddr2 vddr2 0 dc 1.8",
         "Vvddr3 vddr3 0 dc 1.8",
@@ -540,6 +563,12 @@ def deck_body(cycles: list[dict], header: list[str], rate_probe_stop: float | No
         meas, save = gate.measurements(cycles)
     else:
         meas, save = measurement_cards(cycles)
+    if probe is not None:
+        # the census cards read every flop at every cycle's mid-point, where
+        # the deck's own scalar observables are read
+        meas = [*meas, *probe.first_x_cards(),
+                *probe.census(len(cycles), P.t_edge_ns, P.RDATA_NS)]
+        save = sorted([*save, *probe.waveform_save()])
     body.append("* ---- saved trace set (memory: only measured nets) ----")
     for i in range(0, len(save), 8):
         body.append(".save " + " ".join(save[i:i + 8]))
@@ -574,7 +603,8 @@ def make_request(name: str, outdir: Path, *, processes: list[str], temp_c: float
                  timeout_s: int = 1800, poll_timeout_s: int | None = None,
                  rate_probe_stop: float | None = None,
                  analog_only: bool = False, gate: CoupledDeck | None = None,
-                 gate_model_pvt: dict | None = None, timeouts: dict | None = None) -> None:
+                 gate_model_pvt: dict | None = None, timeouts: dict | None = None,
+                  probe: bool = False) -> None:
     if cycles is None:
         cycles, _ = P.build_program()
     if gate is not None:
@@ -582,7 +612,10 @@ def make_request(name: str, outdir: Path, *, processes: list[str], temp_c: float
     else:
         plan_fields = {"windows": {"w1_ns": list(W1),
                                    "w2_ns": [P.t_edge_ns(2), P.t_stop_ns(cycles) - P.TS_NS]}}
-    body, meas = deck_body(cycles, header, rate_probe_stop, analog_only, gate)
+    if probe and gate is None:
+        raise ValueError("an X probe is a coupled deck: pass gate=")
+    x_probe = XProbe(GateModelNets(gate.text)) if probe else None
+    body, meas = deck_body(cycles, header, rate_probe_stop, analog_only, gate, x_probe)
     outdir.mkdir(parents=True, exist_ok=True)
     (outdir / "netlist.cir").write_text(body)
     request = {
@@ -601,6 +634,10 @@ def make_request(name: str, outdir: Path, *, processes: list[str], temp_c: float
         "options": {"timeout_s": timeout_s, "keep_artifacts": True,
                     "save_mode": "netlist"},
     }
+    if probe:
+        # the probe's evidence is its waveforms: klt brings the rawfile home
+        # from the batch only with both options set
+        request["options"]["waveforms"] = True
     if poll_timeout_s is not None:
         request["batch"] = {"poll_timeout_s": poll_timeout_s}
     (outdir / "request.json").write_text(json.dumps(request, indent=2) + "\n")
@@ -625,6 +662,9 @@ def make_request(name: str, outdir: Path, *, processes: list[str], temp_c: float
     if timeouts is not None:
         # issues #431 / #596: what the request's two timeouts were sized from
         plan["timeouts"] = timeouts
+    if x_probe is not None:
+        # issue #823: what the probe observes and how its levels read
+        plan["x_probe"] = x_probe.describe()
     (outdir / "plan.json").write_text(json.dumps(
         plan, indent=2, sort_keys=True) + "\n")
 
@@ -647,11 +687,35 @@ def _partition_plan() -> dict:
         "partition_check": {k: v for k, v in pc.items() if not k.endswith("_sha256")}}
 
 
+_POINT_RE = re.compile(r"^(tt|ss|ff):(-?\d+(?:\.\d+)?):(\d+(?:\.\d+)?)$")
+
+
+def parse_point(spec: str) -> tuple[str, float, float]:
+    """``ff:125:1.98`` -> ``("ff", 125.0, 1.98)``; a malformed spec raises
+    ``ValueError`` naming the shape, an unmapped one ``PVT.DeckMapError``."""
+    m = _POINT_RE.match(spec.strip())
+    if not m:
+        raise ValueError(f"--point {spec!r} is not PROC:TEMP_C:VDD (e.g. ff:125:1.98)")
+    proc, temp, vdd = m.group(1), float(m.group(2)), float(m.group(3))
+    PVT.deck_row(proc, temp, vdd)  # fail closed: unmapped points have no deck
+    return proc, temp, vdd
+
+
+#: cycles of the program the X probe runs (#823): the three UNMET points'
+#: earliest observed X is in cycle 1, their latest in cycle 24
+X_PROBE_CYCLES = 30
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("reqdir", type=Path, help="output directory (usually corners/<id>)")
     ap.add_argument("--set", dest="which", required=True, choices=(
-        "controls", "grid", "rate-probe", "analog-probe", "coupled-probe", "coupled-full"))
+        "controls", "grid", "rate-probe", "analog-probe", "coupled-probe", "coupled-full",
+        "x-probe"))
+    ap.add_argument("--point", default=None, metavar="PROC:TEMP_C:VDD",
+                    help="--set x-probe: the one matrix point to probe (e.g. ff:125:1.98)")
+    ap.add_argument("--cycles", type=int, default=X_PROBE_CYCLES,
+                    help=f"--set x-probe: program cycles to run (default {X_PROBE_CYCLES})")
     ap.add_argument("--libs-ref", default=None, metavar="DIR",
                     help="--set grid only: a sky130A install's libs.ref directory "
                          "(.../sky130A/libs.ref) to read the mapped Liberty decks from; "
@@ -723,6 +787,50 @@ def main(argv: list[str] | None = None) -> int:
                      analysis_args=f"{t_stop:.0f}n", header=hdr, cycles=cycles,
                      timeout_s=3480, poll_timeout_s=3700)
         print(f"wrote {reqdir/'startup-probe-batch'}")
+        return 0
+
+    if args.which == "x-probe":
+        # issue #823: one coupled matrix point, truncated, with the boundary
+        # and clock-tree digital nets saved as waveforms and every flop
+        # censused each cycle -- the localisation deck of the three UNMET
+        # points. One single-process batch unit, grid timeouts.
+        if args.point is None:
+            ap.error("--set x-probe needs --point PROC:TEMP_C:VDD (e.g. ff:125:1.98)")
+        try:
+            proc, temp, supply = parse_point(args.point)
+            libs_ref_dir = resolve_libs_ref(args.libs_ref)
+        except ValueError as exc:
+            ap.error(str(exc))
+        if libs_ref_dir is None:
+            ap.error("--set x-probe builds the point's gate model and needs the PDK's Liberty "
+                     "decks: pass --libs-ref <sky130A libs.ref dir> or run where "
+                     "`klt pdk find --pdk sky130A` resolves")
+        if not 1 <= args.cycles <= len(P.build_program()[0]):
+            ap.error(f"--cycles {args.cycles}: one to {len(P.build_program()[0])}")
+        cycles, _ = P.build_program(limit=args.cycles)
+        stop = P.t_stop_ns(cycles)
+        try:
+            deck = point_gate_model(libs_ref_dir, proc, temp, supply)
+            gate_model_pvt = PVT.plan_entry([proc], temp, supply, libs_ref_dir=libs_ref_dir)
+        except PVT.DeckMapError as exc:
+            ap.error(str(exc))
+        except GateModelError as exc:
+            ap.error(f"gate model: {exc}")
+        timeout_s, poll_timeout_s = grid_timeouts()
+        name = f"x-probe-{grid_name(proc, temp, supply)[len('grid-'):]}"
+        hdr = [
+            f"post-layout-whole-block X probe: {proc} / {temp:.0f} C / {supply:.2f} V (issue #823)",
+            "the matrix point's own coupled deck (DR-0017 option (b), as --set grid emits it), "
+            f"truncated to {len(cycles)} cycles, with the digital boundary, clock tree and "
+            "raw-pin cone saved as waveforms and every flop censused each cycle",
+            "probe levels: 0 V = 0, 1 V = 1, 5 V = UNKNOWN; a probe is a localisation deck, "
+            "not a matrix point, and carries no credit",
+        ]
+        make_request(name, reqdir / name, processes=[proc], temp_c=temp, supply=supply,
+                     backend="batch", timeout_s=timeout_s, poll_timeout_s=poll_timeout_s,
+                     analysis_args=f"{stop:.0f}n", header=hdr, cycles=cycles, gate=deck,
+                     gate_model_pvt=gate_model_pvt, timeouts=grid_timeout_basis(), probe=True)
+        print(f"wrote {reqdir/name}")
         return 0
 
     # issues #431 / #596 / #815: the measured coupled run sizes the grid
