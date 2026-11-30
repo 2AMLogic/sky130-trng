@@ -29,6 +29,14 @@ Three kinds of check, in order of strength:
 A fourth group regenerates the model from the **real** Liberty deck and
 compares it with the committed manifest; it is skipped when the PDK install is
 absent, which is why group 1 does not depend on it.
+
+A fifth group (#815) pins the seams the 12-point coupled grid is built
+through: the XSPICE emitter and the deck-to-cells loader live in
+``gate_model_lib.py`` and the CLI re-exports the same objects, the coupled
+strobe reference and capture-decode live in ``program.py`` and the comparator
+imports them, and the coupled **matrix** measurement set is the nominal
+coupled set plus the ring-rail currents and the throughput tap, shared cards
+byte-identical.
 """
 
 from __future__ import annotations
@@ -41,6 +49,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 REPO = Path(__file__).resolve().parents[2]
 BLOCK = REPO / "sim" / "post-layout-whole-block"
@@ -51,6 +60,23 @@ COMMITTED_MANIFEST = BLOCK / "corners" / "gate-model-full" / "gate-model.manifes
 
 sys.path.insert(0, os.path.join(REPO, "sim", "bin"))
 from loadmod import load_module  # noqa: E402
+
+# issue #776: the pure-stdlib Verilog/Liberty/NLDM frontend is imported
+# directly from gate_model_lib.py; make_gate_model (G below) stays for the
+# emitter/deck/CLI surface and re-exports the same objects.
+sys.path.insert(0, str(BLOCK))
+import gate_model_lib as GL  # noqa: E402
+from gate_model_lib import (  # noqa: E402
+    CellModel,
+    GateModelError,
+    NldmTable,
+    extract_cell_blocks,
+    load_liberty_cells,
+    netname,
+    parse_liberty_group,
+    parse_verilog,
+    truth_table,
+)
 
 G = load_module("make_gate_model", GENERATOR)
 MN = load_module("make_netlist_for_gate_model", BLOCK / "make-netlist.py")
@@ -277,9 +303,9 @@ def write_pair(tmp: Path, verilog: str = SYNTH_V, lib: str = SYNTH_LIB):
 def build(tmp: Path, verilog: str = SYNTH_V, lib: str = SYNTH_LIB, **kw):
     """Parse + build a gate model from a synthetic pair, in process."""
     v, l = write_pair(tmp, verilog, lib)
-    design = G.parse_verilog(v)
-    blocks, header, templates = G.extract_cell_blocks(l, set(design.cell_histogram()))
-    cells = {n: G.CellModel(n, g, templates) for n, g in blocks.items()}
+    design = parse_verilog(v)
+    blocks, header, templates = extract_cell_blocks(l, set(design.cell_histogram()))
+    cells = {n: CellModel(n, g, templates) for n, g in blocks.items()}
     kwargs = dict(supply_v=1.8, slew_ns=0.1, port_load_pf=0.0,
                   liberty_path=l, liberty_sha256="0" * 64, threshold_pct=50.0)
     kwargs.update(kw)
@@ -293,7 +319,7 @@ def build(tmp: Path, verilog: str = SYNTH_V, lib: str = SYNTH_LIB, **kw):
 class TestRoutedNetlistCorrespondence(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.design = G.parse_verilog(ROUTED_V)
+        cls.design = parse_verilog(ROUTED_V)
         cls.hist = cls.design.cell_histogram()
 
     def test_parse_counts_match_the_committed_netlist(self):
@@ -347,11 +373,11 @@ class TestRoutedNetlistCorrespondence(unittest.TestCase):
         # same name.
         for name, direction, msb, lsb in self.design.ports:
             if msb is None:
-                self.assertEqual(G.netname(name), MN._normalise_name(name))
+                self.assertEqual(netname(name), MN._normalise_name(name))
             else:
                 for i in range(min(msb, lsb), max(msb, lsb) + 1):
                     tok = f"{name}[{i}]"
-                    self.assertEqual(G.netname(tok), MN._normalise_name(tok))
+                    self.assertEqual(netname(tok), MN._normalise_name(tok))
 
     def test_committed_manifest_accounts_for_every_routed_instance(self):
         m = json.loads(COMMITTED_MANIFEST.read_text())
@@ -401,7 +427,7 @@ class TestFailsClosed(unittest.TestCase):
     def assert_refuses(self, needle: str, *, verilog=SYNTH_V, lib=SYNTH_LIB):
         with tempfile.TemporaryDirectory() as td:
             tmp = Path(td)
-            with self.assertRaises(G.GateModelError) as cm:
+            with self.assertRaises(GateModelError) as cm:
                 build(tmp, verilog, lib)
             self.assertIn(needle, str(cm.exception))
 
@@ -452,7 +478,7 @@ endmodule
                 comb_cell("sky130_fd_sc_hd__inv_1", ["A"], "Y", "(!A)"),
                 threshold="40.000000000"))
             out = tmp / "out"
-            with self.assertRaises(G.GateModelError) as cm:
+            with self.assertRaises(GateModelError) as cm:
                 G.main([str(out), "--verilog", str(v), "--liberty", str(l)])
             self.assertIn("input_threshold_pct", str(cm.exception))
             self.assertFalse(out.exists())
@@ -528,7 +554,7 @@ endmodule
 class TestTruthTable(unittest.TestCase):
     def test_a21oi_table_matches_a_hand_computation(self):
         pins = ["A1", "A2", "B1"]
-        table = G.truth_table(A21OI_FUNCTION, pins)
+        table = truth_table(A21OI_FUNCTION, pins)
         # index = A1 + 2*A2 + 4*B1 (first input is the LSB -- measured)
         expect = ""
         for idx in range(8):
@@ -542,16 +568,16 @@ class TestTruthTable(unittest.TestCase):
     def test_index_order_puts_the_first_input_in_the_lsb(self):
         # the ordering is a MEASURED property of ngspice's d_genlut (four
         # one-hot table_values against all four input combinations), so pin it.
-        self.assertEqual(G.truth_table("(A&!B)", ["A", "B"]), "0100")
-        self.assertEqual(G.truth_table("(!A&B)", ["A", "B"]), "0010")
+        self.assertEqual(truth_table("(A&!B)", ["A", "B"]), "0100")
+        self.assertEqual(truth_table("(!A&B)", ["A", "B"]), "0010")
 
     def test_nand_and_nor_and_xor_and_constants(self):
-        self.assertEqual(G.truth_table("(!A) | (!B)", ["A", "B"]), "1110")
-        self.assertEqual(G.truth_table("(!A&!B)", ["A", "B"]), "1000")
-        self.assertEqual(G.truth_table("A^B", ["A", "B"]), "0110")
-        self.assertEqual(G.truth_table("A'", ["A"]), "10")
-        self.assertEqual(G.truth_table("A B", ["A", "B"]), "0001")  # juxtaposition
-        self.assertEqual(G.truth_table("1", ["A"]), "11")
+        self.assertEqual(truth_table("(!A) | (!B)", ["A", "B"]), "1110")
+        self.assertEqual(truth_table("(!A&!B)", ["A", "B"]), "1000")
+        self.assertEqual(truth_table("A^B", ["A", "B"]), "0110")
+        self.assertEqual(truth_table("A'", ["A"]), "10")
+        self.assertEqual(truth_table("A B", ["A", "B"]), "0001")  # juxtaposition
+        self.assertEqual(truth_table("1", ["A"]), "11")
 
     def test_xor_binds_tighter_than_and(self):
         # Liberty's documented precedence: '^' over '&'/juxtaposition, the
@@ -563,26 +589,26 @@ class TestTruthTable(unittest.TestCase):
         for idx in range(8):
             a, b, c = idx & 1, (idx >> 1) & 1, (idx >> 2) & 1
             expect += "1" if ((a ^ b) and c) else "0"
-        self.assertEqual(G.truth_table("A ^ B & C", pins), expect)
-        self.assertEqual(G.truth_table("A ^ B & C", pins), "00000110")
+        self.assertEqual(truth_table("A ^ B & C", pins), expect)
+        self.assertEqual(truth_table("A ^ B & C", pins), "00000110")
         # A & (B ^ C)
         expect = ""
         for idx in range(8):
             a, b, c = idx & 1, (idx >> 1) & 1, (idx >> 2) & 1
             expect += "1" if (a and (b ^ c)) else "0"
-        self.assertEqual(G.truth_table("A & B ^ C", pins), expect)
-        self.assertEqual(G.truth_table("A & B ^ C", pins), "00010100")
+        self.assertEqual(truth_table("A & B ^ C", pins), expect)
+        self.assertEqual(truth_table("A & B ^ C", pins), "00010100")
         # juxtaposition follows the same precedence as an explicit '&'
-        self.assertEqual(G.truth_table("A B ^ C", pins), "00010100")
+        self.assertEqual(truth_table("A B ^ C", pins), "00010100")
 
     def test_function_referencing_an_unknown_pin_is_refused(self):
-        with self.assertRaises(G.GateModelError):
-            G.truth_table("(A&C)", ["A", "B"])
+        with self.assertRaises(GateModelError):
+            truth_table("(A&C)", ["A", "B"])
 
     def test_unparseable_function_is_refused(self):
         for expr in ("(A&", "A&&B", "A@B", "A)"):
-            with self.assertRaises(G.GateModelError):
-                G.truth_table(expr, ["A", "B"])
+            with self.assertRaises(GateModelError):
+                truth_table(expr, ["A", "B"])
 
 
 class TestNldmReduction(unittest.TestCase):
@@ -591,7 +617,7 @@ class TestNldmReduction(unittest.TestCase):
                  'variable_1 : "input_net_transition";',
                  'variable_2 : "total_output_net_capacitance";',
                  "}"]
-        g = G.parse_liberty_group(lines)
+        g = parse_liberty_group(lines)
         return {g.args[0]: g}
 
     def table(self, tname: str = "del_2_2"):
@@ -600,7 +626,7 @@ class TestNldmReduction(unittest.TestCase):
                  "index_2(\"0.001, 0.009\");",
                  "values(\"1.0, 2.0\", \"3.0, 5.0\");",
                  "}"]
-        return G.NldmTable(G.parse_liberty_group(lines), "test", self.templates())
+        return NldmTable(parse_liberty_group(lines), "test", self.templates())
 
     def test_corner_values_are_exact(self):
         t = self.table()
@@ -628,8 +654,8 @@ class TestNldmReduction(unittest.TestCase):
                  "index_2(\"0.001, 0.009\");",
                  "values(\"1.0, 2.0\", \"3.0\");",
                  "}"]
-        with self.assertRaises(G.GateModelError):
-            G.NldmTable(G.parse_liberty_group(lines), "bad", self.templates())
+        with self.assertRaises(GateModelError):
+            NldmTable(parse_liberty_group(lines), "bad", self.templates())
 
     def test_transposed_template_axes_are_refused(self):
         # at(slew, load) brackets index_1 with slew and index_2 with load; a
@@ -639,14 +665,14 @@ class TestNldmReduction(unittest.TestCase):
                  'variable_1 : "total_output_net_capacitance";',
                  'variable_2 : "input_net_transition";',
                  "}"]
-        g = G.parse_liberty_group(lines)
+        g = parse_liberty_group(lines)
         tmpl = {g.args[0]: g}
-        with self.assertRaises(G.GateModelError) as cm:
-            G.NldmTable(self._raw_table(), "test", tmpl)
+        with self.assertRaises(GateModelError) as cm:
+            NldmTable(self._raw_table(), "test", tmpl)
         self.assertIn("transposed", str(cm.exception))
 
     def test_unknown_template_name_is_refused(self):
-        with self.assertRaises(G.GateModelError) as cm:
+        with self.assertRaises(GateModelError) as cm:
             self.table(tname="del_9_9")
         self.assertIn("does not define", str(cm.exception))
 
@@ -656,7 +682,7 @@ class TestNldmReduction(unittest.TestCase):
                  "index_2(\"0.001, 0.009\");",
                  "values(\"1.0, 2.0\", \"3.0, 5.0\");",
                  "}"]
-        return G.parse_liberty_group(lines)
+        return parse_liberty_group(lines)
 
     def test_delay_is_the_max_over_arcs_and_floored(self):
         with tempfile.TemporaryDirectory() as td:
@@ -712,9 +738,19 @@ class TestEmittedStructure(unittest.TestCase):
                          ["dn_n1", "dn_clk", "null", "dn_pol0_rst_n", "dn_q1", "null"])
 
     def test_bridges_cover_every_port_once(self):
+        # issue #823: the sampler's raw pins have their own bridge and the
+        # clock / reset keep the banded boundary one; with the testbench
+        # bridge every input port is bridged exactly once, in a netlist order
+        # that does not depend on how the boundary is grouped into cards
         boundary = next(ln for ln in self.body if ln.startswith("Aadc_boundary "))
-        self.assertEqual(re.findall(r"\[(.*?)\]", boundary)[0].split(),
-                         ["clk", "raw_bit", "raw_valid", "rst_n"])
+        self.assertEqual(re.findall(r"\[(.*?)\]", boundary)[0].split(), ["clk", "rst_n"])
+        raw = next(ln for ln in self.body if ln.startswith("Aadc_raw "))
+        self.assertEqual(re.findall(r"\[(.*?)\]", raw)[0].split(), ["raw_bit", "raw_valid"])
+        tb = next(ln for ln in self.body if ln.startswith("Aadc_tb "))
+        self.assertEqual(re.findall(r"\[(.*?)\]", tb)[0].split(), ["bus_re"])
+        bridged = [n for ln in self.body if ln.startswith("Aadc_")
+                   for n in re.findall(r"\[(.*?)\]", ln)[0].split()]
+        self.assertEqual(sorted(bridged), sorted(self.design.port_bits("input")))
         dac = " ".join(self.text.splitlines()[
             next(i for i, ln in enumerate(self.body) if ln.startswith("Adac_obs ")):])
         # 'gated' is an assign alias of n2, so the bridge's digital side must be
@@ -733,6 +769,34 @@ class TestEmittedStructure(unittest.TestCase):
         self.assertAlmostEqual(r["adc_bridge_in_low_v"], 1.62 * 0.45)
         self.assertAlmostEqual(r["adc_bridge_in_high_v"], 1.62 * 0.55)
         self.assertAlmostEqual(r["dac_bridge_out_high_v"], 1.62)
+        self.assertAlmostEqual(r["adc_raw_bridge_in_v"], 1.62 * 0.5)
+
+    def test_raw_pin_bridge_is_a_zero_width_comparator(self):
+        # records/20261130-141500-823-x-probe.md: the sampler's output crosses
+        # the boundary band mid-transition in 7-19 ps, and a solver timepoint
+        # inside it latches UNKNOWN through the whole model. The decision is a
+        # bridge with no band on the raw pins only: in_low == in_high == the
+        # deck's own threshold, so every capture is deterministically 0 or 1.
+        raw = self.unwrapped("Aadc_raw ")
+        self.assertEqual(raw.split()[1:], ["[raw_bit", "raw_valid]",
+                                           "[dn_raw_bit", "dn_raw_valid]", "adc_raw"])
+        self.assertIn(".model adc_raw adc_bridge(in_low=0.9 in_high=0.9)", self.body)
+        self.assertAlmostEqual(self.model.manifest["reductions"]["adc_raw_bridge_in_v"], 0.9)
+        self.assertEqual(self.model.manifest["boundary"]["raw_pins"], ["raw_bit", "raw_valid"])
+        self.assertEqual(self.model.manifest["boundary"]["analog_digital"],
+                         ["clk", "raw_bit", "raw_valid", "rst_n"])
+
+    def test_clock_and_testbench_bridges_keep_their_band(self):
+        # #823: the raw-pin change touches that bridge only -- the clock and
+        # reset keep the Liberty-centred band, and so does every testbench
+        # input; both cards and the model are what the measured model carried
+        self.assertEqual(self.unwrapped("Aadc_boundary "),
+                         "Aadc_boundary [clk rst_n] [dn_clk dn_rst_n] adc_b")
+        self.assertEqual(self.unwrapped("Aadc_tb "), "Aadc_tb [bus_re] [dn_bus_re] adc_b")
+        self.assertIn(".model adc_b adc_bridge(in_low=0.81 in_high=0.99)", self.body)
+        r = self.model.manifest["reductions"]
+        self.assertAlmostEqual(r["adc_bridge_in_low_v"], 0.81)
+        self.assertAlmostEqual(r["adc_bridge_in_high_v"], 0.99)
 
     def unwrapped(self, prefix: str) -> str:
         """A single emitted card with its ``+`` continuations joined back up."""
@@ -779,7 +843,7 @@ class TestEmittedStructure(unittest.TestCase):
         # introduce a second token that flattens to the same flat name
         v = v.replace(".A(q1),\n    .Y());", ".A(n1_0_),\n    .Y());")
         with tempfile.TemporaryDirectory() as td:
-            with self.assertRaises(G.GateModelError) as cm:
+            with self.assertRaises(GateModelError) as cm:
                 build(Path(td), verilog=v)
             self.assertIn("collision", str(cm.exception))
 
@@ -818,6 +882,30 @@ class TestClkThresholdCard(unittest.TestCase):
 
 
 # --------------------------------------------------------------------------
+# 5b. the card set is program.py's; its duplicate-name refusal stays the
+#     generator's own fail-closed error (issue #804)
+# --------------------------------------------------------------------------
+
+class TestMeasurementCardsFailClosed(unittest.TestCase):
+    """``measurement_cards`` delegates to ``program.gate_measurement_cards``
+    (#804). The collector's ``ValueError`` on a repeated measurement name --
+    which ``klt`` coverage cannot key -- must leave this CLI as the
+    ``GateModelError`` it always raised (exit 2, nothing written)."""
+
+    def test_the_real_set_has_no_repeated_name(self):
+        meas, _save = G.measurement_cards(short_cycles(), 1.8, 50.0)
+        self.assertEqual(len({m["name"] for m in meas}), len(meas))
+
+    def test_a_repeated_name_leaves_as_gate_model_error(self):
+        with mock.patch.object(G.P, "gate_measurement_cards",
+                               side_effect=ValueError("duplicate measurement names")):
+            with self.assertRaises(GateModelError) as cm:
+                G.measurement_cards(short_cycles(), 1.8, 50.0)
+        self.assertEqual(str(cm.exception), "duplicate measurement names")
+        self.assertIsInstance(cm.exception.__cause__, ValueError)
+
+
+# --------------------------------------------------------------------------
 # 6. the reducer refuses incomplete evidence (issue #496 item 1)
 # --------------------------------------------------------------------------
 
@@ -853,8 +941,9 @@ class TestReducerMeasurementCompleteness(unittest.TestCase):
 
     @staticmethod
     def scalars(values: dict[str, float] | None = None) -> list[dict]:
-        # the four scalar observables of cycle 0, names per _SCALAR_RE in
-        # compare-gate-model.py: <sig>_k0 for alarm/gated/startup_done/out_valid
+        # the four scalar observables of cycle 0, names per SCALAR_RE in
+        # program.py (the comparator both CLIs share): <sig>_k0 for
+        # alarm/gated/startup_done/out_valid
         values = values or {}
         return [{"name": f"{sig}_k0", "value": values.get(sig, 0.0)}
                 for sig in ("alarm", "gated", "startup_done", "out_valid")]
@@ -948,42 +1037,52 @@ class TestReducerMeasurementCompleteness(unittest.TestCase):
         self.assertEqual(result["checks_matched"], result["checks_total"])
 
 
+COUPLED_PLAN = BLOCK / "runs" / "20261128-coupled-full" / "requests" / "coupled-full" / "plan.json"
+COUPLED_REPORT = BLOCK / "runs" / "20261128-coupled-full" / "report.json"
+
+#: the cycles where the standalone decks' testbench strobe
+#: (``program.cycle_inputs`` ``raw_valid``) is low while the sampler is out of
+#: reset: every bus cycle of the program. The sampler has no input that could
+#: hold ``raw_valid`` off there, so the live run shows it high at all of them.
+STANDALONE_STROBE_LOW = [0, 1, 2, 3, 36, 37, 38, 39, 40, 41, 74]
+
+
 class TestCoupledReplay(unittest.TestCase):
+    """The coupled comparator against the captured batch-fleet run.
+
+    The report is the real one (job ``klt-sim-7d6f0e6f474f``,
+    ``records/20261128-coupled-rate.md``): the extracted transistor sampler
+    drove the routed gate model, so ``raw_bit`` and ``raw_valid`` are what the
+    sampler put on its pins. The earlier fixture overlaid the program's own
+    strobe schedule on standalone output, which made the strobe check agree
+    with itself and hid that the sampler's ``raw_valid`` is a level.
+
+    Each test perturbs the capture independently of the digital responses it
+    is compared with.
+    """
+
     def setUp(self):
-        # Actual standalone output voltages. Overlay sampler inputs for an
-        # offline comparison test, then perturb them independently of the outputs.
-        self.report = json.loads(COMMITTED_GATE_REPORT.read_text())
-        self.plan = json.loads(COMMITTED_GATE_PLAN.read_text())
-        self.plan["name"] = "coupled-full"
-        self.plan["raw_source"] = "analog_sampler"
-        # Simulate the report envelope for these offline comparator tests.
-        supply = {name: 1.8 for name in ("Vvdd", "Vvddr1", "Vvddr2", "Vvddr3", "Vvddr4")}
-        self.plan["corners"]["supply_v"] = {name: [v] for name, v in supply.items()}
-        self.report["corners"][0]["supply_v"] = supply
-        self.report["environment"]["backend"]["resolved"] = "batch"
-        bits = iter(self.plan.pop("raw_bit_pattern"))
-        inputs = CMP.P.cycle_inputs(CMP.P.build_program()[0])
-        self.samples = self.report["corners"][0]["measurements"]
-        for k, row in enumerate(inputs):
-            valid = row["raw_valid"]
-            bit = int(next(bits)) if valid else 0
-            for sig, level in (("raw_valid", valid), ("raw_bit", bit)):
-                self.samples.append({"name": f"{sig}_k{k}", "value": level * 1.8})
-        self.samples.append({"name": "clk_at_stop", "value": 0.0})
-        self.plan["measurement_count"] = len(self.samples)
+        self.report = json.loads(COUPLED_REPORT.read_text())
+        self.plan = json.loads(COUPLED_PLAN.read_text())
 
     def sample(self, name):
-        return next(m for m in self.samples if m["name"] == name)
+        return next(m for m in self.report["corners"][0]["measurements"] if m["name"] == name)
 
-    def test_replay_uses_captured_bits(self):
+    def test_live_run_replays_cleanly(self):
         result = CMP.compare(self.report, self.plan)
         self.assertEqual((result["checks_matched"], result["checks_total"]), (311, 311))
+        self.assertEqual(result["valid_mismatches"], [])
         self.assertEqual(result["verdict"], "pass")
+        self.assertTrue(result["pass_criterion"]["within_budget"])
+        self.assertAlmostEqual(result["rate"]["s_per_simulated_ns"], 431.63 / 7870.0)
+
+    def test_replay_uses_captured_bits(self):
         sample = self.sample("raw_bit_k4")
         sample["value"] = 1.8 - sample["value"]
         result = CMP.compare(self.report, self.plan)
         self.assertEqual(result["verdict"], "fail")
         self.assertTrue(result["mismatches"])
+        self.assertEqual(result["valid_mismatches"], [])
         self.assertTrue(result["pass_criterion"]["within_budget"])
 
     def test_refuses_unrelated_deck(self):
@@ -991,15 +1090,37 @@ class TestCoupledReplay(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "differs from the coupled deck"):
             CMP.compare(self.report, self.plan)
 
-    def test_unexpected_valid_in_idle_cycle_is_reported(self):
-        self.sample("raw_valid_k36")["value"] = 1.8
+    def test_deasserted_strobe_is_reported(self):
+        # the sampler's raw_valid is high from the first clock after reset
+        # and stays high (design/README.md): a low or undecodable strobe at
+        # any capture is the sampler failing, whichever cycle it is
+        self.sample("raw_valid_k36")["value"] = 0.0
         result = CMP.compare(self.report, self.plan)
         self.assertEqual(result["valid_mismatches"], [36])
         self.assertEqual(result["verdict"], "fail")
+        self.setUp()
+        self.sample("raw_valid_k4")["value"] = 0.9
+        result = CMP.compare(self.report, self.plan)
+        self.assertIn("raw_valid_k4", [m["measurement"] for m in result["level_decode"]["undecodable"]])
+        self.assertEqual(result["verdict"], "fail")
+
+    def test_the_strobe_reference_is_the_sampler_not_the_testbench(self):
+        # the live sampler is high in every cycle the standalone testbench
+        # schedule holds raw_valid low, and none of that is a mismatch
+        result = CMP.compare(self.report, self.plan)
+        self.assertEqual(result["standalone_strobe_low"], STANDALONE_STROBE_LOW)
+        self.assertEqual(result["valid_mismatches"], [])
+        self.assertEqual(result["verdict"], "pass")
+        cycles, _ = CMP.P.build_program()
+        self.assertEqual(CMP.sampler_valid(cycles), [1] * len(cycles))
+        # derived from the deck's own reset and clock timing, not assumed:
+        # a reset released after the first edge leaves cycle 0's capture low
+        with mock.patch.object(CMP.P, "RST_N_RELEASE_NS", 350.0):
+            self.assertEqual(CMP.sampler_valid(cycles)[:3], [0, 1, 1])
 
     def test_missing_or_unresolved_evidence_cannot_pass(self):
         self.sample("raw_valid_k1")["value"] = 0.9
-        self.samples.remove(self.sample("gated_k0"))
+        self.report["corners"][0]["measurements"].remove(self.sample("gated_k0"))
         self.sample("clk_at_stop")["value"] = None
         result = CMP.compare(self.report, self.plan)
         self.assertEqual(result["checks_total"], 0)
@@ -1028,10 +1149,10 @@ REAL_LIB = real_liberty()
 class TestAgainstRealLiberty(unittest.TestCase):
     def test_regenerating_reproduces_the_committed_manifest(self):
         committed = json.loads(COMMITTED_MANIFEST.read_text())
-        design = G.parse_verilog(ROUTED_V)
-        blocks, header, templates = G.extract_cell_blocks(
+        design = parse_verilog(ROUTED_V)
+        blocks, header, templates = extract_cell_blocks(
             REAL_LIB, set(design.cell_histogram()))
-        cells = {n: G.CellModel(n, g, templates) for n, g in blocks.items()}
+        cells = {n: CellModel(n, g, templates) for n, g in blocks.items()}
         model = G.build_gate_model(
             design, cells,
             supply_v=committed["reductions"]["supply_v"],
@@ -1044,7 +1165,14 @@ class TestAgainstRealLiberty(unittest.TestCase):
         # path and compare the library filename, content hash and all model data.
         self.assertEqual(model.manifest["liberty_deck"], str(REAL_LIB))
         self.assertEqual(REAL_LIB.name, Path(committed["liberty_deck"]).name)
-        self.assertEqual(model.manifest, {**committed, "liberty_deck": str(REAL_LIB)},
+        # since #823 the live manifest also records the raw pins' bandless
+        # bridge: that is the whole of the difference from the measured one
+        live = json.loads(json.dumps(model.manifest))
+        raw_pins = live["boundary"].pop("raw_pins")
+        raw_in_v = live["reductions"].pop("adc_raw_bridge_in_v")
+        self.assertEqual(raw_pins, ["raw_bit", "raw_valid"])
+        self.assertEqual(raw_in_v, committed["reductions"]["supply_v"] * 0.5)
+        self.assertEqual(live, {**committed, "liberty_deck": str(REAL_LIB)},
                          "the committed manifest is not what the generator now emits")
 
 
@@ -1067,13 +1195,13 @@ class TestPointFlag(unittest.TestCase):
         # DeckMapError raised from make-gate-model's own pvt_deck_map
         # import -- a ValueError under either module identity
         for bad in ("ss:-40", "ls:-40:1.62", "ss:-40C:1.62", "", "ss:40:1"):
-            with self.assertRaises((G.GateModelError, ValueError), msg=bad):
+            with self.assertRaises((GateModelError, ValueError), msg=bad):
                 G.parse_point(bad)
 
     def test_unmapped_point_exits_non_zero_and_writes_nothing(self):
         with tempfile.TemporaryDirectory(prefix="gm-point-") as tmp:
             out = Path(tmp) / "out"
-            with self.assertRaises(G.GateModelError) as cm:
+            with self.assertRaises(GateModelError) as cm:
                 G.main([str(out), "--point", "tt:-40:1.65", "--cycles", "4"])
             self.assertIn("no Liberty deck mapping", str(cm.exception))
             self.assertFalse(out.exists(), "an unmapped point wrote output")
@@ -1125,6 +1253,204 @@ class TestPvtDeckRowsAgainstPdk(unittest.TestCase):
             self.assertEqual(pvt["delay_direction"], want["delay_direction"])
             # the deck the netlist was actually reduced from is the mapped one
             self.assertEqual(plan["liberty_sha256"], want["liberty_sha256"])
+
+
+# --------------------------------------------------------------------------
+# 9. the shared emitter and the coupled oracle (issue #815)
+# --------------------------------------------------------------------------
+
+
+class TestSharedEmitter(unittest.TestCase):
+    """``make-requests.py --set grid`` builds one gate model per matrix point
+    by IMPORTING the emitter (#815), so the emitter lives in
+    ``gate_model_lib.py`` and the CLI re-exports the very same objects."""
+
+    def test_the_cli_re_exports_the_library_emitter(self):
+        for name in ("build_gate_model", "load_liberty_cells", "GateModel", "wrap_card", "_eng",
+                     "_ff_pin", "WRAP_COLS", "BRIDGE_BAND_FRAC", "DAC_EDGE_S", "DEFAULT_SLEW_NS",
+                     "DEFAULT_PORT_LOAD_PF", "MIN_DELAY_S", "parse_verilog", "extract_cell_blocks",
+                     "CellModel", "GateModelError"):
+            self.assertIs(getattr(G, name), getattr(GL, name), name)
+        # defined once, in the library: no second copy to drift
+        self.assertNotRegex(GENERATOR.read_text(), r"^def (build_gate_model|wrap_card|_eng|_ff_pin)\(")
+        self.assertNotRegex(GENERATOR.read_text(), r"^class GateModel\b")
+
+    def test_the_emitter_reads_the_boundary_from_program(self):
+        self.assertIs(GL.P, G.P)
+        self.assertIs(GL.ROUTED_V, G.P.ROUTED_V)
+        self.assertIs(G.RAW_BIT_PATTERN, G.P.RAW_BIT_PATTERN)  # #826
+
+    def test_the_comparator_shares_the_coupled_oracle_with_the_reducer(self):
+        self.assertIs(CMP.sampler_valid, CMP.P.sampler_valid)
+        self.assertIs(CMP.P.coupled_capture_decode, GL.P.coupled_capture_decode)
+        self.assertEqual(CMP.P.SAMPLER_VALID_REFERENCE,
+                         "sampler: raw_valid high one clk edge after rst_n releases and staying high "
+                         "(design/README.md 'Pins that leave the block'; design/sampler_core.spice xsv)")
+        # defined once, in program.py
+        self.assertNotRegex((BLOCK / "analysis" / "compare-gate-model.py").read_text(),
+                            r"^def sampler_valid\(")
+
+
+class TestLoadLibertyCells(unittest.TestCase):
+    """The one deck-to-cells loader both the CLI and the grid use (#815):
+    the refusals the CLI always raised, now in the library."""
+
+    SYNTH_CELLS = {"sky130_fd_sc_hd__a21oi_1", "sky130_fd_sc_hd__inv_1", "sky130_fd_sc_hd__and2_1",
+                   "sky130_fd_sc_hd__dfrtp_1", "sky130_fd_sc_hd__bad_1", "sky130_fd_sc_hd__diode_2"}
+
+    def load(self, lib_text: str, wanted: set[str], expected: float = 50.0):
+        with tempfile.TemporaryDirectory(prefix="gm-load-") as tmp:
+            lib = Path(tmp) / "synth.lib"
+            lib.write_text(lib_text)
+            return load_liberty_cells(lib, wanted, expected)
+
+    def test_a_good_deck_loads_with_its_threshold(self):
+        cells, threshold_pct = self.load(SYNTH_LIB, self.SYNTH_CELLS)
+        self.assertEqual(threshold_pct, 50.0)
+        self.assertEqual(set(cells), self.SYNTH_CELLS)
+        self.assertTrue(cells["sky130_fd_sc_hd__dfrtp_1"].is_sequential())
+        self.assertFalse(cells["sky130_fd_sc_hd__inv_1"].is_sequential())
+        # only the wanted cells are materialised
+        cells, _ = self.load(SYNTH_LIB, {"sky130_fd_sc_hd__inv_1"})
+        self.assertEqual(set(cells), {"sky130_fd_sc_hd__inv_1"})
+
+    def test_a_cell_the_deck_lacks_refuses(self):
+        with self.assertRaisesRegex(GateModelError, "has no cell block for.*refusing to write"):
+            self.load(SYNTH_LIB, {"sky130_fd_sc_hd__inv_1", "sky130_fd_sc_hd__nosuch_9"})
+
+    def test_a_deck_without_thresholds_refuses(self):
+        with self.assertRaisesRegex(GateModelError, "no input_threshold_pct_rise/_fall"):
+            self.load(SYNTH_LIB.replace("input_threshold_pct_fall", "x_fall"), self.SYNTH_CELLS)
+
+    def test_asymmetric_thresholds_refuse(self):
+        with self.assertRaisesRegex(GateModelError, "asymmetric input thresholds 50.000000000/45.000000000"):
+            self.load(SYNTH_LIB.replace("input_threshold_pct_fall : 50.000000000",
+                                        "input_threshold_pct_fall : 45.000000000"), self.SYNTH_CELLS)
+
+    def test_a_threshold_other_than_the_derived_one_refuses(self):
+        inv_only = liberty(comb_cell("sky130_fd_sc_hd__inv_1", ["A"], "Y", "(!A)"),
+                           threshold="40.000000000")
+        with self.assertRaisesRegex(GateModelError, "input_threshold_pct is 40.0, not 50.0"):
+            self.load(inv_only, {"sky130_fd_sc_hd__inv_1"})
+        # the band is derived FOR a threshold; a caller that derived it for
+        # another one says so, and the deck loads
+        cells, thr = self.load(inv_only, {"sky130_fd_sc_hd__inv_1"}, expected=40.0)
+        self.assertEqual((thr, set(cells)), (40.0, {"sky130_fd_sc_hd__inv_1"}))
+
+
+class TestCoupledCaptureDecode(unittest.TestCase):
+    """``program.coupled_capture_decode``: the one decode of a coupled deck's
+    every-cycle sampler captures, against the point's own rail."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.cycles = CMP.P.build_program()[0]
+        cls.n = len(cls.cycles)
+
+    def capture(self, hi: float = 1.8, **override) -> dict:
+        measured = {f"raw_valid_k{k}": hi for k in range(self.n)}
+        measured.update({f"raw_bit_k{k}": hi * (k % 2) for k in range(self.n)})
+        measured.update(override)
+        return measured
+
+    def test_a_clean_capture_is_one_strobe_and_one_bit_per_cycle(self):
+        cap = CMP.P.coupled_capture_decode(self.capture(), 1.8, self.cycles)
+        self.assertEqual(cap["strobes"], CMP.P.sampler_valid(self.cycles))
+        self.assertEqual(cap["strobes"], [1] * self.n)
+        self.assertEqual(cap["bits"], [k % 2 for k in range(self.n)])
+        self.assertEqual(cap["strobe_cycles"], list(range(self.n)))
+        self.assertEqual((cap["valid_mismatches"], cap["undecodable"]), ([], []))
+
+    def test_an_undecodable_strobe_leaves_its_cycle_out(self):
+        cap = CMP.P.coupled_capture_decode(self.capture(**{"raw_valid_k3": 0.9}), 1.8, self.cycles)
+        self.assertEqual(len(cap["strobes"]), self.n - 1)
+        self.assertNotIn(3, cap["strobe_cycles"])
+        self.assertEqual([u["measurement"] for u in cap["undecodable"]], ["raw_valid_k3"])
+        # no longer aligned with the cycles: the caller must not replay it
+        self.assertNotEqual(len(cap["strobes"]), self.n)
+
+    def test_a_deasserted_strobe_is_a_mismatch_and_consumes_no_bit(self):
+        cap = CMP.P.coupled_capture_decode(self.capture(**{"raw_valid_k36": 0.0}), 1.8, self.cycles)
+        self.assertEqual(cap["valid_mismatches"], [36])
+        self.assertEqual((len(cap["strobes"]), len(cap["bits"])), (self.n, self.n - 1))
+        self.assertEqual(cap["undecodable"], [])
+
+    def test_an_undecodable_bit_is_named(self):
+        cap = CMP.P.coupled_capture_decode(self.capture(**{"raw_bit_k4": 0.9}), 1.8, self.cycles)
+        self.assertEqual(cap["undecodable"], [{"measurement": "raw_bit_k4", "value": 0.9}])
+        self.assertEqual(len(cap["bits"]), self.n - 1)
+
+    def test_an_absent_capture_is_undecodable_not_zero(self):
+        cap = CMP.P.coupled_capture_decode(self.capture(**{"raw_bit_k4": None}), 1.8, self.cycles)
+        self.assertEqual(cap["undecodable"], [{"measurement": "raw_bit_k4", "value": None}])
+        cap = CMP.P.coupled_capture_decode({}, 1.8, self.cycles)
+        self.assertEqual((cap["strobes"], cap["bits"]), ([], []))
+        self.assertEqual([u["measurement"] for u in cap["undecodable"]],
+                         [f"raw_valid_k{k}" for k in range(self.n)])
+
+    def test_decode_is_against_the_supply(self):
+        cap = CMP.P.coupled_capture_decode(self.capture(hi=1.62), 1.62, self.cycles)
+        self.assertEqual((cap["strobes"], cap["undecodable"]), ([1] * self.n, []))
+        cap = CMP.P.coupled_capture_decode(self.capture(hi=1.62), 1.98, self.cycles)
+        self.assertEqual(cap["strobes"], [])   # 1.62 V is not a rail of a 1.98 V point
+        self.assertEqual(len(cap["undecodable"]), self.n)
+
+
+class TestCoupledMatrixMeasurements(unittest.TestCase):
+    """``program.coupled_matrix_measurements``: the coupled set plus what O5a
+    and O6 read, the shared cards byte-identical (#815)."""
+
+    RAIL_CARDS = ({f"i_{r}_w{w}" for r in CMP.P.RAILS for w in (1, 2)}
+                  | {f"q_{r}_w2" for r in CMP.P.RAILS} | {"i_vss_w2"})
+
+    @classmethod
+    def setUpClass(cls):
+        cls.cycles = CMP.P.build_program()[0]
+
+    def cards(self, entries) -> dict:
+        by_name = {e["name"]: e["spice"] for e in entries}
+        self.assertEqual(len(by_name), len(entries))   # no repeated name
+        return by_name
+
+    def test_matrix_is_the_coupled_set_plus_rails_and_tap(self):
+        coupled = self.cards(CMP.P.coupled_measurements(self.cycles)[0])
+        for supply in (1.62, 1.8, 1.98):
+            entries, save = CMP.P.coupled_matrix_measurements(self.cycles, supply)
+            matrix = self.cards(entries)
+            self.assertEqual(set(matrix) - set(coupled), self.RAIL_CARDS | {"t_out_valid_first"}, supply)
+            # the shared cards are byte-identical: the nominal rate deck's
+            # measurement set is untouched
+            for name, spice in coupled.items():
+                self.assertEqual(matrix[name], spice, (supply, name))
+            for net in ("vddr1", "vddr2", "vddr3", "vddr4"):
+                self.assertIn(net, save)
+            for src in ("Vvdd", "Vvss", "Vvddr1", "Vvddr2", "Vvddr3", "Vvddr4"):
+                self.assertIn(f"i({src})", save)
+
+    def test_rail_cards_are_the_flat_decks_cards(self):
+        flat = self.cards(CMP.P.whole_block_measurement_cards(self.cycles)[0])
+        matrix = self.cards(CMP.P.coupled_matrix_measurements(self.cycles, 1.8)[0])
+        # what the matrix set shares with the flat deck beyond the coupled set
+        shared = (set(flat) & set(matrix)) - set(self.cards(CMP.P.coupled_measurements(self.cycles)[0]))
+        self.assertEqual(shared, self.RAIL_CARDS | {"t_out_valid_first"})
+        for name in self.RAIL_CARDS:
+            self.assertEqual(matrix[name], flat[name], name)
+        # the flat deck keeps its own, fixed-level throughput tap
+        self.assertEqual(flat["t_out_valid_first"],
+                         ".meas tran t_out_valid_first WHEN v(out_valid)=1.4 RISE=1")
+        self.assertNotEqual(matrix["t_out_valid_first"], flat["t_out_valid_first"])
+
+    def test_out_valid_crossing_is_inside_the_dac_swing_at_every_supply(self):
+        for supply in (1.62, 1.8, 1.98):
+            matrix = self.cards(CMP.P.coupled_matrix_measurements(self.cycles, supply)[0])
+            card = matrix["t_out_valid_first"]
+            level = float(card.split("v(out_valid)=")[1].split()[0])
+            self.assertEqual(card, f".meas tran t_out_valid_first WHEN v(out_valid)={level:g} RISE=1")
+            # strictly between dac_bridge's out_undef (supply/2, where an X
+            # sits) and out_high (supply): an X never counts, a 1 always crosses
+            self.assertGreater(level, supply / 2)
+            self.assertLess(level, supply)
+            self.assertAlmostEqual(level, CMP.P.OUT_VALID_CROSS_FRAC * supply, places=9)
 
 
 if __name__ == "__main__":

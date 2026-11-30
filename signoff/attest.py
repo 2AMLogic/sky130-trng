@@ -76,6 +76,7 @@ SELECTORS = {
         "layout/sampler_core/compose.request.json",
         "layout/sampler_core/compose.response.json",
         "layout/bin/compose-cell.py",
+        "layout/bin/compose_cell_lib.py",
         "layout/bin/_klt_common.py",
     ],
     "2.digital": [

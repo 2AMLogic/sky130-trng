@@ -14,9 +14,9 @@ shifts are not tied to any time, voltage, duty cycle or temperature.
 This is a sensitivity bound, not a lifetime prediction.
 
 Per row (deck, corner, T, Vdd, dVtn, d|Vtp|) the reduction derives, with the source decks'
-own formulas:
-  ring5 : T_0 (tbar), sigma_1 raw and numerically-floor-corrected (array-sizing.py's
-          `deflate`), swing, Q_ring = sigma_1^2 * T_s / T_0^3 (T_s = array-sizing T_S_TARGET)
+own formulas (the sizing laws and the combining derivation of sim/bin/ro_array_math.py):
+  ring5 : T_0 (tbar), sigma_1 raw and numerically-floor-corrected (`deflate`), swing,
+          Q_ring = sigma_1^2 * T_s / T_0^3 (T_s = T_S_TARGET)
   array : tr1..tr4, skew_span (ladder span), edge_retention / retention_n2 / bias_xo /
           swing_frac_xo (edge and value fidelity), i_array_total, and the closest approach
           of any ring pair's frequency ratio to the DR-0005 small-rational set
@@ -44,7 +44,6 @@ REPO = SLUGDIR.parents[1]
 sys.path.insert(0, str(SLUGDIR))
 sys.path.insert(0, str(REPO / "sim" / "bin"))
 sys.path.insert(0, str(REPO / "layout" / "bin"))
-from loadmod import load_module  # noqa: E402
 from measurement_names import measurements_by_name  # noqa: E402  (#670: the array deck's names are lifted from a template)
 import aging  # noqa: E402
 import campaign as C  # noqa: E402
@@ -53,6 +52,7 @@ from replay_equal import replay_equal as _replay_equal  # noqa: E402  (issue #51
 from evidence_record import mint_record, new_record_id, read_corner_bundle, write_corner_bundle  # noqa: E402
 from lock_proximity import closeness as lock_closeness, ratio_label  # noqa: E402
 from request_dir import load_request_dir  # noqa: E402
+from ro_array_math import T_S_TARGET, deflate, derive_combining, h_from_q, load_convergence, q_ring  # noqa: E402  (issue #849)
 
 SLUG = C.SLUG
 SENTENCE = "This is a sensitivity bound, not a lifetime prediction."
@@ -71,13 +71,9 @@ H_FLOOR_DR0004 = 0.5                              # DR-0004 evaluates the health
 T_S_DR0003 = 20e-6
 
 
-AS = load_module("array_sizing", REPO / "sim/ro-array-sizing/analysis/array-sizing.py")
-DC = load_module("derive_combining", REPO / "sim/raw-bit-volume-campaign/derive-combining.py")
-
-
 # --------------------------------------------------------------------------- metrics
 def numerical_floor() -> float | None:
-    _rows, floors = AS.load_convergence()
+    _rows, floors = load_convergence()
     return floors.get(C.DECKS["ring5"]["tmax"])
 
 
@@ -91,9 +87,9 @@ def ring_metrics(m: dict, floor: float | None) -> dict:
         r = [(tc[j + k] - tc[j]) - k * tbar for j in range(21 - k)]
         out[f"sigma_{k}"] = math.sqrt((sum(x * x for x in r) / len(r)) / (1 - k / 20))
     out["sigma_1_raw"] = out["sigma_1"]
-    out["sigma_1_corrected"] = AS.deflate(out["sigma_1"], floor)
+    out["sigma_1_corrected"] = deflate(out["sigma_1"], floor)
     out["numerical_floor"] = floor
-    out["q_ring"] = AS.q_ring(out["sigma_1_corrected"], tbar, AS.T_S_TARGET)
+    out["q_ring"] = q_ring(out["sigma_1_corrected"], tbar, T_S_TARGET)
     return out
 
 
@@ -115,7 +111,7 @@ def closeness(periods: list[float]) -> dict:
 
 
 def array_metrics(m: dict, vdd: float) -> dict:
-    d = DC.derive({k: v for k, v in m.items() if not k.startswith("_")}, vdd)
+    d = derive_combining({k: v for k, v in m.items() if not k.startswith("_")}, vdd)
     keep = ("tr1", "tr2", "tr3", "tr4", "skew_span", "edge_retention", "retention_n2", "bias_xo",
             "swing_frac_xo", "i_array_total", "i_rings", "i_block")
     out = {k: d[k] for k in keep}
@@ -231,8 +227,8 @@ def envelope(rows: list[dict]) -> dict:
                     s1_0 = r0["metrics"]["sigma_1_corrected"]
                     q = sum(s1 ** 2 * T_S_DR0003 / ra["metrics"][f"tr{i}"] ** 3 for i in (1, 2, 3, 4))
                     q_t = sum(s1_0 ** 2 * T_S_DR0003 / ra["metrics"][f"tr{i}"] ** 3 for i in (1, 2, 3, 4))
-                    pts.append({"shift_mv": s, "q_array": q, "h_bound": AS.h_from_q(q),
-                                "q_array_period_only": q_t, "h_bound_period_only": AS.h_from_q(q_t),
+                    pts.append({"shift_mv": s, "q_array": q, "h_bound": h_from_q(q),
+                                "q_array_period_only": q_t, "h_bound_period_only": h_from_q(q_t),
                                 "lock_distance": ra["metrics"]["lock_proximity"]["distance"],
                                 "edge_retention": ra["metrics"]["edge_retention"],
                                 "bias_xo": ra["metrics"]["bias_xo"]})
@@ -275,7 +271,7 @@ def calibration_artifact(rid: str, rows: list[dict], rec_sha: str | None = None)
                     m, a = rr["metrics"], ra["metrics"]
                     entries[cal_key(c, t, v, s, s)] = {
                         "T_0": m["tbar"], "sigma_1_raw": m["sigma_1_raw"], "sigma_1_corrected": m["sigma_1_corrected"],
-                        "numerical_floor": m["numerical_floor"], "q_ring": m["q_ring"], "q_ring_t_s": AS.T_S_TARGET,
+                        "numerical_floor": m["numerical_floor"], "q_ring": m["q_ring"], "q_ring_t_s": T_S_TARGET,
                         "array_periods_s": [a[f"tr{i}"] for i in (1, 2, 3, 4)], "lock_proximity": a["lock_proximity"],
                         "source_rows": {"ring5": {"key": rr["key"], "row_sha256": sha256_json(rr), "job_id": rr["job_id"]},
                                         "array": {"key": ra["key"], "row_sha256": sha256_json(ra), "job_id": ra["job_id"]}}}

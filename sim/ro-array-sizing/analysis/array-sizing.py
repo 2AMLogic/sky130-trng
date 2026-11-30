@@ -65,34 +65,22 @@ from __future__ import annotations
 
 import argparse
 import json
-import math
 import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 JITTER_RECORDS = REPO_ROOT / "sim" / "ro-ring-jitter-accumulation" / "records"
 GAIN_RECORDS = REPO_ROOT / "sim" / "ro-stage-small-signal-gain" / "records"
-CONV_RECORDS = REPO_ROOT / "sim" / "ro-ring-timestep-convergence" / "records"
 OUT_RECORDS = REPO_ROOT / "sim" / "ro-array-sizing" / "records"
 
 sys.path.insert(0, str(REPO_ROOT / "sim" / "bin"))
 from evidence_record import mint_record, new_record_id
-
-# --- Spec rows this reduction is evaluated against ---------------------------
-# README.md "Target specification" table, Raw rate row: "> 1 Mbps sustained at
-# the raw tap". One raw bit per sample clock at the raw tap (DR-0003's raw-tap
-# definition, §1.1) => T_s = 1 us. This is a DRAFT target row, not a ratified
-# one, and Q is linear in T_s, so the report also tabulates N(T_s).
-T_S_TARGET = 1.0e-6
-# README.md "Raw min-entropy per bit" row: H0 = 0.5 bit/sample as a design
-# target at the entropy-binding corner.
-H0_TARGET = 0.5
-# DR-0007 §2 declared design margin.
-MARGIN_M = 1.5
-
-# Baudet et al. bound constant: 4 / (pi^2 ln 2)
-BAUDET_A = 4.0 / (math.pi**2 * math.log(2.0))
-BAUDET_B = 4.0 * math.pi**2
+# The sizing laws and the timestep-convergence loader are the shared ones
+# (sim/bin/ro_array_math.py, issue #849); re-exported here for this CLI's callers.
+from ro_array_math import (  # noqa: E402
+    BAUDET_A as BAUDET_A, BAUDET_B as BAUDET_B, H0_TARGET, MARGIN_M, T_S_TARGET,
+    deflate, h_from_q, load_convergence, q_for_h, q_ring, sized_n,
+)
 
 CONFIG_BY_TESTBENCH = {
     "tb_ro_ring5_jitter.spice": ("ro_ring5", 5),
@@ -112,64 +100,6 @@ HEADLINE_POINTS = {
 # starve device never dwells at either rail -- so the bar is stated numerically
 # and the measured margin is reported, rather than asserted as a boolean.
 SWING_BAR = 0.80
-
-
-def h_from_q(q: float) -> float:
-    """Baudet et al. CHES 2011 min-entropy lower bound for a given Q."""
-    return 1.0 - BAUDET_A * math.exp(-BAUDET_B * q)
-
-
-def q_for_h(h: float) -> float:
-    """Invert the bound: the smallest Q whose guaranteed H reaches `h`."""
-    return -math.log((1.0 - h) / BAUDET_A) / BAUDET_B
-
-
-def q_ring(sigma_1: float, t_0: float, t_s: float) -> float:
-    return sigma_1**2 * t_s / t_0**3
-
-
-def load_convergence() -> tuple[list[dict], dict[str, float]]:
-    """Return the timestep-convergence sweep and the per-tmax numerical floor.
-
-    The floor is a `--noise-amp 0` run of the *same* deck, seed and timestep:
-    whatever `sigma_1` it reads back was manufactured by the transient solver,
-    not by device noise. Every measured `sigma_1` at that timestep is therefore
-    corrected in quadrature, `sqrt(max(s^2 - floor^2, 0))`, before it reaches
-    the sizing law. That correction lowers `sigma_1`, lowers `Q`, and RAISES
-    the sized `N` -- i.e. it is the conservative direction, which is why it is
-    applied rather than merely noted.
-    """
-    rows: list[dict] = []
-    floors: dict[str, float] = {}
-    if not CONV_RECORDS.is_dir():
-        return rows, floors
-    for path in sorted(CONV_RECORDS.glob("*.json")):
-        rec = json.loads(path.read_text())
-        tran = rec.get("tran", {})
-        tmax = str(tran.get("tmax", "?"))
-        na = str(tran.get("noise_amp", "2.0e-3")).strip()
-        for corner in rec["corners"]:
-            m = corner.get("measurements", {})
-            if "sigma_1" not in m:
-                continue
-            row = {
-                "record_id": rec["record_id"], "tmax": tmax, "noise_amp": na,
-                "t_0": m["tbar"], "sigma_1": m["sigma_1"],
-                "sigma_2": m.get("sigma_2"), "sigma_4": m.get("sigma_4"),
-                "sigma_8": m.get("sigma_8"), "swing_frac": m.get("swing_frac"),
-                "is_floor": na in ("0", "0.0", "0e0"),
-            }
-            rows.append(row)
-            if row["is_floor"]:
-                floors[tmax] = m["sigma_1"]
-    rows.sort(key=lambda r: (r["is_floor"], float(r["tmax"].rstrip("p"))))
-    return rows, floors
-
-
-def deflate(sigma_1: float, floor: float | None) -> float:
-    if not floor:
-        return sigma_1
-    return math.sqrt(max(sigma_1**2 - floor**2, 0.0))
 
 
 def load_points(floors: dict[str, float] | None = None) -> list[dict]:
@@ -248,13 +178,6 @@ def point_label(p: dict) -> str:
     name = HEADLINE_POINTS.get(key)
     base = f"{p['corner']} / {p['temp_c']:g} degC / {p['vdd_v']:g} V"
     return f"{base} ({name})" if name else base
-
-
-def sized_n(q_min: float, t_s: float, h0: float, margin: float) -> int:
-    q_req = margin * q_for_h(h0)
-    # Q is linear in T_s, so rescale the measured Q (computed at T_S_TARGET).
-    q_at_ts = q_min * (t_s / T_S_TARGET)
-    return max(1, math.ceil(q_req / q_at_ts))
 
 
 def build_report(points: list[dict], gains: list[dict],

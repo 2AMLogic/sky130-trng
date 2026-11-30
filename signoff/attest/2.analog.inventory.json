@@ -11,9 +11,10 @@
     "layout/sampler_core/compose.request.json",
     "layout/sampler_core/compose.response.json",
     "layout/bin/compose-cell.py",
+    "layout/bin/compose_cell_lib.py",
     "layout/bin/_klt_common.py"
   ],
-  "member_count": 7,
+  "member_count": 8,
   "members": [
     {
       "path": "layout/bin/_klt_common.py",
@@ -21,7 +22,11 @@
     },
     {
       "path": "layout/bin/compose-cell.py",
-      "sha256": "sha256:2936dc25b6cd04ac9f4b44e30ced3f998689df75bfffa49637bd24964560ac90"
+      "sha256": "sha256:f1e6462ec7576d4c1c2c4ec91b123696459ec83ef4660586bc3fac708021e041"
+    },
+    {
+      "path": "layout/bin/compose_cell_lib.py",
+      "sha256": "sha256:47e73f0013678628d2143e1820bec5bd9cc818d35a183347a2afb8a932ba7bfe"
     },
     {
       "path": "layout/sampler_core/README.md",

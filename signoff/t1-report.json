@@ -304,13 +304,13 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:9f2c9accb593dfd8a043c7a8ae9fb50052539be2e39bf9090cd94bfd69c722a7",
+        "content_hash": "sha256:147e999c3d0bbd21e2b186c117431dac8ae9853a982f58f8b17c670a24d07285",
         "input_verified": true,
         "exit_status": 0,
         "artifact_binding": {
           "t1_item": 2,
           "path": "signoff/attest/2.analog.inventory.json",
-          "content_hash": "sha256:9f2c9accb593dfd8a043c7a8ae9fb50052539be2e39bf9090cd94bfd69c722a7",
+          "content_hash": "sha256:147e999c3d0bbd21e2b186c117431dac8ae9853a982f58f8b17c670a24d07285",
           "input_verified": true,
           "source": "signoff/attest.py"
         }
@@ -795,13 +795,13 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:de7695d73c6e51bb215cac366ef7595df442467131c80058b617222213835f7c",
+        "content_hash": "sha256:42145531c6e22012e0b51a1d8c0b0a19d9428143b17467ca8666e73329e60a6a",
         "input_verified": true,
         "exit_status": 0,
         "artifact_binding": {
           "t1_item": 9,
           "path": "signoff/attest/9.inventory.json",
-          "content_hash": "sha256:de7695d73c6e51bb215cac366ef7595df442467131c80058b617222213835f7c",
+          "content_hash": "sha256:42145531c6e22012e0b51a1d8c0b0a19d9428143b17467ca8666e73329e60a6a",
           "input_verified": true,
           "source": "signoff/attest.py"
         }
@@ -822,13 +822,13 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:de7695d73c6e51bb215cac366ef7595df442467131c80058b617222213835f7c",
+        "content_hash": "sha256:42145531c6e22012e0b51a1d8c0b0a19d9428143b17467ca8666e73329e60a6a",
         "input_verified": true,
         "exit_status": 0,
         "artifact_binding": {
           "t1_item": 9,
           "path": "signoff/attest/9.inventory.json",
-          "content_hash": "sha256:de7695d73c6e51bb215cac366ef7595df442467131c80058b617222213835f7c",
+          "content_hash": "sha256:42145531c6e22012e0b51a1d8c0b0a19d9428143b17467ca8666e73329e60a6a",
           "input_verified": true,
           "source": "signoff/attest.py"
         }
@@ -849,13 +849,13 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:f33a31f8992fdcac10a3f7069a1d328851ae71b6da25f6e2904aa3f8f84c9b77",
+        "content_hash": "sha256:3b90aea1aa202653ef60a9964c6c7e4be8b21771fe03b7b5add81d14fc190003",
         "input_verified": true,
         "exit_status": 0,
         "artifact_binding": {
           "t1_item": 10,
           "path": "signoff/attest/10.inventory.json",
-          "content_hash": "sha256:f33a31f8992fdcac10a3f7069a1d328851ae71b6da25f6e2904aa3f8f84c9b77",
+          "content_hash": "sha256:3b90aea1aa202653ef60a9964c6c7e4be8b21771fe03b7b5add81d14fc190003",
           "input_verified": true,
           "source": "signoff/attest.py"
         }
@@ -876,13 +876,13 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:f33a31f8992fdcac10a3f7069a1d328851ae71b6da25f6e2904aa3f8f84c9b77",
+        "content_hash": "sha256:3b90aea1aa202653ef60a9964c6c7e4be8b21771fe03b7b5add81d14fc190003",
         "input_verified": true,
         "exit_status": 0,
         "artifact_binding": {
           "t1_item": 10,
           "path": "signoff/attest/10.inventory.json",
-          "content_hash": "sha256:f33a31f8992fdcac10a3f7069a1d328851ae71b6da25f6e2904aa3f8f84c9b77",
+          "content_hash": "sha256:3b90aea1aa202653ef60a9964c6c7e4be8b21771fe03b7b5add81d14fc190003",
           "input_verified": true,
           "source": "signoff/attest.py"
         }
