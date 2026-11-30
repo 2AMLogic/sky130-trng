@@ -8,6 +8,13 @@ Chronological record of recently merged pull requests and closed issues.
 
 ### 2026-11-30
 
+- **PR #856**: fix: make every adc_bridge a comparator, fix the x probe, and record the twelve-point re-run (11 of 12 MET)
+- **PR #851**: refactor(sim): extract shared RO-array sizing, operating-point and combining math into sim/bin/ro_array_math.py
+- **PR #850**: refactor: consolidate the standalone test harness onto Checker.raises and a shared library-seam check
+- **Issue #852** (closed): Decide the fourth 48-edge xo-frequency copy in ro-array-supply-perturbation/ripple.py: share or document as deliberate
+- **Issue #849** (closed): Extract shared RO-array sizing, operating-point and combining library from three campaign CLIs
+- **Issue #845** (closed): Finish the design/_test_check.py consolidation: retire regrown _check/_raises forks and triplicated *_lib.py seam checks
+- **Issue #843** (closed): Coupled whole-block deck: a residual UNKNOWN on the raw FIFO path keeps tt/-40C, ff/-40C and ff/125C at 1.98 V UNMET after the bandless raw-pin bridge -- fix the x-probe abort and localise it
 - **PR #844**: fix: bridge the sampler's raw pins with no adc_bridge band and record the twelve-point re-run
 - **Issue #823** (closed): Coupled whole-block deck: the digital gate model latches X at tt/-40C/1.98V, ff/-40C/1.98V and ff/125C/1.98V -- localise the first X edge, fix the deck, re-run the three points
 - **PR #841**: fix(first-x): keep the xp_ prefix on first-UNKNOWN net names (name[2:-1] of v(xp_<net>))

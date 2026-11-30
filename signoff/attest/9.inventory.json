@@ -271,7 +271,7 @@
     },
     {
       "path": "sim/digital-synthesis/harness/synthesize-and-verify.py",
-      "sha256": "sha256:40e0e080f606be93ba07dcac0a1257a90ea3201e5847b2117f8f4c07175d5e9f"
+      "sha256": "sha256:1a67c18360909fa7d578a87aca89cb9f87eef57118fbb711121bd5780ae668aa"
     },
     {
       "path": "sim/digital-synthesis/harness/synthesize-lagcount-prototype.py",
@@ -411,7 +411,7 @@
     },
     {
       "path": "sim/post-layout-whole-block/analysis/first-x.py",
-      "sha256": "sha256:fb62153e9304fdf2a60c333451bcbb6e8bc8cba9df721b8323e1b3678e88e16c"
+      "sha256": "sha256:e5c65c91bbc9f9681643bc38f2a7420daeb6417d915bea7592567427d14204ec"
     },
     {
       "path": "sim/post-layout-whole-block/analysis/reduce-whole-block.py",
@@ -427,7 +427,7 @@
     },
     {
       "path": "sim/post-layout-whole-block/gate_model_lib.py",
-      "sha256": "sha256:f0cc76223b2f9846ed655d7b938bfe5364f2bd6302b932db3ef9811b6e807ca4"
+      "sha256": "sha256:f9f1184a7f10495b5eb05cbe6ad78d071f1db211728f2fdc05416138f35ecb04"
     },
     {
       "path": "sim/post-layout-whole-block/ir/run-ir.py",
@@ -435,7 +435,7 @@
     },
     {
       "path": "sim/post-layout-whole-block/make-gate-model.py",
-      "sha256": "sha256:4fd06c4b4ca8cb12a19afc85f4fd59add553a40c35356c63eb7b87c498641a10"
+      "sha256": "sha256:e342eb2bd5ff9a534523a291119481c4a147e92ee8f041ec3b1e5ba407b3d0bf"
     },
     {
       "path": "sim/post-layout-whole-block/make-netlist.py",
@@ -443,7 +443,7 @@
     },
     {
       "path": "sim/post-layout-whole-block/make-requests.py",
-      "sha256": "sha256:9f712698338f122d2308a07c5e011a0d28c76e8a05f2989f3f033b35e4c827c0"
+      "sha256": "sha256:54f88aea0a3756379c37486690564a0b4fe9a856a65c47bcd81decb18b4d8266"
     },
     {
       "path": "sim/post-layout-whole-block/program.py",
@@ -503,7 +503,7 @@
     },
     {
       "path": "sim/post-layout-whole-block/test_first_x_census.py",
-      "sha256": "sha256:34502a6a8937d2f0d30470708becda48a5f765f25e82c9ff08e0809a87ef90c1"
+      "sha256": "sha256:eb364a48cea9b72d92903c9552592083dbffe1984c5d9023a6fb0a974ecb5aa0"
     },
     {
       "path": "sim/post-layout-whole-block/test_make_netlist.py",
@@ -511,7 +511,7 @@
     },
     {
       "path": "sim/post-layout-whole-block/test_make_requests.py",
-      "sha256": "sha256:753c0bba336835b96f3ff28e046975dfc3c7135b3362bb97a816bc37d552c50c"
+      "sha256": "sha256:d73c7fb1cb49c933960e38505d801acca428c97addff12aef6d866ec2d128db1"
     },
     {
       "path": "sim/raw-bit-min-entropy/analysis/raw-bit-battery.py",

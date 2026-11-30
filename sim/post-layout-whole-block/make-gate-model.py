@@ -53,14 +53,14 @@ source -- none of them is silently taken):
    rise/fall time every testbench source in this deck family already uses
    (``make-requests.py``'s ``PULSE(... 100p 100p ...)`` cards). It is a fixed
    single-pass operating point, not an STA slew propagation.
-4. **Bridge levels move with the corner supply.** ``adc_bridge``'s band is
-   ``(0.5 -+ BRIDGE_BAND_FRAC) * --supply-v``, centred on the chosen Liberty
-   deck's own ``input_threshold_pct_rise``/``_fall`` (read from the deck and
-   asserted to be 50, not assumed), so the bridged event time coincides with
-   the point at which that deck measures its delays. The sampler's raw pins
-   alone cross through a bridge with no band (``in_low == in_high`` at that
-   same threshold, issue #823): their transitions are 7-19 ps wide and a
-   solver timepoint inside a band read UNKNOWN through the whole model.
+4. **Bridge levels move with the corner supply.** Every ``adc_bridge`` is one
+   comparator, ``in_low == in_high`` at the chosen Liberty deck's own
+   ``input_threshold_pct_rise``/`_fall`` (read from the deck and asserted to
+   be 50, not assumed), so the bridged event time coincides with the point at
+   which that deck measures its delays. There is no UNKNOWN state: the band
+   the first realisation put around that threshold read X for ~20 ps at a
+   solver timepoint inside it, and the gate model's ``d_genlut`` turned such
+   a pulse into nets stuck at X (issues #823, #843).
    ``dac_bridge`` drives ``vss``..``--supply-v``. DR-0017 fixes that
    thresholds move with ``vdd`` rather than sitting in a fixed 1.8 V domain,
    which this honours.
@@ -149,7 +149,6 @@ from _klt_common import BuildError, libs_ref  # noqa: E402
 # callers (sim/tests/test_gate_model.py, test_make_requests.py,
 # analysis/deck-axis-sensitivity.py).
 from gate_model_lib import (  # noqa: E402
-    BRIDGE_BAND_FRAC,
     CELL_PREFIX,
     DAC_EDGE_S,
     DEFAULT_PORT_LOAD_PF,
@@ -194,7 +193,7 @@ from gate_model_lib import (  # noqa: E402
 # for the load_module callers
 ROUTED_V = P.ROUTED_V
 
-#: Liberty threshold the band must be centred on; asserted against the deck.
+#: Liberty threshold every bridge must sit at; asserted against the deck.
 EXPECTED_THRESHOLD_PCT = P.EXPECTED_THRESHOLD_PCT
 #: digital input high level (V); program.VIH states the convention (fixed at
 #: every corner, disclosed in the record, not a published PDK figure)
