@@ -50,6 +50,18 @@ settings. Both 20 us reports omit the effective ngspice initialization
 lines and digest. Any future delta using these reports therefore assumes
 the runners applied the requested initialization.
 
+**Unexplained functional anomaly in the anchor leg.** In the same
+reports, `raw_valid` (`d` hard-tied to `vdd`, reset released, capture
+edge 15 us before the 35.3 us snapshot) reads VDD in three legs, but
+`x_snap_valid` reads 0.000397 V (logic LOW) at ff / +125 C / 1.98 V
+extracted: the leg behind the 599.6 uW worst case and P-A's headroom
+figure. The cause is unverified (state loss across the hold at the
+maximum-leakage corner, or an extracted-deck defect). The measurement
+has no limits, so its `pass` status is vacuous. If real, Ts = 20 us is
+not functionally viable at that corner; if a deck artifact, 599.6 uW is
+itself in question. 599.6 uW is therefore a recorded measurement, not a
+validated worst case. Tracked in #865.
+
 All four totals exceed 500 uW at the proposed cadence. The six DFFs share
 VDD with the buffers and the XOR tree (`design/sampler_core.spice`), and
 the reports give four ring-rail currents plus one shared-VDD current per
@@ -143,5 +155,6 @@ requires the whole-block evidence from #174 and a separate decision.
    comparison for the operator’s choice among P-A / P-B / P-C.
 2. On P-A: document the scope and basis of the analog allocation. Revisit
    whole-block power when #174 lands.
-3. #597 keeps ownership of the formal 12-corner PEX table this study's
+3. Resolve the `x_snap_valid` anomaly (#865) before relying on 599.6 uW.
+4. #597 keeps ownership of the formal 12-corner PEX table this study's
    ff / 1.98 V rows slot into.

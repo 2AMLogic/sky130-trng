@@ -151,5 +151,28 @@ The 20 us maximum across the envelope and the basis for that
 allowance are still open. The operator can also consider P-B (per-corner
 exceptions to 500 uW) or P-C (a sizing re-derivation campaign).
 
+**Open item: `x_snap_valid` reads logic LOW in the hot extracted leg.**
+`raw_valid` is the one sampler output with a deterministic expected
+value (`design/sampler_core.spice` ties the `d` pin of `xsv` to `vdd`,
+reset is released for the whole run, and the capture edge at 20.32 us
+precedes the 35.3 us snapshot by 15 us). In the committed 20 us reports
+`s_snap_valid` and `x_snap_valid` read 1.98 V (VDD) at -40 C (schematic
+and extracted) and for the +125 C schematic leg, but `x_snap_valid` reads
+0.000397 V at ff / +125 C / 1.98 V extracted. That leg is the 599.6 uW
+worst case this record and P-A's 47.4 uW headroom discussion rest on.
+The cause is **unverified and uninstrumented**: candidates are state
+loss across the 15 us hold at the maximum-leakage corner, or a defect in
+the extracted deck for this leg (deck and tools are suspected before the
+circuit). The measurement has no limits (`characterization_without_limits`),
+so its `pass` status checks nothing and CI cannot flag it. The other
+`*_snap_bit*` readings are free-running ring taps with no deterministic
+expected value and are not part of this concern. Implications: if real,
+Ts = 20 us is not functionally viable at ff / +125 C extracted, a larger
+finding than the power excess; if a deck artifact, the 599.6 uW figure
+itself is in question. Until a probe resolves it, 599.6 uW is a recorded
+measurement of that deck, not a validated worst case, and P-A/P-B/P-C
+should be weighed with this open. No new fleet campaign is requested
+here; root cause is tracked in #865 alongside AC2.
+
 Whole-block power remains #174's row and is not claimable from these
 numbers; the formal 12-corner PEX table is #597's.
