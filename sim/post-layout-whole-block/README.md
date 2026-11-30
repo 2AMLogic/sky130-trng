@@ -5,14 +5,17 @@ Append-only slug for the composed `layout/trng_whole/trng_whole.gds`
 top `trng_whole`, 123 ports). Part of #170; contributes to #18 AC3.
 Provisional, simulation-derived, not foundry sign-off, **not silicon**.
 
-**Status of this slug: the 12-point transistor-level matrix is UNMET and
-#18 AC3 is NOT claimed.** The dated record under `records/` states, per point,
-why. In one line: the klt batch fleet refuses every submission from this repo's
-klt (`batch_runner_version_mismatch`, runner image klt 0.5.0 vs client 0.7.0,
-klayout-tools#2948/#2851), the fleet's shared concurrency cap was also full
-for most attempts (klayout-tools#2917), and the one local single-corner probe
-that the host rules allow did not finish. Nothing in this slug was computed by
-a hand-launched ngspice grid.
+**Status of this slug: the 12-point coupled matrix is INCOMPLETE -- 9 of 12
+points MET, 3 UNMET -- and #18 AC3 is NOT claimed.** The dated record under
+`records/` (`20261130-083727-8fee7093`) states, per point, why. In one line:
+every point of the DR-0017 option (b) coupled deck ran the whole program on
+the klt batch fleet on 2026-11-30; at nine the digital responses equal the
+normative model's; at tt / -40 C / 1.98 V, ff / -40 C / 1.98 V and ff / 125 C /
+1.98 V the gate model's outputs read the XSPICE UNKNOWN level from some cycle
+on and the point stays UNMET until a corrected deck has run. The transistor-level
+flat-deck matrix those points were first attempted with remains infeasible
+(`records/20261106b-rate-probe-repinned-timeout.md`). Nothing in this slug was
+computed by a hand-launched ngspice grid.
 
 How the whole-block work is to be reduced (analog at transistor level, digital at gate level; digital-current, IR and `Ts` rows stay UNMET): `spec/decision-records/DR-0017-whole-block-reduced-work-pvt.md` (Accepted 2026-11-05, #404).
 
@@ -69,9 +72,14 @@ corner (VIH(1.62 V) = 1.05 V accepts it); the supply sources carry the corner.
   sky130_fd_sc_hd transistors, simulated with the same `.lib sky130.lib.spice`
   `tt`/`ss`/`ff` process corner as the analog devices (not Liberty STA).
 * Power windows: W1 = rings running, digital reset-held, `clk` not started;
-  W2 = every program cycle. Sign: `i(Vsrc)` is negative when the source
-  delivers; the reducer negates. "Dynamic" digital power is
-  `(I_vdd[W2] - I_vdd[W1]) * Vdd` for this program's activity only; leakage and
+  W2 = every program cycle. The ring enable is `PULSE(0 VIH 5n 100p 100p 1u 2u)`:
+  the rings are on for all of W1 (50-250 ns) and for 48.1 % of W2 (520-7770 ns),
+  so W1 is the steady ring-running current and W2 is that current times the
+  enable duty (W1 / W2 = 2.076-2.0795 at every measured point). Sign: `i(Vsrc)`
+  is negative when the source delivers; the reducer negates. "Dynamic" digital
+  power is `(I_vdd[W2] - I_vdd[W1]) * Vdd` for this program's activity only; it
+  is negative at every measured point because the sampler's own `vdd` current
+  follows the ring enable, so it is not a dynamic-power figure. Leakage and
   dynamic are not otherwise separable in a transient.
 
 ## Static IR (`klt power`), what exists
@@ -221,22 +229,38 @@ non-nominal point yet, no characterisation credit. Record:
 `records/20261128-slow-corner-runtime.md`; run
 `runs/20261128-slow-corner-ss-m40C-1.62V/`.
 
+**Measured: the 12-point coupled matrix on the fleet (issue #307, 2026-11-30).**
+`--set grid`'s twelve single-process coupled requests ran as twelve batch units
+(eleven submitted that day, ss / -40 C / 1.62 V staged from its archived job
+`klt-sim-4ec1825cfa41` after its deck, partition and Liberty hashes, PVT and
+917 cards were shown identical): every unit completed the 7,870 ns program in
+396-482 s, inside the 864 s unit timeout, with no refusal or timeout. **9 of 12
+points MET** (75 strobes, 75 bits, 311 compared responses, 0 mismatches, all
+917 measurements finite) and **3 UNMET**: tt / -40 C / 1.98 V, ff / -40 C /
+1.98 V and ff / 125 C / 1.98 V, where every observed digital output reads
+Vdd / 2 -- the `dac_bridge` `out_undef`, i.e. the XSPICE UNKNOWN state -- from a
+corner-dependent cycle on, so `t_out_valid_first` has no value and klt marks the
+corner `error`. The sampler's own `raw_valid` / `raw_bit` are resolved rails at
+all 75 captures at all three: the X is inside the gate model. Local XSPICE
+probes in the record show that a `d_genlut` gives X for any X input (AND(0, X)
+included) and a `d_dff` latches X when its data is X at an edge, while X on the
+clock or the clear does not corrupt it -- so one X on the sampler's pins at a
+digital edge would do this, which edge and net is not established. Ring
+currents for #308 are in the record per point (W1 5.4-21.5 uA per ring, largest
+at tt / 125 C / 1.98 V). Level of all of it, worded exactly: **mixed-level
+(analog transistor / digital gate-level), connectivity-only extract (no R/C)**.
+O5d / O7 / O8 and #18 AC3 unchanged. Record:
+`records/20261130-083727-8fee7093` (bytes in the artifact store,
+`sim/post-layout-whole-block/artifacts/20261130-083727-8fee7093.md`).
+
 **Open**
 
-* The 12-point matrix (#307) is prepared but not run (#815). `--set grid` emits
-  the coupled deck per point -- twelve single-process requests
-  `grid-<proc>-<T>-<V>`, each the analog partition driving a gate model built
-  for that point from its mapped Liberty deck -- with `timeout_s` 864 s and
-  `poll_timeout_s` 1284 s (2x the measured nominal runtime, which the measured
-  slowest-expected point runs well inside; one request is one unit, job bound
-  984 s under the 3,600 s ceiling; `plan.json.timeouts` records the basis,
-  slow-corner measurement included). It refuses what the ceiling cannot hold,
-  and refuses outright without the PDK's decks (`--libs-ref`, or a resolvable
-  `klt pdk find`). `analysis/reduce-whole-block.py` matches each report to its
-  plan, deck and point and replays the sampler's strobes through the shared
-  coupled oracle. Remaining before submission: the fleet submission, evidence
-  publication and scorecard (#307). [Rate and functional
-  gate](records/20261128-coupled-rate.md).
+* The 12-point matrix (#307): the three UNMET points above. Needed before a
+  retry: the first X net and edge at one failing point, read from a run that
+  saves the boundary nets around that edge (the grid decks save only what the
+  `.meas` cards read), then a corrected deck -- and its evidence -- or a
+  recorded reason the circuit, not the gate model, is at fault. The nine MET
+  points, their currents and the record stand.
 * Full-block 100 ns rate probe on the re-pinned **flat** netlist (`965f1e6c...`): one batch job was
   interrupted by spot reclamation at 3279 s, no verdict (the retry below settled it). See
   `records/20261106-rate-probe-repinned-netlist.md`.
