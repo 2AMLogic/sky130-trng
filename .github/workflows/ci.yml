@@ -475,6 +475,9 @@ jobs:
       - name: sim/post-layout-whole-block/test_make_requests.py (issue #488 driven-input PWL holds then switches; capture points at a rail; grid timeouts pinned)
         run: python3 sim/post-layout-whole-block/test_make_requests.py
 
+      - name: sim/post-layout-whole-block/test_cross_check_icarus_sdf.py (issue #812 Icarus+SDF vs gate-model cross-check comparison unit test, fail-closed paths + pinned stimulus digests; previously not run by CI, issue #828)
+        run: python3 sim/post-layout-whole-block/test_cross_check_icarus_sdf.py
+
       - name: sim/tests/test_gate_model.py (issue #486 gate-level model generator -- routed-netlist correspondence, Liberty truth tables, NLDM interpolation, fail-closed paths)
         run: python3 sim/tests/test_gate_model.py
 
