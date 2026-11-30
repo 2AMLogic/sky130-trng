@@ -535,6 +535,9 @@ jobs:
       - name: sim/tests/test_gate_model.py (issue #486 gate-level model generator -- routed-netlist correspondence, Liberty truth tables, NLDM interpolation, fail-closed paths)
         run: python3 sim/tests/test_gate_model.py
 
+      - name: sim/tests/test_hold_setup_margins.py (issue #853 analysis/hold-setup-margins.py graph timer -- clock arrivals by transition sense, launch/capture hold+setup by hand, a late capture clock IS a hold race past clk->Q, sampler-pin slack range, three refusals, probe cards past the bridge not timed, CLI)
+        run: python3 sim/tests/test_hold_setup_margins.py
+
       - name: sim/tests/test_corner_run_repo_state.py (issue #717 corner-run repo-state unit test; previously not run by CI)
         run: python3 sim/tests/test_corner_run_repo_state.py
 

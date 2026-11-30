@@ -80,6 +80,16 @@ def netname(token: str) -> str:
     return t.replace("$", "z").replace("[", "_").replace("]", "_")
 
 
+def register_of(net: str) -> str:
+    """The RTL register a ``dn_`` net belongs to: ``dn_raw_count_5_`` ->
+    ``raw_count``, ``dn_raw_mem_0__30_`` -> ``raw_mem``; an internal net
+    (``dn__0015__0_``) keeps its own name (#853: the raw-FIFO census probe
+    and the hold / setup table name registers through it)."""
+    body = net[3:] if net.startswith("dn_") else net
+    stripped = re.sub(r"(?:_+\d+)+_$", "", body)
+    return stripped if stripped else body
+
+
 class Design:
     """The parsed routed netlist: ports, instances, assign aliases."""
 
@@ -1097,13 +1107,17 @@ class GateModelNets:
     """An emitted gate model read back as a graph: who drives each digital net.
 
     ``flops`` maps a ``d_dff`` instance to its non-``null`` output nets,
-    ``genlut_inputs`` a ``d_genlut`` instance to its input nets, ``driver`` a
-    net to the instance driving it. The boundary bridges' outputs, the clock
-    tree and the observed outputs are listed by role.
+    ``flop_clk`` to its clock net, ``genlut_inputs`` a ``d_genlut`` instance
+    to its input nets, ``driver`` a net to the instance driving it. The
+    boundary bridges' outputs, the clock tree and the observed outputs are
+    listed by role.
     """
 
     def __init__(self, text: str):
         self.flops: dict[str, list[str]] = {}
+        #: instance -> its CLK net (#853: the raw-FIFO census probe finds the
+        #: leaf that clocks a given register through it)
+        self.flop_clk: dict[str, str] = {}
         self.genlut_inputs: dict[str, list[str]] = {}
         self.genlut_out: dict[str, str] = {}
         self.driver: dict[str, str] = {}
@@ -1136,6 +1150,7 @@ class GateModelNets:
                 inst = card.split()[0][1:]
                 outs = [n for n in m.groups()[4:] if n != "null"]
                 self.flops[inst] = outs
+                self.flop_clk[inst] = m.group(2)
                 for n in outs:
                     self.driver[n] = inst
         self.boundary.sort()
@@ -1283,3 +1298,165 @@ class XProbe:
                 "census_flop_outputs": len(self.census_nets), "census_node_prefix": X_PROBE_Q_PREFIX,
                 "census_nodes_saved": True,
                 "dac_nodes_per_card": X_PROBE_DAC_WIDTH}
+
+
+# --------------------------------------------------------------------------
+# The raw-FIFO census probe (issue #853)
+# --------------------------------------------------------------------------
+# ff / -40 C / 1.98 V assembled its first raw word six cycles early on the
+# grid deck while the same point's X probe decks assembled it exactly
+# (records/20261130-195809-ba5306bb.md). The hold / setup table of that deck
+# (analysis/hold-setup-margins.py) gives every register-to-register path of
+# the raw FIFO at least 287 ps of hold slack -- a synchronous counter cannot
+# over-count on those delays -- so what the grid deck did is not visible to a
+# static timing of the model and has to be READ at the edges where it ran
+# ahead. This probe is that reading: the point's own GRID deck, the full
+# program and the grid's own 917 cards untouched, with the raw FIFO's
+# registers censused every cycle and ONE leaf clock watched for extra rising
+# edges -- the only way a race-free counter counts twice in a cycle.
+#
+# Why a leaf and not ``dn_clk``: the #843 abort. A ``dac_bridge`` posts a
+# permanent breakpoint at every event on its input, and ``dn_clk``'s events
+# land on the solver's own 20 ps grid (the adc_bridge's 1 ns default delay
+# after the PULSE's breakpoint), so ngspice stops exactly there and restarts
+# with a 2 ps step that does not converge in the ring-enable-low windows. A
+# leaf's events sit the tree's delay (302.7 .. 309.4 ps at ff_n40C_1v95) off
+# that grid, and the leaf buffer is a ``d_genlut`` with no inertial
+# cancellation: every edge ``dn_clk`` has -- a clean one, or a 0 -> 1 -> 0 -> 1
+# from a bridge transition the solver later takes back -- reaches it intact.
+# The census bridges read flop outputs, whose events are off the grid the same
+# way (the #843 X probe censused all 456 of them through 42 cycles).
+
+#: the RTL registers each census mode covers (``register_of`` of a flop output).
+#: ``raw_tap_valid`` is not here: synthesis folded it away (no net of that
+#: name survives in the routed netlist)
+FIFO_PROBE_CENSUSES = {
+    "count": ("raw_count", "raw_level"),
+    "fifo": ("raw_count", "raw_sr", "raw_level", "raw_ovf", "ctrl"),
+}
+#: the leaf clock the edge detector reads unless one is named: the one
+#: clocking ``raw_count[0]``, which toggles at every count
+FIFO_PROBE_DEFAULT_REGISTER = "raw_count"
+FIFO_PROBE_DEFAULT_BIT = "dn_raw_count_0_"
+#: the edge detector's cards start this long after each edge (ns): past the
+#: adc_bridge's 1 ns default delay and the tree, before the rise it times
+FIFO_PROBE_CLOCK_TD_NS = 0.9
+#: the probe dac's 0 -> 1 crossing (half of X_PROBE_OUT_HIGH_V)
+FIFO_PROBE_CLOCK_LEVEL_V = X_PROBE_OUT_HIGH_V / 2.0
+#: a leaf clock's fall lands ~51.2 ns after its edge and the next edge's rise
+#: ~101.4 ns after it; a card whose answer would sit past t_stop is not emitted
+FIFO_PROBE_FALL_AFTER_NS = 52.0
+FIFO_PROBE_NEXT_RISE_AFTER_NS = 2.0
+#: the leaf nets of the clock tree (``_clock_tree_order``'s third tier)
+FIFO_PROBE_LEAF_PREFIX = X_PROBE_CLOCK_PREFIX + "leaf_"
+
+
+class FifoProbe:
+    """The raw-FIFO census probe's cards, saved nodes and measurement cards.
+
+    Bridged: the chosen registers' flop outputs and one leaf clock, through
+    the X probe's ``dac_bridge`` (0 V = 0, 1 V = 1, 5 V = UNKNOWN) under the
+    ``xq_`` prefix, at most ``X_PROBE_DAC_WIDTH`` nets per card. NOT bridged:
+    ``dn_clk`` and the clock tree's root and intermediate nets (#843).
+    """
+
+    def __init__(self, nets: GateModelNets, census: str = "fifo",
+                 clock_leaf: str | None = None):
+        if census not in (*FIFO_PROBE_CENSUSES, "all"):
+            raise GateModelError(f"census {census!r} is not one of {(*FIFO_PROBE_CENSUSES, 'all')}")
+        self.nets = nets
+        self.census = census
+        flop_outs = sorted({n for outs in nets.flops.values() for n in outs})
+        if census == "all":
+            self.census_nets = flop_outs
+        else:
+            regs = FIFO_PROBE_CENSUSES[census]
+            self.census_nets = [n for n in flop_outs if register_of(n) in regs]
+            found = {register_of(n) for n in self.census_nets}
+            if found != set(regs):
+                raise GateModelError(f"census {census!r}: registers {sorted(set(regs) - found)} "
+                                     "have no flop in the routed netlist")
+        if clock_leaf is None:
+            driver = nets.driver.get(FIFO_PROBE_DEFAULT_BIT)
+            if driver not in nets.flop_clk:
+                raise GateModelError(f"{FIFO_PROBE_DEFAULT_BIT} is not a flop output of this model")
+            clock_leaf = nets.flop_clk[driver]
+        if clock_leaf not in nets.clock_tree:
+            raise GateModelError(f"--clock-leaf {clock_leaf!r} is not a clock-tree net")
+        if not clock_leaf.startswith(FIFO_PROBE_LEAF_PREFIX):
+            raise GateModelError(
+                f"--clock-leaf {clock_leaf!r} is not a leaf: a dac_bridge on the root or an "
+                "intermediate clock net posts its breakpoint on the solver's 20 ps grid and "
+                "aborts the run (#843)")
+        self.clock_leaf = clock_leaf
+        #: every net through a probe dac_bridge, in one card order
+        self.bridged = sorted(set(self.census_nets) | {clock_leaf})
+        self.clock_node = X_PROBE_Q_PREFIX + clock_leaf
+
+    def cards(self) -> list[str]:
+        """The probe's ``dac_bridge`` A-cards and model, to append to the gate model."""
+        return [
+            "* ---- raw FIFO census probe (issue #853): flop outputs and one leaf clock ----",
+            "* ---- through the X probe's dac_bridge: 0 V = 0, 1 V = 1, 5 V = X ----",
+            f"* ---- (the leaf {self.clock_leaf[len('dn_'):]} only; dn_clk and the tree are not bridged, #843) ----",
+            *XProbe._dac_cards("xdac_fifo", self.bridged, X_PROBE_Q_PREFIX),
+            f".model {X_PROBE_DAC} dac_bridge(out_low=0 out_high={_eng(X_PROBE_OUT_HIGH_V)} "
+            f"out_undef={_eng(X_PROBE_UNDEF_V)} t_rise={_eng(X_PROBE_EDGE_S)} "
+            f"t_fall={_eng(X_PROBE_EDGE_S)})",
+        ]
+
+    def save(self) -> list[str]:
+        """The analog nodes the census and edge cards read (under ``save_mode:
+        netlist`` a ``.meas`` sees only saved vectors, #843)."""
+        return [X_PROBE_Q_PREFIX + n for n in self.bridged]
+
+    def census_cards(self, n_cycles: int, t_edge, at_ns: float) -> list[dict]:
+        """``xq_<flop output>_k<k>``: every censused flop output at
+        ``t_edge(k) + at_ns``, the deck's own scalar observables' instant."""
+        return [{"name": f"{X_PROBE_Q_PREFIX}{net[3:]}_k{k}",
+                 "spice": f".meas tran {X_PROBE_Q_PREFIX}{net[3:]}_k{k} FIND "
+                          f"v({X_PROBE_Q_PREFIX}{net}) AT={t_edge(k) + at_ns:.1f}n"}
+                for net in self.census_nets for k in range(n_cycles)]
+
+    def clock_cards(self, n_cycles: int, t_edge, t_stop_ns: float) -> list[dict]:
+        """The edge detector: per cycle, the leaf clock's first rise, first
+        fall and second rise after ``t_edge(k) + FIFO_PROBE_CLOCK_TD_NS``.
+
+        On a clean clock ``clk_rise1_k<k>`` is the edge's own rise (~ +1.37 ns),
+        ``clk_fall1_k<k>`` the edge's fall (~ +51.2 ns) and ``clk_rise2_k<k>``
+        the next edge's rise (~ +101.4 ns). A 0 -> 1 -> 0 -> 1 glitch at the
+        edge moves ``clk_fall1_k<k>`` to ~ +1.4 .. +2.5 ns and ``clk_rise2_k<k>``
+        with it: the fall card is the tell. Cards whose clean answer would sit
+        past ``t_stop_ns`` are not emitted.
+        """
+        out: list[dict] = []
+        for k in range(n_cycles):
+            td = t_edge(k) + FIFO_PROBE_CLOCK_TD_NS
+            out.append({"name": f"clk_rise1_k{k}",
+                        "spice": f".meas tran clk_rise1_k{k} WHEN v({self.clock_node})"
+                                 f"={_eng(FIFO_PROBE_CLOCK_LEVEL_V)} RISE=1 TD={td:.1f}n"})
+            if td + FIFO_PROBE_FALL_AFTER_NS < t_stop_ns:
+                out.append({"name": f"clk_fall1_k{k}",
+                            "spice": f".meas tran clk_fall1_k{k} WHEN v({self.clock_node})"
+                                     f"={_eng(FIFO_PROBE_CLOCK_LEVEL_V)} FALL=1 TD={td:.1f}n"})
+            if t_edge(k + 1) + FIFO_PROBE_NEXT_RISE_AFTER_NS < t_stop_ns:
+                out.append({"name": f"clk_rise2_k{k}",
+                            "spice": f".meas tran clk_rise2_k{k} WHEN v({self.clock_node})"
+                                     f"={_eng(FIFO_PROBE_CLOCK_LEVEL_V)} RISE=2 TD={td:.1f}n"})
+        return out
+
+    def describe(self) -> dict:
+        """What the probe observes, for ``plan.json``."""
+        return {"census": self.census,
+                "census_registers": list(FIFO_PROBE_CENSUSES.get(self.census, ())) or "every flop",
+                "census_flop_outputs": list(self.census_nets),
+                "clock_leaf": self.clock_leaf, "clock_node": self.clock_node,
+                "clock_cards": "clk_rise1_k<k>, clk_fall1_k<k>, clk_rise2_k<k>: WHEN v(clock_node)=0.5 "
+                               f"RISE=1|FALL=1|RISE=2 TD=t_edge(k)+{FIFO_PROBE_CLOCK_TD_NS}n",
+                "dac": {"out_low": 0.0, "out_high": X_PROBE_OUT_HIGH_V,
+                        "out_undef": X_PROBE_UNDEF_V, "edge_s": X_PROBE_EDGE_S},
+                "levels": "0 V = 0, 1 V = 1, 5 V = UNKNOWN (XSPICE dac_bridge out_undef)",
+                "census_node_prefix": X_PROBE_Q_PREFIX, "census_nodes_saved": True,
+                "dac_nodes_per_card": X_PROBE_DAC_WIDTH,
+                "clock_tree_nets": len(self.nets.clock_tree), "clock_tree_bridged": "one leaf only (#843)",
+                "credit": "none: a localisation deck, not a matrix point"}
