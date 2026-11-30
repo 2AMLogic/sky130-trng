@@ -271,7 +271,7 @@
     },
     {
       "path": "sim/digital-synthesis/harness/synthesize-and-verify.py",
-      "sha256": "sha256:40e0e080f606be93ba07dcac0a1257a90ea3201e5847b2117f8f4c07175d5e9f"
+      "sha256": "sha256:1a67c18360909fa7d578a87aca89cb9f87eef57118fbb711121bd5780ae668aa"
     },
     {
       "path": "sim/digital-synthesis/harness/synthesize-lagcount-prototype.py",
