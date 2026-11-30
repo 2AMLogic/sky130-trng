@@ -1252,10 +1252,12 @@ class XProbe:
         return [X_PROBE_Q_PREFIX + n for n in self.census_nets]
 
     def first_x_cards(self) -> list[dict]:
-        """``t_x_<net>``: the first time each bridged boundary net reads UNKNOWN
-        (no value when it never does -- the finding the probe is after)."""
+        """``t_x_<net>``: the first time each bridged boundary net reads UNKNOWN.
+        A net that never does is the finding the probe is after, so each card
+        declares its miss as data (#843: klt's ``on_unreached: "null"`` grades
+        it ``not_reached`` with a null value instead of erroring the corner)."""
         return [{"name": f"t_x_{n[3:]}", "spice": f".meas tran t_x_{n[3:]} WHEN "
-                 f"v({X_PROBE_PREFIX}{n})={_eng(X_PROBE_MID_V)} RISE=1"}
+                 f"v({X_PROBE_PREFIX}{n})={_eng(X_PROBE_MID_V)} RISE=1", "on_unreached": "null"}
                 for n in self.data_pins]
 
     def census(self, n_cycles: int, t_edge, at_ns: float) -> list[dict]:

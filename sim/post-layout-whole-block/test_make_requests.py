@@ -1561,6 +1561,13 @@ def test_x_probe_request() -> None:
         assert [m["spice"] for m in meas if m["name"].startswith("t_x_")] == [
             f".meas tran t_x_{b[3:]} WHEN v(xp_{b})={G._eng(G.X_PROBE_MID_V)} RISE=1"
             for b in ("dn_raw_bit", "dn_raw_valid", "dn_rst_n")]
+        # #843: a boundary net that never reads X is the finding, so each
+        # t_x_* card declares its miss as data (klt measurements[].on_unreached
+        # "null": not_reached, not a corner error); every other card must
+        # resolve, so none of them carries it
+        t_x = [m for m in meas if m["name"].startswith("t_x_")]
+        assert len(t_x) == 3 and all(m.get("on_unreached") == "null" for m in t_x)
+        assert not any(m.get("on_unreached") for m in meas if not m["name"].startswith("t_x_"))
         census = [m for m in meas if m["name"].startswith(G.X_PROBE_Q_PREFIX)]
         assert len(census) == len(xp.census_nets) * n == 13680
         for net in xp.census_nets:
