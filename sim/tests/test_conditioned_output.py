@@ -13,7 +13,6 @@ the committed record's first stream still reproduces from the committed inputs.
 from __future__ import annotations
 
 import json
-import math
 import random
 import sys
 import os
@@ -25,6 +24,8 @@ _PATH = (REPO_ROOT / "sim" / "digital-conditioned-output" / "analysis"
          / "conditioned-output.py")
 sys.path.insert(0, os.path.join(REPO_ROOT, "sim", "bin"))
 from loadmod import load_module  # noqa: E402
+import bitstream_stats  # noqa: E402
+import raw_bit_volume  # noqa: E402
 sys.path.insert(0, str(REPO_ROOT))
 import replay_equal  # noqa: E402
 C = load_module("conditioned_output", _PATH)
@@ -88,7 +89,7 @@ class TestAccounting(unittest.TestCase):
 class TestAnalysis(unittest.TestCase):
     def test_segment_policy_fits(self):
         self.assertEqual(C.SEGMENT_COUNT * C.SEGMENT_LEN, 16384)
-        self.assertGreaterEqual(C.SEGMENT_COUNT, C.B.MIN_SEGMENTS)
+        self.assertGreaterEqual(C.SEGMENT_COUNT, bitstream_stats.MIN_SEGMENTS)
 
     def test_ideal_input_runs_everything(self):
         a = C.analyse_conditioned(C.condition_stream(ideal(131072, seed=3)))
@@ -111,61 +112,37 @@ class TestAnalysis(unittest.TestCase):
 
 class TestSharedReduction(unittest.TestCase):
     def test_no_local_fork_of_shared_helpers(self):
-        self.assertFalse(hasattr(C, "_failed"))
-        for name in ("analyse_stream", "format_binding", "render_detail_tables"):
-            self.assertTrue(hasattr(C.B, name), name)
+        for name in ("analyse_stream", "entropy_estimates", "_failed",
+                     "format_binding", "render_detail_tables"):
+            self.assertIs(getattr(C, name), getattr(bitstream_stats, name), name)
+
+    def test_volume_reader_imported_directly(self):
+        self.assertIs(C.load_volume_source, raw_bit_volume.load_volume_source)
+        self.assertIs(C.VolumeInputError, raw_bit_volume.VolumeInputError)
+
+    def test_no_campaign_cli_executed_by_path(self):
+        self.assertNotIn("load_module", _PATH.read_text())
+        self.assertFalse(hasattr(C, "B"))
 
     def test_analyse_conditioned_matches_shared_reduction(self):
         bits = C.condition_stream(ideal(131072, seed=11))
         want = {"ones": sum(bits),
-                **C.B.analyse_stream(bits, segment_len=C.SEGMENT_LEN)}
+                **bitstream_stats.analyse_stream(bits, segment_len=C.SEGMENT_LEN)}
         self.assertEqual(C.analyse_conditioned(bits), want)
 
 
 class TestReplayDiff(unittest.TestCase):
-    def test_float_noise_tolerated(self):
-        a = {"p": 0.12345678990242483, "xs": [1.0, 2.5]}
-        b = {"p": 0.12345678990242344, "xs": [1.0, 2.5]}
-        self.assertEqual(C.replay_diff(a, b), [])
-
-    def test_real_float_change_caught(self):
-        self.assertNotEqual(C.replay_diff({"p": 0.5}, {"p": 0.5001}), [])
-
-    def test_exact_for_non_floats(self):
-        self.assertNotEqual(C.replay_diff({"n": 16384}, {"n": 16385}), [])
-        self.assertNotEqual(C.replay_diff({"v": "PASS"}, {"v": "FAIL"}), [])
-        self.assertNotEqual(C.replay_diff({"h": None}, {"h": 0.5}), [])
-        self.assertNotEqual(C.replay_diff({"n": 1}, {"n": 1.0}), [])
-        self.assertNotEqual(C.replay_diff([1, 2], [1, 2, 3]), [])
-        self.assertNotEqual(C.replay_diff({"a": 1}, {"b": 1}), [])
+    """`conditioned-output.py`'s `replay_diff` wrapper contract.  The generic
+    float rule -- the CPython `+=` vs `math.fsum` split, the 1e-9 relative
+    boundary, the DR-0020 no-floor zero cases -- is pinned once in
+    `sim/tests/test_replay_equal.py` (issue #830); what is tested here is the
+    two preset options this reducer's thin wrapper passes through."""
 
     def test_uses_the_shared_comparator(self):
         self.assertIs(C._replay_diff, replay_equal.replay_diff)
-        self.assertFalse(hasattr(C, "REPLAY_REL_TOL"),
-                         "conditioned-output.py re-declared a private replay "
-                         "tolerance; the rule lives in sim/bin/replay_equal.py (DR-0020)")
 
-    def test_cpython_sum_split_absorbed_and_real_changes_still_bite(self):
-        # Operand mix on which the naive `+=` and compensated reductions
-        # differ -- the two sides of the CPython 3.11/3.12 builtin sum() split.
-        xs = [0.12345678901234568, -0.09876543210987654,
-              0.0456789012345679, -0.012345678901234567] * 6
-        s_naive = 0.0
-        for x in xs:
-            s_naive += x
-        s_fsum = math.fsum(xs)
-        self.assertNotEqual(s_naive, s_fsum)
-        self.assertEqual(C.replay_diff({"p": s_fsum}, {"p": s_naive}), [])
-        self.assertNotEqual(C.replay_diff({"p": s_fsum},
-                                          {"p": s_fsum * (1 + 1e-6)}), [])
-        self.assertEqual(C.replay_diff({"p": s_fsum},
-                                       {"p": s_fsum * (1 + 1e-12)}), [])
-
-    def test_zero_versus_tiny_is_a_difference_no_absolute_floor(self):
-        self.assertNotEqual(C.replay_diff({"z": 0.0}, {"z": 5e-324}), [])
-        self.assertNotEqual(C.replay_diff({"z": 0.0}, {"z": 1e-20}), [])
-        self.assertNotEqual(C.replay_diff({"z": 1e-20}, {"z": 0.0}), [])
-        self.assertEqual(C.replay_diff({"z": 0.0}, {"z": -0.0}), [])
+    def test_strict_types_rejects_int_versus_float(self):
+        self.assertNotEqual(C.replay_diff({"n": 1}, {"n": 1.0}), [])
 
     def test_nan_pair_accepted_via_shared_option(self):
         nan = float("nan")
@@ -181,7 +158,7 @@ class TestCommittedRecord(unittest.TestCase):
             self.skipTest("no committed record")
         committed = json.loads(recs[-1].read_text())
         src = REPO_ROOT / committed["source_json"]
-        _rec, streams, _sha = C.B.load_volume_source(src)
+        _rec, streams, _sha = raw_bit_volume.load_volume_source(src)
         row, raw = streams[0]
         want = committed["analysis_payload"]["per_stream"][0]
         self.assertEqual(want["source_file"], row["file"])

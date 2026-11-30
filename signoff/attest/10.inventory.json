@@ -18,7 +18,7 @@
     },
     {
       "path": ".github/workflows/ci.yml",
-      "sha256": "sha256:43b130e6d730ec3af885c7a190880a5b878d08670a49811403947f3228fbb211"
+      "sha256": "sha256:e3b0a3c562c798835c8c6f6678a07e45283f2c4983c2f17b202ba1ab28112454"
     },
     {
       "path": ".github/workflows/pdk-nightly.yml",
