@@ -169,7 +169,7 @@ class MetricTests(unittest.TestCase):
         r2 = S.ring_metrics(synth_ring(jitter=j), 0.5e-12)
         self.assertAlmostEqual(r2["sigma_1_raw"], r["sigma_1"], 24)
         self.assertAlmostEqual(r2["sigma_1_corrected"], math.sqrt(r["sigma_1"] ** 2 - 0.25e-24), 18)
-        self.assertAlmostEqual(r2["q_ring"], r2["sigma_1_corrected"] ** 2 * S.AS.T_S_TARGET / r2["tbar"] ** 3, 12)
+        self.assertAlmostEqual(r2["q_ring"], r2["sigma_1_corrected"] ** 2 * S.T_S_TARGET / r2["tbar"] ** 3, 12)
         # floor larger than the estimate clamps at zero (array-sizing convention)
         self.assertEqual(S.ring_metrics(synth_ring(jitter=j), 1e-9)["sigma_1_corrected"], 0.0)
 
