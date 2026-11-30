@@ -37,6 +37,7 @@ controls (DRC/LVS negatives) belong to #173.
 from __future__ import annotations
 
 import copy
+import functools
 import importlib.util
 import json
 import os
@@ -58,6 +59,7 @@ _MODULE_PATH = _HERE / "bin" / "compose-whole.py"
 
 _checker = Checker()
 _check = _checker.check
+_raises = functools.partial(_checker.raises, exc_type=BuildError)
 
 SPEC_DIR = _HERE / "trng_whole"
 FP = json.loads((SPEC_DIR / "floorplan.json").read_text())
@@ -68,15 +70,6 @@ def _model(mutate=None) -> "cw.Model":
     if mutate:
         mutate(fp)
     return cw.Model(fp, SPEC_DIR)
-
-
-def _raises(label: str, fn, needle: str) -> None:
-    try:
-        fn()
-    except BuildError as exc:
-        _check(label, needle in str(exc), f"BuildError without {needle!r}: {exc}")
-    else:
-        _check(label, False, "no BuildError raised")
 
 
 # --------------------------------------------------------------------------

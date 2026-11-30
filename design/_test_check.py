@@ -2,14 +2,17 @@
 """Shared mini test-harness for this repo's standalone (no-pytest) test
 scripts.
 
-There is no pytest suite in this repository -- ``design/test_pdk_search.py``,
-``layout/test_pex_netlist.py``, and ``layout/test_compose_cell.py`` are each
-run directly (``python3 <path>``) on the PR-blocking CI path. All three used
-to hand-roll an identical mini harness: a module-level list of failure
-messages, a ``_check()`` helper that prints ``ok``/``FAIL`` per assertion and
-records failures, and a ``main()`` that runs checks then prints a
-``PASS``/``FAIL`` summary and returns an exit code. Two of the three copies
-were byte-for-byte identical; the third had silently swapped its first two
+There is no pytest suite in this repository: the standalone ``test_*.py``
+scripts under ``design/`` and ``layout/`` are run directly (``python3
+<path>``), the eight on the PR-blocking CI path all importing this harness
+(``layout/test_klt_common.py``'s ``check_standalone_tests_share_test_check``
+lists them; ``design/test_netlist_erc.py``, the xschem/PDK integration
+fixture under pdk-nightly, is the one carve-out). They used to hand-roll an
+identical mini harness: a module-level list of failure messages, a
+``_check()`` helper that prints ``ok``/``FAIL`` per assertion and records
+failures, and a ``main()`` that runs checks then prints a ``PASS``/``FAIL``
+summary and returns an exit code. Two of the first three copies were
+byte-for-byte identical; the third had silently swapped its first two
 parameters. Extracted per issue #55, following ``layout/bin/_klt_common.py``'s
 precedent (issues #49/#52) and ``design/_pdk_search.py``'s before that
 (issue #25): shared plumbing lives here once instead of as a copy per script.
@@ -30,19 +33,74 @@ inserting ``REPO_ROOT / "design"``::
     sys.path.insert(0, str(REPO_ROOT / "design"))
     from _test_check import Checker  # noqa: E402
 
+``Checker.raises`` is the shared form of the per-script ``_raises`` helper
+three ``layout/`` suites had each copied -- one, silently, with its first two
+parameters swapped: the hazard #55 retired, regrown on a helper #55 did not
+cover (issue #845).
+
 :func:`import_with_refused` is the shared form of the subprocess
 ``sys.meta_path`` import-refusal probe the ``*_lib.py`` seam checks run
 (``layout/test_verify_whole.py`` since issue #818,
 ``layout/test_compose_cell.py`` since #831): ``layout/test_compose_cell.py``
 and ``layout/test_verify_whole.py`` each carried a copy, and
 ``layout/test_pex_netlist.py`` would have become a third (issue #834).
+:meth:`Checker.library_seam` is the shared form of the seam check itself,
+which those three suites had then each written around the probe (issue #845).
 """
 
 from __future__ import annotations
 
+import ast
+import importlib.util
+import inspect
 import subprocess
 import sys
+import types
+from collections.abc import Callable, Collection
 from pathlib import Path
+
+
+def imports_of(path: Path) -> tuple[set[str], dict[str, set[str]]]:
+    """The imports of the module at *path*, read from its AST: the set of
+    import roots (``a`` for both ``import a.b`` and ``from a.sub import x``)
+    and, per ``from X import`` module, the names taken from it."""
+    tree = ast.parse(path.read_text(), filename=str(path))
+    roots: set[str] = set()
+    taken: dict[str, set[str]] = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            roots.update(alias.name.split(".")[0] for alias in node.names)
+        elif isinstance(node, ast.ImportFrom):
+            module = node.module or ""
+            roots.add(module.split(".")[0])
+            taken.setdefault(module, set()).update(alias.name for alias in node.names)
+    return roots, taken
+
+
+def defined_functions(module: types.ModuleType) -> set[str]:
+    """The public functions *module* defines itself -- not ones it imports
+    or re-exports from elsewhere."""
+    return {n for n, v in vars(module).items()
+            if not n.startswith("_") and inspect.isfunction(v) and v.__module__ == module.__name__}
+
+
+def public_names(module: types.ModuleType) -> set[str]:
+    """A module's public names: not underscore-private, and not a module or
+    ``__future__`` feature it merely imported."""
+    return {n for n, v in vars(module).items()
+            if not n.startswith("_") and not isinstance(v, types.ModuleType)
+            and type(v).__module__ != "__future__"}
+
+
+def load_entry_point(path: Path, name: str) -> types.ModuleType:
+    """Execute the entry point at *path* as a module called *name*: the
+    hyphenated scripts have no importable name, so this is the only way to
+    get hold of what they re-export."""
+    spec = importlib.util.spec_from_file_location(name, path)
+    assert spec and spec.loader, path
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 class Checker:
@@ -56,13 +114,79 @@ class Checker:
     def __init__(self) -> None:
         self.failures: list[str] = []
 
-    def check(self, label: str, condition: bool, detail: str = "") -> None:
+    def check(self, label: str, condition: bool, detail: object = "") -> None:
         if condition:
             print(f"ok     {label}")
         else:
-            msg = f"{label}" + (f": {detail}" if detail else "")
+            msg = f"{label}" + (f": {detail}" if detail is not None and detail != "" else "")
             print(f"FAIL   {msg}")
             self.failures.append(msg)
+
+    def raises(self, label: str, fn: Callable[[], object], needle: str = "", *,
+               exc_type: type[Exception] = Exception) -> None:
+        """Assert ``fn()`` raises *exc_type* carrying *needle* in its message.
+
+        Fails closed when nothing is raised, and when the message lacks
+        *needle* (``""`` asks only for the exception). Only *exc_type* is
+        caught: a ``TypeError`` or ``AttributeError`` bug in the call
+        propagates as a traceback instead of passing as "it raised".
+        """
+        try:
+            fn()
+        except exc_type as exc:
+            self.check(label, needle in str(exc),
+                       f"{type(exc).__name__} without {needle!r}: {exc}")
+        else:
+            self.check(label, False, f"no {exc_type.__name__} raised")
+
+    def library_seam(
+        self,
+        *,
+        lib_path: Path,
+        lib: types.ModuleType,
+        surface: Collection[str],
+        reexporter: types.ModuleType,
+        roots: set[str],
+        refused: tuple[str, ...],
+        refusal_target: str,
+        refusal_names: tuple[str, ...],
+        from_imports: dict[str, set[str]] | None = None,
+        surface_of: Callable[[types.ModuleType], set[str]] = defined_functions,
+    ) -> None:
+        """Pin the seam between a pure library and its entry point.
+
+        *lib* (source at *lib_path*) must import exactly the *roots* given
+        and, per *from_imports* module, exactly the names listed; must import
+        in a fresh interpreter with every root in *refused* refused; must
+        expose exactly *surface* (measured by *surface_of*); every name in
+        *surface* must be the same object on *reexporter* as on *lib* (a
+        copied-back fork passes every behavioural check and still drifts);
+        and loading *refusal_target* (a module name or ``.py`` path) with
+        *refusal_names* refused must fail naming what it was refused.
+        """
+        name = lib.__name__
+        found_roots, taken = imports_of(lib_path)
+        self.check(f"{name} imports nothing but {', '.join(sorted(roots))}",
+                   found_roots == roots, sorted(found_roots ^ roots))
+        for module, names in sorted((from_imports or {}).items()):
+            self.check(f"{name} takes only {', '.join(sorted(names))} from {module}",
+                       taken.get(module) == names, sorted(taken.get(module, set())))
+        alone = import_with_refused(lib_path.parent, name, refused)
+        self.check(f"{name} imports with {', '.join(refused)} refused",
+                   alone.returncode == 0, alone.stderr.strip()[-400:])
+        found = surface_of(lib)
+        self.check(f"{name}'s public surface is exactly the contracted {len(surface)} names",
+                   found == set(surface), sorted(found ^ set(surface)))
+        self.check(f"every contracted name is the same object on {reexporter.__name__} and {name}",
+                   all(getattr(reexporter, n, None) is getattr(lib, n) for n in surface),
+                   sorted(n for n in surface if getattr(reexporter, n, None) is not getattr(lib, n)))
+        ctl = import_with_refused(lib_path.parent, refusal_target, refusal_names)
+        shown = Path(refusal_target).name if refusal_target.endswith(".py") else refusal_target
+        self.check(f"the refusal is live: {shown} does not load "
+                   f"with {', '.join(refusal_names)} refused",
+                   ctl.returncode != 0 and any(f"refused for the seam test: {m}" in ctl.stderr
+                                               for m in refusal_names),
+                   ctl.stderr.strip()[-400:])
 
     def summary(self, name: str) -> int:
         """Print the ``PASS``/``FAIL`` summary line and return an exit code."""
