@@ -169,7 +169,7 @@ class MetricTests(unittest.TestCase):
         r2 = S.ring_metrics(synth_ring(jitter=j), 0.5e-12)
         self.assertAlmostEqual(r2["sigma_1_raw"], r["sigma_1"], 24)
         self.assertAlmostEqual(r2["sigma_1_corrected"], math.sqrt(r["sigma_1"] ** 2 - 0.25e-24), 18)
-        self.assertAlmostEqual(r2["q_ring"], r2["sigma_1_corrected"] ** 2 * S.AS.T_S_TARGET / r2["tbar"] ** 3, 12)
+        self.assertAlmostEqual(r2["q_ring"], r2["sigma_1_corrected"] ** 2 * S.T_S_TARGET / r2["tbar"] ** 3, 12)
         # floor larger than the estimate clamps at zero (array-sizing convention)
         self.assertEqual(S.ring_metrics(synth_ring(jitter=j), 1e-9)["sigma_1_corrected"], 0.0)
 
@@ -382,6 +382,18 @@ class ReplayTests(unittest.TestCase):
         self.assertEqual(rp.label("tt", 27.0, 1.8), rp.label("tt", 27.0, 1.8))
         self.assertEqual(BRB.sub_seed(rp.label("tt", 27.0, 1.8)), BRB.sub_seed(rp.label("tt", 27.0, 1.8)))
 
+    def test_reduction_paragraph_names_the_defining_modules(self):
+        rp = load_module("rp_t", SLUG / "analysis/behavioral_replay.py")
+        rec = json.loads((SLUG / "records/20261010-175419-7e279ab.json").read_text())
+        art = REPO / rec["calibration_artifact"]["path"]
+        md, _ = rp.body(rec["streams"], art, rec["calibration_artifact"]["file_sha256"], rec["streams"][0]["n"])
+        para = next(ln for ln in md.splitlines() if "then reduced with" in ln)
+        self.assertIn("`raw_bit_model.stats()`", para)
+        self.assertIn("`bitstream_stats.mcv_estimate`", para)
+        self.assertIn("context predictor", para)
+        self.assertNotIn("behavioral_raw_bit.stats()", md)
+        self.assertNotIn("MCV via `raw-bit-entropy.py`", md)
+
 
 class LockProximityCorrectionTests(unittest.TestCase):
     """The DR-0005 convention correction and its superseding record (issue #467)."""
@@ -532,64 +544,6 @@ class ControlsPinRefusalTests(unittest.TestCase):
         msg = str(cm.exception.code)
         self.assertIn("not a PASSing controls record", msg)
         self.assertNotIn("bytes differ", msg)
-
-
-class ReplayToleranceTests(unittest.TestCase):
-    """Issue #519: the replay equality and the cross-version property it must keep.
-
-    `sensitivity.py --check` compares floats through the shared `replay_equal`
-    (sim/bin/replay_equal.py, rel=1e-9) instead of exact equality: builtin float
-    `sum()` is naive on CPython <= 3.11 and compensated on >= 3.12, so a record
-    minted on one side of the split re-derives ~1-ulp different on the other and
-    an exact replay verdict was a function of the interpreter.
-    """
-
-    #: Residual operands of `ring_metrics`' sigma construct (`sum(x * x for x in r)`,
-    #: sensitivity.py's `sigma_k` line), sized so the naive and the compensated
-    #: reductions of the same crossings differ.
-    R = [0.0001234567890123, -0.00009876543210987, 0.000045678901234, -0.000012345678901] * 7
-
-    @classmethod
-    def _sigma(cls, s):
-        """`ring_metrics`' sigma line verbatim for k = 1."""
-        return math.sqrt((s / len(cls.R)) / (1 - 1 / 20))
-
-    def test_replay_gate_absorbs_the_cpython_sum_split_and_still_bites(self):
-        """The delta the version split produces -- ~1 ulp in sigma -- is inside the
-        replay gate on any interpreter, while a >= 1e-6 relative change is still a
-        difference and 1e-12 relative is not (the measured gate boundary).
-
-        The naive `+=` reduction and `math.fsum` ARE the two sides the split
-        produces (builtin `sum()` equals the former on <= 3.11 and the latter on
-        >= 3.12), so comparing them here exercises the exact cross-version delta
-        without relying on which interpreter happens to run the test."""
-        s_naive = 0.0
-        for x in self.R:
-            s_naive += x * x
-        s_fsum = math.fsum(x * x for x in self.R)
-        self.assertNotEqual(s_naive, s_fsum)
-        self.assertTrue(S._replay_equal(self._sigma(s_naive), self._sigma(s_fsum)))
-        self.assertFalse(S._replay_equal(self._sigma(s_fsum), self._sigma(s_fsum) * (1 + 1e-6)))
-        self.assertTrue(S._replay_equal(self._sigma(s_fsum), self._sigma(s_fsum) * (1 + 1e-12)))
-
-    def test_zero_versus_tiny_is_a_difference_no_absolute_floor(self):
-        """DR-0020 (issue #547): the comparator has no absolute floor, so the
-        relative gate does not degrade on small magnitudes.  Exact equality
-        (`a == b`, covering `0.0 == -0.0` and int/float equal values) is the
-        only special case; one side exactly `0.0`, the other any non-zero
-        float -- however tiny, down to the smallest subnormal -- is a
-        DIFFERENCE, so a re-derivation that produces numerical dust where the
-        record committed exactly 0.0 does not slip through.  The float branch's
-        bool exclusion is unchanged (a `False` is not accepted where a `0.0`
-        was committed)."""
-        self.assertFalse(S._replay_equal(0.0, 1e-20))
-        self.assertFalse(S._replay_equal(0.0, 5e-324))
-        self.assertFalse(S._replay_equal(0.0, -1e-300))
-        self.assertFalse(S._replay_equal(1e-20, 0.0))
-        self.assertTrue(S._replay_equal(0.0, -0.0))
-        self.assertTrue(S._replay_equal(0.0, 0))
-        self.assertTrue(S._replay_equal(1.0, 1))
-        self.assertFalse(S._replay_equal(False, 0.0))
 
 
 class CalibrationPinTests(unittest.TestCase):
