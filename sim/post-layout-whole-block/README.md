@@ -37,10 +37,10 @@ How the whole-block work is to be reduced (analog at transistor level, digital a
 | `make-gate-model.py` | the **gate-level model of the digital half** (DR-0017 option (b), issue #486): every `sky130_fd_sc_hd` instance of `layout/trng_digital/trng_digital.routed.v` becomes one XSPICE event-driven primitive (`d_genlut` / `d_dff`) carrying scalar rise/fall delays reduced from one Liberty deck, with `adc_bridge`/`dac_bridge` at the boundary; emits the model, a manifest, and a runnable `klt sim` request. **Fails closed** on an unknown cell, an output pin with no Liberty `function` and no `ff` group, a multiply-driven or undriven net, or a flop with no `d_dff` mapping -- and writes nothing. Record: `records/20261114-gate-model-realisation.md`. Since #595: `--point PROC:TEMP_C:VDD` takes the Liberty deck from `pvt_deck_map.py` (sha256-pinned, unmapped points refused) and derives the bridge supply, temperature and process corner from the point; every plan carries the boundary-load option (2). Since #815 the XSPICE emitter (`build_gate_model`) and the deck-to-cells loader live in `gate_model_lib.py`, re-exported here, so `make-requests.py --set grid` builds one model per matrix point by import instead of running this CLI twelve times. |
 | `analysis/compare-gate-model.py` | the oracle comparison and rate reduction for a gate-model run: decodes each measured level (refusing anything that is not a resolved rail, so an UNKNOWN net can never round to 0), compares every digital response with `program.model_replay()`, and scores the measured s-per-simulated-ns against the pass criterion computed from the same constants. For a coupled deck (`plan.raw_source == "analog_sampler"`) the model is replayed with the captured sampler input and the strobes are checked against the sampler's documented `raw_valid`, not the standalone testbench's per-cycle strobe; since #815 that reference (`program.sampler_valid`) and the every-cycle strobe/bit decode (`program.coupled_capture_decode`) are `program.py`'s, shared with the 12-point reducer. |
 | `pvt_deck_map.py` | the single source of truth for #595's two choices: the boundary-load option (2, Liberty input-pin capacitance of the receiving cells at the mapped deck) and the 12-row matrix-to-deck mapping -- each row a named deck, its pinned sha256, dT/dV, and the delay/power error directions under the declared nearest-deck rule (min \|dV\| first, tie-break \|dT\|). `deck_row`/`plan_entry` fail closed on unmapped points and on a PDK whose decks hash differently. Record: `records/20261121-pvt-deck-and-boundary-load.md`. |
-| `analysis/first-x.py` | reduces one `--set x-probe` directory (plan, report, waveform JSON) to every probe net's first UNKNOWN in time order, the clock edge it falls in, and per edge: the clock's band crossing, `dn_clk`'s rise, the leaf-clock window, each sampler pin's band entry and each raw pin's X (#823; `records/20261130-141500-823-x-probe.md`). `--set x-probe` is `make-requests.py`'s localisation deck: one matrix point's own coupled deck truncated to `--cycles`, probe `dac_bridge`es with `out_undef` outside the 0/1 swing (at most 64 nodes per card: ngspice-47's dac_bridge corrupts its heap above ~144), waveforms of the boundary, clock tree and sampler-pin cone, a census of every flop output per cycle; no credit. Pure reading, no simulator. |
+| `analysis/first-x.py` | reduces one `--set x-probe` directory (plan, report, waveform JSON when captured) to the first cycle any flop output reads UNKNOWN and the flop outputs X at it, every probe net's first UNKNOWN in time order when the waveform came home, and per edge: the clock's threshold crossing, the leaf-clock window, each sampler pin's threshold crossing and each raw pin's X (#823; `records/20261130-141500-823-x-probe.md`). `--set x-probe` is `make-requests.py`'s localisation deck: one matrix point's own coupled deck truncated to `--cycles` (42), probe `dac_bridge`es with `out_undef` outside the 0/1 swing (at most 64 nodes per card: ngspice-47's dac_bridge corrupts its heap above ~144), waveforms of the boundary's data and reset nets and the sampler-pin cone (the clock tree is not bridged: its breakpoints restarted the solver into a non-converging 2 ps step in the ring-enable-low window, #843), a census of every flop output per cycle with its nodes saved, the `t_x_*` cards declaring a miss as `not_reached`; no credit. Pure reading, no simulator. |
 | `test_first_x_census.py` | the klt-free unit tests of `analysis/first-x.py`'s census reduction (`census_from_measurements`, #836), run on every pull request (`.github/workflows/ci.yml`): the `xq_<flop>_k<k>` cards reduce to an `int` first X cycle and the exact sorted flop list X at it -- the control for PR #835's first two heads, where `for k in census` made the first cycle a flop name and the list unconditionally empty -- plus the empty census, a flop first X only later, resolved and `None` values ignored, the at-or-above-`X_LEVEL_V` threshold, no file access, and that `analyse()`'s three `census_*` keys are that function's output. No klt, no PDK, no ngspice. |
 | `analysis/deck-axis-sensitivity.py` | the #595 direction evidence, pure Liberty parsing over the cell types the routed netlist uses: per-axis delay and `cell_leakage_power` ratios between deck pairs that isolate temperature (fixed V) and supply (fixed T). Finding: both sensitivities have the same sign (faster warm AND faster at high V -- temperature inversion), so every mapped row's net delay direction is established. Run on request (needs the PDK), not a CI test. |
-| `sim/tests/test_gate_model.py` | the klt-free unit tests of the generator, run on every pull request: the committed manifest is checked against a fresh parse of the routed netlist (every instance accounted for, histogram, port list, DR-0017 boundary, and since #823 the sampler's raw pins bridged with no band while the clock, reset and testbench bridges keep theirs -- the live manifest is the committed one plus exactly that), the Liberty-function to truth-table mapping and the NLDM bilinear interpolation are checked on hand-computed values, and six refusal paths are checked to exit non-zero leaving no output; (#595) `--point` parsing/refusal paths are klt-free, and against the PDK all 12 pinned deck hashes match disk and a `--point` run carries the mapping in its plan and request. No klt, no PDK, no ngspice (the PDK-gated class skips without it). |
+| `sim/tests/test_gate_model.py` | the klt-free unit tests of the generator, run on every pull request: the committed manifest is checked against a fresh parse of the routed netlist (every instance accounted for, histogram, port list, DR-0017 boundary, and since #843 every `adc_bridge` one comparator at the deck's threshold -- the live manifest is the committed one plus the raw pins' card, with the band's two edges collapsed onto it), the Liberty-function to truth-table mapping and the NLDM bilinear interpolation are checked on hand-computed values, and six refusal paths are checked to exit non-zero leaving no output; (#595) `--point` parsing/refusal paths are klt-free, and against the PDK all 12 pinned deck hashes match disk and a `--point` run carries the mapping in its plan and request. No klt, no PDK, no ngspice (the PDK-gated class skips without it). |
 
 ## The four PVT points
 
@@ -281,26 +281,56 @@ O7 / O8 and #18 AC3 unchanged. Record: `records/20261130-165141-e71effa5`
 (supersedes `20261130-083727-8fee7093` for the three rows; bytes in the
 artifact store, `sim/post-layout-whole-block/artifacts/20261130-165141-e71effa5.md`).
 
+**Measured again on comparator bridges at every input (issue #843, 2026-11-30).**
+The residual X above is localised and gone. The probe deck's abort at cycle 7
+is the 2 ps restart ngspice takes after the breakpoint the probe's `dac_bridge`
+on `dn_clk` posts at the clock's X event, which does not converge in the
+ring-enable-low window; the probe no longer bridges the clock tree, saves its
+census nodes (under `save_mode: netlist` an unsaved `xq_*` node left every
+census card without a value) and defaults to 42 cycles. Run so at the three
+points on the banded deck it puts the first X in a FLOP at a clock edge --
+cycle 3 at tt / -40 C, cycle 2 at ff / -40 C, cycle 38 at ff / 125 C -- with
+the sampler's pins and the reset never X; a local all-nets run at tt / -40 C
+puts the first X on any net on `bus_addr_1_` at its PWL edge, 230 nets stuck
+at X 80 ns later and the flops latching them at edge 2: the band #823 left on
+the clock, reset and testbench bridges emits a ~20 ps UNKNOWN at every edge a
+solver timepoint falls inside it, and the gate model's `d_genlut` turns that
+into nets stuck at X. Since `75bc0756` every `adc_bridge` is one comparator,
+`in_low == in_high` at the Liberty deck's own threshold, with no UNKNOWN
+state. All twelve coupled requests re-ran as fresh batch units (405-536 s
+each, no refusal or timeout, every one `done`). **11 of 12 points MET**,
+tt / -40 C / 1.98 V and ff / 125 C / 1.98 V among them for the first time;
+**ff / -40 C / 1.98 V stays UNMET** with every measurement resolved and no
+UNKNOWN anywhere: its digital half assembles the first raw word six cycles
+early (`out_valid` cycles 30-35, the word `0x04011000` against the replay's
+`0x00144002`, 9 of 461 checks), which the same point's probe decks do not --
+a timing race at the fastest Liberty deck whose mechanism is not established.
+The x-probe on the comparator deck, 42 cycles at each of the three points,
+reads no UNKNOWN at any of its 57,456 census values and grades `pass` with
+its `t_x_*` cards `not_reached`. The nine MET points' ring currents are the
+earlier record's cell for cell (W2 moves by at most 0.004 %). `matrix.complete`
+false; O5d / O7 / O8 and #18 AC3 unchanged. Record:
+`records/20261130-195809-ba5306bb` (supersedes `20261130-165141-e71effa5`
+for all twelve rows; bytes in the artifact store,
+`sim/post-layout-whole-block/artifacts/20261130-195809-ba5306bb.md`).
+
 **Open**
 
-* The 12-point matrix (#307): the three UNMET points above. **Localised
-  (#823, `records/20261130-141500-823-x-probe.md`)**: `make-requests.py --set
-  x-probe --point PROC:TEMP:VDD` runs one point's own coupled deck truncated
-  and instrumented (the boundary, clock tree and sampler-pin cone read through a
-  dac_bridge whose UNKNOWN level is outside the 0/1 swing and saved as
-  waveforms, every flop censused per cycle; `analysis/first-x.py` reduces it).
-  The first X on a data net is `dn_raw_bit`: a ~13 ps UNKNOWN pulse the boundary
-  `adc_bridge` emits when a solver timepoint falls inside the sampler's 7-19 ps
-  crossing of its dead band -- a timestep lottery, not a corner property --
-  launched 90-200 ps before the first flops' leaf clocks rise. The clock tree's
-  own X at every falling edge is benign. **Done**: the deck change with its
-  regression (`83c39e92`) and the twelve-point re-run
-  (`records/20261130-165141-e71effa5`) -- the raw-pin UNKNOWN is gone, and the
-  three points stay UNMET on a residual X on the raw FIFO path, first read at
-  the cycle-2 / 36 / 37 reads. Open: which flop and edge produce it -- `--set
-  x-probe` on the corrected deck out to cycle 42, which needs the probe deck's
-  own abort at cycle 7 fixed first. The nine MET points, their currents and
-  both records stand.
+* The 12-point matrix (#307): **one UNMET point**, ff / -40 C / 1.98 V, on a
+  timing race with no UNKNOWN anywhere (`records/20261130-195809-ba5306bb`,
+  tracked as #853).
+  Its grid deck assembles the first raw word six cycles early and the oracle
+  differs from the replay on 9 of 461 checks; the same point's x-probe decks
+  assemble it exactly, so the outcome depends on the solver's timepoints --
+  when the sampler's output crosses the comparator relative to each flop's
+  leaf clock at the fastest Liberty deck. Open: the mechanism (a
+  sampler-to-register setup race, or a register-to-register hold race inside
+  the gate model) and whether it is the design or the model's scalar delays;
+  the instruments are a hold / setup analysis of the gate model at
+  `ff_n40C_1v95` and a probe that bridges the raw FIFO's counter cones from
+  the grid deck's own timestep pattern. The eleven MET points, their currents
+  and all three records stand.
+
 * Full-block 100 ns rate probe on the re-pinned **flat** netlist (`965f1e6c...`): one batch job was
   interrupted by spot reclamation at 3279 s, no verdict (the retry below settled it). See
   `records/20261106-rate-probe-repinned-netlist.md`.
