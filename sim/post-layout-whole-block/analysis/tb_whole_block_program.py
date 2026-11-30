@@ -38,56 +38,24 @@ from cocotb.utils import get_sim_time
 
 HERE = Path(__file__).resolve().parent
 SLUG_DIR = HERE.parent
-REPO_ROOT = SLUG_DIR.parents[1]
 sys.path.insert(0, str(SLUG_DIR))
-sys.path.insert(0, str(REPO_ROOT / "sim" / "bin"))
 
 import program as P
-from loadmod import load_module
-
-_GATE_GEN = load_module("make_gate_model_tb", SLUG_DIR / "make-gate-model.py")
 
 _N_ENV = int(os.environ.get("TRNG_WB_CYCLES", "75"))
 N_CYCLES: int | None = None if _N_ENV == 0 else _N_ENV
 CLK_NS = int(os.environ.get("TRNG_WB_CLK_NS", str(round(P.TS_NS))))
 OBS_OUT = os.environ.get("TRNG_WB_OBS_OUT")
 TIMING_OUT = os.environ.get("TRNG_WB_TIMING_OUT")
-RAW_PATTERN = os.environ.get("TRNG_WB_RAW_BITS", _GATE_GEN.RAW_BIT_PATTERN)
+RAW_PATTERN = os.environ.get("TRNG_WB_RAW_BITS", P.RAW_BIT_PATTERN)
 
 _OUTPUTS = ("bus_rdata", "out_valid", "out_data", "alarm", "gated", "startup_done")
 PROBE: dict[str, dict[str, list[int]]] = {}
 OBSERVED: list[dict] = []
 
-
-def _build_vectors() -> list[dict]:
-    cycles, _ = P.build_program(limit=N_CYCLES)
-    inputs = P.cycle_inputs(cycles)
-    n_samples = sum(1 for inp in inputs if inp["raw_valid"])
-    if n_samples > len(RAW_PATTERN):
-        raise ValueError(
-            f"raw bit pattern has {len(RAW_PATTERN)} bits, need {n_samples}")
-    bits = [int(c) for c in RAW_PATTERN[:n_samples]]
-    vectors: list[dict] = []
-    bit_i = 0
-    raw_bit_cur = 0
-    for k, inp in enumerate(inputs):
-        if inp["raw_valid"]:
-            raw_bit_cur = bits[bit_i]
-            bit_i += 1
-        vectors.append({
-            "cycle": k,
-            "raw_bit": raw_bit_cur,
-            "raw_valid": inp["raw_valid"],
-            "addr": inp["addr"],
-            "we": inp["we"],
-            "re": inp["re"],
-            "wdata": inp["wdata"],
-            "out_ready": inp["out_ready"],
-        })
-    return vectors
-
-
-VECTORS = _build_vectors()
+# the same standalone raw_bit schedule and pattern the ngspice gate model is
+# driven with (program.stimulus_vectors), so both runs see one stimulus
+VECTORS = P.stimulus_vectors(P.build_program(limit=N_CYCLES)[0], RAW_PATTERN)
 
 
 def _val_int_or_str(handle) -> int | str:
@@ -141,11 +109,7 @@ def _flush_outputs() -> None:
         return
     out = Path(OBS_OUT)
     out.mkdir(parents=True, exist_ok=True)
-    (out / "stimulus.txt").write_text("".join(
-        f"{v['raw_bit']} {v['raw_valid']} {v['addr']} {v['we']} {v['re']} "
-        f"{v['wdata']:08x} {v['out_ready']}\n"
-        for v in VECTORS
-    ))
+    (out / "stimulus.txt").write_text(P.format_stimulus_text(VECTORS))
     (out / "observations.txt").write_text("".join(
         f"{_fmt_word(o['bus_rdata'])} {_fmt_bit(o['out_valid'])} "
         f"{_fmt_word(o['out_data'])} {_fmt_bit(o['alarm'])} "

@@ -24,6 +24,10 @@ Covers:
    synthetic model-equivalent Icarus trace.
 8. Fail-closed guards: duplicate measurement names in the gate report and
    truncated Icarus traces refuse loudly.
+9. (#826) The stimulus vectors are ``program.stimulus_vectors`` rendered by
+   ``program.format_stimulus_text``, byte-identical to the pre-consolidation
+   text (pinned digests); a gate report with an absent word bit or a
+   too-short raw_bit pattern refuses through ``CrossCheckError``.
 """
 from __future__ import annotations
 
@@ -242,6 +246,39 @@ class TestCrossCheckComparison(unittest.TestCase):
         icarus = _synthetic_icarus_rows(self.model_rows, 40)  # truncated
         with self.assertRaises(self.cc.CrossCheckError):
             self.cc.compare_traces(gate, icarus, self.model_rows, 75)
+
+    def test_stimulus_vectors_are_programs_and_byte_identical(self) -> None:
+        # #826: one schedule (program.stimulus_vectors) and one formatter
+        # (program.format_stimulus_text) feed the gate model, this cross-check
+        # and the cocotb bench. The text the bench writes and the run is
+        # hashed against is pinned to its #812 bytes.
+        for n, sha in ((6, "e872512d77e42a2ac1068290c9da50efa2f31501db5f242ccb669cc27abbe762"),
+                       (75, "f5fdbeafb96ad62221bcb1adb4adb0075bec17224c4f76a190288ab4080b0a6b")):
+            with self.subTest(cycles=n):
+                cycles, _ = P.build_program(limit=n)
+                stim = self.cc.build_stimulus_vectors(n)
+                vectors = P.stimulus_vectors(cycles, P.RAW_BIT_PATTERN)
+                self.assertEqual(stim["vectors"], vectors)
+                self.assertEqual(stim["raw_bit_pattern"], P.RAW_BIT_PATTERN[:sum(
+                    1 for v in vectors if v["raw_valid"])])
+                self.assertEqual(stim["stimulus_text"], P.format_stimulus_text(vectors))
+                self.assertEqual(stim["stimulus_text_sha256"], sha)
+
+    def test_absent_word_bit_in_gate_report_refused(self) -> None:
+        # a word with one bit measurement missing must not decode that bit
+        # as 0: program.decode_word's ValueError surfaces as CrossCheckError
+        report = json.loads(COMMITTED_REPORT.read_text())
+        bad = copy.deepcopy(report)
+        meas = bad["corners"][0]["measurements"]
+        meas[next(i for i, m in enumerate(meas) if m["name"] == "rdata_k37_b0")]["name"] = "unrouted_k37_b0"
+        with self.assertRaisesRegex(self.cc.CrossCheckError,
+                                    r"rdata_k37: bit measurements absent for \[0\]"):
+            self.cc.extract_gate_model_trace(bad, self.plan, 75)
+
+    def test_short_raw_bit_pattern_refused(self) -> None:
+        with self.assertRaisesRegex(self.cc.CrossCheckError,
+                                    r"raw_bit_pattern has 4 bits, need 64"):
+            self.cc.build_stimulus_vectors(75, raw_bit_pattern="1001")
 
     def test_cli_exits_nonzero_on_disagreement(self) -> None:
         stim = self.cc.build_stimulus_vectors(75, raw_bit_pattern=self.pattern)

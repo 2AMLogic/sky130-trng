@@ -16,6 +16,7 @@ associated with the wrong point, a report of another deck, a duplicate point.
 The archived flat-deck ``corners/grid-*`` inputs stay readable throughout.
 """
 import copy
+import hashlib
 import json
 import sys
 import tempfile
@@ -354,13 +355,96 @@ class WholeBlockReduction(unittest.TestCase):
     def test_clis_reach_program_by_import_not_by_executing_a_sibling_cli(self):
         """#804: the request generator and the two analysis CLIs reach
         program.py's card sets and oracle by import; none may go back to
-        executing a sibling CLI (loadmod) for them."""
+        executing a sibling CLI (loadmod) for them. #826: the cocotb
+        whole-block bench too -- it loaded make-gate-model.py only to read
+        the committed raw_bit pattern."""
         import re
         for rel in ("make-requests.py", "analysis/compare-gate-model.py",
-                    "analysis/reduce-whole-block.py"):
+                    "analysis/reduce-whole-block.py", "analysis/tb_whole_block_program.py"):
             with self.subTest(cli=rel):
                 text = (BLOCK / rel).read_text()
                 self.assertIsNone(re.search(r"\bload_module\b|\bloadmod\b", text), rel)
+
+    def test_standalone_raw_bit_schedule_is_defined_once(self):
+        """#826: the committed raw_bit pattern, the per-cycle hold-between-
+        strobes schedule, the stimulus.txt formatter, the capture regexes and
+        the 32-bit word decoder are program.py's, once. The gate model, the
+        Icarus bench and the cross-check used to carry three sibling copies of
+        the schedule, so a change to the hold semantics or the text format
+        could desynchronise the stimulus all three compare on unnoticed."""
+        MG = load_module("make_gate_model", BLOCK / "make-gate-model.py")
+        self.assertIs(MG.RAW_BIT_PATTERN, P.RAW_BIT_PATTERN)
+        self.assertEqual(len(P.RAW_BIT_PATTERN), P.N_SAMPLES_REG + P.N_SAMPLES_STREAM)
+        for rel in ("make-gate-model.py", "analysis/cross-check-icarus-sdf.py",
+                    "analysis/tb_whole_block_program.py"):
+            with self.subTest(script=rel):
+                text = (BLOCK / rel).read_text()
+                self.assertRegex(text, r"import program as P")
+                self.assertNotRegex(text, r"(?:^|[^A-Za-z0-9])(?:RDATA|ODATA|SCALAR)_RE\s*=")
+                self.assertNotRegex(text, r"(?m)^def _?decode_word\(")
+                self.assertNotRegex(text, r'RAW_BIT_PATTERN\s*=\s*"')
+
+    def test_stimulus_vectors_hold_raw_bit_between_strobes(self):
+        cycles, _ = P.build_program()
+        inputs = P.cycle_inputs(cycles)
+        vectors = P.stimulus_vectors(cycles)
+        self.assertEqual([v["cycle"] for v in vectors], list(range(len(cycles))))
+        strobes = [k for k, inp in enumerate(inputs) if inp["raw_valid"]]
+        self.assertEqual(len(strobes), 64)
+        for k, (v, inp) in enumerate(zip(vectors, inputs)):
+            for field in ("raw_valid", "addr", "we", "re", "wdata", "out_ready"):
+                self.assertEqual(v[field], inp[field])
+            if inp["raw_valid"]:
+                self.assertEqual(v["raw_bit"], int(P.RAW_BIT_PATTERN[strobes.index(k)]))
+            else:
+                # holds the previous strobe's bit, 0 before the first one
+                self.assertEqual(v["raw_bit"], vectors[k - 1]["raw_bit"] if k else 0)
+        # a custom pattern is consumed one bit per strobe, in order
+        alt = P.stimulus_vectors(cycles, "01" * 32)
+        self.assertEqual([alt[k]["raw_bit"] for k in strobes[:4]], [0, 1, 0, 1])
+        with self.assertRaisesRegex(ValueError, r"raw_bit_pattern has 2 bits, need 64"):
+            P.stimulus_vectors(cycles, "01")
+
+    def test_stimulus_text_format_is_pinned(self):
+        # the stimulus.txt the cocotb bench writes and the cross-check
+        # sha256-checks the Icarus run against: raw_bit raw_valid addr we re
+        # wdata(08x) out_ready, one line per cycle. Digests as of #812.
+        for n, sha in ((6, "e872512d77e42a2ac1068290c9da50efa2f31501db5f242ccb669cc27abbe762"),
+                       (75, "f5fdbeafb96ad62221bcb1adb4adb0075bec17224c4f76a190288ab4080b0a6b")):
+            with self.subTest(cycles=n):
+                cycles, _ = P.build_program(limit=n)
+                text = P.format_stimulus_text(P.stimulus_vectors(cycles))
+                self.assertEqual(len(text.splitlines()), n)
+                self.assertEqual(hashlib.sha256(text.encode()).hexdigest(), sha)
+        # cycle 3 is the CTRL.EN write; cycle 4 the first strobe (bit '1');
+        # cycle 74 the final STATUS read, raw_bit still held from the last strobe
+        lines = P.format_stimulus_text(P.stimulus_vectors(cycles)).splitlines()
+        self.assertEqual(lines[3], "0 0 0 1 0 00000001 0")
+        self.assertEqual(lines[4], "1 1 0 0 0 00000000 0")
+        self.assertEqual(lines[74], "1 0 1 0 1 00000000 0")
+
+    def test_decode_word_refuses_a_partial_word(self):
+        undecodable = []
+        bits = {b: (1.8 if b in (0, 3, 31) else 0.0) for b in range(32)}
+        self.assertEqual(P.decode_word("rdata", 7, bits, 1.8, undecodable), 0x80000009)
+        self.assertEqual(undecodable, [])
+        del bits[5]
+        with self.assertRaisesRegex(ValueError, r"rdata_k7: bit measurements absent for \[5\]"):
+            P.decode_word("rdata", 7, bits, 1.8, undecodable)
+        bits[5] = 0.9  # mid-rail: undecodable, never rounded to the nearer rail
+        self.assertIsNone(P.decode_word("rdata", 7, bits, 1.8, undecodable))
+        self.assertEqual(undecodable, [{"measurement": "rdata_k7_b5", "value": 0.9}])
+
+    def test_response_checks_keeps_exiting_on_a_partial_word(self):
+        # program.decode_word raises ValueError; the CLI contract of
+        # response_checks (what both reducers call) is still SystemExit
+        cycles, _ = P.build_program()
+        meas, _ = P.whole_block_measurement_cards(cycles)
+        measured = {e["name"]: 0.0 for e in meas}
+        del measured["rdata_k0_b0"]
+        rows = P.model_replay([0] * 64)
+        with self.assertRaises(SystemExit):
+            P.response_checks(measured, rows, 1.8, len(cycles))
 
     def test_plan_hashes_and_partition_counts(self):
         part = make_requests().partition_check()

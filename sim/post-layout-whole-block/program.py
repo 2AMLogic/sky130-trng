@@ -39,7 +39,12 @@ Consumed by:
 * ``analysis/compare-gate-model.py`` and ``analysis/reduce-whole-block.py``,
   which replay the same program through the normative model
   (``digital/model/digital_top.py``) with the raw bits the transistor run
-  captured, and compare per-cycle outputs.
+  captured, and compare per-cycle outputs;
+* ``analysis/tb_whole_block_program.py`` and
+  ``analysis/cross-check-icarus-sdf.py`` (#812), which drive the SDF-annotated
+  routed netlist under Icarus with the standalone ``raw_bit`` schedule
+  (:func:`stimulus_vectors` / :func:`format_stimulus_text`) and sort a
+  gate-model report through the same capture names and :func:`decode_word`.
 
 Nothing here simulates anything.
 """
@@ -400,6 +405,70 @@ def cycle_inputs(cycles: list[dict]) -> list[dict]:
     return out
 
 
+# -- standalone raw_bit stimulus ---------------------------------------------
+# ``raw_bit`` is the analog sampler's output crossing the boundary in a
+# coupled run; standalone -- the ngspice gate model (make-gate-model.py),
+# the Icarus + SDF bench (analysis/tb_whole_block_program.py) and the
+# cross-check between them (analysis/cross-check-icarus-sdf.py) -- it is
+# driven from ONE committed, arbitrary-but-fixed pattern and the same bits
+# are fed to the normative model. It is stimulus, not entropy evidence. One
+# schedule and one text format (#826): three sibling copies of the loop
+# meant a change to the hold semantics or to the line format could
+# desynchronise the three runs without any test noticing.
+
+#: the standalone raw_bit stimulus, one bit per sample cycle
+RAW_BIT_PATTERN = "1001011100011110010101100011101011010010111001000110111101000011"
+
+
+def stimulus_vectors(cycles: list[dict], raw_bit_pattern: str | None = None) -> list[dict]:
+    """Per-cycle standalone stimulus: :func:`cycle_inputs` plus the driven ``raw_bit``.
+
+    ``raw_bit`` takes the next bit of ``raw_bit_pattern`` (the committed
+    :data:`RAW_BIT_PATTERN` unless given) on each ``raw_valid`` cycle and holds
+    it across every other cycle, 0 before the first strobe -- the sampler's
+    output it stands in for does not change between strobes. One vector per
+    cycle, ``{"cycle", "raw_bit", "raw_valid", "addr", "we", "re", "wdata",
+    "out_ready"}``. Raises ``ValueError`` when the pattern has fewer bits
+    than the program has sample cycles.
+    """
+    pattern = RAW_BIT_PATTERN if raw_bit_pattern is None else raw_bit_pattern
+    inputs = cycle_inputs(cycles)
+    n_samples = sum(1 for inp in inputs if inp["raw_valid"])
+    if n_samples > len(pattern):
+        raise ValueError(f"raw_bit_pattern has {len(pattern)} bits, need {n_samples}")
+    bits = [int(c) for c in pattern[:n_samples]]
+    vectors: list[dict] = []
+    bit_i = 0
+    raw_bit_cur = 0
+    for k, inp in enumerate(inputs):
+        if inp["raw_valid"]:
+            raw_bit_cur = bits[bit_i]
+            bit_i += 1
+        vectors.append({
+            "cycle": k,
+            "raw_bit": raw_bit_cur,
+            "raw_valid": inp["raw_valid"],
+            "addr": inp["addr"],
+            "we": inp["we"],
+            "re": inp["re"],
+            "wdata": inp["wdata"],
+            "out_ready": inp["out_ready"],
+        })
+    return vectors
+
+
+def format_stimulus_text(vectors: list[dict]) -> str:
+    """``stimulus.txt``: one ``raw_bit raw_valid addr we re wdata out_ready``
+    line per :func:`stimulus_vectors` row (``wdata`` as 8 hex digits) -- what
+    the cocotb bench writes and the Icarus + SDF cross-check hashes the run
+    against."""
+    return "".join(
+        f"{v['raw_bit']} {v['raw_valid']} {v['addr']} {v['we']} {v['re']} "
+        f"{v['wdata']:08x} {v['out_ready']}\n"
+        for v in vectors
+    )
+
+
 # Hold each level to 100 ps before the change. Must stay >= 0.1: `f"{t:.1f}n"` would
 # collapse the hold and the change onto one breakpoint (#488; enforced by
 # test_breakpoint_hygiene). Do not tighten.
@@ -540,9 +609,11 @@ def model_replay(captured_bits: list[int], *, captured_valid: list[int] | None =
 #: a measured level must be this close (V) to vss or to the supply to decode
 LEVEL_TOL = 0.05
 
-_RDATA_RE = re.compile(r"^rdata_k(\d+)_b(\d+)$")
-_ODATA_RE = re.compile(r"^odata_k(\d+)_b(\d+)$")
-_SCALAR_RE = re.compile(r"^(alarm|gated|startup_done|out_valid)_k(\d+)$")
+# the capture names the card sets above emit; the cross-check of the gate
+# model against Icarus + SDF sorts a gate-model report through them too (#826)
+RDATA_RE = re.compile(r"^rdata_k(\d+)_b(\d+)$")
+ODATA_RE = re.compile(r"^odata_k(\d+)_b(\d+)$")
+SCALAR_RE = re.compile(r"^(alarm|gated|startup_done|out_valid)_k(\d+)$")
 
 
 def decode(value: float | None, supply_v: float) -> int | None:
@@ -562,6 +633,36 @@ def decode(value: float | None, supply_v: float) -> int | None:
     if abs(value - supply_v) <= LEVEL_TOL:
         return 1
     return None
+
+
+def decode_word(prefix: str, k: int, samples: dict[int, float | None],
+                supply_v: float, undecodable: list[dict]) -> int | None:
+    """Decode the 32 bits ``<prefix>_k<k>_b<bit>`` in ``samples`` (bit to
+    voltage) into a word against ``supply_v``; ``None`` when any bit is not a
+    resolved rail, which is appended to ``undecodable``.
+
+    Completeness is loud, by bit set: all 32 bits of a word are generated as
+    one ``.meas`` set with a single timestamp, so a word legitimately clipped
+    by the ``t_stop`` guard is absent as a WHOLE -- a partial word in the
+    report is a dropped result, and an absent bit would silently decode as 0.
+    Raises ``ValueError`` naming the absent bits; :func:`response_checks` turns
+    that into its ``SystemExit``.
+    """
+    missing = sorted(set(range(32)) - set(samples))
+    if missing:
+        raise ValueError(
+            f"{prefix}_k{k}: bit measurements absent for {missing} -- "
+            f"an absent .meas result would decode as 0, refusing")
+    word = 0
+    bad = False
+    for bit, value in samples.items():
+        b = decode(value, supply_v)
+        if b is None:
+            undecodable.append({"measurement": f"{prefix}_k{k}_b{bit}", "value": value})
+            bad = True
+        elif b:
+            word |= 1 << bit
+    return None if bad else word
 
 
 # -- coupled oracle: the sampler's strobes ------------------------------------
@@ -652,38 +753,25 @@ def response_checks(measured: dict, rows: list[dict], supply_v: float,
     checks: list[dict] = []
     undecodable: list[dict] = []
 
+    def decode_word_or_exit(prefix: str, k: int, samples: dict[int, float]) -> int | None:
+        # a partial word is a dropped result: decode_word refuses it with
+        # ValueError, and this CLI's contract is to exit on that
+        try:
+            return decode_word(prefix, k, samples, supply_v, undecodable)
+        except ValueError as exc:
+            raise SystemExit(str(exc)) from exc
+
     # -- 32-bit bus read data, per read cycle
     rdata_bits: dict[int, dict[int, float]] = {}
     for name, value in measured.items():
-        m = _RDATA_RE.match(name)
+        m = RDATA_RE.match(name)
         if m:
             rdata_bits.setdefault(int(m.group(1)), {})[int(m.group(2))] = value
-    def decode_word(prefix: str, k: int, samples: dict[int, float]):
-        # completeness is loud, by bit set: all 32 bits of a word are
-        # generated as one .meas set with a single timestamp, so a word
-        # legitimately clipped by the t_stop guard is absent as a WHOLE --
-        # a partial word in the report is a dropped result, and an absent
-        # bit would silently decode as 0 below.
-        missing = sorted(set(range(32)) - set(samples))
-        if missing:
-            raise SystemExit(
-                f"{prefix}_k{k}: bit measurements absent for {missing} -- "
-                f"an absent .meas result would decode as 0, refusing")
-        word = 0
-        bad = False
-        for bit, value in samples.items():
-            b = decode(value, supply_v)
-            if b is None:
-                undecodable.append({"measurement": f"{prefix}_k{k}_b{bit}", "value": value})
-                bad = True
-            elif b:
-                word |= 1 << bit
-        return (None if bad else word)
 
     for k in sorted(rdata_bits):
         if k + 1 >= len(rows):
             continue  # no cycle to observe it in (guarded at generation too)
-        word = decode_word("rdata", k, rdata_bits[k])
+        word = decode_word_or_exit("rdata", k, rdata_bits[k])
         expect = rows[k + 1]["model"]["bus_rdata"]
         checks.append({
             "what": f"bus_rdata after the read in cycle {k}",
@@ -699,7 +787,7 @@ def response_checks(measured: dict, rows: list[dict], supply_v: float,
     # hardware is claiming, so asserting it would be comparing don't-cares.
     odata_bits: dict[int, dict[int, float]] = {}
     for name, value in measured.items():
-        m = _ODATA_RE.match(name)
+        m = ODATA_RE.match(name)
         if m:
             odata_bits.setdefault(int(m.group(1)), {})[int(m.group(2))] = value
     for k in sorted(odata_bits):
@@ -716,7 +804,7 @@ def response_checks(measured: dict, rows: list[dict], supply_v: float,
                 "not_compared": "model reports out_valid = 0 for this cycle",
             })
             continue
-        word = decode_word("odata", k, odata_bits[k])
+        word = decode_word_or_exit("odata", k, odata_bits[k])
         expect = rows[k]["model"]["out_data"]
         checks.append({
             "what": f"out_data during cycle {k}",
@@ -729,7 +817,7 @@ def response_checks(measured: dict, rows: list[dict], supply_v: float,
 
     # -- scalar observables, per cycle
     for name, value in sorted(measured.items()):
-        m = _SCALAR_RE.match(name)
+        m = SCALAR_RE.match(name)
         if not m:
             continue
         sig, k = m.group(1), int(m.group(2))
