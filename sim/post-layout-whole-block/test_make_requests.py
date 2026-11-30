@@ -1849,8 +1849,8 @@ class TestAgainstRealPdk(unittest.TestCase):
 
 
 #: the deck the #843 twelve-point re-run executed at ss / -40 C / 1.62 V
-#: (records/<run of this change>), pinned so a later generator edit that moves
-#: the deck is seen
+#: (records/20261130-195809-ba5306bb, job klt-sim-16e0ef417e21), pinned so a
+#: later generator edit that moves the deck is seen
 SS_M40C_162_DECK_SHA843 = "97ab3c40aecffaa86fe54fd9e06bb1236ab75e368e983bae3d09de3ff6da3be9"
 
 
