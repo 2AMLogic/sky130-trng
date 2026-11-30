@@ -8,6 +8,8 @@ Chronological record of recently merged pull requests and closed issues.
 
 ### 2026-11-30
 
+- **PR #844**: fix: bridge the sampler's raw pins with no adc_bridge band and record the twelve-point re-run
+- **Issue #823** (closed): Coupled whole-block deck: the digital gate model latches X at tt/-40C/1.98V, ff/-40C/1.98V and ff/125C/1.98V -- localise the first X edge, fix the deck, re-run the three points
 - **PR #841**: fix(first-x): keep the xp_ prefix on first-UNKNOWN net names (name[2:-1] of v(xp_<net>))
 - **PR #840**: refactor: split pure PEX-library logic out of pex-netlist.py into pex_netlist_lib.py
 - **PR #838**: test(first-x): extract the census reduction into census_from_measurements and pin it
