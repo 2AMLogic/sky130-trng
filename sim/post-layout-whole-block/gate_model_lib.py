@@ -783,16 +783,27 @@ def build_gate_model(design: Design, lib: dict[str, CellModel], *, supply_v: flo
     dn = lambda net: f"dn_{net}"  # noqa: E731  digital node namespace
     in_low = supply_v * (threshold_pct / 100.0 - BRIDGE_BAND_FRAC)
     in_high = supply_v * (threshold_pct / 100.0 + BRIDGE_BAND_FRAC)
+    # issue #823: the sampler's raw pins cross any band mid-transition (7-19 ps
+    # at Ts = 100 ns), and a solver timepoint inside it reads UNKNOWN through
+    # every flop downstream (records/20261130-141500-823-x-probe.md). Their
+    # bridge is a comparator: in_low == in_high == the deck's own threshold.
+    in_raw = supply_v * threshold_pct / 100.0
 
     bs = P.boundary_signals()
+    raw_sorted = sorted(n for n, v in bs.items() if v["dir"] == "analog->digital")
     analog_boundary = sorted(n for n, v in bs.items()
                              if v["dir"] in ("analog->digital", "tb->both"))
     boundary_in = [p for p in design.port_bits("input") if p in analog_boundary]
+    raw_in = [p for p in design.port_bits("input") if p in raw_sorted]
+    shared_in = [p for p in boundary_in if p not in raw_sorted]
     tb_in = [p for p in design.port_bits("input") if p not in analog_boundary]
     if sorted(boundary_in) != analog_boundary:
         raise GateModelError(
             f"analog/digital boundary mismatch: netlist inputs {sorted(boundary_in)} "
             f"!= program.boundary_signals() {analog_boundary}")
+    if sorted(raw_in) != raw_sorted:
+        raise GateModelError(
+            f"sampler raw pins {raw_sorted} are not all netlist inputs: {sorted(raw_in)}")
 
     body: list[str] = [
         f"* gate-level model of {design.module} -- DR-0017 option (b), digital half",
@@ -802,7 +813,8 @@ def build_gate_model(design: Design, lib: dict[str, CellModel], *, supply_v: flo
         f"* realisation: timed-delay XSPICE netlist (d_genlut / d_dff + adc/dac bridges)",
         f"* operating point: slew {slew_ns} ns, port load {port_load_pf} pF, supply {supply_v} V",
         f"* bridge band: {in_low:.4f} .. {in_high:.4f} V "
-        f"({threshold_pct:.0f} % +- {BRIDGE_BAND_FRAC * 100:.0f} % of supply)",
+        f"({threshold_pct:.0f} % +- {BRIDGE_BAND_FRAC * 100:.0f} % of supply); sampler raw pins "
+        f"{in_raw:.4f} .. {in_raw:.4f} V (no band, issue #823)",
         "",
         "* ---- supplies: boundary nets by name. At gate level the supply enters",
         "* ---- only through the bridge levels and the Liberty deck (see record).",
@@ -810,11 +822,15 @@ def build_gate_model(design: Design, lib: dict[str, CellModel], *, supply_v: flo
         "Vvss vss 0 dc 0",
         "",
         "* ---- DR-0017 analog/digital boundary (adc_bridge) ----",
-        *wrap_card(f"Aadc_boundary [{' '.join(boundary_in)}] "
-                   f"[{' '.join(dn(n) for n in boundary_in)}] adc_b"),
+        *wrap_card(f"Aadc_boundary [{' '.join(shared_in)}] "
+                   f"[{' '.join(dn(n) for n in shared_in)}] adc_b"),
+        "* ---- sampler raw pins (adc_bridge, no band: a comparator with no UNKNOWN; issue #823) ----",
+        *wrap_card(f"Aadc_raw [{' '.join(raw_in)}] "
+                   f"[{' '.join(dn(n) for n in raw_in)}] adc_raw"),
         "* ---- testbench-driven digital inputs (adc_bridge) ----",
         *wrap_card(f"Aadc_tb [{' '.join(tb_in)}] [{' '.join(dn(n) for n in tb_in)}] adc_b"),
         f".model adc_b adc_bridge(in_low={_eng(in_low)} in_high={_eng(in_high)})",
+        f".model adc_raw adc_bridge(in_low={_eng(in_raw)} in_high={_eng(in_raw)})",
         "",
     ]
 
@@ -981,6 +997,7 @@ def build_gate_model(design: Design, lib: dict[str, CellModel], *, supply_v: flo
         },
         "boundary": {
             "analog_digital": boundary_in,
+            "raw_pins": raw_in,
             "testbench_driven": tb_in,
             "observed": obs_out,
             "supplies": ["vdd", "vss"],
@@ -993,6 +1010,7 @@ def build_gate_model(design: Design, lib: dict[str, CellModel], *, supply_v: flo
             "liberty_threshold_pct": threshold_pct,
             "adc_bridge_in_low_v": in_low,
             "adc_bridge_in_high_v": in_high,
+            "adc_raw_bridge_in_v": in_raw,
             "dac_bridge_out_high_v": supply_v,
             "nldm_reduction": "bilinear interpolation at (slew, C_load), clamped to the "
                               "table index range, max over every delay arc to the pin",
@@ -1097,7 +1115,11 @@ class GateModelNets:
             if m:
                 outs = m.group(4).split()
                 if m.group(1) == "adc":
-                    (self.boundary if m.group(2) == "boundary" else self.tb_inputs).extend(outs)
+                    # every adc bridge but the testbench's is a boundary one
+                    # (the clock / reset card and, since #823, the sampler's
+                    # raw pins' own card); listed in a fixed order so the probe
+                    # does not depend on how the emitter groups them
+                    (self.boundary if m.group(2) != "tb" else self.tb_inputs).extend(outs)
                 else:
                     self.observed.extend(m.group(3).split())
                 continue
@@ -1116,6 +1138,7 @@ class GateModelNets:
                 self.flops[inst] = outs
                 for n in outs:
                     self.driver[n] = inst
+        self.boundary.sort()
         self.clock_tree = sorted((n for n in self.driver if n.startswith(X_PROBE_CLOCK_PREFIX)),
                                  key=_clock_tree_order)
 

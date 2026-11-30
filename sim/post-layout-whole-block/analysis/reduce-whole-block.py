@@ -38,8 +38,10 @@ point therefore always shows up as incomplete coverage.
 ``--ir-summary`` (default ``sim/post-layout-whole-block/ir/summary.json``)
 supplies the static-IR section verbatim.
 
-Usage: ``reduce-whole-block.py [--emit-record] [--points-dir ...]``.
-Without ``--emit-record`` it prints the reduction as JSON.
+Usage: ``reduce-whole-block.py [--emit-record] [--supersedes RECORD_ID] [--points-dir ...]``.
+Without ``--emit-record`` it prints the reduction as JSON. A record that
+replaces rows of an earlier one names it with ``--supersedes`` (#823); the
+earlier record is never edited.
 """
 from __future__ import annotations
 
@@ -523,6 +525,9 @@ def main(argv=None) -> int:
     ap.add_argument("--emit-record", action="store_true")
     ap.add_argument("--claim-file", type=Path, help="markdown with the record's narrative sections")
     ap.add_argument("--artifact", type=Path, action="append", default=[])
+    ap.add_argument("--supersedes", help="record id whose rows this record replaces (append-only: "
+                                         "the earlier record is not edited); written to the record's "
+                                         "`Supersedes` line and summary")
     args = ap.parse_args(argv)
     red = reduce(args.corners_dir, args.ir_summary, plan_provenance(args.corners_dir))
     if not args.emit_record:
@@ -540,6 +545,7 @@ def main(argv=None) -> int:
         level=red["level"] + " + klt power static IR",
         artifacts=args.artifact,
         tools={"klt": "see environment in sources", "script": "sim/post-layout-whole-block/analysis/reduce-whole-block.py"},
+        supersedes=args.supersedes,
     )
     print(rid)
     return 0

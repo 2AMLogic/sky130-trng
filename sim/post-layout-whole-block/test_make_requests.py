@@ -96,6 +96,7 @@ Pure Python: no klt, no PDK, no ngspice.
 from __future__ import annotations
 
 import contextlib
+import difflib
 import gzip
 import hashlib
 import importlib.util
@@ -1079,15 +1080,31 @@ def check_sampler_path(deck: str) -> None:
     assert len(formals) == len(actuals)
     analog = cards[cards.index(header):
                    next(i for i, c in enumerate(cards) if c.startswith(".ENDS"))]
+    # issue #823: the sampler's raw pins cross the boundary through their own
+    # bridge -- no band (in_low == in_high == the deck threshold at this
+    # request's supply), so a solver timepoint mid-transition cannot read X --
+    # while the clock and reset keep the banded boundary bridge. The committed
+    # nominal model the coupled rate sets still carry has them on the boundary
+    # card, so the card is found by what it bridges, not by name.
+    raw = next(c for c in cards if c.startswith("Aadc_")
+               and "raw_bit" in re.findall(r"\[([^\]]+)\]", c)[0].split())
+    rsrc, rdst = (v.split() for v in re.findall(r"\[([^\]]+)\]", raw))
+    assert f".model {raw.split()[-1]} adc_bridge(" in deck
+    if raw.split()[-1] == "adc_raw":
+        supply = float(next(c.split()[4] for c in cards if c.startswith("Vvdd ")))
+        thr = re.search(r"in_low=([\d.]+) in_high=([\d.]+)",
+                        next(c for c in cards if c.startswith(".model adc_raw "))).groups()
+        assert thr[0] == thr[1] == _eng(0.5 * supply), thr
     bridge = next(c for c in cards if c.startswith("Aadc_boundary "))
     src, dst = (v.split() for v in re.findall(r"\[([^\]]+)\]", bridge))
     assert "adc_b" == bridge.split()[-1] and ".model adc_b adc_bridge(" in deck
+    assert src[:1] == ["clk"] and "rst_n" in src and ("raw_bit" in src) == (raw is bridge)
     for name in ("raw_bit", "raw_valid"):
         pin = formals[actuals.index(name)]
         assert name in pin.split("|")
         assert any(c.startswith("Xz") and pin in (c.split()[1], c.split()[3])
                    for c in analog)  # sampler MOS drain or source
-        digital = dst[src.index(name)]
+        digital = rdst[rsrc.index(name)]
         assert digital == "dn_" + name
         assert any(digital in c.replace("[", " ").replace("]", " ").split()[1:-2]
                    for c in cards if c.startswith("A_"))
@@ -1331,6 +1348,34 @@ def gate_text_of(deck: str) -> str:
     return deck[i:j]
 
 
+def deck_before_raw_pin_bridge(deck: str) -> str:
+    """A coupled deck as it was before #823's raw-pin bridge change: the raw
+    pins back on the boundary card, the ``adc_raw`` card, comment and model
+    dropped, the header line as it was. Byte surgery on the deck itself, so
+    a deck the fleet measured -- of which only the sha256 is committed -- can
+    be shown to be the live one minus exactly that change."""
+    out: list[str] = []
+    lines = deck.split("\n")
+    i = 0
+    while i < len(lines):
+        ln = lines[i]
+        if ln.startswith("* bridge band: ") and "; sampler raw pins " in ln:
+            out.append(ln.split("; sampler raw pins")[0].rstrip())
+        elif ln.startswith("Aadc_boundary [clk rst_n] [dn_clk dn_rst_n] adc_b"):
+            assert lines[i + 1].startswith("* ---- sampler raw pins (adc_bridge"), lines[i + 1]
+            assert lines[i + 2] == ("Aadc_raw [raw_bit raw_valid] "
+                                    "[dn_raw_bit dn_raw_valid] adc_raw"), lines[i + 2]
+            out.append("Aadc_boundary [clk raw_bit raw_valid rst_n] "
+                       "[dn_clk dn_raw_bit dn_raw_valid dn_rst_n] adc_b")
+            i += 2
+        elif ln.startswith(".model adc_raw adc_bridge("):
+            pass
+        else:
+            out.append(ln)
+        i += 1
+    return "\n".join(out)
+
+
 def test_grid_emits_twelve_coupled_requests() -> None:
     """#815 AC1 / AC4: one runnable coupled deck per matrix point, offline.
 
@@ -1390,6 +1435,12 @@ def test_grid_emits_twelve_coupled_requests() -> None:
             # -- rails: bridges and the logic supply move with the point
             assert (f".model adc_b adc_bridge(in_low={_eng(0.45 * supply)} in_high={_eng(0.55 * supply)})"
                     in gate), name
+            # -- #823: the raw pins' bridge has no band, at the deck threshold
+            assert (f".model adc_raw adc_bridge(in_low={_eng(0.5 * supply)} in_high={_eng(0.5 * supply)})"
+                    in gate), name
+            assert re.search(r"^Aadc_raw \[raw_bit raw_valid\] \[dn_raw_bit dn_raw_valid\] adc_raw$",
+                             gate, re.M), name
+            assert plan["reductions"]["adc_raw_bridge_in_v"] == 0.5 * supply, name
             assert (f".model dac_b dac_bridge(out_low=0 out_high={_eng(supply)} out_undef={_eng(supply / 2)}"
                     in gate), name
             assert f"\nVvdd vdd 0 dc {supply}\n" in gate, name
@@ -1631,7 +1682,8 @@ REAL_LIBS_REF = real_libs_ref()
 class TestAgainstRealPdk(unittest.TestCase):
     """The twelve coupled requests against the real Liberty decks (#815 test
     plan, PDK-gated): every point names its pinned deck on disk, and the
-    nominal point's gate model IS the committed, measured one."""
+    nominal point's gate model is the committed, measured one plus -- and only
+    plus -- the raw pins' bandless bridge (#823)."""
 
     @classmethod
     def setUpClass(cls):
@@ -1665,25 +1717,6 @@ class TestAgainstRealPdk(unittest.TestCase):
             decks.add(row["liberty_deck"])
         self.assertEqual(len(decks), 8)
 
-    def test_nominal_point_reproduces_the_measured_model(self):
-        # the per-point builder at tt / 27 C / 1.8 V is the generator's
-        # emitter at the committed run's own operating point: byte for byte
-        # the model the fleet measured (records/20261128-coupled-rate.md)
-        plan, deck = self.points[("tt", 27.0, 1.8)]
-        committed = gzip.decompress((HERE / "runs/20261114-gate-model-full/gate-model.cir.gz").read_bytes())
-        manifest = json.loads((HERE / "corners/gate-model-full/gate-model.manifest.json").read_text())
-        recorded_deck = Path(manifest["liberty_deck"])
-        live = gate_text_of(deck)
-
-        def strip(text: str, path: Path) -> str:
-            return text.replace(str(path), "<deck>")   # the install path is host-specific
-
-        self.assertEqual(strip(live, Path(plan["liberty_deck"])), strip(committed.decode(), recorded_deck))
-        if Path(plan["liberty_deck"]) == recorded_deck:
-            self.assertEqual(live, committed.decode())
-            measured = json.loads((HERE / "runs/20261128-coupled-full/requests/coupled-full/plan.json").read_text())
-            self.assertEqual(plan["gate_model_sha256"], measured["gate_model_sha256"])
-
     def test_non_nominal_points_re_corner_deck_and_rails(self):
         for (proc, temp, supply), deck_file in (
                 (("ss", -40.0, 1.62), "sky130_fd_sc_hd__ss_n40C_1v60.lib"),
@@ -1694,6 +1727,42 @@ class TestAgainstRealPdk(unittest.TestCase):
             self.assertIn(f".model dac_b dac_bridge(out_low=0 out_high={_eng(supply)}", deck)
             self.assertIn(f".model adc_b adc_bridge(in_low={_eng(0.45 * supply)} "
                           f"in_high={_eng(0.55 * supply)})", deck)
+            # #823: the raw pins' bridge carries no band at the point's supply
+            self.assertIn(f".model adc_raw adc_bridge(in_low={_eng(0.5 * supply)} "
+                          f"in_high={_eng(0.5 * supply)})", deck)
+
+    def test_nominal_point_is_the_measured_model_plus_the_raw_pin_bridge(self):
+        # the per-point builder at tt / 27 C / 1.8 V is the generator's emitter
+        # at the committed run's own operating point. Since #823 the live model
+        # differs from the one the fleet measured (records/20261128-coupled-rate.md)
+        # in exactly the raw pins' bridge and nothing else: every other line,
+        # bridge for bridge, is the measured one byte for byte.
+        plan, deck = self.points[("tt", 27.0, 1.8)]
+        committed = gzip.decompress((HERE / "runs/20261114-gate-model-full/gate-model.cir.gz").read_bytes())
+        manifest = json.loads((HERE / "corners/gate-model-full/gate-model.manifest.json").read_text())
+        recorded_deck = Path(manifest["liberty_deck"])
+        live = gate_text_of(deck)
+
+        def strip(text: str, path: Path) -> str:
+            return text.replace(str(path), "<deck>")   # the install path is host-specific
+
+        old = strip(committed.decode(), recorded_deck).splitlines()
+        new = strip(live, Path(plan["liberty_deck"])).splitlines()
+        removed = [ln[2:] for ln in difflib.ndiff(old, new) if ln.startswith("- ")]
+        added = [ln[2:] for ln in difflib.ndiff(old, new) if ln.startswith("+ ")]
+        self.assertEqual(removed, [
+            "* bridge band: 0.8100 .. 0.9900 V (50 % +- 5 % of supply)",
+            "Aadc_boundary [clk raw_bit raw_valid rst_n] [dn_clk dn_raw_bit dn_raw_valid dn_rst_n] adc_b",
+        ])
+        self.assertEqual(added, [
+            "* bridge band: 0.8100 .. 0.9900 V (50 % +- 5 % of supply); sampler raw pins "
+            "0.9000 .. 0.9000 V (no band, issue #823)",
+            "Aadc_boundary [clk rst_n] [dn_clk dn_rst_n] adc_b",
+            "* ---- sampler raw pins (adc_bridge, no band: a comparator with no UNKNOWN; issue #823) ----",
+            "Aadc_raw [raw_bit raw_valid] [dn_raw_bit dn_raw_valid] adc_raw",
+            ".model adc_raw adc_bridge(in_low=0.9 in_high=0.9)",
+        ])
+        self.assertEqual(plan["gate_model_sha256"], sha256_text(live))
 
     def test_slow_corner_measurement_is_the_grids_request_for_that_point(self):
         # #814: the request the fleet measured at ss / -40 C / 1.62 V is
@@ -1713,10 +1782,13 @@ class TestAgainstRealPdk(unittest.TestCase):
             del request["batch"]["poll_timeout_s"]
         self.assertEqual(grid, measured)
         # the deck embeds the Liberty deck's install path: where that path is
-        # the recorded one, the measured deck IS the grid's deck, by sha256
-        plan, _deck = self.points[("ss", -40.0, 1.62)]
+        # the recorded one, the measured deck IS the grid's deck, by sha256 --
+        # since #823, the live deck minus exactly the raw pins' bridge change
+        plan, deck = self.points[("ss", -40.0, 1.62)]
         if Path(plan["liberty_deck"]) == Path(measured_plan["liberty_deck"]):
-            self.assertEqual(plan["netlist_sha256"], measured_plan["netlist_sha256"])
+            self.assertNotEqual(plan["netlist_sha256"], measured_plan["netlist_sha256"])
+            self.assertEqual(sha256_text(deck_before_raw_pin_bridge(deck)),
+                             measured_plan["netlist_sha256"])
 
     def test_explicit_libs_ref_matches_the_resolved_install(self):
         out = Path(self.tmp.name) / "explicit"

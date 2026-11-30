@@ -57,9 +57,13 @@ source -- none of them is silently taken):
    ``(0.5 -+ BRIDGE_BAND_FRAC) * --supply-v``, centred on the chosen Liberty
    deck's own ``input_threshold_pct_rise``/``_fall`` (read from the deck and
    asserted to be 50, not assumed), so the bridged event time coincides with
-   the point at which that deck measures its delays. ``dac_bridge`` drives
-   ``vss``..``--supply-v``. DR-0017 fixes that thresholds move with ``vdd``
-   rather than sitting in a fixed 1.8 V domain, which this honours.
+   the point at which that deck measures its delays. The sampler's raw pins
+   alone cross through a bridge with no band (``in_low == in_high`` at that
+   same threshold, issue #823): their transitions are 7-19 ps wide and a
+   solver timepoint inside a band read UNKNOWN through the whole model.
+   ``dac_bridge`` drives ``vss``..``--supply-v``. DR-0017 fixes that
+   thresholds move with ``vdd`` rather than sitting in a fixed 1.8 V domain,
+   which this honours.
 5. **``diode_2`` is a declared no-op, not a silent drop.** The antenna tie has
    no Liberty ``function`` and no output pin: it contributes its input-pin
    ``capacitance`` to its net's C_load (see 2) and no primitive. It is counted
