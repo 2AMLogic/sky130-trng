@@ -5,7 +5,7 @@ Feeds every committed raw-bit volume-campaign stream (`raw-bit-volume-campaign`)
 through the committed bit-exact CRC-32 conditioner model
 (`digital/model/conditioner.py`, K = 8, 256-bit blocks, block-boundary re-seed,
 DR-0004 section 3.2) and runs the *existing* reduced SP 800-22-style battery and
-non-IID SP 800-90B estimators (`raw-bit-min-entropy/analysis/raw-bit-battery.py`)
+non-IID SP 800-90B estimators (shared `sim/bin/bitstream_stats.py`)
 on the resulting DATA stream, per PVT corner and per Ts group.
 
 Pinned conventions
@@ -44,15 +44,19 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO_ROOT))
 sys.path.insert(0, str(REPO_ROOT / "sim" / "bin"))
+from bitstream_stats import (  # noqa: E402
+    ALPHA,
+    _failed,
+    analyse_stream,
+    entropy_estimates,
+    format_binding,
+    render_detail_tables,
+)
 from digital.model.conditioner import Crc32Conditioner  # noqa: E402
 from digital.model.params import COND_BLOCK_BITS, H_DESIGN  # noqa: E402
 from evidence_record import mint_record, new_record_id  # noqa: E402
-from loadmod import load_module  # noqa: E402
+from raw_bit_volume import VolumeInputError, load_volume_source  # noqa: E402
 from replay_equal import replay_diff as _replay_diff  # noqa: E402  (issue #659: one shared replay comparator)
-
-B = load_module(
-    "raw_bit_battery",
-    REPO_ROOT / "sim" / "raw-bit-min-entropy" / "analysis" / "raw-bit-battery.py")
 
 SLUG = "digital-conditioned-output"
 RECORDS_DIR = REPO_ROOT / "sim" / SLUG / "records"
@@ -97,22 +101,16 @@ def accounting(h_raw: float | None) -> dict:
 
 
 def analyse_conditioned(bits: list[int]) -> dict:
-    est = B.entropy_estimates(bits)
-    h = est["h_min_bits"]
-    est["binding_ties"] = [k for k, v in est["estimators"].items()
-                           if v["status"] == "OK" and v["h_bits"] == h]
-    return {"n": len(bits), "ones": sum(bits),
-            "single_sequence": B.run_battery(bits),
-            "segmented": B.run_battery(bits, segment_len=SEGMENT_LEN),
-            "estimators": est}
+    return {"ones": sum(bits),
+            **analyse_stream(bits, segment_len=SEGMENT_LEN)}
 
 
 def payload_for(source_json: Path) -> dict:
-    rec, streams, src_sha = B.load_volume_source(source_json)
+    rec, streams, src_sha = load_volume_source(source_json)
     rows = []
     for row, raw in streams:
         cond = condition_stream(raw)
-        raw_h = B.entropy_estimates(raw)["h_min_bits"]
+        raw_h = entropy_estimates(raw)["h_min_bits"]
         rows.append({"corner": row["corner"], "temp_c": row["temp_c"],
                      "vdd_v": row["vdd_v"], "ts_s": row["ts_s"],
                      "ts_name": row["ts_name"], "seed": row["seed"],
@@ -128,12 +126,7 @@ def payload_for(source_json: Path) -> dict:
                                "non_overlapping": True,
                                "covers_bits": SEGMENT_COUNT * SEGMENT_LEN},
             "margin_bits": MARGIN_BITS, "design_budget_bits": DESIGN_BUDGET,
-            "alpha": B.ALPHA, "per_stream": rows}
-
-
-def _failed(block: dict) -> str:
-    f = [k for k, v in block["tests"].items() if v["status"] == "FAIL"]
-    return ", ".join(f) if f else "-"
+            "alpha": ALPHA, "per_stream": rows}
 
 
 def render(payload: dict) -> str:
@@ -194,47 +187,21 @@ def render(payload: dict) -> str:
             c = r["conditioned"]
             e = c["estimators"]
             h = e["h_min_bits"]
-            bind = e["binding_estimator"] or "-"
-            if len(e["binding_ties"]) > 1:
-                bind += " (tie: " + ", ".join(e["binding_ties"]) + ")"
             out.append(
                 f"| {r['corner']} | {r['temp_c']:g} | {r['vdd_v']:g} | "
                 f"{r['seed']} | {r['words']} | {c['n']} | {c['ones']} | "
                 f"{c['single_sequence']['verdict']} | "
                 f"{_failed(c['single_sequence'])} | {c['segmented']['verdict']}"
                 f" | {_failed(c['segmented'])} | "
-                f"{'-' if h is None else f'{h:.4f}'} | {bind} |")
-        out += ["", "### DATA 90B estimators (bit/bit, full conditioned stream)",
-                "", "| corner | T (C) | Vdd (V) | "
-                + " | ".join(B.ESTIMATOR_MIN_N) + " |",
-                "|---|---|---|" + "---|" * len(B.ESTIMATOR_MIN_N)]
-        for r in grp:
-            ev = r["conditioned"]["estimators"]["estimators"]
-            cells = [f"{ev[k]['h_bits']:.4f}" if ev[k]["status"] == "OK"
-                     else "INSUFFICIENT" for k in B.ESTIMATOR_MIN_N]
-            out.append(f"| {r['corner']} | {r['temp_c']:g} | {r['vdd_v']:g} | "
-                       + " | ".join(cells) + " |")
-        out += ["", "### DATA single-sequence p-values", "",
-                "| corner | T (C) | Vdd (V) | " + " | ".join(B.BATTERY) + " |",
-                "|---|---|---|" + "---|" * len(B.BATTERY)]
-        for r in grp:
-            t = r["conditioned"]["single_sequence"]["tests"]
-            cells = [("%.4g%s" % (t[k]["p_values"][0],
-                                  "" if t[k]["status"] == "PASS" else " F"))
-                     if "p_values" in t[k] else "INSUFFICIENT" for k in B.BATTERY]
-            out.append(f"| {r['corner']} | {r['temp_c']:g} | {r['vdd_v']:g} | "
-                       + " | ".join(cells) + " |")
-        out += ["", f"### DATA segmented pass proportions (passing / "
-                f"{pol['count']}; F = below criterion)", "",
-                "| corner | T (C) | Vdd (V) | " + " | ".join(B.BATTERY) + " |",
-                "|---|---|---|" + "---|" * len(B.BATTERY)]
-        for r in grp:
-            t = r["conditioned"]["segmented"]["tests"]
-            cells = [("%.4f%s" % (t[k]["proportion"],
-                                  "" if t[k]["status"] == "PASS" else " F"))
-                     if "proportion" in t[k] else "INSUFFICIENT" for k in B.BATTERY]
-            out.append(f"| {r['corner']} | {r['temp_c']:g} | {r['vdd_v']:g} | "
-                       + " | ".join(cells) + " |")
+                f"{'-' if h is None else f'{h:.4f}'} | {format_binding(e)} |")
+        out += render_detail_tables(
+            grp,
+            est_heading="### DATA 90B estimators (bit/bit, full conditioned "
+                        "stream)",
+            seq_heading="### DATA single-sequence p-values",
+            seg_heading=(f"### DATA segmented pass proportions (passing / "
+                         f"{pol['count']}; F = below criterion)"),
+            key="conditioned")
         out.append("")
     flagged = [r for r in rows if r["accounting"]["flag"] not in ("ok",)]
     out += ["## Flagged corners", ""]
@@ -319,7 +286,7 @@ def check(record_json: Path) -> int:
         src = REPO_ROOT / committed["source_json"]
         want = committed["analysis_payload"]
         got = json.loads(json.dumps(payload_for(src)))
-    except (OSError, ValueError, KeyError, B.VolumeInputError) as exc:
+    except (OSError, ValueError, KeyError, VolumeInputError) as exc:
         print(f"CHECK FAILED: {exc}", file=sys.stderr)
         return 1
     rc = 0
@@ -356,7 +323,7 @@ def main(argv: list[str] | None = None) -> int:
     src = args.volume_record.resolve()
     try:
         payload = json.loads(json.dumps(payload_for(src)))
-    except B.VolumeInputError as exc:
+    except VolumeInputError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
     body = render(payload)
