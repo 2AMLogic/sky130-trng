@@ -23,7 +23,7 @@
     "layout/bin/_klt_common.py",
     "layout/bin/_pex_rewrite.py"
   ],
-  "member_count": 156,
+  "member_count": 158,
   "members": [
     {
       "path": "REPRODUCE.md",
@@ -390,8 +390,16 @@
       "sha256": "sha256:51d28d0b1b6b928235c252a28b82d55165d92da4845282d60e91698be1d0e8af"
     },
     {
+      "path": "sim/post-layout-whole-block/analysis/fifo-probe.py",
+      "sha256": "sha256:80cd2179625bd44ce011602208aecb6bb7c8ef7eca5aa778bfe939fb5dce5993"
+    },
+    {
       "path": "sim/post-layout-whole-block/analysis/first-x.py",
       "sha256": "sha256:e5c65c91bbc9f9681643bc38f2a7420daeb6417d915bea7592567427d14204ec"
+    },
+    {
+      "path": "sim/post-layout-whole-block/analysis/hold-setup-margins.py",
+      "sha256": "sha256:f582967b380d146745634511610b80dfe5c52a1829a485dca0d9873e90465986"
     },
     {
       "path": "sim/post-layout-whole-block/analysis/reduce-whole-block.py",
@@ -407,7 +415,7 @@
     },
     {
       "path": "sim/post-layout-whole-block/gate_model_lib.py",
-      "sha256": "sha256:f9f1184a7f10495b5eb05cbe6ad78d071f1db211728f2fdc05416138f35ecb04"
+      "sha256": "sha256:a6e1f60c8ca86fd5b07a2cb66271c4e4bfef30b5af6afb13f68350d6eadea63d"
     },
     {
       "path": "sim/post-layout-whole-block/ir/run-ir.py",
@@ -423,7 +431,7 @@
     },
     {
       "path": "sim/post-layout-whole-block/make-requests.py",
-      "sha256": "sha256:54f88aea0a3756379c37486690564a0b4fe9a856a65c47bcd81decb18b4d8266"
+      "sha256": "sha256:4ba1649740c3ebf536e549036a5ac08aa1decec90500de2fc5664463cd6c572c"
     },
     {
       "path": "sim/post-layout-whole-block/program.py",
@@ -491,7 +499,7 @@
     },
     {
       "path": "sim/post-layout-whole-block/test_make_requests.py",
-      "sha256": "sha256:d73c7fb1cb49c933960e38505d801acca428c97addff12aef6d866ec2d128db1"
+      "sha256": "sha256:1eaf277db97003ad042dde29168ba79b19f365291ecb7631d5a18791a2a0d19c"
     },
     {
       "path": "sim/raw-bit-min-entropy/analysis/raw-bit-battery.py",
