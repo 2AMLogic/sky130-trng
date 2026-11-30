@@ -9,16 +9,13 @@ import sys
 import tempfile
 from pathlib import Path, PurePosixPath
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "design"))
 sys.path.insert(0, str(Path(__file__).resolve().parent / "bin"))
 from _hashing import sha256_bytes, sha256_file, sha256_json, sha256_text  # noqa: E402
+from _test_check import Checker  # noqa: E402
 
-
-def _check(name, ok, detail=None):
-    text = ("PASS" if ok else "FAIL") + ": " + name
-    if not ok and detail:
-        text += " -- " + detail
-    print(text)
-    return ok
+_checker = Checker()
+_check = _checker.check
 
 
 # The nine helpers consolidated by issue #487 all hashed text as `t.encode()`
@@ -33,42 +30,42 @@ CASES = {
 }
 
 
-def _file_cases(results):
+def _file_cases():
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
         for name, data in CASES.items():
             f = tmp / name
             f.write_bytes(data)
             want = hashlib.sha256(data).hexdigest()
-            results.append(_check(f"file {name}: bare", sha256_file(f) == want))
-            results.append(_check(f"file {name}: prefix=True", sha256_file(f, prefix=True) == "sha256:" + want))
-            results.append(_check(f"file {name}: str path", sha256_file(str(f)) == want))
-        results.append(_check("multi-chunk exceeds one chunk", len(CASES["multi-chunk"]) > (1 << 20)))
+            _check(f"file {name}: bare", sha256_file(f) == want)
+            _check(f"file {name}: prefix=True", sha256_file(f, prefix=True) == "sha256:" + want)
+            _check(f"file {name}: str path", sha256_file(str(f)) == want)
+        _check("multi-chunk exceeds one chunk", len(CASES["multi-chunk"]) > (1 << 20))
 
 
-def _bytes_cases(results):
+def _bytes_cases():
     for name, data in CASES.items():
         want = hashlib.sha256(data).hexdigest()
-        results.append(_check(f"bytes {name}: bare", sha256_bytes(data) == want))
-        results.append(_check(f"bytes {name}: prefix=True", sha256_bytes(data, prefix=True) == "sha256:" + want))
-        results.append(_check(f"bytes {name}: prefix relation",
-                              sha256_bytes(data, prefix=True) == "sha256:" + sha256_bytes(data)))
+        _check(f"bytes {name}: bare", sha256_bytes(data) == want)
+        _check(f"bytes {name}: prefix=True", sha256_bytes(data, prefix=True) == "sha256:" + want)
+        _check(f"bytes {name}: prefix relation",
+               sha256_bytes(data, prefix=True) == "sha256:" + sha256_bytes(data))
 
 
-def _text_cases(results):
+def _text_cases():
     texts = ["", "hello", "micro µV — é", "line\nline\n", "trng_whole\n* x\n"]
     for text in texts:
         want = hashlib.sha256(text.encode()).hexdigest()
         label = repr(text)[:24]
-        results.append(_check(f"text {label}: bare", sha256_text(text) == want))
-        results.append(_check(f"text {label}: prefix=True", sha256_text(text, prefix=True) == "sha256:" + want))
-        results.append(_check(f"text {label}: prefix relation",
-                              sha256_text(text, prefix=True) == "sha256:" + sha256_text(text)))
-        results.append(_check(f"text {label}: agrees with sha256_bytes",
-                              sha256_text(text) == sha256_bytes(text.encode())))
+        _check(f"text {label}: bare", sha256_text(text) == want)
+        _check(f"text {label}: prefix=True", sha256_text(text, prefix=True) == "sha256:" + want)
+        _check(f"text {label}: prefix relation",
+               sha256_text(text, prefix=True) == "sha256:" + sha256_text(text))
+        _check(f"text {label}: agrees with sha256_bytes",
+               sha256_text(text) == sha256_bytes(text.encode()))
 
 
-def _json_cases(results):
+def _json_cases():
     """sha256_json (issue #669) must be byte-identical to the two helpers it
     replaced (sensitivity.py's sha256_json, behavioral_raw_bit.py's
     _row_sha256): both hashed json.dumps(obj, sort_keys=True, default=str)
@@ -84,46 +81,41 @@ def _json_cases(results):
     for obj in objs:
         want = hashlib.sha256(json.dumps(obj, sort_keys=True, default=str).encode()).hexdigest()
         label = repr(obj)[:24]
-        results.append(_check(f"json {label}: matches the replaced spelling", sha256_json(obj) == want))
-        results.append(_check(f"json {label}: prefix=True",
-                              sha256_json(obj, prefix=True) == "sha256:" + want))
-        results.append(_check(f"json {label}: agrees with sha256_text",
-                              sha256_json(obj) == sha256_text(json.dumps(obj, sort_keys=True, default=str))))
+        _check(f"json {label}: matches the replaced spelling", sha256_json(obj) == want)
+        _check(f"json {label}: prefix=True",
+               sha256_json(obj, prefix=True) == "sha256:" + want)
+        _check(f"json {label}: agrees with sha256_text",
+               sha256_json(obj) == sha256_text(json.dumps(obj, sort_keys=True, default=str)))
     # sort_keys means insertion order cannot change a recorded digest
     a = {"alpha": 1, "beta": [2, 3], "gamma": {"d": 4, "e": 5}}
     b = {"gamma": {"e": 5, "d": 4}, "beta": [2, 3], "alpha": 1}
-    results.append(_check("json key order is invariant", sha256_json(a) == sha256_json(b)))
+    _check("json key order is invariant", sha256_json(a) == sha256_json(b))
     # the producer/consumer pair must agree through the shared definition
     producer_rows = [{"key": k, "job_id": f"j-{i}"} for i, k in enumerate(("ring5", "array"))]
-    results.append(_check("json producer digest == consumer digest",
-                          sha256_json(producer_rows[0]) == sha256_json(json.loads(json.dumps(producer_rows[0])))))
+    _check("json producer digest == consumer digest",
+           sha256_json(producer_rows[0]) == sha256_json(json.loads(json.dumps(producer_rows[0]))))
 
 
-def _cross_agreement(results):
+def _cross_agreement():
     """file / bytes / text must agree on the same payload -- one definition, three entries."""
     text = "trng_whole\n* probe µV\n"
     data = text.encode()
     with tempfile.TemporaryDirectory() as tmp:
         f = Path(tmp) / "payload"
         f.write_bytes(data)
-        results.append(_check("file == bytes == text (bare)",
-                              sha256_file(f) == sha256_bytes(data) == sha256_text(text)))
-        results.append(_check("file == bytes == text (prefix=True)",
-                              sha256_file(f, prefix=True) == sha256_bytes(data, prefix=True)
-                              == sha256_text(text, prefix=True)))
+        _check("file == bytes == text (bare)",
+               sha256_file(f) == sha256_bytes(data) == sha256_text(text))
+        _check("file == bytes == text (prefix=True)",
+               sha256_file(f, prefix=True) == sha256_bytes(data, prefix=True)
+               == sha256_text(text, prefix=True))
 
 
-def _keyword_only(results):
+def _keyword_only():
     """prefix is keyword-only: a positional second argument must not be accepted."""
     for name, call in (("sha256_bytes", lambda: sha256_bytes(b"x", True)),
                        ("sha256_text", lambda: sha256_text("x", True)),
                        ("sha256_json", lambda: sha256_json({}, True))):
-        try:
-            call()
-        except TypeError:
-            results.append(_check(f"{name}: prefix is keyword-only", True))
-        else:
-            results.append(_check(f"{name}: prefix is keyword-only", False))
+        _checker.raises(f"{name}: prefix is keyword-only", call, exc_type=TypeError)
 
 
 # ---------------------------------------------------------------------------
@@ -223,7 +215,7 @@ def _tracked_non_test_py(repo: Path) -> list[str]:
     return sorted(rels)
 
 
-def _no_fork_guard(results):
+def _no_fork_guard():
     repo = Path(__file__).resolve().parent.parent
     found = {}
     for rel in _tracked_non_test_py(repo):
@@ -234,14 +226,14 @@ def _no_fork_guard(results):
     new = sorted(set(found) - set(allowed))
     drained = sorted(set(allowed) - set(found))
     mismatched = sorted(rel for rel in set(found) & set(allowed) if found[rel] != allowed[rel])
-    results.append(_check(f"no hashlib.sha256 construction site outside the allowlist "
-                          f"({len(found)}/{len(allowed)} files carry one)", not new,
-                          "; ".join(f"{p}: {found[p]} site(s) -- digest through layout/bin/_hashing.py "
-                                    "(issue #669)" for p in new)))
-    results.append(_check("allowlist carries no drained (stale) entry", not drained,
-                          "; ".join(f"{p} no longer constructs hashlib.sha256 -- remove its entry" for p in drained)))
-    results.append(_check("every allowlisted file keeps exactly its allowed site count", not mismatched,
-                          "; ".join(f"{p}: allowed {allowed[p]}, found {found[p]}" for p in mismatched)))
+    _check(f"no hashlib.sha256 construction site outside the allowlist "
+           f"({len(found)}/{len(allowed)} files carry one)", not new,
+           "; ".join(f"{p}: {found[p]} site(s) -- digest through layout/bin/_hashing.py "
+                     "(issue #669)" for p in new))
+    _check("allowlist carries no drained (stale) entry", not drained,
+           "; ".join(f"{p} no longer constructs hashlib.sha256 -- remove its entry" for p in drained))
+    _check("every allowlisted file keeps exactly its allowed site count", not mismatched,
+           "; ".join(f"{p}: allowed {allowed[p]}, found {found[p]}" for p in mismatched))
     # Positive and negative controls (#617's convention): each fork shape must
     # be shown catchable, and the near-misses that share a token but not a
     # construction must stay silent, so the guard cannot rot into a no-op.
@@ -258,9 +250,9 @@ def _no_fork_guard(results):
         for name, text in fork_shapes.items():
             p = Path(td) / (name + ".py")
             p.write_text(text)
-            results.append(_check(f"guard catches the {name} fork shape",
-                                  _sha256_construction_sites(p) == [2] if "dunder" not in name
-                                  else _sha256_construction_sites(p) == [1]))
+            _check(f"guard catches the {name} fork shape",
+                   _sha256_construction_sites(p) == [2] if "dunder" not in name
+                   else _sha256_construction_sites(p) == [1])
         near_misses = {
             "shared-helper": "from _hashing import sha256_text\nd = sha256_text('x')\n",
             "other-module": 'import zlib\nd = zlib.sha256(b"x")\n',
@@ -273,20 +265,19 @@ def _no_fork_guard(results):
         for name, text in near_misses.items():
             p = Path(td) / (name + ".py")
             p.write_text(text)
-            results.append(_check(f"guard stays silent on the {name} near-miss",
-                                  _sha256_construction_sites(p) == []))
+            _check(f"guard stays silent on the {name} near-miss",
+                   _sha256_construction_sites(p) == [])
 
 
 def main():
-    results = []
-    _file_cases(results)
-    _bytes_cases(results)
-    _text_cases(results)
-    _json_cases(results)
-    _cross_agreement(results)
-    _keyword_only(results)
-    _no_fork_guard(results)
-    return 0 if all(results) else 1
+    _file_cases()
+    _bytes_cases()
+    _text_cases()
+    _json_cases()
+    _cross_agreement()
+    _keyword_only()
+    _no_fork_guard()
+    return _checker.summary("layout/test_hashing.py")
 
 
 if __name__ == "__main__":
