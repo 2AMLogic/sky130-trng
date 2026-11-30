@@ -1,0 +1,3183 @@
+{
+  "record_id": "20261130-083727-8fee7093",
+  "slug": "post-layout-whole-block",
+  "level": "mixed-level (analog transistor / digital gate-level), connectivity-only extract (no R/C) + klt power static IR",
+  "claim": "whole-block (layout/trng_whole) characterization, mixed-level (analog transistor / digital gate-level), connectivity-only extract (no R/C), over the 12-point PVT matrix, dynamic power, and static IR -- extracted-CONNECTIVITY netlist, no parasitics; unmet coverage is listed explicitly",
+  "seeds": {},
+  "supersedes": null,
+  "author": "loom-builder@sky130-trng",
+  "timestamp_utc": "2026-11-30T08:37:27.624466+00:00",
+  "repo_sha": "8fee7093",
+  "repo_dirty": true,
+  "repo_dirty_paths": [
+    "sim/post-layout-whole-block/runs/20261130-coupled-matrix/bundles.json",
+    "sim/post-layout-whole-block/runs/20261130-coupled-matrix/bundles/grid-ff-125C-1.98V.tar.gz",
+    "sim/post-layout-whole-block/runs/20261130-coupled-matrix/bundles/grid-ff-27C-1.80V.tar.gz",
+    "sim/post-layout-whole-block/runs/20261130-coupled-matrix/bundles/grid-ff-m40C-1.62V.tar.gz",
+    "sim/post-layout-whole-block/runs/20261130-coupled-matrix/bundles/grid-ff-m40C-1.98V.tar.gz",
+    "sim/post-layout-whole-block/runs/20261130-coupled-matrix/bundles/grid-ss-125C-1.98V.tar.gz",
+    "sim/post-layout-whole-block/runs/20261130-coupled-matrix/bundles/grid-ss-27C-1.80V.tar.gz",
+    "sim/post-layout-whole-block/runs/20261130-coupled-matrix/bundles/grid-ss-m40C-1.62V.tar.gz",
+    "sim/post-layout-whole-block/runs/20261130-coupled-matrix/bundles/grid-ss-m40C-1.98V.tar.gz",
+    "sim/post-layout-whole-block/runs/20261130-coupled-matrix/bundles/grid-tt-125C-1.98V.tar.gz",
+    "sim/post-layout-whole-block/runs/20261130-coupled-matrix/bundles/grid-tt-27C-1.80V.tar.gz",
+    "sim/post-layout-whole-block/runs/20261130-coupled-matrix/bundles/grid-tt-m40C-1.62V.tar.gz",
+    "sim/post-layout-whole-block/runs/20261130-coupled-matrix/bundles/grid-tt-m40C-1.98V.tar.gz",
+    "sim/post-layout-whole-block/runs/20261130-coupled-matrix/campaign/campaign-bundles.json",
+    "sim/post-layout-whole-block/runs/20261130-coupled-matrix/campaign/campaign-dryrun-timing.log",
+    "sim/post-layout-whole-block/runs/20261130-coupled-matrix/campaign/campaign-fresh-generated-ss-m40C-1.62V.tar.gz",
+    "sim/post-layout-whole-block/runs/20261130-coupled-matrix/campaign/campaign-gen-timing.log",
+    "sim/post-layout-whole-block/runs/20261130-coupled-matrix/campaign/campaign-gen.log",
+    "sim/post-layout-whole-block/runs/20261130-coupled-matrix/campaign/campaign-make-bundles.sh",
+    "sim/post-layout-whole-block/runs/20261130-coupled-matrix/campaign/campaign-reduce.json"
+  ],
+  "tools": {
+    "python": "3.12.3",
+    "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
+    "klt": "see environment in sources",
+    "script": "sim/post-layout-whole-block/analysis/reduce-whole-block.py"
+  },
+  "artifacts": [
+    "sim/post-layout-whole-block/runs/20261130-083727-8fee7093/grid-ff-125C-1.98V.tar.gz",
+    "sim/post-layout-whole-block/runs/20261130-083727-8fee7093/grid-ff-27C-1.80V.tar.gz",
+    "sim/post-layout-whole-block/runs/20261130-083727-8fee7093/grid-ff-m40C-1.62V.tar.gz",
+    "sim/post-layout-whole-block/runs/20261130-083727-8fee7093/grid-ff-m40C-1.98V.tar.gz",
+    "sim/post-layout-whole-block/runs/20261130-083727-8fee7093/grid-ss-125C-1.98V.tar.gz",
+    "sim/post-layout-whole-block/runs/20261130-083727-8fee7093/grid-ss-27C-1.80V.tar.gz",
+    "sim/post-layout-whole-block/runs/20261130-083727-8fee7093/grid-ss-m40C-1.62V.tar.gz",
+    "sim/post-layout-whole-block/runs/20261130-083727-8fee7093/grid-ss-m40C-1.98V.tar.gz",
+    "sim/post-layout-whole-block/runs/20261130-083727-8fee7093/grid-tt-125C-1.98V.tar.gz",
+    "sim/post-layout-whole-block/runs/20261130-083727-8fee7093/grid-tt-27C-1.80V.tar.gz",
+    "sim/post-layout-whole-block/runs/20261130-083727-8fee7093/grid-tt-m40C-1.62V.tar.gz",
+    "sim/post-layout-whole-block/runs/20261130-083727-8fee7093/grid-tt-m40C-1.98V.tar.gz",
+    "sim/post-layout-whole-block/runs/20261130-083727-8fee7093/campaign-bundles.json",
+    "sim/post-layout-whole-block/runs/20261130-083727-8fee7093/campaign-dryrun-timing.log",
+    "sim/post-layout-whole-block/runs/20261130-083727-8fee7093/campaign-fresh-generated-ss-m40C-1.62V.tar.gz",
+    "sim/post-layout-whole-block/runs/20261130-083727-8fee7093/campaign-gen-timing.log",
+    "sim/post-layout-whole-block/runs/20261130-083727-8fee7093/campaign-gen.log",
+    "sim/post-layout-whole-block/runs/20261130-083727-8fee7093/campaign-make-bundles.sh",
+    "sim/post-layout-whole-block/runs/20261130-083727-8fee7093/campaign-reduce.json",
+    "sim/post-layout-whole-block/runs/20261130-083727-8fee7093/campaign-replay-grid-ff-m40C-1.62V.json",
+    "sim/post-layout-whole-block/runs/20261130-083727-8fee7093/campaign-replay-grid-ss-m40C-1.62V.json",
+    "sim/post-layout-whole-block/runs/20261130-083727-8fee7093/campaign-replay-grid-tt-27C-1.80V.json",
+    "sim/post-layout-whole-block/runs/20261130-083727-8fee7093/campaign-replay-point.py",
+    "sim/post-layout-whole-block/runs/20261130-083727-8fee7093/campaign-run-fleet.log",
+    "sim/post-layout-whole-block/runs/20261130-083727-8fee7093/campaign-run-fleet.sh",
+    "sim/post-layout-whole-block/runs/20261130-083727-8fee7093/campaign-verify-requests.json",
+    "sim/post-layout-whole-block/runs/20261130-083727-8fee7093/campaign-verify-requests.py",
+    "sim/post-layout-whole-block/runs/20261130-083727-8fee7093/campaign-x-analysis.txt",
+    "sim/post-layout-whole-block/runs/20261130-083727-8fee7093/campaign-x-probe.tar.gz"
+  ],
+  "artifact_manifest": "manifests/artifacts/post-layout-whole-block-20261130-083727-8fee7093.manifest.json",
+  "reduction": {
+    "matrix": {
+      "expected": 12,
+      "met": 9,
+      "unmet": 3,
+      "complete": false
+    },
+    "points": [
+      {
+        "point": "tt/-40C/1.62V",
+        "process": "tt",
+        "temperature_c": -40.0,
+        "vdd_v": 1.62,
+        "source": "grid-tt-m40C-1.62V",
+        "remote": {
+          "provider": "aws-batch-fleet",
+          "job_id": "klt-sim-159dddb16149",
+          "image_profile": "sim",
+          "region": "us-east-1",
+          "instance_id": "i-0a298a1bd431def5d",
+          "instance_type": "m7i.4xlarge",
+          "availability_zone": "us-east-1a",
+          "ami_id": "ami-09c14f55df4958cbd",
+          "lifecycle": "spot",
+          "spot": true,
+          "state": "done",
+          "exit_code": "0",
+          "concurrency": "1",
+          "physical_cores": "8",
+          "elapsed_seconds": 421,
+          "client_submitted_at": null,
+          "client_launched_at": null,
+          "client_status_terminal_at": "2026-11-30T08:15:14.528655Z",
+          "client_collected_at": "2026-11-30T08:15:15.496492Z",
+          "runner_klt_version": "0.9.0",
+          "client_klt_version": "0.9.3.dev6100+g2b1bdd7bdb3a",
+          "runner_compatibility": "match",
+          "worker_environment": {
+            "capture": "ok",
+            "simulator": {
+              "requested_binary": "ngspice",
+              "binary_source": "PATH",
+              "selected_path": "/usr/local/bin/ngspice",
+              "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Fri Nov 13 23:19:32 UTC 2026\n******\n",
+              "version_probe": "ok",
+              "binary_sha256": "e12148baf532d879d2e2053cecc5b498680bd4156a0dc3f69ce4f83e741e1314"
+            },
+            "pdk": {
+              "variant": "sky130A",
+              "root": "/opt/pdk",
+              "stamp_scheme": "sources-sha256",
+              "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67",
+              "stamp_text": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+              "models_staged": false,
+              "stamp_scope": "executed",
+              "install": null,
+              "store_layout": "flat"
+            },
+            "cpu_model": "Intel(R) Xeon(R) Platinum 8488C",
+            "omp_num_threads": null,
+            "image_manifest": null,
+            "model_inputs": null,
+            "diagnostics": [],
+            "pdk_stamp_comparison": {
+              "status": "match"
+            },
+            "ngspice_init": null,
+            "threads_per_worker": null,
+            "engine_build_comparison": {
+              "status": "match",
+              "digest": "mismatch"
+            }
+          },
+          "runner_model_inputs": null,
+          "runner_models_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+          "runner_corner_section_libs": null,
+          "runner_osdi_preload": null,
+          "models_lib_comparison": {
+            "status": "match"
+          }
+        },
+        "oracle": {
+          "checks": 461,
+          "strobes": 75,
+          "bits": 75,
+          "responses": 311,
+          "mismatches": [],
+          "match": true
+        },
+        "power": {
+          "vdd_v": 1.62,
+          "currents_a": {
+            "vdd": {
+              "w1_a": 5.9743e-05,
+              "w2_a": 3.18421e-05
+            },
+            "vddr1": {
+              "w1_a": 6.77349e-06,
+              "w2_a": 3.26041e-06
+            },
+            "vddr2": {
+              "w1_a": 7.03889e-06,
+              "w2_a": 3.38677e-06
+            },
+            "vddr3": {
+              "w1_a": 7.31049e-06,
+              "w2_a": 3.51543e-06
+            },
+            "vddr4": {
+              "w1_a": 7.58282e-06,
+              "w2_a": 3.64774e-06
+            }
+          },
+          "p_active_w": 7.3956969e-05,
+          "digital_delta_i_a": -2.7900900000000003e-05,
+          "digital_dynamic_power_w_estimate": -4.5199458000000005e-05,
+          "basis": "W2 = every program cycle (clock running at TS); W1 = reset held, clk not started; dynamic = (I_vdd[W2]-I_vdd[W1])*Vdd, includes the activity of THIS directed program only",
+          "recompute_check_w": 7.3956969e-05,
+          "provenance": {
+            "i_vdd_w1": "mixed",
+            "i_vdd_w2": "mixed",
+            "i_vss_w2": "mixed",
+            "digital_delta_i_a": "mixed",
+            "digital_dynamic_power_w_estimate": "gate-level"
+          }
+        },
+        "timing": {
+          "t_out_valid_first_s": 3.92262e-06,
+          "throughput_note": "time of first out_valid rise from t=0 (raw-tap word of 32 samples at TS)"
+        },
+        "status": "MET",
+        "reasons": [],
+        "gate_model_sha256": "2a9892f4f6b462f5327416d55c85bd35ac4f32076daa9de31cf27a0a9fd25d0e",
+        "digital_deck": {
+          "liberty_deck": "/home/ubuntu/.ciel/ciel/sky130/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/sky130A/libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__tt_025C_1v80.lib",
+          "liberty_sha256": "8e78e14442062dba34d414fca6490b2f6b96038d4510d1438ca44fee31487135",
+          "exact": false,
+          "dT_K": 65.0,
+          "dV_V": 0.18,
+          "delay_direction": "optimistic",
+          "est_delay_error_pct": -19.8,
+          "power_direction": "pessimistic"
+        },
+        "level": "mixed-level (analog transistor / digital gate-level), connectivity-only extract (no R/C)"
+      },
+      {
+        "point": "ss/-40C/1.62V",
+        "process": "ss",
+        "temperature_c": -40.0,
+        "vdd_v": 1.62,
+        "source": "grid-ss-m40C-1.62V",
+        "remote": {
+          "provider": "aws-batch-fleet",
+          "job_id": "klt-sim-4ec1825cfa41",
+          "image_profile": "sim",
+          "region": "us-east-1",
+          "instance_id": "i-03f798036d56147c3",
+          "instance_type": "c7i.4xlarge",
+          "availability_zone": "us-east-1a",
+          "ami_id": "ami-09c14f55df4958cbd",
+          "lifecycle": "spot",
+          "spot": true,
+          "state": "done",
+          "exit_code": "0",
+          "concurrency": "1",
+          "physical_cores": "8",
+          "elapsed_seconds": 412,
+          "client_submitted_at": null,
+          "client_launched_at": null,
+          "client_status_terminal_at": "2026-11-28T12:00:08.108412Z",
+          "client_collected_at": "2026-11-28T12:00:09.938459Z",
+          "runner_klt_version": "0.9.0",
+          "client_klt_version": "0.9.3.dev5934+g88de22f5fefb",
+          "runner_compatibility": "match",
+          "worker_environment": {
+            "capture": "ok",
+            "simulator": {
+              "requested_binary": "ngspice",
+              "binary_source": "PATH",
+              "selected_path": "/usr/local/bin/ngspice",
+              "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Fri Nov 13 23:19:32 UTC 2026\n******\n",
+              "version_probe": "ok",
+              "binary_sha256": "e12148baf532d879d2e2053cecc5b498680bd4156a0dc3f69ce4f83e741e1314"
+            },
+            "pdk": {
+              "variant": "sky130A",
+              "root": "/opt/pdk",
+              "stamp_scheme": "sources-sha256",
+              "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67",
+              "stamp_text": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+              "models_staged": false,
+              "stamp_scope": "executed"
+            },
+            "cpu_model": "Intel(R) Xeon(R) Platinum 8488C",
+            "omp_num_threads": null,
+            "image_manifest": null,
+            "model_inputs": null,
+            "diagnostics": [],
+            "pdk_stamp_comparison": {
+              "status": "match"
+            },
+            "ngspice_init": null,
+            "threads_per_worker": null,
+            "engine_build_comparison": {
+              "status": "match",
+              "digest": "mismatch"
+            }
+          },
+          "runner_model_inputs": null,
+          "runner_models_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+          "runner_corner_section_libs": null,
+          "runner_osdi_preload": null,
+          "models_lib_comparison": {
+            "status": "match"
+          }
+        },
+        "oracle": {
+          "checks": 461,
+          "strobes": 75,
+          "bits": 75,
+          "responses": 311,
+          "mismatches": [],
+          "match": true
+        },
+        "power": {
+          "vdd_v": 1.62,
+          "currents_a": {
+            "vdd": {
+              "w1_a": 4.62742e-05,
+              "w2_a": 2.50274e-05
+            },
+            "vddr1": {
+              "w1_a": 5.39584e-06,
+              "w2_a": 2.59631e-06
+            },
+            "vddr2": {
+              "w1_a": 5.59835e-06,
+              "w2_a": 2.70308e-06
+            },
+            "vddr3": {
+              "w1_a": 5.81308e-06,
+              "w2_a": 2.79687e-06
+            },
+            "vddr4": {
+              "w1_a": 6.02325e-06,
+              "w2_a": 2.90308e-06
+            }
+          },
+          "p_active_w": 5.8363318800000006e-05,
+          "digital_delta_i_a": -2.1246799999999998e-05,
+          "digital_dynamic_power_w_estimate": -3.4419815999999996e-05,
+          "basis": "W2 = every program cycle (clock running at TS); W1 = reset held, clk not started; dynamic = (I_vdd[W2]-I_vdd[W1])*Vdd, includes the activity of THIS directed program only",
+          "recompute_check_w": 5.8363318800000006e-05,
+          "provenance": {
+            "i_vdd_w1": "mixed",
+            "i_vdd_w2": "mixed",
+            "i_vss_w2": "mixed",
+            "digital_delta_i_a": "mixed",
+            "digital_dynamic_power_w_estimate": "gate-level"
+          }
+        },
+        "timing": {
+          "t_out_valid_first_s": 3.92392e-06,
+          "throughput_note": "time of first out_valid rise from t=0 (raw-tap word of 32 samples at TS)"
+        },
+        "status": "MET",
+        "reasons": [],
+        "gate_model_sha256": "b7d0d8338956092bb758dc94402b76d9f39a5a4032bafc23fd8e309323cd7f6b",
+        "digital_deck": {
+          "liberty_deck": "/home/ubuntu/.ciel/ciel/sky130/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/sky130A/libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__ss_n40C_1v60.lib",
+          "liberty_sha256": "23cba893b985a950a7951e3f29ae66ae6a639aaef75c1478e2306fb68d4a7ee5",
+          "exact": false,
+          "dT_K": 0.0,
+          "dV_V": -0.02,
+          "delay_direction": "pessimistic",
+          "est_delay_error_pct": 3.1,
+          "power_direction": "optimistic"
+        },
+        "level": "mixed-level (analog transistor / digital gate-level), connectivity-only extract (no R/C)"
+      },
+      {
+        "point": "ff/-40C/1.62V",
+        "process": "ff",
+        "temperature_c": -40.0,
+        "vdd_v": 1.62,
+        "source": "grid-ff-m40C-1.62V",
+        "remote": {
+          "provider": "aws-batch-fleet",
+          "job_id": "klt-sim-ca678f407292",
+          "image_profile": "sim",
+          "region": "us-east-1",
+          "instance_id": "i-0cf33641abe811d49",
+          "instance_type": "m7i.4xlarge",
+          "availability_zone": "us-east-1a",
+          "ami_id": "ami-09c14f55df4958cbd",
+          "lifecycle": "spot",
+          "spot": true,
+          "state": "done",
+          "exit_code": "0",
+          "concurrency": "1",
+          "physical_cores": "8",
+          "elapsed_seconds": 419,
+          "client_submitted_at": null,
+          "client_launched_at": null,
+          "client_status_terminal_at": "2026-11-30T08:15:50.100735Z",
+          "client_collected_at": "2026-11-30T08:15:51.104791Z",
+          "runner_klt_version": "0.9.0",
+          "client_klt_version": "0.9.3.dev6100+g2b1bdd7bdb3a",
+          "runner_compatibility": "match",
+          "worker_environment": {
+            "capture": "ok",
+            "simulator": {
+              "requested_binary": "ngspice",
+              "binary_source": "PATH",
+              "selected_path": "/usr/local/bin/ngspice",
+              "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Fri Nov 13 23:19:32 UTC 2026\n******\n",
+              "version_probe": "ok",
+              "binary_sha256": "e12148baf532d879d2e2053cecc5b498680bd4156a0dc3f69ce4f83e741e1314"
+            },
+            "pdk": {
+              "variant": "sky130A",
+              "root": "/opt/pdk",
+              "stamp_scheme": "sources-sha256",
+              "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67",
+              "stamp_text": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+              "models_staged": false,
+              "stamp_scope": "executed",
+              "install": null,
+              "store_layout": "flat"
+            },
+            "cpu_model": "Intel(R) Xeon(R) Platinum 8488C",
+            "omp_num_threads": null,
+            "image_manifest": null,
+            "model_inputs": null,
+            "diagnostics": [],
+            "pdk_stamp_comparison": {
+              "status": "match"
+            },
+            "ngspice_init": null,
+            "threads_per_worker": null,
+            "engine_build_comparison": {
+              "status": "match",
+              "digest": "mismatch"
+            }
+          },
+          "runner_model_inputs": null,
+          "runner_models_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+          "runner_corner_section_libs": null,
+          "runner_osdi_preload": null,
+          "models_lib_comparison": {
+            "status": "match"
+          }
+        },
+        "oracle": {
+          "checks": 461,
+          "strobes": 75,
+          "bits": 75,
+          "responses": 311,
+          "mismatches": [],
+          "match": true
+        },
+        "power": {
+          "vdd_v": 1.62,
+          "currents_a": {
+            "vdd": {
+              "w1_a": 7.602e-05,
+              "w2_a": 4.05035e-05
+            },
+            "vddr1": {
+              "w1_a": 8.50881e-06,
+              "w2_a": 4.09861e-06
+            },
+            "vddr2": {
+              "w1_a": 8.84225e-06,
+              "w2_a": 4.25543e-06
+            },
+            "vddr3": {
+              "w1_a": 9.17555e-06,
+              "w2_a": 4.41162e-06
+            },
+            "vddr4": {
+              "w1_a": 9.51609e-06,
+              "w2_a": 4.57598e-06
+            }
+          },
+          "p_active_w": 9.37091268e-05,
+          "digital_delta_i_a": -3.551649999999999e-05,
+          "digital_dynamic_power_w_estimate": -5.753672999999999e-05,
+          "basis": "W2 = every program cycle (clock running at TS); W1 = reset held, clk not started; dynamic = (I_vdd[W2]-I_vdd[W1])*Vdd, includes the activity of THIS directed program only",
+          "recompute_check_w": 9.37091268e-05,
+          "provenance": {
+            "i_vdd_w1": "mixed",
+            "i_vdd_w2": "mixed",
+            "i_vss_w2": "mixed",
+            "digital_delta_i_a": "mixed",
+            "digital_dynamic_power_w_estimate": "gate-level"
+          }
+        },
+        "timing": {
+          "t_out_valid_first_s": 3.92242e-06,
+          "throughput_note": "time of first out_valid rise from t=0 (raw-tap word of 32 samples at TS)"
+        },
+        "status": "MET",
+        "reasons": [],
+        "gate_model_sha256": "e691b406a23d0933d225ce72e3e735a7bb129a45c703331f26bd19d80339cf5e",
+        "digital_deck": {
+          "liberty_deck": "/home/ubuntu/.ciel/ciel/sky130/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/sky130A/libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__ff_n40C_1v65.lib",
+          "liberty_sha256": "dd777cb159bf2fc853773d74a3c3e8269b73869d25aae49d0f80f117df9631ee",
+          "exact": false,
+          "dT_K": 0.0,
+          "dV_V": 0.03,
+          "delay_direction": "optimistic",
+          "est_delay_error_pct": -2.7,
+          "power_direction": "pessimistic"
+        },
+        "level": "mixed-level (analog transistor / digital gate-level), connectivity-only extract (no R/C)"
+      },
+      {
+        "point": "tt/27C/1.80V",
+        "process": "tt",
+        "temperature_c": 27.0,
+        "vdd_v": 1.8,
+        "source": "grid-tt-27C-1.80V",
+        "remote": {
+          "provider": "aws-batch-fleet",
+          "job_id": "klt-sim-7103e18b885d",
+          "image_profile": "sim",
+          "region": "us-east-1",
+          "instance_id": "i-08dea7074b61070ec",
+          "instance_type": "m7i.4xlarge",
+          "availability_zone": "us-east-1a",
+          "ami_id": "ami-09c14f55df4958cbd",
+          "lifecycle": "spot",
+          "spot": true,
+          "state": "done",
+          "exit_code": "0",
+          "concurrency": "1",
+          "physical_cores": "8",
+          "elapsed_seconds": 434,
+          "client_submitted_at": null,
+          "client_launched_at": null,
+          "client_status_terminal_at": "2026-11-30T08:15:09.033951Z",
+          "client_collected_at": "2026-11-30T08:15:10.011667Z",
+          "runner_klt_version": "0.9.0",
+          "client_klt_version": "0.9.3.dev6100+g2b1bdd7bdb3a",
+          "runner_compatibility": "match",
+          "worker_environment": {
+            "capture": "ok",
+            "simulator": {
+              "requested_binary": "ngspice",
+              "binary_source": "PATH",
+              "selected_path": "/usr/local/bin/ngspice",
+              "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Fri Nov 13 23:19:32 UTC 2026\n******\n",
+              "version_probe": "ok",
+              "binary_sha256": "e12148baf532d879d2e2053cecc5b498680bd4156a0dc3f69ce4f83e741e1314"
+            },
+            "pdk": {
+              "variant": "sky130A",
+              "root": "/opt/pdk",
+              "stamp_scheme": "sources-sha256",
+              "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67",
+              "stamp_text": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+              "models_staged": false,
+              "stamp_scope": "executed",
+              "install": null,
+              "store_layout": "flat"
+            },
+            "cpu_model": "Intel(R) Xeon(R) Platinum 8488C",
+            "omp_num_threads": null,
+            "image_manifest": null,
+            "model_inputs": null,
+            "diagnostics": [],
+            "pdk_stamp_comparison": {
+              "status": "match"
+            },
+            "ngspice_init": null,
+            "threads_per_worker": null,
+            "engine_build_comparison": {
+              "status": "match",
+              "digest": "mismatch"
+            }
+          },
+          "runner_model_inputs": null,
+          "runner_models_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+          "runner_corner_section_libs": null,
+          "runner_osdi_preload": null,
+          "models_lib_comparison": {
+            "status": "match"
+          }
+        },
+        "oracle": {
+          "checks": 461,
+          "strobes": 75,
+          "bits": 75,
+          "responses": 311,
+          "mismatches": [],
+          "match": true
+        },
+        "power": {
+          "vdd_v": 1.8,
+          "currents_a": {
+            "vdd": {
+              "w1_a": 0.00010965,
+              "w2_a": 5.90874e-05
+            },
+            "vddr1": {
+              "w1_a": 1.2198e-05,
+              "w2_a": 5.86967e-06
+            },
+            "vddr2": {
+              "w1_a": 1.27809e-05,
+              "w2_a": 6.14387e-06
+            },
+            "vddr3": {
+              "w1_a": 1.33574e-05,
+              "w2_a": 6.41933e-06
+            },
+            "vddr4": {
+              "w1_a": 1.39348e-05,
+              "w2_a": 6.69698e-06
+            }
+          },
+          "p_active_w": 0.00015159105,
+          "digital_delta_i_a": -5.0562599999999996e-05,
+          "digital_dynamic_power_w_estimate": -9.101268e-05,
+          "basis": "W2 = every program cycle (clock running at TS); W1 = reset held, clk not started; dynamic = (I_vdd[W2]-I_vdd[W1])*Vdd, includes the activity of THIS directed program only",
+          "recompute_check_w": 0.00015159105,
+          "provenance": {
+            "i_vdd_w1": "mixed",
+            "i_vdd_w2": "mixed",
+            "i_vss_w2": "mixed",
+            "digital_delta_i_a": "mixed",
+            "digital_dynamic_power_w_estimate": "gate-level"
+          }
+        },
+        "timing": {
+          "t_out_valid_first_s": 3.92264e-06,
+          "throughput_note": "time of first out_valid rise from t=0 (raw-tap word of 32 samples at TS)"
+        },
+        "status": "MET",
+        "reasons": [],
+        "gate_model_sha256": "abbe277084a8d97a4af35a054e151ebb1faa2d48d4a93bb6f39e9efcce447e51",
+        "digital_deck": {
+          "liberty_deck": "/home/ubuntu/.ciel/ciel/sky130/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/sky130A/libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__tt_025C_1v80.lib",
+          "liberty_sha256": "8e78e14442062dba34d414fca6490b2f6b96038d4510d1438ca44fee31487135",
+          "exact": true,
+          "dT_K": -2.0,
+          "dV_V": 0.0,
+          "delay_direction": "none",
+          "est_delay_error_pct": 0.1,
+          "power_direction": "none"
+        },
+        "level": "mixed-level (analog transistor / digital gate-level), connectivity-only extract (no R/C)"
+      },
+      {
+        "point": "ss/27C/1.80V",
+        "process": "ss",
+        "temperature_c": 27.0,
+        "vdd_v": 1.8,
+        "source": "grid-ss-27C-1.80V",
+        "remote": {
+          "provider": "aws-batch-fleet",
+          "job_id": "klt-sim-f3cbd388d57d",
+          "image_profile": "sim",
+          "region": "us-east-1",
+          "instance_id": "i-0afba8f1cab74a29f",
+          "instance_type": "c7i.4xlarge",
+          "availability_zone": "us-east-1c",
+          "ami_id": "ami-09c14f55df4958cbd",
+          "lifecycle": "spot",
+          "spot": true,
+          "state": "done",
+          "exit_code": "0",
+          "concurrency": "1",
+          "physical_cores": "8",
+          "elapsed_seconds": 408,
+          "client_submitted_at": null,
+          "client_launched_at": null,
+          "client_status_terminal_at": "2026-11-30T08:15:30.602784Z",
+          "client_collected_at": "2026-11-30T08:15:31.597973Z",
+          "runner_klt_version": "0.9.0",
+          "client_klt_version": "0.9.3.dev6100+g2b1bdd7bdb3a",
+          "runner_compatibility": "match",
+          "worker_environment": {
+            "capture": "ok",
+            "simulator": {
+              "requested_binary": "ngspice",
+              "binary_source": "PATH",
+              "selected_path": "/usr/local/bin/ngspice",
+              "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Fri Nov 13 23:19:32 UTC 2026\n******\n",
+              "version_probe": "ok",
+              "binary_sha256": "e12148baf532d879d2e2053cecc5b498680bd4156a0dc3f69ce4f83e741e1314"
+            },
+            "pdk": {
+              "variant": "sky130A",
+              "root": "/opt/pdk",
+              "stamp_scheme": "sources-sha256",
+              "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67",
+              "stamp_text": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+              "models_staged": false,
+              "stamp_scope": "executed",
+              "install": null,
+              "store_layout": "flat"
+            },
+            "cpu_model": "Intel(R) Xeon(R) Platinum 8488C",
+            "omp_num_threads": null,
+            "image_manifest": null,
+            "model_inputs": null,
+            "diagnostics": [],
+            "pdk_stamp_comparison": {
+              "status": "match"
+            },
+            "ngspice_init": null,
+            "threads_per_worker": null,
+            "engine_build_comparison": {
+              "status": "match",
+              "digest": "mismatch"
+            }
+          },
+          "runner_model_inputs": null,
+          "runner_models_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+          "runner_corner_section_libs": null,
+          "runner_osdi_preload": null,
+          "models_lib_comparison": {
+            "status": "match"
+          }
+        },
+        "oracle": {
+          "checks": 461,
+          "strobes": 75,
+          "bits": 75,
+          "responses": 311,
+          "mismatches": [],
+          "match": true
+        },
+        "power": {
+          "vdd_v": 1.8,
+          "currents_a": {
+            "vdd": {
+              "w1_a": 8.35364e-05,
+              "w2_a": 4.46807e-05
+            },
+            "vddr1": {
+              "w1_a": 9.55093e-06,
+              "w2_a": 4.5961e-06
+            },
+            "vddr2": {
+              "w1_a": 1.003e-05,
+              "w2_a": 4.82406e-06
+            },
+            "vddr3": {
+              "w1_a": 1.05018e-05,
+              "w2_a": 5.0519e-06
+            },
+            "vddr4": {
+              "w1_a": 1.09715e-05,
+              "w2_a": 5.27733e-06
+            }
+          },
+          "p_active_w": 0.00011597416200000001,
+          "digital_delta_i_a": -3.8855699999999995e-05,
+          "digital_dynamic_power_w_estimate": -6.994025999999999e-05,
+          "basis": "W2 = every program cycle (clock running at TS); W1 = reset held, clk not started; dynamic = (I_vdd[W2]-I_vdd[W1])*Vdd, includes the activity of THIS directed program only",
+          "recompute_check_w": 0.00011597416200000001,
+          "provenance": {
+            "i_vdd_w1": "mixed",
+            "i_vdd_w2": "mixed",
+            "i_vss_w2": "mixed",
+            "digital_delta_i_a": "mixed",
+            "digital_dynamic_power_w_estimate": "gate-level"
+          }
+        },
+        "timing": {
+          "t_out_valid_first_s": 3.92332e-06,
+          "throughput_note": "time of first out_valid rise from t=0 (raw-tap word of 32 samples at TS)"
+        },
+        "status": "MET",
+        "reasons": [],
+        "gate_model_sha256": "e3903e3b1002333d58d20be34ac3a8b2da8530329c6be0b8a30c7f73d0e0da25",
+        "digital_deck": {
+          "liberty_deck": "/home/ubuntu/.ciel/ciel/sky130/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/sky130A/libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__ss_n40C_1v76.lib",
+          "liberty_sha256": "f4f16d4f7040623afb60d0480a035e4128c5c1212361ae3bd13c3a52d9692a84",
+          "exact": false,
+          "dT_K": -67.0,
+          "dV_V": -0.04,
+          "delay_direction": "pessimistic",
+          "est_delay_error_pct": 13.6,
+          "power_direction": "optimistic"
+        },
+        "level": "mixed-level (analog transistor / digital gate-level), connectivity-only extract (no R/C)"
+      },
+      {
+        "point": "ff/27C/1.80V",
+        "process": "ff",
+        "temperature_c": 27.0,
+        "vdd_v": 1.8,
+        "source": "grid-ff-27C-1.80V",
+        "remote": {
+          "provider": "aws-batch-fleet",
+          "job_id": "klt-sim-f6fa1ad589ad",
+          "image_profile": "sim",
+          "region": "us-east-1",
+          "instance_id": "i-01d1ac2800ea2bbbf",
+          "instance_type": "c7i.4xlarge",
+          "availability_zone": "us-east-1c",
+          "ami_id": "ami-09c14f55df4958cbd",
+          "lifecycle": "spot",
+          "spot": true,
+          "state": "done",
+          "exit_code": "0",
+          "concurrency": "1",
+          "physical_cores": "8",
+          "elapsed_seconds": 415,
+          "client_submitted_at": null,
+          "client_launched_at": null,
+          "client_status_terminal_at": "2026-11-30T08:15:45.061077Z",
+          "client_collected_at": "2026-11-30T08:15:45.957931Z",
+          "runner_klt_version": "0.9.0",
+          "client_klt_version": "0.9.3.dev6100+g2b1bdd7bdb3a",
+          "runner_compatibility": "match",
+          "worker_environment": {
+            "capture": "ok",
+            "simulator": {
+              "requested_binary": "ngspice",
+              "binary_source": "PATH",
+              "selected_path": "/usr/local/bin/ngspice",
+              "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Fri Nov 13 23:19:32 UTC 2026\n******\n",
+              "version_probe": "ok",
+              "binary_sha256": "e12148baf532d879d2e2053cecc5b498680bd4156a0dc3f69ce4f83e741e1314"
+            },
+            "pdk": {
+              "variant": "sky130A",
+              "root": "/opt/pdk",
+              "stamp_scheme": "sources-sha256",
+              "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67",
+              "stamp_text": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+              "models_staged": false,
+              "stamp_scope": "executed",
+              "install": null,
+              "store_layout": "flat"
+            },
+            "cpu_model": "Intel(R) Xeon(R) Platinum 8488C",
+            "omp_num_threads": null,
+            "image_manifest": null,
+            "model_inputs": null,
+            "diagnostics": [],
+            "pdk_stamp_comparison": {
+              "status": "match"
+            },
+            "ngspice_init": null,
+            "threads_per_worker": null,
+            "engine_build_comparison": {
+              "status": "match",
+              "digest": "mismatch"
+            }
+          },
+          "runner_model_inputs": null,
+          "runner_models_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+          "runner_corner_section_libs": null,
+          "runner_osdi_preload": null,
+          "models_lib_comparison": {
+            "status": "match"
+          }
+        },
+        "oracle": {
+          "checks": 461,
+          "strobes": 75,
+          "bits": 75,
+          "responses": 311,
+          "mismatches": [],
+          "match": true
+        },
+        "power": {
+          "vdd_v": 1.8,
+          "currents_a": {
+            "vdd": {
+              "w1_a": 0.000143552,
+              "w2_a": 7.63246e-05
+            },
+            "vddr1": {
+              "w1_a": 1.54882e-05,
+              "w2_a": 7.45051e-06
+            },
+            "vddr2": {
+              "w1_a": 1.61831e-05,
+              "w2_a": 7.77777e-06
+            },
+            "vddr3": {
+              "w1_a": 1.68671e-05,
+              "w2_a": 8.10662e-06
+            },
+            "vddr4": {
+              "w1_a": 1.75529e-05,
+              "w2_a": 8.43436e-06
+            }
+          },
+          "p_active_w": 0.000194568948,
+          "digital_delta_i_a": -6.72274e-05,
+          "digital_dynamic_power_w_estimate": -0.00012100932,
+          "basis": "W2 = every program cycle (clock running at TS); W1 = reset held, clk not started; dynamic = (I_vdd[W2]-I_vdd[W1])*Vdd, includes the activity of THIS directed program only",
+          "recompute_check_w": 0.000194568948,
+          "provenance": {
+            "i_vdd_w1": "mixed",
+            "i_vdd_w2": "mixed",
+            "i_vss_w2": "mixed",
+            "digital_delta_i_a": "mixed",
+            "digital_dynamic_power_w_estimate": "gate-level"
+          }
+        },
+        "timing": {
+          "t_out_valid_first_s": 3.92231e-06,
+          "throughput_note": "time of first out_valid rise from t=0 (raw-tap word of 32 samples at TS)"
+        },
+        "status": "MET",
+        "reasons": [],
+        "gate_model_sha256": "77bc22676129e5efed40cff9f5812eabb1ca128b6734cc1154d2d8fac40dc93c",
+        "digital_deck": {
+          "liberty_deck": "/home/ubuntu/.ciel/ciel/sky130/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/sky130A/libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__ff_n40C_1v76.lib",
+          "liberty_sha256": "0f5b7ceef23114c3834870f86c2f90ea24d597622fcd5abd2916b1fb604e8a26",
+          "exact": false,
+          "dT_K": -67.0,
+          "dV_V": -0.04,
+          "delay_direction": "pessimistic",
+          "est_delay_error_pct": 7.9,
+          "power_direction": "optimistic"
+        },
+        "level": "mixed-level (analog transistor / digital gate-level), connectivity-only extract (no R/C)"
+      },
+      {
+        "point": "tt/-40C/1.98V",
+        "process": "tt",
+        "temperature_c": -40.0,
+        "vdd_v": 1.98,
+        "source": "grid-tt-m40C-1.98V",
+        "remote": {
+          "provider": "aws-batch-fleet",
+          "job_id": "klt-sim-9df2ab57cdbd",
+          "image_profile": "sim",
+          "region": "us-east-1",
+          "instance_id": "i-0fa6d6dff98646c8b",
+          "instance_type": "m7i.4xlarge",
+          "availability_zone": "us-east-1a",
+          "ami_id": "ami-09c14f55df4958cbd",
+          "lifecycle": "spot",
+          "spot": true,
+          "state": "failed",
+          "exit_code": "4",
+          "concurrency": "1",
+          "physical_cores": "8",
+          "elapsed_seconds": 489,
+          "client_submitted_at": null,
+          "client_launched_at": null,
+          "client_status_terminal_at": "2026-11-30T08:15:19.861979Z",
+          "client_collected_at": "2026-11-30T08:15:20.839243Z",
+          "runner_klt_version": "0.9.0",
+          "client_klt_version": "0.9.3.dev6100+g2b1bdd7bdb3a",
+          "runner_compatibility": "match",
+          "worker_environment": {
+            "capture": "ok",
+            "simulator": {
+              "requested_binary": "ngspice",
+              "binary_source": "PATH",
+              "selected_path": "/usr/local/bin/ngspice",
+              "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Fri Nov 13 23:19:32 UTC 2026\n******\n",
+              "version_probe": "ok",
+              "binary_sha256": "e12148baf532d879d2e2053cecc5b498680bd4156a0dc3f69ce4f83e741e1314"
+            },
+            "pdk": {
+              "variant": "sky130A",
+              "root": "/opt/pdk",
+              "stamp_scheme": "sources-sha256",
+              "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67",
+              "stamp_text": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+              "models_staged": false,
+              "stamp_scope": "executed",
+              "install": null,
+              "store_layout": "flat"
+            },
+            "cpu_model": "Intel(R) Xeon(R) Platinum 8488C",
+            "omp_num_threads": null,
+            "image_manifest": null,
+            "model_inputs": null,
+            "diagnostics": [],
+            "pdk_stamp_comparison": {
+              "status": "match"
+            },
+            "ngspice_init": null,
+            "threads_per_worker": null,
+            "engine_build_comparison": {
+              "status": "match",
+              "digest": "mismatch"
+            }
+          },
+          "runner_model_inputs": null,
+          "exit_reason": {
+            "exit_code": 4,
+            "report_status": "error",
+            "nothing_checked": false,
+            "nothing_checked_reasons": [],
+            "message": "klt sim exited 4 (errored / not_checked / inconclusive): aggregate status 'error'; the job state is failed because of this verdict exit code, not a runner crash and not the whole-job ceiling (a ceiling kill reports state timeout, exit 124)",
+            "units": {
+              "total": 1,
+              "by_status": {
+                "error": 1
+              },
+              "first_not_passed": [
+                {
+                  "corner_id": "tt/Vvdd=1.980_Vvddr1=1.980_Vvddr2=1.980_Vvddr3=1.980_Vvddr4=1.980V/-40C",
+                  "status": "error",
+                  "code": "measurement",
+                  "message": "measurement 't_out_valid_first' produced no value -- options.save_mode is \"netlist\", so klt emitted no `save all` and only the vectors the netlist's own .save cards retain were available: add every signal this measurement reads to the netlist's .save card, or omit options.save_mode (default \"all\") -"
+                }
+              ]
+            }
+          },
+          "runner_models_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+          "runner_corner_section_libs": null,
+          "runner_osdi_preload": null,
+          "models_lib_comparison": {
+            "status": "match"
+          }
+        },
+        "status": "UNMET",
+        "reasons": [
+          "klt corner status 'error'",
+          "1 measurement(s) absent/non-finite (first: ['t_out_valid_first'])"
+        ],
+        "gate_model_sha256": "4a99eb84e959636606363b7f07aa70aac16256a3f21feb169d7709b73ce4d871",
+        "digital_deck": {
+          "liberty_deck": "/home/ubuntu/.ciel/ciel/sky130/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/sky130A/libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__tt_025C_1v80.lib",
+          "liberty_sha256": "8e78e14442062dba34d414fca6490b2f6b96038d4510d1438ca44fee31487135",
+          "exact": false,
+          "dT_K": 65.0,
+          "dV_V": -0.18,
+          "delay_direction": "pessimistic",
+          "est_delay_error_pct": 12.1,
+          "power_direction": "mixed"
+        },
+        "level": "mixed-level (analog transistor / digital gate-level), connectivity-only extract (no R/C)"
+      },
+      {
+        "point": "ss/-40C/1.98V",
+        "process": "ss",
+        "temperature_c": -40.0,
+        "vdd_v": 1.98,
+        "source": "grid-ss-m40C-1.98V",
+        "remote": {
+          "provider": "aws-batch-fleet",
+          "job_id": "klt-sim-ccaf32a2d94c",
+          "image_profile": "sim",
+          "region": "us-east-1",
+          "instance_id": "i-0cfe81513a2fc9314",
+          "instance_type": "c7i.4xlarge",
+          "availability_zone": "us-east-1d",
+          "ami_id": "ami-09c14f55df4958cbd",
+          "lifecycle": "spot",
+          "spot": true,
+          "state": "done",
+          "exit_code": "0",
+          "concurrency": "1",
+          "physical_cores": "8",
+          "elapsed_seconds": 429,
+          "client_submitted_at": null,
+          "client_launched_at": null,
+          "client_status_terminal_at": "2026-11-30T08:15:35.434785Z",
+          "client_collected_at": "2026-11-30T08:15:36.382342Z",
+          "runner_klt_version": "0.9.0",
+          "client_klt_version": "0.9.3.dev6100+g2b1bdd7bdb3a",
+          "runner_compatibility": "match",
+          "worker_environment": {
+            "capture": "ok",
+            "simulator": {
+              "requested_binary": "ngspice",
+              "binary_source": "PATH",
+              "selected_path": "/usr/local/bin/ngspice",
+              "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Fri Nov 13 23:19:32 UTC 2026\n******\n",
+              "version_probe": "ok",
+              "binary_sha256": "e12148baf532d879d2e2053cecc5b498680bd4156a0dc3f69ce4f83e741e1314"
+            },
+            "pdk": {
+              "variant": "sky130A",
+              "root": "/opt/pdk",
+              "stamp_scheme": "sources-sha256",
+              "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67",
+              "stamp_text": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+              "models_staged": false,
+              "stamp_scope": "executed",
+              "install": null,
+              "store_layout": "flat"
+            },
+            "cpu_model": "Intel(R) Xeon(R) Platinum 8488C",
+            "omp_num_threads": null,
+            "image_manifest": null,
+            "model_inputs": null,
+            "diagnostics": [],
+            "pdk_stamp_comparison": {
+              "status": "match"
+            },
+            "ngspice_init": null,
+            "threads_per_worker": null,
+            "engine_build_comparison": {
+              "status": "match",
+              "digest": "mismatch"
+            }
+          },
+          "runner_model_inputs": null,
+          "runner_models_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+          "runner_corner_section_libs": null,
+          "runner_osdi_preload": null,
+          "models_lib_comparison": {
+            "status": "match"
+          }
+        },
+        "oracle": {
+          "checks": 461,
+          "strobes": 75,
+          "bits": 75,
+          "responses": 311,
+          "mismatches": [],
+          "match": true
+        },
+        "power": {
+          "vdd_v": 1.98,
+          "currents_a": {
+            "vdd": {
+              "w1_a": 0.00013174,
+              "w2_a": 6.95612e-05
+            },
+            "vddr1": {
+              "w1_a": 1.55618e-05,
+              "w2_a": 7.4836e-06
+            },
+            "vddr2": {
+              "w1_a": 1.60311e-05,
+              "w2_a": 7.7112e-06
+            },
+            "vddr3": {
+              "w1_a": 1.65643e-05,
+              "w2_a": 7.96026e-06
+            },
+            "vddr4": {
+              "w1_a": 1.71396e-05,
+              "w2_a": 8.23962e-06
+            }
+          },
+          "p_active_w": 0.0001998926424,
+          "digital_delta_i_a": -6.217880000000002e-05,
+          "digital_dynamic_power_w_estimate": -0.00012311402400000003,
+          "basis": "W2 = every program cycle (clock running at TS); W1 = reset held, clk not started; dynamic = (I_vdd[W2]-I_vdd[W1])*Vdd, includes the activity of THIS directed program only",
+          "recompute_check_w": 0.0001998926424,
+          "provenance": {
+            "i_vdd_w1": "mixed",
+            "i_vdd_w2": "mixed",
+            "i_vss_w2": "mixed",
+            "digital_delta_i_a": "mixed",
+            "digital_dynamic_power_w_estimate": "gate-level"
+          }
+        },
+        "timing": {
+          "t_out_valid_first_s": 3.92332e-06,
+          "throughput_note": "time of first out_valid rise from t=0 (raw-tap word of 32 samples at TS)"
+        },
+        "status": "MET",
+        "reasons": [],
+        "gate_model_sha256": "73b3600e9109697ceab8fd07af1b40f06ca9fdac054c45a55b34043d0c613b02",
+        "digital_deck": {
+          "liberty_deck": "/home/ubuntu/.ciel/ciel/sky130/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/sky130A/libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__ss_n40C_1v76.lib",
+          "liberty_sha256": "f4f16d4f7040623afb60d0480a035e4128c5c1212361ae3bd13c3a52d9692a84",
+          "exact": false,
+          "dT_K": 0.0,
+          "dV_V": -0.22,
+          "delay_direction": "pessimistic",
+          "est_delay_error_pct": 34.0,
+          "power_direction": "optimistic"
+        },
+        "level": "mixed-level (analog transistor / digital gate-level), connectivity-only extract (no R/C)"
+      },
+      {
+        "point": "ff/-40C/1.98V",
+        "process": "ff",
+        "temperature_c": -40.0,
+        "vdd_v": 1.98,
+        "source": "grid-ff-m40C-1.98V",
+        "remote": {
+          "provider": "aws-batch-fleet",
+          "job_id": "klt-sim-1262cfb7548c",
+          "image_profile": "sim",
+          "region": "us-east-1",
+          "instance_id": "i-0285575505506acc3",
+          "instance_type": "m7i.4xlarge",
+          "availability_zone": "us-east-1a",
+          "ami_id": "ami-09c14f55df4958cbd",
+          "lifecycle": "spot",
+          "spot": true,
+          "state": "failed",
+          "exit_code": "4",
+          "concurrency": "1",
+          "physical_cores": "8",
+          "elapsed_seconds": 480,
+          "client_submitted_at": null,
+          "client_launched_at": null,
+          "client_status_terminal_at": "2026-11-30T08:15:55.293908Z",
+          "client_collected_at": "2026-11-30T08:15:56.171677Z",
+          "runner_klt_version": "0.9.0",
+          "client_klt_version": "0.9.3.dev6100+g2b1bdd7bdb3a",
+          "runner_compatibility": "match",
+          "worker_environment": {
+            "capture": "ok",
+            "simulator": {
+              "requested_binary": "ngspice",
+              "binary_source": "PATH",
+              "selected_path": "/usr/local/bin/ngspice",
+              "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Fri Nov 13 23:19:32 UTC 2026\n******\n",
+              "version_probe": "ok",
+              "binary_sha256": "e12148baf532d879d2e2053cecc5b498680bd4156a0dc3f69ce4f83e741e1314"
+            },
+            "pdk": {
+              "variant": "sky130A",
+              "root": "/opt/pdk",
+              "stamp_scheme": "sources-sha256",
+              "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67",
+              "stamp_text": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+              "models_staged": false,
+              "stamp_scope": "executed",
+              "install": null,
+              "store_layout": "flat"
+            },
+            "cpu_model": "Intel(R) Xeon(R) Platinum 8488C",
+            "omp_num_threads": null,
+            "image_manifest": null,
+            "model_inputs": null,
+            "diagnostics": [],
+            "pdk_stamp_comparison": {
+              "status": "match"
+            },
+            "ngspice_init": null,
+            "threads_per_worker": null,
+            "engine_build_comparison": {
+              "status": "match",
+              "digest": "mismatch"
+            }
+          },
+          "runner_model_inputs": null,
+          "exit_reason": {
+            "exit_code": 4,
+            "report_status": "error",
+            "nothing_checked": false,
+            "nothing_checked_reasons": [],
+            "message": "klt sim exited 4 (errored / not_checked / inconclusive): aggregate status 'error'; the job state is failed because of this verdict exit code, not a runner crash and not the whole-job ceiling (a ceiling kill reports state timeout, exit 124)",
+            "units": {
+              "total": 1,
+              "by_status": {
+                "error": 1
+              },
+              "first_not_passed": [
+                {
+                  "corner_id": "ff/Vvdd=1.980_Vvddr1=1.980_Vvddr2=1.980_Vvddr3=1.980_Vvddr4=1.980V/-40C",
+                  "status": "error",
+                  "code": "measurement",
+                  "message": "measurement 't_out_valid_first' produced no value -- options.save_mode is \"netlist\", so klt emitted no `save all` and only the vectors the netlist's own .save cards retain were available: add every signal this measurement reads to the netlist's .save card, or omit options.save_mode (default \"all\") -"
+                }
+              ]
+            }
+          },
+          "runner_models_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+          "runner_corner_section_libs": null,
+          "runner_osdi_preload": null,
+          "models_lib_comparison": {
+            "status": "match"
+          }
+        },
+        "status": "UNMET",
+        "reasons": [
+          "klt corner status 'error'",
+          "1 measurement(s) absent/non-finite (first: ['t_out_valid_first'])"
+        ],
+        "gate_model_sha256": "5baf75602358b725aff11845e47c75518f9901c412b1afc524a314e7650ade78",
+        "digital_deck": {
+          "liberty_deck": "/home/ubuntu/.ciel/ciel/sky130/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/sky130A/libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__ff_n40C_1v95.lib",
+          "liberty_sha256": "fb61d91c55a7f85b1989e8149d040b13ba5e7f5478f5bf0c3c16c5da30720139",
+          "exact": false,
+          "dT_K": 0.0,
+          "dV_V": -0.03,
+          "delay_direction": "pessimistic",
+          "est_delay_error_pct": 2.7,
+          "power_direction": "optimistic"
+        },
+        "level": "mixed-level (analog transistor / digital gate-level), connectivity-only extract (no R/C)"
+      },
+      {
+        "point": "tt/125C/1.98V",
+        "process": "tt",
+        "temperature_c": 125.0,
+        "vdd_v": 1.98,
+        "source": "grid-tt-125C-1.98V",
+        "remote": {
+          "provider": "aws-batch-fleet",
+          "job_id": "klt-sim-0a9e976aab4f",
+          "image_profile": "sim",
+          "region": "us-east-1",
+          "instance_id": "i-01d09b72c3ce0007b",
+          "instance_type": "c7i.4xlarge",
+          "availability_zone": "us-east-1d",
+          "ami_id": "ami-09c14f55df4958cbd",
+          "lifecycle": "spot",
+          "spot": true,
+          "state": "done",
+          "exit_code": "0",
+          "concurrency": "1",
+          "physical_cores": "8",
+          "elapsed_seconds": 420,
+          "client_submitted_at": null,
+          "client_launched_at": null,
+          "client_status_terminal_at": "2026-11-30T08:15:25.203287Z",
+          "client_collected_at": "2026-11-30T08:15:26.218380Z",
+          "runner_klt_version": "0.9.0",
+          "client_klt_version": "0.9.3.dev6100+g2b1bdd7bdb3a",
+          "runner_compatibility": "match",
+          "worker_environment": {
+            "capture": "ok",
+            "simulator": {
+              "requested_binary": "ngspice",
+              "binary_source": "PATH",
+              "selected_path": "/usr/local/bin/ngspice",
+              "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Fri Nov 13 23:19:32 UTC 2026\n******\n",
+              "version_probe": "ok",
+              "binary_sha256": "e12148baf532d879d2e2053cecc5b498680bd4156a0dc3f69ce4f83e741e1314"
+            },
+            "pdk": {
+              "variant": "sky130A",
+              "root": "/opt/pdk",
+              "stamp_scheme": "sources-sha256",
+              "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67",
+              "stamp_text": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+              "models_staged": false,
+              "stamp_scope": "executed",
+              "install": null,
+              "store_layout": "flat"
+            },
+            "cpu_model": "Intel(R) Xeon(R) Platinum 8488C",
+            "omp_num_threads": null,
+            "image_manifest": null,
+            "model_inputs": null,
+            "diagnostics": [],
+            "pdk_stamp_comparison": {
+              "status": "match"
+            },
+            "ngspice_init": null,
+            "threads_per_worker": null,
+            "engine_build_comparison": {
+              "status": "match",
+              "digest": "mismatch"
+            }
+          },
+          "runner_model_inputs": null,
+          "runner_models_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+          "runner_corner_section_libs": null,
+          "runner_osdi_preload": null,
+          "models_lib_comparison": {
+            "status": "match"
+          }
+        },
+        "oracle": {
+          "checks": 461,
+          "strobes": 75,
+          "bits": 75,
+          "responses": 311,
+          "mismatches": [],
+          "match": true
+        },
+        "power": {
+          "vdd_v": 1.98,
+          "currents_a": {
+            "vdd": {
+              "w1_a": 0.00018453,
+              "w2_a": 0.000100505
+            },
+            "vddr1": {
+              "w1_a": 1.83793e-05,
+              "w2_a": 8.85263e-06
+            },
+            "vddr2": {
+              "w1_a": 1.94431e-05,
+              "w2_a": 9.36421e-06
+            },
+            "vddr3": {
+              "w1_a": 2.04937e-05,
+              "w2_a": 9.86414e-06
+            },
+            "vddr4": {
+              "w1_a": 2.15188e-05,
+              "w2_a": 1.03611e-05
+            }
+          },
+          "p_active_w": 0.0002751152184,
+          "digital_delta_i_a": -8.4025e-05,
+          "digital_dynamic_power_w_estimate": -0.0001663695,
+          "basis": "W2 = every program cycle (clock running at TS); W1 = reset held, clk not started; dynamic = (I_vdd[W2]-I_vdd[W1])*Vdd, includes the activity of THIS directed program only",
+          "recompute_check_w": 0.0002751152184,
+          "provenance": {
+            "i_vdd_w1": "mixed",
+            "i_vdd_w2": "mixed",
+            "i_vss_w2": "mixed",
+            "digital_delta_i_a": "mixed",
+            "digital_dynamic_power_w_estimate": "gate-level"
+          }
+        },
+        "timing": {
+          "t_out_valid_first_s": 3.92266e-06,
+          "throughput_note": "time of first out_valid rise from t=0 (raw-tap word of 32 samples at TS)"
+        },
+        "status": "MET",
+        "reasons": [],
+        "gate_model_sha256": "4a24f117a83c92e80df3e62678ca1690acc2a62ae7bb43edbf09f4fc80488725",
+        "digital_deck": {
+          "liberty_deck": "/home/ubuntu/.ciel/ciel/sky130/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/sky130A/libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__tt_100C_1v80.lib",
+          "liberty_sha256": "7c6b9fc62d7e83b8317cdca883d79107d8f2ff1061b04519fda7d3088560015b",
+          "exact": false,
+          "dT_K": -25.0,
+          "dV_V": -0.18,
+          "delay_direction": "pessimistic",
+          "est_delay_error_pct": 17.5,
+          "power_direction": "optimistic"
+        },
+        "level": "mixed-level (analog transistor / digital gate-level), connectivity-only extract (no R/C)"
+      },
+      {
+        "point": "ss/125C/1.98V",
+        "process": "ss",
+        "temperature_c": 125.0,
+        "vdd_v": 1.98,
+        "source": "grid-ss-125C-1.98V",
+        "remote": {
+          "provider": "aws-batch-fleet",
+          "job_id": "klt-sim-9ea1a165cc53",
+          "image_profile": "sim",
+          "region": "us-east-1",
+          "instance_id": "i-0eee490f3308c7503",
+          "instance_type": "c7i.4xlarge",
+          "availability_zone": "us-east-1d",
+          "ami_id": "ami-09c14f55df4958cbd",
+          "lifecycle": "spot",
+          "spot": true,
+          "state": "done",
+          "exit_code": "0",
+          "concurrency": "1",
+          "physical_cores": "8",
+          "elapsed_seconds": 410,
+          "client_submitted_at": null,
+          "client_launched_at": null,
+          "client_status_terminal_at": "2026-11-30T08:15:40.321477Z",
+          "client_collected_at": "2026-11-30T08:15:41.211750Z",
+          "runner_klt_version": "0.9.0",
+          "client_klt_version": "0.9.3.dev6100+g2b1bdd7bdb3a",
+          "runner_compatibility": "match",
+          "worker_environment": {
+            "capture": "ok",
+            "simulator": {
+              "requested_binary": "ngspice",
+              "binary_source": "PATH",
+              "selected_path": "/usr/local/bin/ngspice",
+              "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Fri Nov 13 23:19:32 UTC 2026\n******\n",
+              "version_probe": "ok",
+              "binary_sha256": "e12148baf532d879d2e2053cecc5b498680bd4156a0dc3f69ce4f83e741e1314"
+            },
+            "pdk": {
+              "variant": "sky130A",
+              "root": "/opt/pdk",
+              "stamp_scheme": "sources-sha256",
+              "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67",
+              "stamp_text": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+              "models_staged": false,
+              "stamp_scope": "executed",
+              "install": null,
+              "store_layout": "flat"
+            },
+            "cpu_model": "Intel(R) Xeon(R) Platinum 8488C",
+            "omp_num_threads": null,
+            "image_manifest": null,
+            "model_inputs": null,
+            "diagnostics": [],
+            "pdk_stamp_comparison": {
+              "status": "match"
+            },
+            "ngspice_init": null,
+            "threads_per_worker": null,
+            "engine_build_comparison": {
+              "status": "match",
+              "digest": "mismatch"
+            }
+          },
+          "runner_model_inputs": null,
+          "runner_models_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+          "runner_corner_section_libs": null,
+          "runner_osdi_preload": null,
+          "models_lib_comparison": {
+            "status": "match"
+          }
+        },
+        "oracle": {
+          "checks": 461,
+          "strobes": 75,
+          "bits": 75,
+          "responses": 311,
+          "mismatches": [],
+          "match": true
+        },
+        "power": {
+          "vdd_v": 1.98,
+          "currents_a": {
+            "vdd": {
+              "w1_a": 0.000139834,
+              "w2_a": 7.5659e-05
+            },
+            "vddr1": {
+              "w1_a": 1.44364e-05,
+              "w2_a": 6.94645e-06
+            },
+            "vddr2": {
+              "w1_a": 1.5336e-05,
+              "w2_a": 7.37779e-06
+            },
+            "vddr3": {
+              "w1_a": 1.62043e-05,
+              "w2_a": 7.79334e-06
+            },
+            "vddr4": {
+              "w1_a": 1.70508e-05,
+              "w2_a": 8.19339e-06
+            }
+          },
+          "p_active_w": 0.00020982054059999998,
+          "digital_delta_i_a": -6.4175e-05,
+          "digital_dynamic_power_w_estimate": -0.00012706650000000001,
+          "basis": "W2 = every program cycle (clock running at TS); W1 = reset held, clk not started; dynamic = (I_vdd[W2]-I_vdd[W1])*Vdd, includes the activity of THIS directed program only",
+          "recompute_check_w": 0.00020982054059999998,
+          "provenance": {
+            "i_vdd_w1": "mixed",
+            "i_vdd_w2": "mixed",
+            "i_vss_w2": "mixed",
+            "digital_delta_i_a": "mixed",
+            "digital_dynamic_power_w_estimate": "gate-level"
+          }
+        },
+        "timing": {
+          "t_out_valid_first_s": 3.92332e-06,
+          "throughput_note": "time of first out_valid rise from t=0 (raw-tap word of 32 samples at TS)"
+        },
+        "status": "MET",
+        "reasons": [],
+        "gate_model_sha256": "73b3600e9109697ceab8fd07af1b40f06ca9fdac054c45a55b34043d0c613b02",
+        "digital_deck": {
+          "liberty_deck": "/home/ubuntu/.ciel/ciel/sky130/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/sky130A/libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__ss_n40C_1v76.lib",
+          "liberty_sha256": "f4f16d4f7040623afb60d0480a035e4128c5c1212361ae3bd13c3a52d9692a84",
+          "exact": false,
+          "dT_K": -165.0,
+          "dV_V": -0.22,
+          "delay_direction": "pessimistic",
+          "est_delay_error_pct": 52.3,
+          "power_direction": "optimistic"
+        },
+        "level": "mixed-level (analog transistor / digital gate-level), connectivity-only extract (no R/C)"
+      },
+      {
+        "point": "ff/125C/1.98V",
+        "process": "ff",
+        "temperature_c": 125.0,
+        "vdd_v": 1.98,
+        "source": "grid-ff-125C-1.98V",
+        "remote": {
+          "provider": "aws-batch-fleet",
+          "job_id": "klt-sim-97fec5013cd6",
+          "image_profile": "sim",
+          "region": "us-east-1",
+          "instance_id": "i-0b4d9f58e265db098",
+          "instance_type": "c7i.4xlarge",
+          "availability_zone": "us-east-1d",
+          "ami_id": "ami-09c14f55df4958cbd",
+          "lifecycle": "spot",
+          "spot": true,
+          "state": "failed",
+          "exit_code": "4",
+          "concurrency": "1",
+          "physical_cores": "8",
+          "elapsed_seconds": 455,
+          "client_submitted_at": null,
+          "client_launched_at": null,
+          "client_status_terminal_at": "2026-11-30T08:16:00.197525Z",
+          "client_collected_at": "2026-11-30T08:16:01.096539Z",
+          "runner_klt_version": "0.9.0",
+          "client_klt_version": "0.9.3.dev6100+g2b1bdd7bdb3a",
+          "runner_compatibility": "match",
+          "worker_environment": {
+            "capture": "ok",
+            "simulator": {
+              "requested_binary": "ngspice",
+              "binary_source": "PATH",
+              "selected_path": "/usr/local/bin/ngspice",
+              "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Fri Nov 13 23:19:32 UTC 2026\n******\n",
+              "version_probe": "ok",
+              "binary_sha256": "e12148baf532d879d2e2053cecc5b498680bd4156a0dc3f69ce4f83e741e1314"
+            },
+            "pdk": {
+              "variant": "sky130A",
+              "root": "/opt/pdk",
+              "stamp_scheme": "sources-sha256",
+              "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67",
+              "stamp_text": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+              "models_staged": false,
+              "stamp_scope": "executed",
+              "install": null,
+              "store_layout": "flat"
+            },
+            "cpu_model": "Intel(R) Xeon(R) Platinum 8488C",
+            "omp_num_threads": null,
+            "image_manifest": null,
+            "model_inputs": null,
+            "diagnostics": [],
+            "pdk_stamp_comparison": {
+              "status": "match"
+            },
+            "ngspice_init": null,
+            "threads_per_worker": null,
+            "engine_build_comparison": {
+              "status": "match",
+              "digest": "mismatch"
+            }
+          },
+          "runner_model_inputs": null,
+          "exit_reason": {
+            "exit_code": 4,
+            "report_status": "error",
+            "nothing_checked": false,
+            "nothing_checked_reasons": [],
+            "message": "klt sim exited 4 (errored / not_checked / inconclusive): aggregate status 'error'; the job state is failed because of this verdict exit code, not a runner crash and not the whole-job ceiling (a ceiling kill reports state timeout, exit 124)",
+            "units": {
+              "total": 1,
+              "by_status": {
+                "error": 1
+              },
+              "first_not_passed": [
+                {
+                  "corner_id": "ff/Vvdd=1.980_Vvddr1=1.980_Vvddr2=1.980_Vvddr3=1.980_Vvddr4=1.980V/125C",
+                  "status": "error",
+                  "code": "measurement",
+                  "message": "measurement 't_out_valid_first' produced no value -- options.save_mode is \"netlist\", so klt emitted no `save all` and only the vectors the netlist's own .save cards retain were available: add every signal this measurement reads to the netlist's .save card, or omit options.save_mode (default \"all\") -"
+                }
+              ]
+            }
+          },
+          "runner_models_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+          "runner_corner_section_libs": null,
+          "runner_osdi_preload": null,
+          "models_lib_comparison": {
+            "status": "match"
+          }
+        },
+        "status": "UNMET",
+        "reasons": [
+          "klt corner status 'error'",
+          "1 measurement(s) absent/non-finite (first: ['t_out_valid_first'])"
+        ],
+        "gate_model_sha256": "2dc98fe832dd67f582e54b8fab6bb099a13ce9a188aa090e449e3c7cadaa6672",
+        "digital_deck": {
+          "liberty_deck": "/home/ubuntu/.ciel/ciel/sky130/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/sky130A/libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__ff_100C_1v95.lib",
+          "liberty_sha256": "15c9ccefec536ff35d694314af5812e7c03b4e5a356ec8ea28f2e40bbeec04e7",
+          "exact": false,
+          "dT_K": -25.0,
+          "dV_V": -0.03,
+          "delay_direction": "pessimistic",
+          "est_delay_error_pct": 4.3,
+          "power_direction": "optimistic"
+        },
+        "level": "mixed-level (analog transistor / digital gate-level), connectivity-only extract (no R/C)"
+      }
+    ],
+    "sources": [
+      {
+        "dir": "grid-ff-125C-1.98V",
+        "report": "sim/post-layout-whole-block/runs/20261130-coupled-matrix/grid/grid-ff-125C-1.98V/report.json",
+        "report_sha256": "0a808856f23f0b1aea858dac9a5f1f38588bdd568899e5f35d0c8da8e413b7e2",
+        "request.json": "af35561c1d541152ab7cf20204d606760e85aae2dad85bbdef65773efa128492",
+        "plan.json": "f328e838d700c2c986a431b42824a36e3fdc931d72b67536d834f36b29921e66",
+        "netlist_sha256": "c9226c04773465e40acf139e5f4f3d81a43fec535f9056069dc295c4ff2d8faf",
+        "remote": {
+          "provider": "aws-batch-fleet",
+          "job_id": "klt-sim-97fec5013cd6",
+          "image_profile": "sim",
+          "region": "us-east-1",
+          "instance_id": "i-0b4d9f58e265db098",
+          "instance_type": "c7i.4xlarge",
+          "availability_zone": "us-east-1d",
+          "ami_id": "ami-09c14f55df4958cbd",
+          "lifecycle": "spot",
+          "spot": true,
+          "state": "failed",
+          "exit_code": "4",
+          "concurrency": "1",
+          "physical_cores": "8",
+          "elapsed_seconds": 455,
+          "client_submitted_at": null,
+          "client_launched_at": null,
+          "client_status_terminal_at": "2026-11-30T08:16:00.197525Z",
+          "client_collected_at": "2026-11-30T08:16:01.096539Z",
+          "runner_klt_version": "0.9.0",
+          "client_klt_version": "0.9.3.dev6100+g2b1bdd7bdb3a",
+          "runner_compatibility": "match",
+          "worker_environment": {
+            "capture": "ok",
+            "simulator": {
+              "requested_binary": "ngspice",
+              "binary_source": "PATH",
+              "selected_path": "/usr/local/bin/ngspice",
+              "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Fri Nov 13 23:19:32 UTC 2026\n******\n",
+              "version_probe": "ok",
+              "binary_sha256": "e12148baf532d879d2e2053cecc5b498680bd4156a0dc3f69ce4f83e741e1314"
+            },
+            "pdk": {
+              "variant": "sky130A",
+              "root": "/opt/pdk",
+              "stamp_scheme": "sources-sha256",
+              "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67",
+              "stamp_text": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+              "models_staged": false,
+              "stamp_scope": "executed",
+              "install": null,
+              "store_layout": "flat"
+            },
+            "cpu_model": "Intel(R) Xeon(R) Platinum 8488C",
+            "omp_num_threads": null,
+            "image_manifest": null,
+            "model_inputs": null,
+            "diagnostics": [],
+            "pdk_stamp_comparison": {
+              "status": "match"
+            },
+            "ngspice_init": null,
+            "threads_per_worker": null,
+            "engine_build_comparison": {
+              "status": "match",
+              "digest": "mismatch"
+            }
+          },
+          "runner_model_inputs": null,
+          "exit_reason": {
+            "exit_code": 4,
+            "report_status": "error",
+            "nothing_checked": false,
+            "nothing_checked_reasons": [],
+            "message": "klt sim exited 4 (errored / not_checked / inconclusive): aggregate status 'error'; the job state is failed because of this verdict exit code, not a runner crash and not the whole-job ceiling (a ceiling kill reports state timeout, exit 124)",
+            "units": {
+              "total": 1,
+              "by_status": {
+                "error": 1
+              },
+              "first_not_passed": [
+                {
+                  "corner_id": "ff/Vvdd=1.980_Vvddr1=1.980_Vvddr2=1.980_Vvddr3=1.980_Vvddr4=1.980V/125C",
+                  "status": "error",
+                  "code": "measurement",
+                  "message": "measurement 't_out_valid_first' produced no value -- options.save_mode is \"netlist\", so klt emitted no `save all` and only the vectors the netlist's own .save cards retain were available: add every signal this measurement reads to the netlist's .save card, or omit options.save_mode (default \"all\") -"
+                }
+              ]
+            }
+          },
+          "runner_models_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+          "runner_corner_section_libs": null,
+          "runner_osdi_preload": null,
+          "models_lib_comparison": {
+            "status": "match"
+          }
+        },
+        "status": "error",
+        "deck": "coupled (analog sampler -> gate model)"
+      },
+      {
+        "dir": "grid-ff-27C-1.80V",
+        "report": "sim/post-layout-whole-block/runs/20261130-coupled-matrix/grid/grid-ff-27C-1.80V/report.json",
+        "report_sha256": "51f4eb0b656eacb9f3bf9f100c893e409375fd3ef19384d0d60daf3f2fc37533",
+        "request.json": "47b4a30d046c3429eb46947e53cf011f2bbfcc422b9d5919814559e2475ec9c2",
+        "plan.json": "69f76d54f54ae079d521afac0a5822b7ded433945b83cd36b7cd9c7b4fb3b224",
+        "netlist_sha256": "edefd96f17c7269667a0aec189660edd25ea40c49a6af47235548c13fb3147e4",
+        "remote": {
+          "provider": "aws-batch-fleet",
+          "job_id": "klt-sim-f6fa1ad589ad",
+          "image_profile": "sim",
+          "region": "us-east-1",
+          "instance_id": "i-01d1ac2800ea2bbbf",
+          "instance_type": "c7i.4xlarge",
+          "availability_zone": "us-east-1c",
+          "ami_id": "ami-09c14f55df4958cbd",
+          "lifecycle": "spot",
+          "spot": true,
+          "state": "done",
+          "exit_code": "0",
+          "concurrency": "1",
+          "physical_cores": "8",
+          "elapsed_seconds": 415,
+          "client_submitted_at": null,
+          "client_launched_at": null,
+          "client_status_terminal_at": "2026-11-30T08:15:45.061077Z",
+          "client_collected_at": "2026-11-30T08:15:45.957931Z",
+          "runner_klt_version": "0.9.0",
+          "client_klt_version": "0.9.3.dev6100+g2b1bdd7bdb3a",
+          "runner_compatibility": "match",
+          "worker_environment": {
+            "capture": "ok",
+            "simulator": {
+              "requested_binary": "ngspice",
+              "binary_source": "PATH",
+              "selected_path": "/usr/local/bin/ngspice",
+              "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Fri Nov 13 23:19:32 UTC 2026\n******\n",
+              "version_probe": "ok",
+              "binary_sha256": "e12148baf532d879d2e2053cecc5b498680bd4156a0dc3f69ce4f83e741e1314"
+            },
+            "pdk": {
+              "variant": "sky130A",
+              "root": "/opt/pdk",
+              "stamp_scheme": "sources-sha256",
+              "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67",
+              "stamp_text": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+              "models_staged": false,
+              "stamp_scope": "executed",
+              "install": null,
+              "store_layout": "flat"
+            },
+            "cpu_model": "Intel(R) Xeon(R) Platinum 8488C",
+            "omp_num_threads": null,
+            "image_manifest": null,
+            "model_inputs": null,
+            "diagnostics": [],
+            "pdk_stamp_comparison": {
+              "status": "match"
+            },
+            "ngspice_init": null,
+            "threads_per_worker": null,
+            "engine_build_comparison": {
+              "status": "match",
+              "digest": "mismatch"
+            }
+          },
+          "runner_model_inputs": null,
+          "runner_models_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+          "runner_corner_section_libs": null,
+          "runner_osdi_preload": null,
+          "models_lib_comparison": {
+            "status": "match"
+          }
+        },
+        "status": "pass",
+        "deck": "coupled (analog sampler -> gate model)"
+      },
+      {
+        "dir": "grid-ff-m40C-1.62V",
+        "report": "sim/post-layout-whole-block/runs/20261130-coupled-matrix/grid/grid-ff-m40C-1.62V/report.json",
+        "report_sha256": "ff06fafafe81b72d9daff03cabd5fd54ac262ddaec7a6fec9e7e3353b73f86f4",
+        "request.json": "c97d7220c0281a88b91b911c57c1b1a99b0b19f333ad7e91b7d2716ab87d2b31",
+        "plan.json": "bd3a53e19fb49759d9df8525146c7e08ca93def161c83f0a6778670c27531094",
+        "netlist_sha256": "af46cb973e3160b18ac695df62431b2fc1500e73a50be527efef17447932d71d",
+        "remote": {
+          "provider": "aws-batch-fleet",
+          "job_id": "klt-sim-ca678f407292",
+          "image_profile": "sim",
+          "region": "us-east-1",
+          "instance_id": "i-0cf33641abe811d49",
+          "instance_type": "m7i.4xlarge",
+          "availability_zone": "us-east-1a",
+          "ami_id": "ami-09c14f55df4958cbd",
+          "lifecycle": "spot",
+          "spot": true,
+          "state": "done",
+          "exit_code": "0",
+          "concurrency": "1",
+          "physical_cores": "8",
+          "elapsed_seconds": 419,
+          "client_submitted_at": null,
+          "client_launched_at": null,
+          "client_status_terminal_at": "2026-11-30T08:15:50.100735Z",
+          "client_collected_at": "2026-11-30T08:15:51.104791Z",
+          "runner_klt_version": "0.9.0",
+          "client_klt_version": "0.9.3.dev6100+g2b1bdd7bdb3a",
+          "runner_compatibility": "match",
+          "worker_environment": {
+            "capture": "ok",
+            "simulator": {
+              "requested_binary": "ngspice",
+              "binary_source": "PATH",
+              "selected_path": "/usr/local/bin/ngspice",
+              "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Fri Nov 13 23:19:32 UTC 2026\n******\n",
+              "version_probe": "ok",
+              "binary_sha256": "e12148baf532d879d2e2053cecc5b498680bd4156a0dc3f69ce4f83e741e1314"
+            },
+            "pdk": {
+              "variant": "sky130A",
+              "root": "/opt/pdk",
+              "stamp_scheme": "sources-sha256",
+              "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67",
+              "stamp_text": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+              "models_staged": false,
+              "stamp_scope": "executed",
+              "install": null,
+              "store_layout": "flat"
+            },
+            "cpu_model": "Intel(R) Xeon(R) Platinum 8488C",
+            "omp_num_threads": null,
+            "image_manifest": null,
+            "model_inputs": null,
+            "diagnostics": [],
+            "pdk_stamp_comparison": {
+              "status": "match"
+            },
+            "ngspice_init": null,
+            "threads_per_worker": null,
+            "engine_build_comparison": {
+              "status": "match",
+              "digest": "mismatch"
+            }
+          },
+          "runner_model_inputs": null,
+          "runner_models_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+          "runner_corner_section_libs": null,
+          "runner_osdi_preload": null,
+          "models_lib_comparison": {
+            "status": "match"
+          }
+        },
+        "status": "pass",
+        "deck": "coupled (analog sampler -> gate model)"
+      },
+      {
+        "dir": "grid-ff-m40C-1.98V",
+        "report": "sim/post-layout-whole-block/runs/20261130-coupled-matrix/grid/grid-ff-m40C-1.98V/report.json",
+        "report_sha256": "36131f6c5aafe0e43a285e103b463549032aabccd7854ef2ee313b0c83bba686",
+        "request.json": "6331cf5e6b087854d656d5f2f2983e809302ba15c719e06b576afc293e773981",
+        "plan.json": "5bd82794d17d6dc16ea317ae201a420556bd09589b45eb97535828c230c261c0",
+        "netlist_sha256": "10c257a4950c11a66ea8b7b3016150d4fd9acd0fc838d32b2584d88c2553ecb1",
+        "remote": {
+          "provider": "aws-batch-fleet",
+          "job_id": "klt-sim-1262cfb7548c",
+          "image_profile": "sim",
+          "region": "us-east-1",
+          "instance_id": "i-0285575505506acc3",
+          "instance_type": "m7i.4xlarge",
+          "availability_zone": "us-east-1a",
+          "ami_id": "ami-09c14f55df4958cbd",
+          "lifecycle": "spot",
+          "spot": true,
+          "state": "failed",
+          "exit_code": "4",
+          "concurrency": "1",
+          "physical_cores": "8",
+          "elapsed_seconds": 480,
+          "client_submitted_at": null,
+          "client_launched_at": null,
+          "client_status_terminal_at": "2026-11-30T08:15:55.293908Z",
+          "client_collected_at": "2026-11-30T08:15:56.171677Z",
+          "runner_klt_version": "0.9.0",
+          "client_klt_version": "0.9.3.dev6100+g2b1bdd7bdb3a",
+          "runner_compatibility": "match",
+          "worker_environment": {
+            "capture": "ok",
+            "simulator": {
+              "requested_binary": "ngspice",
+              "binary_source": "PATH",
+              "selected_path": "/usr/local/bin/ngspice",
+              "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Fri Nov 13 23:19:32 UTC 2026\n******\n",
+              "version_probe": "ok",
+              "binary_sha256": "e12148baf532d879d2e2053cecc5b498680bd4156a0dc3f69ce4f83e741e1314"
+            },
+            "pdk": {
+              "variant": "sky130A",
+              "root": "/opt/pdk",
+              "stamp_scheme": "sources-sha256",
+              "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67",
+              "stamp_text": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+              "models_staged": false,
+              "stamp_scope": "executed",
+              "install": null,
+              "store_layout": "flat"
+            },
+            "cpu_model": "Intel(R) Xeon(R) Platinum 8488C",
+            "omp_num_threads": null,
+            "image_manifest": null,
+            "model_inputs": null,
+            "diagnostics": [],
+            "pdk_stamp_comparison": {
+              "status": "match"
+            },
+            "ngspice_init": null,
+            "threads_per_worker": null,
+            "engine_build_comparison": {
+              "status": "match",
+              "digest": "mismatch"
+            }
+          },
+          "runner_model_inputs": null,
+          "exit_reason": {
+            "exit_code": 4,
+            "report_status": "error",
+            "nothing_checked": false,
+            "nothing_checked_reasons": [],
+            "message": "klt sim exited 4 (errored / not_checked / inconclusive): aggregate status 'error'; the job state is failed because of this verdict exit code, not a runner crash and not the whole-job ceiling (a ceiling kill reports state timeout, exit 124)",
+            "units": {
+              "total": 1,
+              "by_status": {
+                "error": 1
+              },
+              "first_not_passed": [
+                {
+                  "corner_id": "ff/Vvdd=1.980_Vvddr1=1.980_Vvddr2=1.980_Vvddr3=1.980_Vvddr4=1.980V/-40C",
+                  "status": "error",
+                  "code": "measurement",
+                  "message": "measurement 't_out_valid_first' produced no value -- options.save_mode is \"netlist\", so klt emitted no `save all` and only the vectors the netlist's own .save cards retain were available: add every signal this measurement reads to the netlist's .save card, or omit options.save_mode (default \"all\") -"
+                }
+              ]
+            }
+          },
+          "runner_models_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+          "runner_corner_section_libs": null,
+          "runner_osdi_preload": null,
+          "models_lib_comparison": {
+            "status": "match"
+          }
+        },
+        "status": "error",
+        "deck": "coupled (analog sampler -> gate model)"
+      },
+      {
+        "dir": "grid-ss-125C-1.98V",
+        "report": "sim/post-layout-whole-block/runs/20261130-coupled-matrix/grid/grid-ss-125C-1.98V/report.json",
+        "report_sha256": "63d3ead6b0c46b8b7a705c0ecf4d7d45b20249afb0ab0b961343ae656d8ce481",
+        "request.json": "643e059db596322197ffe733477c0e801ec5b400602316b85d671ef7389a2721",
+        "plan.json": "e375ca03e4f9547ca07043a9205d16e9e598bfbb84f8f63562530aefe5528bd4",
+        "netlist_sha256": "65ac0bae672330a6a86cfd6ded6b760cc9eba7878daf179f2a1f06ea56b315f9",
+        "remote": {
+          "provider": "aws-batch-fleet",
+          "job_id": "klt-sim-9ea1a165cc53",
+          "image_profile": "sim",
+          "region": "us-east-1",
+          "instance_id": "i-0eee490f3308c7503",
+          "instance_type": "c7i.4xlarge",
+          "availability_zone": "us-east-1d",
+          "ami_id": "ami-09c14f55df4958cbd",
+          "lifecycle": "spot",
+          "spot": true,
+          "state": "done",
+          "exit_code": "0",
+          "concurrency": "1",
+          "physical_cores": "8",
+          "elapsed_seconds": 410,
+          "client_submitted_at": null,
+          "client_launched_at": null,
+          "client_status_terminal_at": "2026-11-30T08:15:40.321477Z",
+          "client_collected_at": "2026-11-30T08:15:41.211750Z",
+          "runner_klt_version": "0.9.0",
+          "client_klt_version": "0.9.3.dev6100+g2b1bdd7bdb3a",
+          "runner_compatibility": "match",
+          "worker_environment": {
+            "capture": "ok",
+            "simulator": {
+              "requested_binary": "ngspice",
+              "binary_source": "PATH",
+              "selected_path": "/usr/local/bin/ngspice",
+              "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Fri Nov 13 23:19:32 UTC 2026\n******\n",
+              "version_probe": "ok",
+              "binary_sha256": "e12148baf532d879d2e2053cecc5b498680bd4156a0dc3f69ce4f83e741e1314"
+            },
+            "pdk": {
+              "variant": "sky130A",
+              "root": "/opt/pdk",
+              "stamp_scheme": "sources-sha256",
+              "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67",
+              "stamp_text": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+              "models_staged": false,
+              "stamp_scope": "executed",
+              "install": null,
+              "store_layout": "flat"
+            },
+            "cpu_model": "Intel(R) Xeon(R) Platinum 8488C",
+            "omp_num_threads": null,
+            "image_manifest": null,
+            "model_inputs": null,
+            "diagnostics": [],
+            "pdk_stamp_comparison": {
+              "status": "match"
+            },
+            "ngspice_init": null,
+            "threads_per_worker": null,
+            "engine_build_comparison": {
+              "status": "match",
+              "digest": "mismatch"
+            }
+          },
+          "runner_model_inputs": null,
+          "runner_models_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+          "runner_corner_section_libs": null,
+          "runner_osdi_preload": null,
+          "models_lib_comparison": {
+            "status": "match"
+          }
+        },
+        "status": "pass",
+        "deck": "coupled (analog sampler -> gate model)"
+      },
+      {
+        "dir": "grid-ss-27C-1.80V",
+        "report": "sim/post-layout-whole-block/runs/20261130-coupled-matrix/grid/grid-ss-27C-1.80V/report.json",
+        "report_sha256": "e7d345f857d1b9d21b44dde826689c84fdd1e4328d96d628ca9775f66bc40aec",
+        "request.json": "5355353e96d71b7d9d656099e17e0a844cf4910cceb52a0c22887bb7d27677e4",
+        "plan.json": "a3f47ac953886e947868eb7ed7fea5a3ab8b31c26233af20335042205c11bf3c",
+        "netlist_sha256": "8015b0b8877c1b02ef4cb6e554d026a841cdbd36ce82703199f5abb31c545481",
+        "remote": {
+          "provider": "aws-batch-fleet",
+          "job_id": "klt-sim-f3cbd388d57d",
+          "image_profile": "sim",
+          "region": "us-east-1",
+          "instance_id": "i-0afba8f1cab74a29f",
+          "instance_type": "c7i.4xlarge",
+          "availability_zone": "us-east-1c",
+          "ami_id": "ami-09c14f55df4958cbd",
+          "lifecycle": "spot",
+          "spot": true,
+          "state": "done",
+          "exit_code": "0",
+          "concurrency": "1",
+          "physical_cores": "8",
+          "elapsed_seconds": 408,
+          "client_submitted_at": null,
+          "client_launched_at": null,
+          "client_status_terminal_at": "2026-11-30T08:15:30.602784Z",
+          "client_collected_at": "2026-11-30T08:15:31.597973Z",
+          "runner_klt_version": "0.9.0",
+          "client_klt_version": "0.9.3.dev6100+g2b1bdd7bdb3a",
+          "runner_compatibility": "match",
+          "worker_environment": {
+            "capture": "ok",
+            "simulator": {
+              "requested_binary": "ngspice",
+              "binary_source": "PATH",
+              "selected_path": "/usr/local/bin/ngspice",
+              "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Fri Nov 13 23:19:32 UTC 2026\n******\n",
+              "version_probe": "ok",
+              "binary_sha256": "e12148baf532d879d2e2053cecc5b498680bd4156a0dc3f69ce4f83e741e1314"
+            },
+            "pdk": {
+              "variant": "sky130A",
+              "root": "/opt/pdk",
+              "stamp_scheme": "sources-sha256",
+              "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67",
+              "stamp_text": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+              "models_staged": false,
+              "stamp_scope": "executed",
+              "install": null,
+              "store_layout": "flat"
+            },
+            "cpu_model": "Intel(R) Xeon(R) Platinum 8488C",
+            "omp_num_threads": null,
+            "image_manifest": null,
+            "model_inputs": null,
+            "diagnostics": [],
+            "pdk_stamp_comparison": {
+              "status": "match"
+            },
+            "ngspice_init": null,
+            "threads_per_worker": null,
+            "engine_build_comparison": {
+              "status": "match",
+              "digest": "mismatch"
+            }
+          },
+          "runner_model_inputs": null,
+          "runner_models_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+          "runner_corner_section_libs": null,
+          "runner_osdi_preload": null,
+          "models_lib_comparison": {
+            "status": "match"
+          }
+        },
+        "status": "pass",
+        "deck": "coupled (analog sampler -> gate model)"
+      },
+      {
+        "dir": "grid-ss-m40C-1.62V",
+        "report": "sim/post-layout-whole-block/runs/20261130-coupled-matrix/grid/grid-ss-m40C-1.62V/report.json",
+        "report_sha256": "6c1dc9b16013dcf3f26d7417537fae02985428e1c095605a6382cdfd830f1daa",
+        "request.json": "b91f26e8a1dd313080e0043528d33cb035433d83627082e22fc0e8724597dafe",
+        "plan.json": "32dab0825857d14c2d13b8a8a6da73fddfe69a888c2d12c373433834b1498c39",
+        "netlist_sha256": "92b9f10a5be5af7a07c486651a1c0947beda910d5bda89bcafd00aca1155660c",
+        "remote": {
+          "provider": "aws-batch-fleet",
+          "job_id": "klt-sim-4ec1825cfa41",
+          "image_profile": "sim",
+          "region": "us-east-1",
+          "instance_id": "i-03f798036d56147c3",
+          "instance_type": "c7i.4xlarge",
+          "availability_zone": "us-east-1a",
+          "ami_id": "ami-09c14f55df4958cbd",
+          "lifecycle": "spot",
+          "spot": true,
+          "state": "done",
+          "exit_code": "0",
+          "concurrency": "1",
+          "physical_cores": "8",
+          "elapsed_seconds": 412,
+          "client_submitted_at": null,
+          "client_launched_at": null,
+          "client_status_terminal_at": "2026-11-28T12:00:08.108412Z",
+          "client_collected_at": "2026-11-28T12:00:09.938459Z",
+          "runner_klt_version": "0.9.0",
+          "client_klt_version": "0.9.3.dev5934+g88de22f5fefb",
+          "runner_compatibility": "match",
+          "worker_environment": {
+            "capture": "ok",
+            "simulator": {
+              "requested_binary": "ngspice",
+              "binary_source": "PATH",
+              "selected_path": "/usr/local/bin/ngspice",
+              "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Fri Nov 13 23:19:32 UTC 2026\n******\n",
+              "version_probe": "ok",
+              "binary_sha256": "e12148baf532d879d2e2053cecc5b498680bd4156a0dc3f69ce4f83e741e1314"
+            },
+            "pdk": {
+              "variant": "sky130A",
+              "root": "/opt/pdk",
+              "stamp_scheme": "sources-sha256",
+              "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67",
+              "stamp_text": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+              "models_staged": false,
+              "stamp_scope": "executed"
+            },
+            "cpu_model": "Intel(R) Xeon(R) Platinum 8488C",
+            "omp_num_threads": null,
+            "image_manifest": null,
+            "model_inputs": null,
+            "diagnostics": [],
+            "pdk_stamp_comparison": {
+              "status": "match"
+            },
+            "ngspice_init": null,
+            "threads_per_worker": null,
+            "engine_build_comparison": {
+              "status": "match",
+              "digest": "mismatch"
+            }
+          },
+          "runner_model_inputs": null,
+          "runner_models_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+          "runner_corner_section_libs": null,
+          "runner_osdi_preload": null,
+          "models_lib_comparison": {
+            "status": "match"
+          }
+        },
+        "status": "pass",
+        "deck": "coupled (analog sampler -> gate model)"
+      },
+      {
+        "dir": "grid-ss-m40C-1.98V",
+        "report": "sim/post-layout-whole-block/runs/20261130-coupled-matrix/grid/grid-ss-m40C-1.98V/report.json",
+        "report_sha256": "e4caf4bb27e6d94f012506f24ca62c6a8865d9f2b939aee1bb7675d9b7b74099",
+        "request.json": "f4c23f8703c1b0ea4548099e4b10d6a40418e0e1126d3a9b001407b7c3f01172",
+        "plan.json": "abe6da27f2cad5f7fc684f702e09c686d61723abbd570dc341f59c414e95c51c",
+        "netlist_sha256": "a1ff23f624dd918f65432a0bcb0689d159addfbaf4c28b2187dc134af259d136",
+        "remote": {
+          "provider": "aws-batch-fleet",
+          "job_id": "klt-sim-ccaf32a2d94c",
+          "image_profile": "sim",
+          "region": "us-east-1",
+          "instance_id": "i-0cfe81513a2fc9314",
+          "instance_type": "c7i.4xlarge",
+          "availability_zone": "us-east-1d",
+          "ami_id": "ami-09c14f55df4958cbd",
+          "lifecycle": "spot",
+          "spot": true,
+          "state": "done",
+          "exit_code": "0",
+          "concurrency": "1",
+          "physical_cores": "8",
+          "elapsed_seconds": 429,
+          "client_submitted_at": null,
+          "client_launched_at": null,
+          "client_status_terminal_at": "2026-11-30T08:15:35.434785Z",
+          "client_collected_at": "2026-11-30T08:15:36.382342Z",
+          "runner_klt_version": "0.9.0",
+          "client_klt_version": "0.9.3.dev6100+g2b1bdd7bdb3a",
+          "runner_compatibility": "match",
+          "worker_environment": {
+            "capture": "ok",
+            "simulator": {
+              "requested_binary": "ngspice",
+              "binary_source": "PATH",
+              "selected_path": "/usr/local/bin/ngspice",
+              "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Fri Nov 13 23:19:32 UTC 2026\n******\n",
+              "version_probe": "ok",
+              "binary_sha256": "e12148baf532d879d2e2053cecc5b498680bd4156a0dc3f69ce4f83e741e1314"
+            },
+            "pdk": {
+              "variant": "sky130A",
+              "root": "/opt/pdk",
+              "stamp_scheme": "sources-sha256",
+              "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67",
+              "stamp_text": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+              "models_staged": false,
+              "stamp_scope": "executed",
+              "install": null,
+              "store_layout": "flat"
+            },
+            "cpu_model": "Intel(R) Xeon(R) Platinum 8488C",
+            "omp_num_threads": null,
+            "image_manifest": null,
+            "model_inputs": null,
+            "diagnostics": [],
+            "pdk_stamp_comparison": {
+              "status": "match"
+            },
+            "ngspice_init": null,
+            "threads_per_worker": null,
+            "engine_build_comparison": {
+              "status": "match",
+              "digest": "mismatch"
+            }
+          },
+          "runner_model_inputs": null,
+          "runner_models_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+          "runner_corner_section_libs": null,
+          "runner_osdi_preload": null,
+          "models_lib_comparison": {
+            "status": "match"
+          }
+        },
+        "status": "pass",
+        "deck": "coupled (analog sampler -> gate model)"
+      },
+      {
+        "dir": "grid-tt-125C-1.98V",
+        "report": "sim/post-layout-whole-block/runs/20261130-coupled-matrix/grid/grid-tt-125C-1.98V/report.json",
+        "report_sha256": "1886d2e35e69653890f3bed7925c20d8581a5f2ffeec2bc4916acee2ebc1367a",
+        "request.json": "081f1a95cd76a661fb112964a8784e774a5a04ced9038c475bd8ae53421e81c0",
+        "plan.json": "5e2678c9c6700f834b9e55203ba27c574bf5636c4348c71438a2857ef9757a57",
+        "netlist_sha256": "6b50ff3b4e18051625b293766536fd663359149e026bc5e80d1fb8c770aeac6d",
+        "remote": {
+          "provider": "aws-batch-fleet",
+          "job_id": "klt-sim-0a9e976aab4f",
+          "image_profile": "sim",
+          "region": "us-east-1",
+          "instance_id": "i-01d09b72c3ce0007b",
+          "instance_type": "c7i.4xlarge",
+          "availability_zone": "us-east-1d",
+          "ami_id": "ami-09c14f55df4958cbd",
+          "lifecycle": "spot",
+          "spot": true,
+          "state": "done",
+          "exit_code": "0",
+          "concurrency": "1",
+          "physical_cores": "8",
+          "elapsed_seconds": 420,
+          "client_submitted_at": null,
+          "client_launched_at": null,
+          "client_status_terminal_at": "2026-11-30T08:15:25.203287Z",
+          "client_collected_at": "2026-11-30T08:15:26.218380Z",
+          "runner_klt_version": "0.9.0",
+          "client_klt_version": "0.9.3.dev6100+g2b1bdd7bdb3a",
+          "runner_compatibility": "match",
+          "worker_environment": {
+            "capture": "ok",
+            "simulator": {
+              "requested_binary": "ngspice",
+              "binary_source": "PATH",
+              "selected_path": "/usr/local/bin/ngspice",
+              "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Fri Nov 13 23:19:32 UTC 2026\n******\n",
+              "version_probe": "ok",
+              "binary_sha256": "e12148baf532d879d2e2053cecc5b498680bd4156a0dc3f69ce4f83e741e1314"
+            },
+            "pdk": {
+              "variant": "sky130A",
+              "root": "/opt/pdk",
+              "stamp_scheme": "sources-sha256",
+              "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67",
+              "stamp_text": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+              "models_staged": false,
+              "stamp_scope": "executed",
+              "install": null,
+              "store_layout": "flat"
+            },
+            "cpu_model": "Intel(R) Xeon(R) Platinum 8488C",
+            "omp_num_threads": null,
+            "image_manifest": null,
+            "model_inputs": null,
+            "diagnostics": [],
+            "pdk_stamp_comparison": {
+              "status": "match"
+            },
+            "ngspice_init": null,
+            "threads_per_worker": null,
+            "engine_build_comparison": {
+              "status": "match",
+              "digest": "mismatch"
+            }
+          },
+          "runner_model_inputs": null,
+          "runner_models_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+          "runner_corner_section_libs": null,
+          "runner_osdi_preload": null,
+          "models_lib_comparison": {
+            "status": "match"
+          }
+        },
+        "status": "pass",
+        "deck": "coupled (analog sampler -> gate model)"
+      },
+      {
+        "dir": "grid-tt-27C-1.80V",
+        "report": "sim/post-layout-whole-block/runs/20261130-coupled-matrix/grid/grid-tt-27C-1.80V/report.json",
+        "report_sha256": "2f07e26aa7084c0b903cc53ac06269fbbcd5b9994c723af9eb19ba9f3c6aeb1d",
+        "request.json": "bed1251fad6a5d6020ed9d662c2d9cf5538f863b102d4ffe1821dfb6a380619a",
+        "plan.json": "b733132d55214f0838439dfea12e47ba0f0e02d85e342124a51ded6dc7e2027d",
+        "netlist_sha256": "dbf2059a990e2bca1284fe5d139b62fa77918254dab9912e182fc0ae0c52f19f",
+        "remote": {
+          "provider": "aws-batch-fleet",
+          "job_id": "klt-sim-7103e18b885d",
+          "image_profile": "sim",
+          "region": "us-east-1",
+          "instance_id": "i-08dea7074b61070ec",
+          "instance_type": "m7i.4xlarge",
+          "availability_zone": "us-east-1a",
+          "ami_id": "ami-09c14f55df4958cbd",
+          "lifecycle": "spot",
+          "spot": true,
+          "state": "done",
+          "exit_code": "0",
+          "concurrency": "1",
+          "physical_cores": "8",
+          "elapsed_seconds": 434,
+          "client_submitted_at": null,
+          "client_launched_at": null,
+          "client_status_terminal_at": "2026-11-30T08:15:09.033951Z",
+          "client_collected_at": "2026-11-30T08:15:10.011667Z",
+          "runner_klt_version": "0.9.0",
+          "client_klt_version": "0.9.3.dev6100+g2b1bdd7bdb3a",
+          "runner_compatibility": "match",
+          "worker_environment": {
+            "capture": "ok",
+            "simulator": {
+              "requested_binary": "ngspice",
+              "binary_source": "PATH",
+              "selected_path": "/usr/local/bin/ngspice",
+              "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Fri Nov 13 23:19:32 UTC 2026\n******\n",
+              "version_probe": "ok",
+              "binary_sha256": "e12148baf532d879d2e2053cecc5b498680bd4156a0dc3f69ce4f83e741e1314"
+            },
+            "pdk": {
+              "variant": "sky130A",
+              "root": "/opt/pdk",
+              "stamp_scheme": "sources-sha256",
+              "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67",
+              "stamp_text": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+              "models_staged": false,
+              "stamp_scope": "executed",
+              "install": null,
+              "store_layout": "flat"
+            },
+            "cpu_model": "Intel(R) Xeon(R) Platinum 8488C",
+            "omp_num_threads": null,
+            "image_manifest": null,
+            "model_inputs": null,
+            "diagnostics": [],
+            "pdk_stamp_comparison": {
+              "status": "match"
+            },
+            "ngspice_init": null,
+            "threads_per_worker": null,
+            "engine_build_comparison": {
+              "status": "match",
+              "digest": "mismatch"
+            }
+          },
+          "runner_model_inputs": null,
+          "runner_models_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+          "runner_corner_section_libs": null,
+          "runner_osdi_preload": null,
+          "models_lib_comparison": {
+            "status": "match"
+          }
+        },
+        "status": "pass",
+        "deck": "coupled (analog sampler -> gate model)"
+      },
+      {
+        "dir": "grid-tt-m40C-1.62V",
+        "report": "sim/post-layout-whole-block/runs/20261130-coupled-matrix/grid/grid-tt-m40C-1.62V/report.json",
+        "report_sha256": "91e228fcc017948e92b9c6f9fb5fb9a3044ac42f81308168432ecfb8d1982d1c",
+        "request.json": "faafc3f1b2660eb056d908130a1e2a748154f1e3a213e9a4ebbe8e3e88a129cf",
+        "plan.json": "9d056e16ae0769ddf55eae397bfde25e72590ab07d2c80ce9e828d14b01c2591",
+        "netlist_sha256": "af617a87e3440b1e26d3e480189ce8530ee3f4d3fbf982ba412929e2d0db2737",
+        "remote": {
+          "provider": "aws-batch-fleet",
+          "job_id": "klt-sim-159dddb16149",
+          "image_profile": "sim",
+          "region": "us-east-1",
+          "instance_id": "i-0a298a1bd431def5d",
+          "instance_type": "m7i.4xlarge",
+          "availability_zone": "us-east-1a",
+          "ami_id": "ami-09c14f55df4958cbd",
+          "lifecycle": "spot",
+          "spot": true,
+          "state": "done",
+          "exit_code": "0",
+          "concurrency": "1",
+          "physical_cores": "8",
+          "elapsed_seconds": 421,
+          "client_submitted_at": null,
+          "client_launched_at": null,
+          "client_status_terminal_at": "2026-11-30T08:15:14.528655Z",
+          "client_collected_at": "2026-11-30T08:15:15.496492Z",
+          "runner_klt_version": "0.9.0",
+          "client_klt_version": "0.9.3.dev6100+g2b1bdd7bdb3a",
+          "runner_compatibility": "match",
+          "worker_environment": {
+            "capture": "ok",
+            "simulator": {
+              "requested_binary": "ngspice",
+              "binary_source": "PATH",
+              "selected_path": "/usr/local/bin/ngspice",
+              "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Fri Nov 13 23:19:32 UTC 2026\n******\n",
+              "version_probe": "ok",
+              "binary_sha256": "e12148baf532d879d2e2053cecc5b498680bd4156a0dc3f69ce4f83e741e1314"
+            },
+            "pdk": {
+              "variant": "sky130A",
+              "root": "/opt/pdk",
+              "stamp_scheme": "sources-sha256",
+              "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67",
+              "stamp_text": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+              "models_staged": false,
+              "stamp_scope": "executed",
+              "install": null,
+              "store_layout": "flat"
+            },
+            "cpu_model": "Intel(R) Xeon(R) Platinum 8488C",
+            "omp_num_threads": null,
+            "image_manifest": null,
+            "model_inputs": null,
+            "diagnostics": [],
+            "pdk_stamp_comparison": {
+              "status": "match"
+            },
+            "ngspice_init": null,
+            "threads_per_worker": null,
+            "engine_build_comparison": {
+              "status": "match",
+              "digest": "mismatch"
+            }
+          },
+          "runner_model_inputs": null,
+          "runner_models_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+          "runner_corner_section_libs": null,
+          "runner_osdi_preload": null,
+          "models_lib_comparison": {
+            "status": "match"
+          }
+        },
+        "status": "pass",
+        "deck": "coupled (analog sampler -> gate model)"
+      },
+      {
+        "dir": "grid-tt-m40C-1.98V",
+        "report": "sim/post-layout-whole-block/runs/20261130-coupled-matrix/grid/grid-tt-m40C-1.98V/report.json",
+        "report_sha256": "a2e2a31e7afccbaadc18093c0dce13f861d6ed4625be6d66567837139f76ccba",
+        "request.json": "4f7da74e84bee01b1a3639e920caeff23c75d810d932fff2d9cd52065f22ddab",
+        "plan.json": "fb189fcb4789394015722923a5e79527eddf36f5e3989a7ba7c7bd5b873938d1",
+        "netlist_sha256": "27c5ddf3c4185e88b644637d905d99f2068e44427e064504b920a64694a56832",
+        "remote": {
+          "provider": "aws-batch-fleet",
+          "job_id": "klt-sim-9df2ab57cdbd",
+          "image_profile": "sim",
+          "region": "us-east-1",
+          "instance_id": "i-0fa6d6dff98646c8b",
+          "instance_type": "m7i.4xlarge",
+          "availability_zone": "us-east-1a",
+          "ami_id": "ami-09c14f55df4958cbd",
+          "lifecycle": "spot",
+          "spot": true,
+          "state": "failed",
+          "exit_code": "4",
+          "concurrency": "1",
+          "physical_cores": "8",
+          "elapsed_seconds": 489,
+          "client_submitted_at": null,
+          "client_launched_at": null,
+          "client_status_terminal_at": "2026-11-30T08:15:19.861979Z",
+          "client_collected_at": "2026-11-30T08:15:20.839243Z",
+          "runner_klt_version": "0.9.0",
+          "client_klt_version": "0.9.3.dev6100+g2b1bdd7bdb3a",
+          "runner_compatibility": "match",
+          "worker_environment": {
+            "capture": "ok",
+            "simulator": {
+              "requested_binary": "ngspice",
+              "binary_source": "PATH",
+              "selected_path": "/usr/local/bin/ngspice",
+              "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Fri Nov 13 23:19:32 UTC 2026\n******\n",
+              "version_probe": "ok",
+              "binary_sha256": "e12148baf532d879d2e2053cecc5b498680bd4156a0dc3f69ce4f83e741e1314"
+            },
+            "pdk": {
+              "variant": "sky130A",
+              "root": "/opt/pdk",
+              "stamp_scheme": "sources-sha256",
+              "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67",
+              "stamp_text": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+              "models_staged": false,
+              "stamp_scope": "executed",
+              "install": null,
+              "store_layout": "flat"
+            },
+            "cpu_model": "Intel(R) Xeon(R) Platinum 8488C",
+            "omp_num_threads": null,
+            "image_manifest": null,
+            "model_inputs": null,
+            "diagnostics": [],
+            "pdk_stamp_comparison": {
+              "status": "match"
+            },
+            "ngspice_init": null,
+            "threads_per_worker": null,
+            "engine_build_comparison": {
+              "status": "match",
+              "digest": "mismatch"
+            }
+          },
+          "runner_model_inputs": null,
+          "exit_reason": {
+            "exit_code": 4,
+            "report_status": "error",
+            "nothing_checked": false,
+            "nothing_checked_reasons": [],
+            "message": "klt sim exited 4 (errored / not_checked / inconclusive): aggregate status 'error'; the job state is failed because of this verdict exit code, not a runner crash and not the whole-job ceiling (a ceiling kill reports state timeout, exit 124)",
+            "units": {
+              "total": 1,
+              "by_status": {
+                "error": 1
+              },
+              "first_not_passed": [
+                {
+                  "corner_id": "tt/Vvdd=1.980_Vvddr1=1.980_Vvddr2=1.980_Vvddr3=1.980_Vvddr4=1.980V/-40C",
+                  "status": "error",
+                  "code": "measurement",
+                  "message": "measurement 't_out_valid_first' produced no value -- options.save_mode is \"netlist\", so klt emitted no `save all` and only the vectors the netlist's own .save cards retain were available: add every signal this measurement reads to the netlist's .save card, or omit options.save_mode (default \"all\") -"
+                }
+              ]
+            }
+          },
+          "runner_models_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+          "runner_corner_section_libs": null,
+          "runner_osdi_preload": null,
+          "models_lib_comparison": {
+            "status": "match"
+          }
+        },
+        "status": "error",
+        "deck": "coupled (analog sampler -> gate model)"
+      }
+    ],
+    "ir": {
+      "gds": "layout/trng_whole/trng_whole.gds",
+      "gds_sha256": "af2f8dfe2800599e97d769bdedd14924c9fa3f24fc7e1c4f43ccd72ac5572ddd",
+      "top": "trng_whole",
+      "specs": {
+        "spec.pads-only.json": "258bce864943d21bad6c3dd2680d8d450a99c3d5edf0a3cf4c1a06030e519792",
+        "spec.ring-loads.json": "be51c09d2eb23803b993b6d5a30c7063e4ee725c6f9e56a6ce27f3bdb6450871"
+      },
+      "ring_current_a_assumed": 2.055e-05,
+      "ring_current_source": "DR-0003 max per-ring running supply current (ff/-40C/1.98V), NOT a whole-block measurement",
+      "islands": {
+        "vdd": [
+          {
+            "island_id": "vdd#0",
+            "node_count": 3250,
+            "edge_count": 7099,
+            "unsolved_reason": null
+          },
+          {
+            "island_id": "vdd#1",
+            "node_count": 83,
+            "edge_count": 91,
+            "unsolved_reason": null
+          },
+          {
+            "island_id": "vdd#2",
+            "node_count": 83,
+            "edge_count": 91,
+            "unsolved_reason": null
+          },
+          {
+            "island_id": "vdd#3",
+            "node_count": 83,
+            "edge_count": 91,
+            "unsolved_reason": null
+          },
+          {
+            "island_id": "vdd#4",
+            "node_count": 83,
+            "edge_count": 91,
+            "unsolved_reason": null
+          },
+          {
+            "island_id": "vdd#5",
+            "node_count": 83,
+            "edge_count": 91,
+            "unsolved_reason": null
+          },
+          {
+            "island_id": "vdd#6",
+            "node_count": 83,
+            "edge_count": 91,
+            "unsolved_reason": null
+          },
+          {
+            "island_id": "vdd#7",
+            "node_count": 83,
+            "edge_count": 91,
+            "unsolved_reason": null
+          },
+          {
+            "island_id": "vdd#8",
+            "node_count": 83,
+            "edge_count": 91,
+            "unsolved_reason": null
+          },
+          {
+            "island_id": "vdd#9",
+            "node_count": 83,
+            "edge_count": 91,
+            "unsolved_reason": null
+          },
+          {
+            "island_id": "vdd#10",
+            "node_count": 83,
+            "edge_count": 91,
+            "unsolved_reason": null
+          },
+          {
+            "island_id": "vdd#11",
+            "node_count": 83,
+            "edge_count": 91,
+            "unsolved_reason": null
+          },
+          {
+            "island_id": "vdd#12",
+            "node_count": 83,
+            "edge_count": 91,
+            "unsolved_reason": null
+          }
+        ],
+        "vss": [
+          {
+            "island_id": "vss#0",
+            "node_count": 5308,
+            "edge_count": 9830,
+            "unsolved_reason": null
+          }
+        ],
+        "vddr1": [
+          {
+            "island_id": "vddr1#0",
+            "node_count": 598,
+            "edge_count": 632,
+            "unsolved_reason": null
+          }
+        ],
+        "vddr2": [
+          {
+            "island_id": "vddr2#0",
+            "node_count": 598,
+            "edge_count": 632,
+            "unsolved_reason": null
+          }
+        ],
+        "vddr3": [
+          {
+            "island_id": "vddr3#0",
+            "node_count": 599,
+            "edge_count": 633,
+            "unsolved_reason": null
+          }
+        ],
+        "vddr4": [
+          {
+            "island_id": "vddr4#0",
+            "node_count": 599,
+            "edge_count": 633,
+            "unsolved_reason": null
+          }
+        ],
+        "VPWR": [
+          {
+            "island_id": "VPWR#0",
+            "node_count": 3250,
+            "edge_count": 7099,
+            "unsolved_reason": null
+          }
+        ],
+        "VGND": [
+          {
+            "island_id": "VGND#0",
+            "node_count": 5308,
+            "edge_count": 9830,
+            "unsolved_reason": null
+          }
+        ]
+      },
+      "worst_case_droop_mv": 8.045302245,
+      "ir_drop_nets": [
+        {
+          "net": "vdd",
+          "pad_count": 1,
+          "instance_count": 0,
+          "current_a": 0.0,
+          "solved_island_count": 1,
+          "unsolved_island_count": 12,
+          "worst_case_droop_mv": 0.0,
+          "worst_case_node": {
+            "net": "vdd",
+            "island_id": "vdd#0",
+            "node_id": "n0",
+            "layer": "met1",
+            "x_um": -39.66,
+            "y_um": 8.16,
+            "voltage_v": 1.8,
+            "droop_mv": 0.0
+          },
+          "islands": [
+            {
+              "island_id": "vdd#0",
+              "solved": true,
+              "unsolved_reason": null,
+              "worst_droop_mv": null,
+              "worst_node": null,
+              "total_current_a": null
+            },
+            {
+              "island_id": "vdd#1",
+              "solved": false,
+              "unsolved_reason": "no_pad",
+              "worst_droop_mv": null,
+              "worst_node": null,
+              "total_current_a": null
+            },
+            {
+              "island_id": "vdd#2",
+              "solved": false,
+              "unsolved_reason": "no_pad",
+              "worst_droop_mv": null,
+              "worst_node": null,
+              "total_current_a": null
+            },
+            {
+              "island_id": "vdd#3",
+              "solved": false,
+              "unsolved_reason": "no_pad",
+              "worst_droop_mv": null,
+              "worst_node": null,
+              "total_current_a": null
+            },
+            {
+              "island_id": "vdd#4",
+              "solved": false,
+              "unsolved_reason": "no_pad",
+              "worst_droop_mv": null,
+              "worst_node": null,
+              "total_current_a": null
+            },
+            {
+              "island_id": "vdd#5",
+              "solved": false,
+              "unsolved_reason": "no_pad",
+              "worst_droop_mv": null,
+              "worst_node": null,
+              "total_current_a": null
+            },
+            {
+              "island_id": "vdd#6",
+              "solved": false,
+              "unsolved_reason": "no_pad",
+              "worst_droop_mv": null,
+              "worst_node": null,
+              "total_current_a": null
+            },
+            {
+              "island_id": "vdd#7",
+              "solved": false,
+              "unsolved_reason": "no_pad",
+              "worst_droop_mv": null,
+              "worst_node": null,
+              "total_current_a": null
+            },
+            {
+              "island_id": "vdd#8",
+              "solved": false,
+              "unsolved_reason": "no_pad",
+              "worst_droop_mv": null,
+              "worst_node": null,
+              "total_current_a": null
+            },
+            {
+              "island_id": "vdd#9",
+              "solved": false,
+              "unsolved_reason": "no_pad",
+              "worst_droop_mv": null,
+              "worst_node": null,
+              "total_current_a": null
+            },
+            {
+              "island_id": "vdd#10",
+              "solved": false,
+              "unsolved_reason": "no_pad",
+              "worst_droop_mv": null,
+              "worst_node": null,
+              "total_current_a": null
+            },
+            {
+              "island_id": "vdd#11",
+              "solved": false,
+              "unsolved_reason": "no_pad",
+              "worst_droop_mv": null,
+              "worst_node": null,
+              "total_current_a": null
+            },
+            {
+              "island_id": "vdd#12",
+              "solved": false,
+              "unsolved_reason": "no_pad",
+              "worst_droop_mv": null,
+              "worst_node": null,
+              "total_current_a": null
+            }
+          ]
+        },
+        {
+          "net": "vss",
+          "pad_count": 1,
+          "instance_count": 4,
+          "current_a": 8.22e-05,
+          "solved_island_count": 1,
+          "unsolved_island_count": 0,
+          "worst_case_droop_mv": 8.045302245,
+          "worst_case_node": {
+            "net": "vss",
+            "island_id": "vss#0",
+            "node_id": "n2497",
+            "layer": "met1",
+            "x_um": 308.69,
+            "y_um": 295.0475,
+            "voltage_v": 0.008045302,
+            "droop_mv": 8.045302245
+          },
+          "islands": [
+            {
+              "island_id": "vss#0",
+              "solved": true,
+              "unsolved_reason": null,
+              "worst_droop_mv": null,
+              "worst_node": null,
+              "total_current_a": null
+            }
+          ]
+        },
+        {
+          "net": "vddr1",
+          "pad_count": 1,
+          "instance_count": 1,
+          "current_a": 2.055e-05,
+          "solved_island_count": 1,
+          "unsolved_island_count": 0,
+          "worst_case_droop_mv": 0.35081704,
+          "worst_case_node": {
+            "net": "vddr1",
+            "island_id": "vddr1#0",
+            "node_id": "n215",
+            "layer": "met1",
+            "x_um": 310.8725,
+            "y_um": 295.8675,
+            "voltage_v": 1.799649183,
+            "droop_mv": 0.35081704
+          },
+          "islands": [
+            {
+              "island_id": "vddr1#0",
+              "solved": true,
+              "unsolved_reason": null,
+              "worst_droop_mv": null,
+              "worst_node": null,
+              "total_current_a": null
+            }
+          ]
+        },
+        {
+          "net": "vddr2",
+          "pad_count": 1,
+          "instance_count": 1,
+          "current_a": 2.055e-05,
+          "solved_island_count": 1,
+          "unsolved_island_count": 0,
+          "worst_case_droop_mv": 0.355350128,
+          "worst_case_node": {
+            "net": "vddr2",
+            "island_id": "vddr2#0",
+            "node_id": "n215",
+            "layer": "met1",
+            "x_um": 255.5725,
+            "y_um": 295.8675,
+            "voltage_v": 1.79964465,
+            "droop_mv": 0.355350128
+          },
+          "islands": [
+            {
+              "island_id": "vddr2#0",
+              "solved": true,
+              "unsolved_reason": null,
+              "worst_droop_mv": null,
+              "worst_node": null,
+              "total_current_a": null
+            }
+          ]
+        },
+        {
+          "net": "vddr3",
+          "pad_count": 1,
+          "instance_count": 1,
+          "current_a": 2.055e-05,
+          "solved_island_count": 1,
+          "unsolved_island_count": 0,
+          "worst_case_droop_mv": 0.303890582,
+          "worst_case_node": {
+            "net": "vddr3",
+            "island_id": "vddr3#0",
+            "node_id": "n264",
+            "layer": "met1",
+            "x_um": 198.505,
+            "y_um": 296.76,
+            "voltage_v": 1.799696109,
+            "droop_mv": 0.303890582
+          },
+          "islands": [
+            {
+              "island_id": "vddr3#0",
+              "solved": true,
+              "unsolved_reason": null,
+              "worst_droop_mv": null,
+              "worst_node": null,
+              "total_current_a": null
+            }
+          ]
+        },
+        {
+          "net": "vddr4",
+          "pad_count": 1,
+          "instance_count": 1,
+          "current_a": 2.055e-05,
+          "solved_island_count": 1,
+          "unsolved_island_count": 0,
+          "worst_case_droop_mv": 0.364416304,
+          "worst_case_node": {
+            "net": "vddr4",
+            "island_id": "vddr4#0",
+            "node_id": "n215",
+            "layer": "met1",
+            "x_um": 144.9725,
+            "y_um": 295.8675,
+            "voltage_v": 1.799635584,
+            "droop_mv": 0.364416304
+          },
+          "islands": [
+            {
+              "island_id": "vddr4#0",
+              "solved": true,
+              "unsolved_reason": null,
+              "worst_droop_mv": null,
+              "worst_node": null,
+              "total_current_a": null
+            }
+          ]
+        },
+        {
+          "net": "VPWR",
+          "pad_count": 0,
+          "instance_count": 0,
+          "current_a": 0.0,
+          "solved_island_count": 0,
+          "unsolved_island_count": 1,
+          "worst_case_droop_mv": null,
+          "worst_case_node": null,
+          "islands": [
+            {
+              "island_id": "VPWR#0",
+              "solved": false,
+              "unsolved_reason": "no_pad",
+              "worst_droop_mv": null,
+              "worst_node": null,
+              "total_current_a": null
+            }
+          ]
+        },
+        {
+          "net": "VGND",
+          "pad_count": 0,
+          "instance_count": 0,
+          "current_a": 0.0,
+          "solved_island_count": 0,
+          "unsolved_island_count": 1,
+          "worst_case_droop_mv": null,
+          "worst_case_node": null,
+          "islands": [
+            {
+              "island_id": "VGND#0",
+              "solved": false,
+              "unsolved_reason": "no_pad",
+              "worst_droop_mv": null,
+              "worst_node": null,
+              "total_current_a": null
+            }
+          ]
+        }
+      ],
+      "em_verdict_status": "not_checked",
+      "klt_status": "not_checked",
+      "warnings_unsolved": [
+        "14 island(s) have no pad and no modelled current, so they have no DC operating point and were not solved (first: 'vdd#1') -- see ir_drop_map.nets[].islands[].unsolved_reason for the full list"
+      ]
+    },
+    "provenance": {
+      "analog": "transistor",
+      "digital": "gate-level"
+    },
+    "level": "mixed-level (analog transistor / digital gate-level), connectivity-only extract (no R/C)",
+    "obligations": [
+      {
+        "id": "O1",
+        "obligation": "12-point matrix present (3 process x 4 (T, Vdd))",
+        "status": "UNMET",
+        "reasons": [
+          "3 of 12 point(s) UNMET (first: ['tt/-40C/1.98V', 'ff/-40C/1.98V', 'ff/125C/1.98V'])"
+        ]
+      },
+      {
+        "id": "O2",
+        "obligation": "register path vs normative model (rdata_k*)",
+        "status": "UNMET",
+        "reasons": [
+          "3 of 12 point(s) UNMET (first: ['tt/-40C/1.98V', 'ff/-40C/1.98V', 'ff/125C/1.98V'])"
+        ]
+      },
+      {
+        "id": "O3",
+        "obligation": "streaming port (out_valid_k*, odata_k*)",
+        "status": "UNMET",
+        "reasons": [
+          "3 of 12 point(s) UNMET (first: ['tt/-40C/1.98V', 'ff/-40C/1.98V', 'ff/125C/1.98V'])"
+        ]
+      },
+      {
+        "id": "O4",
+        "obligation": "alarm / gated / startup_done scalars",
+        "status": "UNMET",
+        "reasons": [
+          "3 of 12 point(s) UNMET (first: ['tt/-40C/1.98V', 'ff/-40C/1.98V', 'ff/125C/1.98V'])"
+        ]
+      },
+      {
+        "id": "O5a",
+        "obligation": "ring-supply currents vddr1-vddr4 (transistor-level)",
+        "status": "UNMET",
+        "reasons": [
+          "3 of 12 point(s) UNMET (first: ['tt/-40C/1.98V', 'ff/-40C/1.98V', 'ff/125C/1.98V'])"
+        ]
+      },
+      {
+        "id": "O5d",
+        "obligation": "digital supply current / dynamic power; sampler's own vdd/vss current",
+        "status": "UNMET",
+        "reasons": [
+          "digital supply current / dynamic power and the sampler's own vdd/vss current are not transistor-level evidence under DR-0017 option (b) (gate-level digital; vdd/vss mixed)"
+        ]
+      },
+      {
+        "id": "O6",
+        "obligation": "throughput tap t_out_valid_first",
+        "status": "UNMET",
+        "reasons": [
+          "3 of 12 point(s) UNMET (first: ['tt/-40C/1.98V', 'ff/-40C/1.98V', 'ff/125C/1.98V'])"
+        ]
+      },
+      {
+        "id": "O7",
+        "obligation": "static IR with a digital load",
+        "status": "UNMET",
+        "reasons": [
+          "static IR with a digital load: no transistor-level digital load (#308)"
+        ]
+      },
+      {
+        "id": "O8",
+        "obligation": "entropy statistics at the ratified Ts",
+        "status": "UNMET",
+        "reasons": [
+          "entropy statistics at the ratified Ts: this program runs Ts = 100 ns, not 20 us"
+        ]
+      }
+    ],
+    "ac3_claimable": false
+  }
+}

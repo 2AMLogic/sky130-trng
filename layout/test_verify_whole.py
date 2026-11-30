@@ -31,8 +31,12 @@ What these guard, because a verdict string alone is not evidence:
   ratios over per-level areas, label-subset net attribution that counts
   ambiguous/zero-gate/unmatched nets instead of guessing, and a drift gate
   that catches value, parameter and staleness changes but ignores tool
-  provenance. The klayout-dependent geometry controls skip themselves where
-  klayout is absent (they run for real under pdk-nightly).
+  provenance. That pure half is the library ``physical_estimates_lib.py``
+  (issue #818): it must import with ``klayout``, ``_gds_geometry`` and
+  ``_hashing`` refused, and ``physical_estimates`` must re-export all of it
+  so its ``PE.*`` callers stay unchanged. The klayout-dependent geometry
+  controls skip themselves where klayout is absent (they run for real under
+  pdk-nightly).
 """
 
 from __future__ import annotations
@@ -51,13 +55,15 @@ _REPO_ROOT = _HERE.parent
 sys.path.insert(0, str(_REPO_ROOT / "design"))
 sys.path.insert(0, str(_HERE / "bin"))
 from _hashing import sha256_file  # noqa: E402
-from _test_check import Checker  # noqa: E402
+from _test_check import Checker, public_names  # noqa: E402
 import drc_coverage_audit as A  # noqa: E402
 import physical_estimates as PE  # noqa: E402
+import physical_estimates_lib as PEL  # noqa: E402
 import verify_whole_lib as V  # noqa: E402
 
 _checker = Checker()
 _check = _checker.check
+_raises = _checker.raises
 VERIFY = _HERE / "trng_whole" / "verify"
 
 
@@ -140,11 +146,8 @@ def check_endpoints() -> None:
     ep2 = V.endpoints(moved, "trng_whole", set())
     _check("a single moved cell pin changes both nets' endpoint multisets", ep2["x"] != ep["x"] and ep2["y"] != ep["y"])
     wrong = LAYOUT.replace("Xc2 y vdd vss cellB", "Xc2 y vdd cellB")
-    try:
-        V.endpoints(wrong, "trng_whole", set())
-        _check("a wrong pin count is an error, not a silent skip", False)
-    except V.VerifyError:
-        _check("a wrong pin count is an error, not a silent skip", True)
+    _raises("a wrong pin count is an error, not a silent skip",
+            lambda: V.endpoints(wrong, "trng_whole", set()), exc_type=V.VerifyError)
     _check("stub_pin_sets lists only body-less subckts", V.stub_pin_sets(LAYOUT) == {"cellA": ["A", "B", "VPWR", "VGND"], "cellB": ["A", "VPWR", "VGND"]}, V.stub_pin_sets(LAYOUT))
 
 
@@ -189,14 +192,11 @@ END COMPONENTS
         ("a DEF component with signal pins missing from the Verilog is an error",
          deff.replace("COMPONENTS 4", "COMPONENTS 5").replace("END COMPONENTS", "    - u9 sky130_fd_sc_hd__inv_1 + PLACED ( 0 0 ) N ;\nEND COMPONENTS")),
     ):
-        try:
-            V.build_reference(
-                analog_ref_text=analog, analog_top="sampler_core", whole_ports=["vdd", "vss", "en", "a", "y"],
-                verilog_text=verilog, def_text=bad_def, lib_pin_orders=orders, digital_module="dig",
-                digital_to_whole={"a": "a", "y": "y"}, header=[], verilog_parser=vn.parse_gate_level_verilog)
-            _check(label, False)
-        except V.VerifyError:
-            _check(label, True)
+        _raises(label, lambda bad_def=bad_def: V.build_reference(
+            analog_ref_text=analog, analog_top="sampler_core", whole_ports=["vdd", "vss", "en", "a", "y"],
+            verilog_text=verilog, def_text=bad_def, lib_pin_orders=orders, digital_module="dig",
+            digital_to_whole={"a": "a", "y": "y"}, header=[], verilog_parser=vn.parse_gate_level_verilog),
+            exc_type=V.VerifyError)
 
 
 # --------------------------------------------------------------------------
@@ -361,6 +361,44 @@ def check_committed_coverage_audit() -> None:
 # physical estimates (issue #283): pure calculator logic, committed contract
 # --------------------------------------------------------------------------
 
+_PURE_SURFACE = (
+    "SCHEMA_VERSION", "ISSUE", "LEVELS", "DENSITY_LAYERS", "FLAT_KEYS", "DECK_LAYER_NAMES",
+    "WINDOW_UM", "STRIDE_UM", "JSON_NAME", "MD_NAME", "CONTROLS_JSON", "CONTROLS_MD",
+    "CONTROL_TOP", "NOT_SIGNOFF", "DEFINITIONS",
+    "EstimateError",
+    "validate_grid", "window_grid", "window_density", "cumulative_areas", "antenna_ratios",
+    "split_labels", "match_gate_components", "gate_areas_from_extract", "layer_map_from_table",
+    "build_document", "drift", "markdown",
+)
+
+_ENTRY_POINT_ONLY_IMPORTS = ("klayout", "_gds_geometry", "_hashing", "_klt_common")
+
+
+def check_physical_estimates_library_seam() -> None:
+    """Issue #818: the klayout-free half of the estimates is the library
+    ``physical_estimates_lib.py``. The shared seam check pins that it
+    imports with nothing but the stdlib -- imported in a fresh interpreter
+    that refuses the entry point's other dependencies (``klayout``,
+    ``_gds_geometry``, ``_hashing``, ``_klt_common``) -- and that
+    ``physical_estimates`` re-exports its whole public surface as the same
+    objects: one ``EstimateError`` class in particular, or the ``except``
+    clauses in the entry point and in ``verify-whole.py`` would stop
+    catching. ``_PURE_SURFACE`` is the contracted surface, so a public
+    symbol added to the library but not re-exported, or not listed, fails
+    here. The refusal control loads the entry point itself: it does import
+    the geometry stack, so it must be refused naming it."""
+    _checker.library_seam(
+        lib_path=_HERE / "bin" / "physical_estimates_lib.py",
+        lib=PEL,
+        surface=_PURE_SURFACE,
+        surface_of=public_names,
+        reexporter=PE,
+        roots={"__future__", "math"},
+        refused=_ENTRY_POINT_ONLY_IMPORTS,
+        refusal_target=PE.__name__,
+        refusal_names=_ENTRY_POINT_ONLY_IMPORTS,
+    )
+
 
 def check_physical_estimate_logic() -> None:
     window_grid, window_density = PE.window_grid, PE.window_density
@@ -377,11 +415,9 @@ def check_physical_estimate_logic() -> None:
     n, skipped = window_grid((0, 0, 0, 0), 100, 100)
     _check("a zero-area boundary yields no windows and nothing skipped", (n, skipped) == ([], 0), (n, skipped))
     for window, stride in ((0, 1), (1, 0), (1, 2), (-3, 1)):
-        try:
-            window_grid((0, 0, 10, 10), window, stride)
-            _check(f"invalid grid (window={window}, stride={stride}) is refused", False, "no error")
-        except PE.EstimateError:
-            _check(f"invalid grid (window={window}, stride={stride}) is refused", True)
+        _raises(f"invalid grid (window={window}, stride={stride}) is refused",
+                lambda window=window, stride=stride: window_grid((0, 0, 10, 10), window, stride),
+                exc_type=PE.EstimateError)
     _check("a zero-area window is never divided by", window_density(5.0, 0.0) is None and window_density(5.0, -1.0) is None)
     _check("window density is geometry / window area", window_density(5.0, 100.0) == 0.05)
     cum = cumulative_areas({"li1": 1.0, "met2": 2.0})
@@ -729,6 +765,7 @@ def main() -> int:
     check_committed_controls()
     check_coverage_audit_logic()
     check_committed_coverage_audit()
+    check_physical_estimates_library_seam()
     check_physical_estimate_logic()
     check_committed_physical_estimates()
     check_physical_estimate_geometry()

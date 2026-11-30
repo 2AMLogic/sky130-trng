@@ -41,28 +41,46 @@ test covers that half:
   still is (the "a cosmetic upstream relabel reads as a failed
   reproducibility gate" case, and its far more dangerous inverse, "a real
   parasitic change hides inside a canonicalization that is too eager")
+
+Where the code under test lives. The rewrite helpers ``pex-netlist.py``
+calls (``rewrite_cell`` and friends) are ``layout/bin/_pex_rewrite.py``
+(issue #638), and its ``klt``-free pure half (``canonical_parasitics``,
+``wrapper_lines``, ``library_header``, ``descriptor_path``,
+``compare_report``, ``anonymous_base``) is the library
+``layout/bin/pex_netlist_lib.py`` (issue #834), both imported by name here
+-- no top-level ``importlib.util`` loader executes the hyphenated entry
+point. The last group is the library seam itself: it pins that the library
+imports nothing but the stdlib plus ``BuildError`` and ``REPO_ROOT`` from
+``_klt_common`` (no ``klayout``, no ``klt`` driver, no ``subprocess`` of
+its own), and that ``pex-netlist.py`` re-exports each of its public
+functions as the *same object* -- a copied-back fork would pass every
+behavioural check above and still drift. The one remaining loader in this
+file loads the entry point for exactly that identity check and nothing
+else.
 """
 
 from __future__ import annotations
 
 import copy
-import importlib.util
+import functools
 import re
 import sys
 from pathlib import Path
 
-_MODULE_PATH = Path(__file__).resolve().parent / "bin" / "pex-netlist.py"
-_spec = importlib.util.spec_from_file_location("pex_netlist", _MODULE_PATH)
-assert _spec and _spec.loader
-pex = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(pex)
-
-_REPO_ROOT = Path(__file__).resolve().parent.parent
+_HERE = Path(__file__).resolve().parent
+_REPO_ROOT = _HERE.parent
 sys.path.insert(0, str(_REPO_ROOT / "design"))
-from _test_check import Checker  # noqa: E402
+sys.path.insert(0, str(_HERE / "bin"))
+from _klt_common import REPO_ROOT, BuildError  # noqa: E402
+from _test_check import Checker, imports_of, load_entry_point  # noqa: E402
+import _pex_rewrite as rw  # noqa: E402
+import pex_netlist_lib as pex  # noqa: E402
+
+_ENTRY_POINT = _HERE / "bin" / "pex-netlist.py"
 
 _checker = Checker()
 _check = _checker.check
+_raises = functools.partial(_checker.raises, exc_type=BuildError)
 
 MODELS = ["sky130_fd_pr__nfet_01v8", "sky130_fd_pr__pfet_01v8"]
 
@@ -96,17 +114,8 @@ Rvsubs_dctie vsubs 0 1e+12
 ALIASES = {"mnt_g|vddr": "vddr"}
 
 
-def _raises(fn, label: str, fragment: str) -> None:
-    try:
-        fn()
-    except pex.BuildError as exc:
-        _check(label, fragment in str(exc), f"message was {exc!r}")
-    else:
-        _check(label, False, "no BuildError raised")
-
-
 def _rewrite(text: str = SAMPLE, aliases: dict | None = None):
-    return pex.rewrite_cell(
+    return rw.rewrite_cell(
         text,
         core_name="demo__core",
         aliases=ALIASES if aliases is None else aliases,
@@ -127,40 +136,40 @@ def check_device_card_contract() -> None:
     )
     _check(
         "check_device_card: a conforming X card passes through unchanged",
-        pex.check_device_card(good, MODELS) == good,
+        rw.check_device_card(good, MODELS) == good,
     )
     _raises(
-        lambda: pex.check_device_card(
+        "check_device_card: a deck-native M card is an error",
+        lambda: rw.check_device_card(
             "M$1 d g s b nfet L=2U W=0.42U", MODELS
         ),
-        "check_device_card: a deck-native M card is an error",
         "is not a subcircuit call",
     )
     _raises(
-        lambda: pex.check_device_card("X$1 d g", MODELS),
         "check_device_card: a card too short to carry a model is an error, "
         "not an IndexError",
+        lambda: rw.check_device_card("X$1 d g", MODELS),
         "has 3 tokens",
     )
     _raises(
-        lambda: pex.check_device_card(
+        "check_device_card: an undeclared device model is an error",
+        lambda: rw.check_device_card(
             "X$1 d g s b sky130_fd_pr__nfet_01v8_lvt L=2 W=0.42", MODELS
         ),
-        "check_device_card: an undeclared device model is an error",
         "is not in the descriptor's expect_device_models",
     )
     _raises(
-        lambda: pex.check_device_card(
+        "check_device_card: a unit-suffixed geometry value is an error",
+        lambda: rw.check_device_card(
             "X$1 d g s b sky130_fd_pr__nfet_01v8 L=2U W=0.42", MODELS
         ),
-        "check_device_card: a unit-suffixed geometry value is an error",
         "not a bare unitless number",
     )
     _raises(
-        lambda: pex.check_device_card(
+        "check_device_card: an unexpected device parameter is an error",
+        lambda: rw.check_device_card(
             "X$1 d g s b sky130_fd_pr__nfet_01v8 L=2 SA=0.3", MODELS
         ),
-        "check_device_card: an unexpected device parameter is an error",
         "unexpected device parameter",
     )
 
@@ -201,8 +210,8 @@ def check_joined_net_rename() -> None:
 def check_missing_alias_is_an_error() -> None:
     """An unrenamed joined name must never reach the library."""
     _raises(
-        lambda: _rewrite(aliases={}),
         "rewrite_cell: joined name with no alias is an error",
+        lambda: _rewrite(aliases={}),
         "no net_aliases entry",
     )
 
@@ -230,25 +239,25 @@ def check_prefix_overlapping_aliases_match_longest_key_first() -> None:
         _check(
             f"canonicalize({label} key order): `...|q|y$1` maps to its own "
             "alias, not the prefix-sharing `...|q|y` entry",
-            pex.canonicalize(long_key, aliases) == "raw_valid",
-            pex.canonicalize(long_key, aliases),
+            rw.canonicalize(long_key, aliases) == "raw_valid",
+            rw.canonicalize(long_key, aliases),
         )
         _check(
             f"canonicalize({label} key order): a `...|y$1__tN` leg node "
             "rides its own hub",
-            pex.canonicalize(long_key + "__t0", aliases) == "raw_valid__t0",
-            pex.canonicalize(long_key + "__t0", aliases),
+            rw.canonicalize(long_key + "__t0", aliases) == "raw_valid__t0",
+            rw.canonicalize(long_key + "__t0", aliases),
         )
         _check(
             f"canonicalize({label} key order): the shorter `...|q|y` still "
             "maps to its own alias",
-            pex.canonicalize(short_key, aliases) == "raw_bit",
-            pex.canonicalize(short_key, aliases),
+            rw.canonicalize(short_key, aliases) == "raw_bit",
+            rw.canonicalize(short_key, aliases),
         )
     _check(
         "Renamer: key order never changes a token's rewrite",
-        pex.Renamer(sorted_order).token(long_key + "__t2")
-        == pex.Renamer(insertion_order).token(long_key + "__t2")
+        rw.Renamer(sorted_order).token(long_key + "__t2")
+        == rw.Renamer(insertion_order).token(long_key + "__t2")
         == "raw_valid__t2",
         "raw_valid__t2",
     )
@@ -264,11 +273,11 @@ def check_rename_cannot_merge_two_nets() -> None:
     """
     colliding = SAMPLE.replace("Cy y vsubs", "Cy vddr vsubs")
     _raises(
-        lambda: pex.rewrite_cell(
+        "rewrite_cell: a rename that would merge two nets is an error",
+        lambda: rw.rewrite_cell(
             colliding, core_name="demo__core", aliases=ALIASES,
             expected_models=MODELS,
         ),
-        "rewrite_cell: a rename that would merge two nets is an error",
         "renaming would merge two distinct nets",
     )
     # The same source name appearing many times is of course fine -- the
@@ -277,7 +286,7 @@ def check_rename_cannot_merge_two_nets() -> None:
         "Cy y vsubs 6.03733e-16",
         "Cy y vsubs 6.03733e-16\nCv mnt_g|vddr vsubs 1.77e-15",
     )
-    lines, _ = pex.rewrite_cell(
+    lines, _ = rw.rewrite_cell(
         repeated, core_name="demo__core", aliases=ALIASES, expected_models=MODELS
     )
     _check(
@@ -299,15 +308,15 @@ def check_passthrough_of_parasitic_values() -> None:
 
 
 def check_continuation_lines_are_folded() -> None:
-    lines = pex.join_continuations("M$1 a b\n+ c d\nRx 1 2 3\n")
+    lines = rw.join_continuations("M$1 a b\n+ c d\nRx 1 2 3\n")
     _check(
         "join_continuations: folds a `+` line into its logical line",
         lines == ["M$1 a b c d", "Rx 1 2 3"],
         str(lines),
     )
     _raises(
-        lambda: pex.join_continuations("+ orphan\n"),
         "join_continuations: leading continuation is an error",
+        lambda: rw.join_continuations("+ orphan\n"),
         "starts with a continuation line",
     )
 
@@ -316,8 +325,8 @@ def check_unknown_element_card_is_an_error() -> None:
     """Silently dropping an element the extractor emitted is unacceptable."""
     with_diode = SAMPLE.replace("Cy y vsubs 6.03733e-16", "Dpar y vsubs dmodel")
     _raises(
-        lambda: _rewrite(with_diode),
         "rewrite_cell: an unhandled element card is an error",
+        lambda: _rewrite(with_diode),
         "unhandled element card",
     )
 
@@ -347,12 +356,12 @@ def check_wrapper_port_order() -> None:
         str(out),
     )
     _raises(
+        "wrapper: a declared port the layout does not have is an error",
         lambda: pex.wrapper_lines(
             {"name": "demo_pex", "ports": ["a", "y", "vddr", "vss", "nope"]},
             "demo_pex__core",
             core_ports,
         ),
-        "wrapper: a declared port the layout does not have is an error",
         "are not pins of the extracted cell",
     )
 
@@ -523,16 +532,16 @@ def check_canonicalization_cannot_merge_two_nets() -> None:
     twin["net"] = twin["hub_net"] = "\\$7"
     colliding["nets"].append(twin)
     _raises(
-        lambda: pex.canonical_parasitics(colliding),
         "canonical_parasitics: two anonymous nets sharing a structural key is "
         "an error",
+        lambda: pex.canonical_parasitics(colliding),
         "share the structural key",
     )
     detached = copy.deepcopy(PARASITICS)
     detached["nets"][0]["terminals"] = []
     _raises(
-        lambda: pex.canonical_parasitics(detached),
         "canonical_parasitics: an anonymous net with no terminals is an error",
+        lambda: pex.canonical_parasitics(detached),
         "no device terminals",
     )
 
@@ -627,7 +636,8 @@ def check_anonymous_base() -> None:
 def check_the_extracted_netlist_rewriters_live_in_one_place() -> None:
     """Issue #638's regression guard: the extracted-netlist rewrite helpers
     live in ``layout/bin/_pex_rewrite.py`` and must not grow back as
-    per-script forks in ``layout/bin/pex-netlist.py`` or
+    per-script forks in ``layout/bin/pex-netlist.py``,
+    ``layout/bin/pex_netlist_lib.py`` or
     ``sim/pex-sampler-core/harness/pex-measure.py`` -- the two copies #638
     consolidated had each silently dropped one of the other's corruption
     guards. A docstring may name the helpers; a ``def`` or ``class`` may
@@ -650,6 +660,7 @@ def check_the_extracted_netlist_rewriters_live_in_one_place() -> None:
                / "pex-measure.py").read_text()
     for label, text in (
         ("pex-netlist.py", (bin_dir / "pex-netlist.py").read_text()),
+        ("pex_netlist_lib.py", (bin_dir / "pex_netlist_lib.py").read_text()),
         ("pex-measure.py", harness),
     ):
         hit = fork.search(text)
@@ -671,6 +682,70 @@ def check_the_extracted_netlist_rewriters_live_in_one_place() -> None:
                        "  # noqa: F401\n") is None)
 
 
+# --------------------------------------------------------------------------
+# the library seam (issue #834)
+# --------------------------------------------------------------------------
+
+#: The contracted pure surface of ``pex_netlist_lib`` (issue #834): the six
+#: public functions ``pex-netlist.py`` re-exports, next to ``CHECK_FIELDS``.
+#: A function added to the library but not re-exported by the entry point,
+#: or not listed here, fails the seam check.
+_LIB_SURFACE = (
+    "anonymous_base",
+    "canonical_parasitics",
+    "compare_report",
+    "descriptor_path",
+    "library_header",
+    "wrapper_lines",
+)
+
+#: Every import root the pure library may have: the stdlib ``re``/``Path``
+#: work plus ``BuildError`` and ``REPO_ROOT`` from ``_klt_common`` -- never
+#: ``klayout``, never a ``klt`` driver, no ``subprocess`` of its own.
+_LIB_IMPORT_ROOTS = {"__future__", "re", "sys", "pathlib", "_klt_common"}
+_LIB_FROM_KLT_COMMON = {"BuildError", "REPO_ROOT"}
+
+#: What a fresh interpreter refuses while the pure library must still import.
+_KLT_ONLY_IMPORTS = ("klayout", "klt")
+
+
+def check_pex_netlist_library_seam() -> None:
+    """Issue #834: the ``klt``-free half of ``pex-netlist.py`` is the
+    library ``pex_netlist_lib.py``. The shared seam check pins its import
+    list (stdlib plus ``BuildError`` and ``REPO_ROOT`` -- only -- never the
+    ``run_klt`` driver), that it imports with ``klayout`` and ``klt``
+    refused, its contracted public surface, that ``pex-netlist.py``
+    re-exports each public function as the *same object* (a copied-back
+    fork would pass every behavioural check above and still drift), and
+    that the refusal is live. What is specific to this seam: one
+    ``BuildError`` class must serve entry point, library, rewrite helpers
+    and ``_klt_common`` alike, or the entry point's ``except`` clause would
+    stop catching; ``REPO_ROOT`` must be the one from ``_klt_common``
+    rather than a second computation of it; and the #638 re-exports of the
+    rewrite helpers must not have grown back on the entry point."""
+    entry = load_entry_point(_ENTRY_POINT, "pex_netlist_entry")
+    _checker.library_seam(
+        lib_path=_HERE / "bin" / "pex_netlist_lib.py",
+        lib=pex,
+        surface=_LIB_SURFACE,
+        reexporter=entry,
+        roots=_LIB_IMPORT_ROOTS,
+        from_imports={"_klt_common": _LIB_FROM_KLT_COMMON},
+        refused=_KLT_ONLY_IMPORTS,
+        refusal_target=str(_ENTRY_POINT),
+        refusal_names=(pex.__name__,),
+    )
+    _check("CHECK_FIELDS on pex-netlist.py is the same object from pex_netlist_lib",
+           getattr(entry, "CHECK_FIELDS", None) is pex.CHECK_FIELDS)
+    _check("one BuildError class serves entry point, library, rewrite helpers and _klt_common",
+           entry.BuildError is pex.BuildError is rw.BuildError is BuildError)
+    _check("pex-netlist.py's REPO_ROOT is _klt_common's, not a second computation of it",
+           entry.REPO_ROOT is REPO_ROOT)
+    _, taken = imports_of(_ENTRY_POINT)
+    _check("pex-netlist.py takes only rewrite_cell from _pex_rewrite (the #638 re-exports are gone)",
+           taken.get("_pex_rewrite") == {"rewrite_cell"}, sorted(taken.get("_pex_rewrite", set())))
+
+
 def main() -> int:
     check_device_card_contract()
     check_joined_net_rename()
@@ -688,6 +763,7 @@ def main() -> int:
     check_canonicalization_still_sees_real_change()
     check_canonicalization_cannot_merge_two_nets()
     check_the_extracted_netlist_rewriters_live_in_one_place()
+    check_pex_netlist_library_seam()
 
     return _checker.summary("layout/test_pex_netlist.py")
 
