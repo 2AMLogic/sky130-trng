@@ -255,6 +255,20 @@ name: CI
 #     a private comparator, with negative controls that the detectors fire.
 #     Retires the six per-reducer ReplayTolerance copies. No ngspice, no PDK.
 #
+# sim/tests/test_ro_array_math.py (issue #849) -- stdlib-only unit test of the
+#     shared RO-array library (sim/bin/ro_array_math.py: the DR-0007 sizing
+#     laws, the w_90 interpolation rule, the combining-array derivation and
+#     their committed-record loaders) that array-sizing.py,
+#     operating-point.py and derive-combining.py re-export, and that
+#     ro-vth-drift-sensitivity/analysis/sensitivity.py and
+#     xor-combining-alternatives/reduce.py import instead of executing those
+#     CLIs by path. Pins the moved constants and known-answer laws, the CLI
+#     re-export identity, derive_job's exact delegation to derive_combining
+#     (pre-division period guard kept), each formula stated once, the
+#     library's stdlib-only / no-by-path / no-import-time-record-scan
+#     isolation, and a repo-wide no-by-path-load guard with negative
+#     controls. No ngspice, no PDK.
+#
 # tools/test_generate_agents_md.py (issue #533) -- stdlib-only unit test of
 #     the pinned .loom/scripts/generate-agents-md.sh generator's local
 #     install-date substitution. In this flattened install .loom/AGENTS.md is
@@ -496,6 +510,9 @@ jobs:
 
       - name: sim/tests/test_replay_equal.py (issue #830 shared DR-0020 replay comparators + no per-reducer re-fork; retires the six per-reducer ReplayTolerance copies)
         run: python3 sim/tests/test_replay_equal.py
+
+      - name: sim/tests/test_ro_array_math.py (issue #849 shared RO-array sizing / operating-point / combining library + no by-path CLI execution; retires three cross-campaign load_module calls and the inline combining-formula copy)
+        run: python3 sim/tests/test_ro_array_math.py
 
       - name: sim/tests/test_synthesis_report.py (issue #766 synthesis report prints observed outcomes only; no unconditional equivalence claim, record writer gated on a full pass)
         run: python3 sim/tests/test_synthesis_report.py

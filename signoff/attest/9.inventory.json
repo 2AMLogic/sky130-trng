@@ -23,7 +23,7 @@
     "layout/bin/_klt_common.py",
     "layout/bin/_pex_rewrite.py"
   ],
-  "member_count": 155,
+  "member_count": 156,
   "members": [
     {
       "path": "REPRODUCE.md",
@@ -128,6 +128,10 @@
     {
       "path": "sim/bin/request_dir.py",
       "sha256": "sha256:2304c5bf0c83903e80bd9a565b1829f89083144e551dc8080a51fdc549699e88"
+    },
+    {
+      "path": "sim/bin/ro_array_math.py",
+      "sha256": "sha256:139a2ddc965795bdf5fac23b6c4fbe23b7b5fcb36aab810df004bcaa5f331e0b"
     },
     {
       "path": "sim/digital-conditioned-output/analysis/conditioned-output.py",
@@ -507,7 +511,7 @@
     },
     {
       "path": "sim/raw-bit-volume-campaign/derive-combining.py",
-      "sha256": "sha256:5b950b174a1a24a0f387976a4b3d5c50419bc1ed8cc27b8866028004eafa9c48"
+      "sha256": "sha256:9f977011d2cbbda2559b0b545881dd379f68727f22e3074efc2e83caed616d6e"
     },
     {
       "path": "sim/raw-bit-volume-campaign/make-requests.py",
@@ -539,11 +543,11 @@
     },
     {
       "path": "sim/ro-array-operating-point/analysis/operating-point.py",
-      "sha256": "sha256:d5dcc63f1b04dac3144d38e8714952988564a4bb0ac0c14bf5ba3a00431993d9"
+      "sha256": "sha256:d1fdec5ec8346e4c338bb0b27b77b3008c1f8ca4bad8775455454c4c2445e76b"
     },
     {
       "path": "sim/ro-array-sizing/analysis/array-sizing.py",
-      "sha256": "sha256:966fa88e775a7f0affd2952af790a375c34cf9eb209e32711778a16228d476e8"
+      "sha256": "sha256:1ed813f1e7d7e1672031969a2b0e73fc2db9cad3f9ca49eebae1c83ef37d7043"
     },
     {
       "path": "sim/ro-array-supply-perturbation/make-requests.py",
@@ -591,7 +595,7 @@
     },
     {
       "path": "sim/ro-vth-drift-sensitivity/analysis/sensitivity.py",
-      "sha256": "sha256:7397b69679530d04ba96f98e602dae55a00b6f8b6964ea87dbb54866d4d6eaef"
+      "sha256": "sha256:5f47da76383f63e046c0eee04067842921eb13790a66983e932e119d6cfacb95"
     },
     {
       "path": "sim/ro-vth-drift-sensitivity/campaign.py",
@@ -635,7 +639,7 @@
     },
     {
       "path": "sim/xor-combining-alternatives/reduce.py",
-      "sha256": "sha256:97f61bee38f5766b1f3a2d888ad1934c2a0c1cb9166aaa70a451403386b9f268"
+      "sha256": "sha256:51bd16d9e2cf223cdcaa8243e31f5f4dbc32a3f3b318d4e325e88d50f741cf82"
     },
     {
       "path": "sim/xor-combining-alternatives/testbench/tb_xor_alternatives.spice",

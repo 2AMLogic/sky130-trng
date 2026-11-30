@@ -41,8 +41,8 @@ jobs are six batch requests; nothing is hand-launched.
 Per job, one deck, one transient (`5p 200n`):
 
 - **Component, `w_90`**: the committed nine-width fanout-1 pulse chain (8 ps edges, `w` = 500..25 ps,
-  8-12 ns window), interpolated with the committed rule (`operating-point.py: interpolate_w90`, imported
-  not copied).
+  8-12 ns window), interpolated with the committed rule (`interpolate_w90` in `sim/bin/ro_array_math.py`,
+  the library `operating-point.py` also re-exports; imported, not copied).
 - **Upstream ring-driver load / complete tree**: the committed `ro_array_core` with the variant's XORs
   (enable release at 5 ns, 60-200 ns window): four ring periods (10-period spans), root swing, DC level,
   edge retention at `N = 2` and `N = 4`, ring / XOR+buffer supply currents, total current, `P = I Vdd`.

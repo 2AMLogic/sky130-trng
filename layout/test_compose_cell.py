@@ -57,7 +57,7 @@ that identity check and nothing else.
 
 from __future__ import annotations
 
-import inspect
+import functools
 import re
 import sys
 import tempfile
@@ -68,13 +68,14 @@ _REPO_ROOT = _HERE.parent
 sys.path.insert(0, str(_REPO_ROOT / "design"))
 sys.path.insert(0, str(_HERE / "bin"))
 from _klt_common import BuildError  # noqa: E402
-from _test_check import Checker, import_with_refused  # noqa: E402
+from _test_check import Checker, load_entry_point  # noqa: E402
 import compose_cell_lib as cc  # noqa: E402
 
 _ENTRY_POINT = _HERE / "bin" / "compose-cell.py"
 
 _checker = Checker()
 _check = _checker.check
+_raises = functools.partial(_checker.raises, exc_type=BuildError)
 
 #: The contracted pure surface of ``compose_cell_lib`` (issue #831): the six
 #: public functions ``compose-cell.py`` re-exports. A function added to the
@@ -592,22 +593,15 @@ def check_cell_block_from_stage_rejects_unknown_stage() -> None:
     """
     for name, known in (("vddbus", {"core": "core.compose.response.json"}),
                         ("typo", {})):
-        try:
-            cc.resolve_cell_block(
-                {"from_stage": name, "ports": []},
-                block_id="core",
-                spec_dir=Path("/repo/layout/ro_array_core"),
-                out_dir=Path("/repo/layout/ro_array_core"),
-                stage_responses=known,
-            )
-        except BuildError as exc:
-            _check(
-                f"from_stage {name!r} raises BuildError naming the block and stage",
-                "core" in str(exc) and name in str(exc),
-                str(exc),
-            )
-        else:
-            _check(f"from_stage {name!r} raises BuildError", False, "no exception")
+        call = lambda name=name, known=known: cc.resolve_cell_block(
+            {"from_stage": name, "ports": []},
+            block_id="core",
+            spec_dir=Path("/repo/layout/ro_array_core"),
+            out_dir=Path("/repo/layout/ro_array_core"),
+            stage_responses=known,
+        )
+        _raises(f"from_stage {name!r} raises BuildError naming the block", call, "core")
+        _raises(f"from_stage {name!r} raises BuildError naming the stage", call, name)
 
 
 def check_cell_block_sibling_path_rule_is_unchanged() -> None:
@@ -646,55 +640,30 @@ def check_cell_block_sibling_path_rule_is_unchanged() -> None:
 
 def check_compose_cell_library_seam() -> None:
     """Issue #831: the ``klt``-free half of ``compose-cell.py`` is the
-    library ``compose_cell_lib.py``. It must import nothing but the stdlib
-    plus ``BuildError`` (only -- never the ``run_klt`` driver) from
-    ``_klt_common``, so no ``klayout``, no ``klt`` and no ``subprocess`` of
-    its own: pinned on the module's own import list, and confirmed by
-    importing it in a fresh interpreter that refuses ``klayout`` and ``klt``.
-    ``compose-cell.py`` must then re-export each of the library's public
-    functions as the *same object* -- a copied-back fork of the rewrite
-    would pass every behavioural check above and still drift -- and one
+    library ``compose_cell_lib.py``. The shared seam check pins its import
+    list (stdlib plus ``BuildError`` -- only -- never the ``run_klt``
+    driver), that it imports with ``klayout`` and ``klt`` refused, its
+    contracted public surface, that ``compose-cell.py`` re-exports each
+    public function as the *same object* -- a copied-back fork of the
+    rewrite would pass every behavioural check above and still drift --
+    and that the refusal is live. What is specific to this seam: one
     ``BuildError`` class must serve entry point, library and ``_klt_common``
-    alike, or the entry point's ``except`` clause would stop catching. The
-    last check keeps the refusal honest: the entry point, which does import
-    the library by name, must fail to load once that name is refused."""
-    import ast  # noqa: PLC0415
-    import importlib.util  # noqa: PLC0415
-
-    tree = ast.parse((_HERE / "bin" / "compose_cell_lib.py").read_text())
-    roots, from_klt_common = set(), set()
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Import):
-            roots.update(alias.name.split(".")[0] for alias in node.names)
-        elif isinstance(node, ast.ImportFrom):
-            roots.add((node.module or "").split(".")[0])
-            from_klt_common.update(alias.name for alias in node.names
-                                   if node.module == "_klt_common")
-    _check("the pure library imports nothing but __future__, re, sys, pathlib and _klt_common",
-           roots == _LIB_IMPORT_ROOTS, sorted(roots ^ _LIB_IMPORT_ROOTS))
-    _check("the pure library takes only BuildError from _klt_common (no run_klt driver)",
-           from_klt_common == {"BuildError"}, sorted(from_klt_common))
-    alone = import_with_refused(_HERE / "bin", "compose_cell_lib", _KLT_ONLY_IMPORTS)
-    _check("the pure library imports with klayout and klt refused",
-           alone.returncode == 0, alone.stderr.strip()[-400:])
-    functions = {n for n, v in vars(cc).items()
-                 if not n.startswith("_") and inspect.isfunction(v)
-                 and v.__module__ == cc.__name__}
-    _check("the pure library's public functions are exactly the contracted six",
-           functions == set(_LIB_SURFACE), sorted(functions ^ set(_LIB_SURFACE)))
-    spec = importlib.util.spec_from_file_location("compose_cell_entry", _ENTRY_POINT)
-    assert spec and spec.loader
-    entry = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(entry)
-    _check("every public pure function on compose-cell.py is the same object from compose_cell_lib",
-           all(getattr(entry, n, None) is getattr(cc, n) for n in _LIB_SURFACE),
-           [n for n in _LIB_SURFACE if getattr(entry, n, None) is not getattr(cc, n)])
+    alike, or the entry point's ``except`` clause would stop catching."""
+    entry = load_entry_point(_ENTRY_POINT, "compose_cell_entry")
+    _checker.library_seam(
+        lib_path=_HERE / "bin" / "compose_cell_lib.py",
+        lib=cc,
+        surface=_LIB_SURFACE,
+        reexporter=entry,
+        roots=_LIB_IMPORT_ROOTS,
+        from_imports={"_klt_common": {"BuildError"}},
+        refused=_KLT_ONLY_IMPORTS,
+        refusal_target=str(_ENTRY_POINT),
+        refusal_names=(cc.__name__,),
+    )
     _check("one BuildError class serves entry point, library and _klt_common",
            entry.BuildError is cc.BuildError is BuildError)
-    ctl = import_with_refused(_HERE / "bin", str(_ENTRY_POINT), ("compose_cell_lib",))
-    _check("the refusal is live: the entry point, which imports the library by name, is refused naming it",
-           ctl.returncode != 0 and "refused for the seam test: compose_cell_lib" in ctl.stderr,
-           ctl.stderr.strip()[-400:])
+
 
 
 def main() -> int:
