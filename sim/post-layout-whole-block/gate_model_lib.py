@@ -668,11 +668,6 @@ def load_liberty_cells(liberty_path: Path, wanted: set[str],
 # Gate model construction (the XSPICE emitter; issue #486, here since #815)
 # --------------------------------------------------------------------------
 
-#: half-width of the adc_bridge band, as a fraction of the supply. The band is
-#: centred on the Liberty deck's own 50 % delay-measurement threshold; this
-#: fraction is the generator's declared choice (a narrow band, so the bridged
-#: event time coincides with the deck's delay reference point).
-BRIDGE_BAND_FRAC = 0.05
 #: input slew operating point (ns) -- reduction 3 in make-gate-model.py's
 #: module docstring
 DEFAULT_SLEW_NS = 0.1
@@ -781,13 +776,18 @@ def build_gate_model(design: Design, lib: dict[str, CellModel], *, supply_v: flo
 
     # -- 3. emit ------------------------------------------------------------
     dn = lambda net: f"dn_{net}"  # noqa: E731  digital node namespace
-    in_low = supply_v * (threshold_pct / 100.0 - BRIDGE_BAND_FRAC)
-    in_high = supply_v * (threshold_pct / 100.0 + BRIDGE_BAND_FRAC)
-    # issue #823: the sampler's raw pins cross any band mid-transition (7-19 ps
-    # at Ts = 100 ns), and a solver timepoint inside it reads UNKNOWN through
-    # every flop downstream (records/20261130-141500-823-x-probe.md). Their
-    # bridge is a comparator: in_low == in_high == the deck's own threshold.
-    in_raw = supply_v * threshold_pct / 100.0
+    # issue #843: every adc_bridge is one comparator -- in_low == in_high at
+    # the Liberty deck's own threshold (read from the deck and asserted to be
+    # 50 %), no UNKNOWN state -- so the bridged event time is still the deck's
+    # delay reference point. The +-5 % band the first realisation put around
+    # it read X for ~20 ps whenever a solver timepoint fell inside (the clock
+    # at 0.9 V, 9 mV inside the band at 1.98 V; each PWL testbench input at
+    # its 100 ps edge by lot), and d_genlut -- X for any X input, no inertial
+    # cancellation, the recovery timed with the fall delay and the X with the
+    # rise delay -- left nets stuck at X on the fast decks for a flop to
+    # latch. #823 took the band off the sampler's raw pins alone; #843 takes
+    # it off the clock, reset and testbench inputs too.
+    in_low = in_high = supply_v * threshold_pct / 100.0
 
     bs = P.boundary_signals()
     raw_sorted = sorted(n for n, v in bs.items() if v["dir"] == "analog->digital")
@@ -812,9 +812,8 @@ def build_gate_model(design: Design, lib: dict[str, CellModel], *, supply_v: flo
         f"*   sha256 {liberty_sha256}",
         f"* realisation: timed-delay XSPICE netlist (d_genlut / d_dff + adc/dac bridges)",
         f"* operating point: slew {slew_ns} ns, port load {port_load_pf} pF, supply {supply_v} V",
-        f"* bridge band: {in_low:.4f} .. {in_high:.4f} V "
-        f"({threshold_pct:.0f} % +- {BRIDGE_BAND_FRAC * 100:.0f} % of supply); sampler raw pins "
-        f"{in_raw:.4f} .. {in_raw:.4f} V (no band, issue #823)",
+        f"* bridge threshold: {in_low:.4f} V ({threshold_pct:.0f} % of supply, the deck's own): "
+        "every adc_bridge a comparator with no UNKNOWN state (issues #823, #843)",
         "",
         "* ---- supplies: boundary nets by name. At gate level the supply enters",
         "* ---- only through the bridge levels and the Liberty deck (see record).",
@@ -824,13 +823,12 @@ def build_gate_model(design: Design, lib: dict[str, CellModel], *, supply_v: flo
         "* ---- DR-0017 analog/digital boundary (adc_bridge) ----",
         *wrap_card(f"Aadc_boundary [{' '.join(shared_in)}] "
                    f"[{' '.join(dn(n) for n in shared_in)}] adc_b"),
-        "* ---- sampler raw pins (adc_bridge, no band: a comparator with no UNKNOWN; issue #823) ----",
+        "* ---- sampler raw pins (their own card since #823; the same comparator as every bridge) ----",
         *wrap_card(f"Aadc_raw [{' '.join(raw_in)}] "
-                   f"[{' '.join(dn(n) for n in raw_in)}] adc_raw"),
+                   f"[{' '.join(dn(n) for n in raw_in)}] adc_b"),
         "* ---- testbench-driven digital inputs (adc_bridge) ----",
         *wrap_card(f"Aadc_tb [{' '.join(tb_in)}] [{' '.join(dn(n) for n in tb_in)}] adc_b"),
         f".model adc_b adc_bridge(in_low={_eng(in_low)} in_high={_eng(in_high)})",
-        f".model adc_raw adc_bridge(in_low={_eng(in_raw)} in_high={_eng(in_raw)})",
         "",
     ]
 
@@ -1010,7 +1008,6 @@ def build_gate_model(design: Design, lib: dict[str, CellModel], *, supply_v: flo
             "liberty_threshold_pct": threshold_pct,
             "adc_bridge_in_low_v": in_low,
             "adc_bridge_in_high_v": in_high,
-            "adc_raw_bridge_in_v": in_raw,
             "dac_bridge_out_high_v": supply_v,
             "nldm_reduction": "bilinear interpolation at (slew, C_load), clamped to the "
                               "table index range, max over every delay arc to the pin",
