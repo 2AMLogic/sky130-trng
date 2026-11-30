@@ -23,6 +23,7 @@ import tempfile
 import os
 import unittest
 from pathlib import Path
+from unittest import mock
 
 REPO = Path(__file__).resolve().parents[2]
 BLOCK = REPO / "sim" / "post-layout-whole-block"
@@ -829,6 +830,45 @@ class LegacyFlatGridInputs(unittest.TestCase):
         self.assertEqual(mr.GRID, R.GRID)
         self.assertEqual({(p, t, v) for p, t, v in R.expected_points()},
                          {(p, t, v) for (t, v) in mr.GRID for p in PVT.MATRIX_PROCESSES})
+
+
+class RecordMinting(unittest.TestCase):
+    """``--emit-record`` mints through ``evidence_record.mint_behavioral_record``;
+    ``--supersedes`` (#823) names the earlier record whose rows this one
+    replaces, and reaches the minter as its ``supersedes`` -- the append-only
+    way a re-run corrects a filed matrix without editing it."""
+
+    def mint(self, *extra: str):
+        """``R.main(--emit-record ...)`` with the minter mocked; returns the mock call."""
+        import evidence_record
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "grid").mkdir()
+            (root / "narrative.md").write_text("# narrative\n")
+            (root / "bundle.tar.gz").write_bytes(b"not a tar; the minter is mocked\n")
+            with mock.patch.object(evidence_record, "mint_behavioral_record",
+                                   return_value="20261201-000000-abcdef12") as m:
+                rc = R.main(["--corners-dir", str(root / "grid"), "--ir-summary", str(root / "none.json"),
+                             "--emit-record", "--claim-file", str(root / "narrative.md"),
+                             "--artifact", str(root / "bundle.tar.gz"), *extra])
+            self.assertEqual(rc, 0)
+            m.assert_called_once()
+        return m.call_args
+
+    def test_supersedes_reaches_the_minter(self):
+        call = self.mint("--supersedes", "20261130-083727-8fee7093")
+        kw = call.kwargs
+        self.assertEqual((call.args[0], call.args[1]), (R.REPO, R.SLUG))
+        self.assertEqual(kw["supersedes"], "20261130-083727-8fee7093")
+        self.assertEqual(kw["summary"], {"reduction": kw["summary"]["reduction"]})
+        self.assertEqual(kw["summary"]["reduction"]["matrix"], {"expected": 12, "met": 0, "unmet": 12,
+                                                                 "complete": False})
+        self.assertEqual([p.name for p in kw["artifacts"]], ["bundle.tar.gz"])
+        self.assertIn("# narrative", kw["body_md"])
+        self.assertIn("complete = **False**", kw["body_md"])
+
+    def test_no_supersedes_by_default(self):
+        self.assertIsNone(self.mint().kwargs["supersedes"])
 
 
 if __name__ == "__main__":
