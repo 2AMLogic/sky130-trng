@@ -6,6 +6,19 @@ Chronological record of recently merged pull requests and closed issues.
 
 - [2026-09](work_log/WORK_LOG_2026-09.md)
 
+### 2026-11-30
+
+- **PR #835**: feat(post-layout-whole-block): add --set x-probe and localise the gate model's UNKNOWN to dn_raw_bit
+- **PR #833**: refactor: split pure reference-rewrite logic out of compose-cell.py
+- **PR #832**: test(sim): consolidate six per-reducer ReplayTolerance suites into one test_replay_equal.py with a repo-wide no-fork guard
+- **PR #829**: ci: run the unwired block-level cross-check suite and widen the suite-coverage guard to sim/post-layout-whole-block
+- **PR #827**: refactor(sim): consolidate the whole-block raw_bit schedule, word decoder and 3-way check into program.py
+- **PR #824**: sim: run and record the 12-point coupled whole-block PVT matrix on the fleet (9 of 12 MET)
+- **Issue #831** (closed): Split ~310 lines of PDK-free reference-rewrite and block-resolution logic out of compose-cell.py into compose_cell_lib.py
+- **Issue #830** (closed): Consolidate six duplicated ReplayTolerance test suites into one dedicated replay_equal test + no-fork guard
+- **Issue #828** (closed): CI never runs sim/post-layout-whole-block/test_cross_check_icarus_sdf.py, and the #717 coverage guard cannot see it
+- **Issue #826** (closed): Consolidate duplicated stimulus-vector building, word decoding, and 3-way comparison in post-layout-whole-block (#812 follow-up to #804)
+
 ### 2026-11-29
 
 - **PR #807**: chore: resync installed Loom surfaces
