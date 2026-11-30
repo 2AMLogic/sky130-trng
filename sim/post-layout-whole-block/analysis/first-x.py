@@ -71,6 +71,25 @@ def edge_of(t: float) -> tuple[int, float]:
     return k, t * 1e9 - P.t_edge_ns(k)
 
 
+def census_from_measurements(meas: dict[str, object]) -> dict:
+    """The report's ``census_*`` keys from the ``xq_<flop>_k<k>`` cards: the
+    first cycle any flop output reads UNKNOWN, the flop outputs X at that
+    cycle and every flop output ever X. Pure -- reads nothing but ``meas``."""
+    census: dict[str, list[int]] = {}
+    for name, value in meas.items():
+        if name.startswith(X_PROBE_Q_PREFIX) and "_k" in name and value is not None \
+                and float(value) >= X_LEVEL_V:
+            net, k = name.rsplit("_k", 1)
+            census.setdefault(net[len(X_PROBE_Q_PREFIX):], []).append(int(k))
+    first_cycle = min((k for ks in census.values() for k in ks), default=None)
+    return {
+        "census_first_cycle": first_cycle,
+        "census_flops_x_at_first_cycle": sorted(n for n, ks in census.items()
+                                                if first_cycle in ks) if first_cycle is not None else [],
+        "census_flops_ever_x": sorted(census),
+    }
+
+
 def analyse(probe_dir: Path) -> dict:
     plan = json.loads((probe_dir / "plan.json").read_text())
     report = json.loads((probe_dir / "report.json").read_text())
@@ -91,13 +110,7 @@ def analyse(probe_dir: Path) -> dict:
     # -- the census: which flop output reads UNKNOWN at which cycle ---------
     meas = {m["name"]: m.get("value") for m in corner.get("measurements", [])}
     cycles = plan["program"]["cycles"]
-    census: dict[str, list[int]] = {}
-    for name, value in meas.items():
-        if name.startswith(X_PROBE_Q_PREFIX) and "_k" in name and value is not None \
-                and float(value) >= X_LEVEL_V:
-            net, k = name.rsplit("_k", 1)
-            census.setdefault(net[len(X_PROBE_Q_PREFIX):], []).append(int(k))
-    first_census_cycle = min((k for ks in census.values() for k in ks), default=None)
+    census = census_from_measurements(meas)
 
     # -- the waveforms: first UNKNOWN per probe net, in time order -----------
     first_x: list[tuple[float, str]] = []
@@ -161,10 +174,7 @@ def analyse(probe_dir: Path) -> dict:
                                 "after_edge_ns": edge_of(t)[1]} for t, n in first_x],
         "first_unknown_net": first_x[0][1] if first_x else None,
         "first_unknown_ns": first_x[0][0] * 1e9 if first_x else None,
-        "census_first_cycle": first_census_cycle,
-        "census_flops_x_at_first_cycle": sorted(n for n, ks in census.items()
-                                                if first_census_cycle in ks) if first_census_cycle is not None else [],
-        "census_flops_ever_x": sorted(census),
+        **census,
         "edges": edges,
     }
     return out

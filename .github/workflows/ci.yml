@@ -268,6 +268,22 @@ name: CI
 #     own .loom/ tree in a temp dir and never touches the live one. No
 #     install, pure bash+python: it belongs on the PR-blocking path.
 #
+# sim/post-layout-whole-block/test_first_x_census.py (issue #836) -- stdlib-only
+#     unit test of analysis/first-x.py's census reduction, the reduction the
+#     X probe's "which flop outputs read UNKNOWN, from which cycle" evidence is
+#     written from. PR #835's first two heads shipped it with `for k in census`
+#     where `for k in ks` was meant -- census_first_cycle a flop-name string and
+#     census_flops_x_at_first_cycle unconditionally empty -- and nothing raised:
+#     the file is imported by no test and the slip is valid Python, so no
+#     compile check sees it either. The reduction is now the pure function
+#     census_from_measurements and is pinned on synthetic census cards: an int
+#     first cycle with the exact sorted flop list X at it (the control, which
+#     fails on that form), the empty census, a flop first X only later, resolved
+#     and None values ignored, the at-or-above-X_LEVEL_V threshold, no file
+#     access, and that analyse()'s three census_* keys over a synthetic probe
+#     directory are that function's output. Nothing else about analyse() is
+#     pinned. No klt, no PDK, no ngspice.
+#
 # signoff-check (issue #155) -- the gap-to-T1 tier report staleness gate.
 #     `klt signoff --manifest signoff/block-manifest.json` re-renders this
 #     block's graded T1 item table from the committed evidence envelopes
@@ -492,6 +508,9 @@ jobs:
 
       - name: sim/post-layout-whole-block/test_cross_check_icarus_sdf.py (issue #812 Icarus+SDF vs gate-model cross-check comparison unit test, fail-closed paths + pinned stimulus digests; previously not run by CI, issue #828)
         run: python3 sim/post-layout-whole-block/test_cross_check_icarus_sdf.py
+
+      - name: sim/post-layout-whole-block/test_first_x_census.py (issue #836 analysis/first-x.py census reduction -- int first X cycle, exact sorted flops X at it, empty census, seam into analyse())
+        run: python3 sim/post-layout-whole-block/test_first_x_census.py
 
       - name: sim/tests/test_gate_model.py (issue #486 gate-level model generator -- routed-netlist correspondence, Liberty truth tables, NLDM interpolation, fail-closed paths)
         run: python3 sim/tests/test_gate_model.py
