@@ -8,6 +8,12 @@ Chronological record of recently merged pull requests and closed issues.
 
 ### 2026-11-30
 
+- **PR #841**: fix(first-x): keep the xp_ prefix on first-UNKNOWN net names (name[2:-1] of v(xp_<net>))
+- **PR #840**: refactor: split pure PEX-library logic out of pex-netlist.py into pex_netlist_lib.py
+- **PR #838**: test(first-x): extract the census reduction into census_from_measurements and pin it
+- **Issue #837** (closed): first-x.py: first_unknown net names drop one character (name[3:-1] of v(xp_<net>))
+- **Issue #836** (closed): test(post-layout-whole-block): pin analysis/first-x.py's census reduction with a minimal case
+- **Issue #834** (closed): Split ~245 lines of pure PEX-library logic out of pex-netlist.py into pex_netlist_lib.py and deduplicate _import_with_refused
 - **PR #835**: feat(post-layout-whole-block): add --set x-probe and localise the gate model's UNKNOWN to dn_raw_bit
 - **PR #833**: refactor: split pure reference-rewrite logic out of compose-cell.py
 - **PR #832**: test(sim): consolidate six per-reducer ReplayTolerance suites into one test_replay_equal.py with a repo-wide no-fork guard
