@@ -565,10 +565,11 @@ def deck_body(cycles: list[dict], header: list[str], rate_probe_stop: float | No
         meas, save = measurement_cards(cycles)
     if probe is not None:
         # the census cards read every flop at every cycle's mid-point, where
-        # the deck's own scalar observables are read
+        # the deck's own scalar observables are read; their nodes are saved
+        # too, or under save_mode "netlist" the cards have no vector to read
         meas = [*meas, *probe.first_x_cards(),
                 *probe.census(len(cycles), P.t_edge_ns, P.RDATA_NS)]
-        save = sorted([*save, *probe.waveform_save()])
+        save = sorted([*save, *probe.waveform_save(), *probe.census_save()])
     body.append("* ---- saved trace set (memory: only measured nets) ----")
     for i in range(0, len(save), 8):
         body.append(".save " + " ".join(save[i:i + 8]))
@@ -701,9 +702,11 @@ def parse_point(spec: str) -> tuple[str, float, float]:
     return proc, temp, vdd
 
 
-#: cycles of the program the X probe runs (#823): the three UNMET points'
-#: earliest observed X is in cycle 1, their latest in cycle 24
-X_PROBE_CYCLES = 30
+#: cycles of the program the X probe runs (#843): the three UNMET points'
+#: residual X is first READ at the cycle-2 / 36 / 37 reads
+#: (records/20261130-165141-e71effa5.md), so the default reaches cycle 37 with
+#: five cycles to spare
+X_PROBE_CYCLES = 42
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -790,9 +793,9 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.which == "x-probe":
-        # issue #823: one coupled matrix point, truncated, with the boundary
-        # and clock-tree digital nets saved as waveforms and every flop
-        # censused each cycle -- the localisation deck of the three UNMET
+        # issue #823: one coupled matrix point, truncated, with the boundary's
+        # data and reset nets and the raw-pin cone saved as waveforms and every
+        # flop censused each cycle -- the localisation deck of the three UNMET
         # points. One single-process batch unit, grid timeouts.
         if args.point is None:
             ap.error("--set x-probe needs --point PROC:TEMP_C:VDD (e.g. ff:125:1.98)")
@@ -821,8 +824,9 @@ def main(argv: list[str] | None = None) -> int:
         hdr = [
             f"post-layout-whole-block X probe: {proc} / {temp:.0f} C / {supply:.2f} V (issue #823)",
             "the matrix point's own coupled deck (DR-0017 option (b), as --set grid emits it), "
-            f"truncated to {len(cycles)} cycles, with the digital boundary, clock tree and "
-            "raw-pin cone saved as waveforms and every flop censused each cycle",
+            f"truncated to {len(cycles)} cycles, with the digital boundary's data and reset nets "
+            "and the raw-pin cone saved as waveforms (the clock tree is not bridged, issue #843) "
+            "and every flop censused each cycle",
             "probe levels: 0 V = 0, 1 V = 1, 5 V = UNKNOWN; a probe is a localisation deck, "
             "not a matrix point, and carries no credit",
         ]
