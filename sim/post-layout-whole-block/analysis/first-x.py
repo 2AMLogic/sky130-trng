@@ -119,7 +119,7 @@ def analyse(probe_dir: Path) -> dict:
             ts, vs = _column(points, idx)
             t = first_unknown(ts, vs)
             if t is not None:
-                first_x.append((t, name[3:-1]))
+                first_x.append((t, name[2:-1]))
     first_x.sort()
     t_x = {name: (None if meas.get(name) in (None, "") else float(meas[name]) * 1e9)
            for name in meas if name.startswith("t_x_")}
