@@ -1013,3 +1013,214 @@ def build_gate_model(design: Design, lib: dict[str, CellModel], *, supply_v: flo
         "provenance": P.PROVENANCE,
     }
     return GateModel(body, manifest)
+
+
+# --------------------------------------------------------------------------
+# The X probe of the analog/digital boundary (issue #823)
+# --------------------------------------------------------------------------
+# Three 1.98 V points of the coupled matrix latched the XSPICE UNKNOWN state
+# in the gate model (records/20261130-083727-8fee7093.md) and the reports
+# could not say which net went X first: a d_genlut gives X for any X input and
+# a d_dff latches X as its state, so by the first `.meas` capture the X has
+# spread through half the flops. A digital node cannot be read off the
+# waveform directly (ngspice-47's `print` of an event-driven node shows the
+# node's own bookkeeping, not its state: a local probe read 0.5/1 on a node
+# its dac_bridge reported as 0), so the probe reads every digital net of
+# interest through a SECOND dac_bridge whose `out_undef` sits outside the
+# 0..1 swing: 0 V is 0, 1 V is 1, 5 V is UNKNOWN, and nothing a driven net
+# does can be mistaken for X.
+
+#: the probe dac_bridge's levels (V): 0 / 1 / UNKNOWN
+X_PROBE_OUT_HIGH_V = 1.0
+X_PROBE_UNDEF_V = 5.0
+#: a level only an UNKNOWN reaches: a 0 -> 1 transition never crosses it, so
+#: ``WHEN v(x)=X_PROBE_MID_V RISE=1`` is "the first time this net went X"
+X_PROBE_MID_V = X_PROBE_UNDEF_V / 2.0
+#: the probe dac_bridge's edge (s): short, so the observed event time is the
+#: digital event's (the deck's own observed outputs use 100 ps)
+X_PROBE_EDGE_S = 10e-12
+X_PROBE_DAC = "x_probe_dac"
+#: nodes per probe dac_bridge card. MEASURED on ngspice-47 (local, no PDK): a
+#: dac_bridge with 129 or 144 output nodes runs, 150 / 160-163 / 165-166 fail
+#: with "realloc: can't allocate 18446744071562067968 bytes" and 400+ dies with
+#: SIGSEGV -- a heap overflow whose outcome depends on the allocation layout,
+#: not a clean width limit. 64 is half the widest width that ran and 6 below
+#: the deck's own 68-wide observed-output bridge, which the matrix ran at
+#: every point.
+X_PROBE_DAC_WIDTH = 64
+#: analog node names the probe DACs drive: ``xp_<net>`` is waveform-saved,
+#: ``xq_<flop>`` is read by the census cards only
+X_PROBE_PREFIX = "xp_"
+X_PROBE_Q_PREFIX = "xq_"
+#: fan-out depth from the sampler's pins the probe saves waveforms for
+X_PROBE_CONE_DEPTH = 2
+#: the clock-tree net prefix make-gate-model.py's source netlist carries
+#: (``clknet_0_clk``, ``clknet_3_0__leaf_clk``, ``clknet_leaf_N_clk``)
+X_PROBE_CLOCK_PREFIX = "dn_clknet_"
+
+_GENLUT_RE = re.compile(r"^A\S+ \[([^\]]*)\] \[(\S+)\] m\S+$")
+_DFF_RE = re.compile(r"^A\S+ (\S+) (\S+) (\S+) (\S+) (\S+) (\S+) m\S+$")
+_BRIDGE_RE = re.compile(r"^A(adc|dac)_(\S+) \[([^\]]*)\] \[([^\]]*)\] \S+$")
+
+
+def _unwrap_cards(text: str) -> list[str]:
+    """The A-cards of an emitted gate model, ``+`` continuations joined (a
+    ``.model`` line's continuation must not be glued onto the A-card before it)."""
+    lines: list[str] = []
+    for ln in text.splitlines():
+        if ln.startswith("+") and lines:
+            lines[-1] += " " + ln[1:].strip()
+        else:
+            lines.append(ln)
+    return [ln for ln in lines if ln.startswith("A")]
+
+
+class GateModelNets:
+    """An emitted gate model read back as a graph: who drives each digital net.
+
+    ``flops`` maps a ``d_dff`` instance to its non-``null`` output nets,
+    ``genlut_inputs`` a ``d_genlut`` instance to its input nets, ``driver`` a
+    net to the instance driving it. The boundary bridges' outputs, the clock
+    tree and the observed outputs are listed by role.
+    """
+
+    def __init__(self, text: str):
+        self.flops: dict[str, list[str]] = {}
+        self.genlut_inputs: dict[str, list[str]] = {}
+        self.genlut_out: dict[str, str] = {}
+        self.driver: dict[str, str] = {}
+        self.boundary: list[str] = []
+        self.tb_inputs: list[str] = []
+        self.observed: list[str] = []
+        for card in _unwrap_cards(text):
+            m = _BRIDGE_RE.match(card)
+            if m:
+                outs = m.group(4).split()
+                if m.group(1) == "adc":
+                    (self.boundary if m.group(2) == "boundary" else self.tb_inputs).extend(outs)
+                else:
+                    self.observed.extend(m.group(3).split())
+                continue
+            m = _GENLUT_RE.match(card)
+            if m:
+                ins, out = m.group(1).split(), m.group(2)
+                inst = card.split()[0][1:]
+                self.genlut_inputs[inst] = ins
+                self.genlut_out[inst] = out
+                self.driver[out] = inst
+                continue
+            m = _DFF_RE.match(card)
+            if m:
+                inst = card.split()[0][1:]
+                outs = [n for n in m.groups()[4:] if n != "null"]
+                self.flops[inst] = outs
+                for n in outs:
+                    self.driver[n] = inst
+        self.clock_tree = sorted((n for n in self.driver if n.startswith(X_PROBE_CLOCK_PREFIX)),
+                                 key=_clock_tree_order)
+
+    def fanout_cone(self, roots: list[str], depth: int) -> list[list[str]]:
+        """The nets ``depth`` genlut levels downstream of ``roots``, one list
+        per level (a net already reached at an earlier level is not repeated)."""
+        readers: dict[str, list[str]] = {}
+        for inst, ins in self.genlut_inputs.items():
+            for n in ins:
+                readers.setdefault(n, []).append(inst)
+        seen = set(roots)
+        levels: list[list[str]] = []
+        frontier = list(roots)
+        for _ in range(depth):
+            nxt: list[str] = []
+            for n in frontier:
+                for inst in readers.get(n, ()):
+                    out = self.genlut_out[inst]
+                    if out not in seen:
+                        seen.add(out)
+                        nxt.append(out)
+            levels.append(sorted(nxt))
+            frontier = nxt
+        return levels
+
+
+def _clock_tree_order(net: str) -> tuple[int, int]:
+    """Root first, then the intermediate buffers, then the leaves."""
+    body = net[len(X_PROBE_CLOCK_PREFIX):-len("_clk")]
+    if "__leaf" in body:
+        return (1, int(body.split("_")[1]))
+    if body.startswith("leaf_"):
+        return (2, int(body[len("leaf_"):]))
+    return (0, 0)
+
+
+class XProbe:
+    """The probe's cards, its waveform-saved nets and its census cards."""
+
+    def __init__(self, nets: GateModelNets, depth: int = X_PROBE_CONE_DEPTH):
+        self.nets = nets
+        sampler_pins = [n for n in nets.boundary
+                        if n.endswith("_raw_bit") or n.endswith("_raw_valid")]
+        self.cone_levels = nets.fanout_cone(sampler_pins, depth)
+        self.sampler_pins = sampler_pins
+        #: waveform-saved: the boundary, the clock tree and the cone, every one
+        #: a distinct net (the observed outputs the deck already saves itself)
+        self.waveform_nets = list(dict.fromkeys(
+            nets.boundary + nets.clock_tree + [n for lv in self.cone_levels for n in lv]))
+        #: census: every flop output, read at every cycle's mid-point
+        self.census_nets = sorted({n for outs in nets.flops.values() for n in outs})
+
+    @staticmethod
+    def _dac_cards(name: str, nets: list[str], prefix: str) -> list[str]:
+        """One ``dac_bridge`` card per ``X_PROBE_DAC_WIDTH`` nets, each
+        ``A<name>_<i> [<digital nets>] [<prefix><net> ...] <model>``."""
+        cards: list[str] = []
+        for i in range(0, len(nets), X_PROBE_DAC_WIDTH):
+            chunk = nets[i:i + X_PROBE_DAC_WIDTH]
+            cards += wrap_card(f"A{name}_{i // X_PROBE_DAC_WIDTH} [{' '.join(chunk)}] "
+                               f"[{' '.join(prefix + n for n in chunk)}] {X_PROBE_DAC}")
+        return cards
+
+    def cards(self) -> list[str]:
+        """The probe's ``dac_bridge`` A-cards and model, to append to the gate model."""
+        return [
+            "* ---- X probe (issue #823): digital nets through a dac_bridge whose ----",
+            "* ---- out_undef is outside the 0/1 swing: 0 V = 0, 1 V = 1, 5 V = X ----",
+            *self._dac_cards("xdac_wave", self.waveform_nets, X_PROBE_PREFIX),
+            *self._dac_cards("xdac_q", self.census_nets, X_PROBE_Q_PREFIX),
+            f".model {X_PROBE_DAC} dac_bridge(out_low=0 out_high={_eng(X_PROBE_OUT_HIGH_V)} "
+            f"out_undef={_eng(X_PROBE_UNDEF_V)} t_rise={_eng(X_PROBE_EDGE_S)} "
+            f"t_fall={_eng(X_PROBE_EDGE_S)})",
+        ]
+
+    def waveform_save(self) -> list[str]:
+        """The analog nodes to ``.save`` for the probe's waveforms."""
+        return [X_PROBE_PREFIX + n for n in self.waveform_nets]
+
+    def first_x_cards(self) -> list[dict]:
+        """``t_x_<net>``: the first time each boundary net reads UNKNOWN (no
+        value when it never does -- the finding the probe is after)."""
+        return [{"name": f"t_x_{n[3:]}", "spice": f".meas tran t_x_{n[3:]} WHEN "
+                 f"v({X_PROBE_PREFIX}{n})={_eng(X_PROBE_MID_V)} RISE=1"}
+                for n in self.nets.boundary]
+
+    def census(self, n_cycles: int, t_edge, at_ns: float) -> list[dict]:
+        """``xq_<flop output>_k<k>``: every flop output at ``t_edge(k) + at_ns``,
+        for ``k < n_cycles`` -- which flops hold X at which cycle."""
+        out: list[dict] = []
+        for net in self.census_nets:
+            for k in range(n_cycles):
+                name = f"{X_PROBE_Q_PREFIX}{net[3:]}_k{k}"
+                out.append({"name": name, "spice": f".meas tran {name} FIND "
+                             f"v({X_PROBE_Q_PREFIX}{net}) AT={t_edge(k) + at_ns:.1f}n"})
+        return out
+
+    def describe(self) -> dict:
+        """What the probe observes, for ``plan.json``."""
+        return {"dac": {k: v for k, v in (("out_low", 0.0), ("out_high", X_PROBE_OUT_HIGH_V),
+                                          ("out_undef", X_PROBE_UNDEF_V), ("edge_s", X_PROBE_EDGE_S))},
+                "levels": "0 V = 0, 1 V = 1, 5 V = UNKNOWN (XSPICE dac_bridge out_undef)",
+                "sampler_pins": self.sampler_pins, "cone_depth": len(self.cone_levels),
+                "cone_nets_per_level": [len(lv) for lv in self.cone_levels],
+                "clock_tree_nets": len(self.nets.clock_tree),
+                "waveform_nets": self.waveform_nets, "waveform_node_prefix": X_PROBE_PREFIX,
+                "census_flop_outputs": len(self.census_nets), "census_node_prefix": X_PROBE_Q_PREFIX,
+                "dac_nodes_per_card": X_PROBE_DAC_WIDTH}

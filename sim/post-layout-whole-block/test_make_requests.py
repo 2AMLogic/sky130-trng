@@ -114,6 +114,7 @@ sys.path.insert(0, str(HERE))
 
 import program as P  # noqa: E402
 import pvt_deck_map as PVT  # noqa: E402
+import gate_model_lib as G  # noqa: E402
 from gate_model_lib import _eng, parse_verilog  # noqa: E402
 
 spec = importlib.util.spec_from_file_location("make_requests", HERE / "make-requests.py")
@@ -364,13 +365,14 @@ def synthetic_pins():
             PVT.DECK_TABLE[k]["liberty_sha256"] = sha
 
 
-def run_grid(out: Path, *extra: str, libs_ref: bool = True, pins: bool = True) -> tuple[object, str]:
-    """``mr.main(["--set", "grid", out, ...])`` quietly; ``(rc | SystemExit, stderr)``.
+def run_grid(out: Path, *extra: str, libs_ref: bool = True, pins: bool = True,
+             which: str = "grid") -> tuple[object, str]:
+    """``mr.main(["--set", which, out, ...])`` quietly; ``(rc | SystemExit, stderr)``.
 
     ``libs_ref=False`` leaves the deck location to ``klt pdk find``;
     ``pins=False`` keeps the committed sha256 pins (so a synthetic deck fails
     the on-disk check)."""
-    argv = ["--set", "grid", str(out)]
+    argv = ["--set", which, str(out)]
     if libs_ref:
         argv += ["--libs-ref", str(SYNTH.root)]
     err = io.StringIO()
@@ -1419,6 +1421,172 @@ def test_grid_emits_twelve_coupled_requests() -> None:
     assert decks_seen == set(SYNTH.sha)   # the 8 mapped decks, each used
 
 
+def probe_cards(deck: str) -> list[str]:
+    """The probe's ``Axdac_*`` cards of an X-probe deck, continuations joined."""
+    lines = deck[deck.index("* ---- X probe"):].splitlines()
+    cards: list[str] = []
+    for ln in lines:
+        if ln.startswith(".model"):
+            break
+        if ln.startswith("+") and cards:
+            cards[-1] += " " + ln[1:].strip()
+        elif ln.startswith("Axdac_"):
+            cards.append(ln)
+    return cards
+
+
+def test_x_probe_request() -> None:
+    """#823: ``--set x-probe`` is ONE matrix point's own coupled deck -- the
+    gate model, bridges and logic supply ``--set grid`` emits for it, byte
+    for byte -- truncated to ``--cycles`` and instrumented: the boundary, the
+    clock tree and the sampler pins' two-level fan-out read through a
+    dac_bridge whose UNKNOWN level is outside the 0/1 swing and saved as
+    waveforms, every flop output censused each cycle, and the boundary's first
+    UNKNOWN asked for by name."""
+    cycles, _ = P.build_program()
+    n = 30
+    probe_cycles, _ = P.build_program(limit=n)
+    stop = P.t_stop_ns(probe_cycles)
+    with tempfile.TemporaryDirectory(prefix="test-x-probe-") as tmp:
+        with synthetic_pins():
+            rc, err = run_grid(Path(tmp) / "grid", "--point", "ff:125:1.98", "--cycles", "30",
+                                which="x-probe", libs_ref=True)
+        assert not isinstance(rc, SystemExit) and rc == 0, err
+        name = "x-probe-ff-125C-1.98V"
+        base = Path(tmp) / "grid" / name
+        plan = json.loads((base / "plan.json").read_text())
+        request = json.loads((base / "request.json").read_text())
+        deck = (base / "netlist.cir").read_text()
+        assert sorted(p.name for p in (Path(tmp) / "grid").iterdir()) == [name]
+        assert plan["name"] == name and plan["program"]["cycles"] == n
+        assert plan["program"]["t_stop_ns"] == plan["analysis_stop_ns"] == stop == 3370
+        # -- the point, its deck and the grid's own request for it
+        proc, temp, supply = mr.parse_point("ff:125:1.98")
+        assert (proc, temp, supply) == ("ff", 125.0, 1.98)
+        assert request["corners"] == plan["corners"] == {
+            "process": ["ff"], "temperature_c": [125.0],
+            "supply_v": {f"V{r}": [1.98] for r in mr.RAILS}}
+        assert request["backend"] == "batch" and tran_stop_ns(request) == stop
+        assert (request["options"]["timeout_s"], request["batch"]["poll_timeout_s"]) == (
+            mr.GRID_TIMEOUT_S, mr.GRID_POLL_TIMEOUT_S) and plan["timeouts"] == mr.grid_timeout_basis()
+        assert plan["gate_model_pvt"]["decks"]["ff"]["liberty_deck"] == plan["liberty_deck"]
+        assert plan["netlist_sha256"] == sha256_text(deck)
+        # -- waveforms come home from the batch only with both options
+        assert request["options"]["waveforms"] is True and request["options"]["keep_artifacts"] is True
+        assert request["options"]["save_mode"] == "netlist"
+        # -- the gate model is the one --set grid emits for this point: the
+        #    probe only appends cards after the deck's own dac_bridge model
+        with synthetic_pins():
+            rc, err = run_grid(Path(tmp) / "grid2")
+        assert rc == 0, err
+        grid_deck = (Path(tmp) / "grid2" / mr.grid_name(proc, temp, supply) / "netlist.cir").read_text()
+        assert gate_text_of(deck) == gate_text_of(grid_deck)
+        i = deck.index(".model dac_b dac_bridge(")
+        assert deck.index("* ---- X probe") > i and deck.index("* ---- enables, reset, clock") > i
+        check_sampler_path(deck)
+        # -- the probe: every digital net of interest through one dac_bridge
+        #    whose UNKNOWN sits outside the swing, in cards of at most
+        #    X_PROBE_DAC_WIDTH nodes, waveform nodes saved, census nodes not
+        nets = G.GateModelNets(gate_text_of(deck))
+        xp = G.XProbe(nets)
+        cards = probe_cards(deck)
+        assert cards and all(len(c.split("] [")[0].split()[1:]) <= G.X_PROBE_DAC_WIDTH for c in cards)
+        digital = [n.lstrip("[") for c in cards for n in c.split("] [")[0].split()[1:]]
+        analog = [n for c in cards for n in c.split("] [")[1].split()[:-1]]
+        analog = [a.rstrip("]") for a in analog]
+        assert len(digital) == len(set(digital)) == len(xp.waveform_nets) + len(xp.census_nets)
+        assert all(a == G.X_PROBE_PREFIX + d or a == G.X_PROBE_Q_PREFIX + d
+                   for a, d in zip(analog, digital))
+        assert f".model {G.X_PROBE_DAC} dac_bridge(out_low=0 out_high=1 out_undef=5 " in deck
+        saved = " ".join(ln[len(".save "):] for ln in deck.splitlines() if ln.startswith(".save "))
+        assert all(G.X_PROBE_PREFIX + n in saved.split() for n in xp.waveform_nets)
+        assert not any(tok.startswith(G.X_PROBE_Q_PREFIX) for tok in saved.split())
+        # -- what it observes: the boundary, the whole clock tree, the
+        #    sampler pins' cone, every flop output
+        assert set(nets.boundary) == {"dn_clk", "dn_rst_n", "dn_raw_bit", "dn_raw_valid"}
+        assert xp.sampler_pins == ["dn_raw_bit", "dn_raw_valid"]
+        assert len(nets.clock_tree) == 75 and xp.cone_levels[0] == sorted(
+            ["dn__0311_", "dn__1381_", "dn__1395_", "dn__1421_"])
+        assert set(nets.boundary + nets.clock_tree + [x for lv in xp.cone_levels for x in lv]) == set(
+            xp.waveform_nets)
+        assert len(xp.census_nets) == plan["gate_model_counts"]["primitives"]["d_dff"] == 456
+        assert plan["x_probe"] == xp.describe()
+        assert plan["x_probe"]["levels"].startswith("0 V = 0, 1 V = 1, 5 V = UNKNOWN")
+        # -- the cards: the boundary's first UNKNOWN by name, the census at
+        #    every cycle's mid-point, all inside the truncated transient
+        meas = request["measurements"]
+        names = [m["name"] for m in meas]
+        assert len(names) == len(set(names))
+        grid_meas = P.coupled_matrix_measurements(probe_cycles, supply)[0]
+        assert meas[:len(grid_meas)] == grid_meas          # the clipped matrix set first
+        assert [m["spice"] for m in meas if m["name"].startswith("t_x_")] == [
+            f".meas tran t_x_{b[3:]} WHEN v(xp_{b})={G._eng(G.X_PROBE_MID_V)} RISE=1"
+            for b in ("dn_clk", "dn_raw_bit", "dn_raw_valid", "dn_rst_n")]
+        census = [m for m in meas if m["name"].startswith(G.X_PROBE_Q_PREFIX)]
+        assert len(census) == len(xp.census_nets) * n == 13680
+        for net in xp.census_nets:
+            for k in range(n):
+                m = next(m for m in census if m["name"] == f"{G.X_PROBE_Q_PREFIX}{net[3:]}_k{k}")
+                assert m["spice"] == (f".meas tran {m['name']} FIND v(xq_{net}) "
+                                      f"AT={P.t_edge_ns(k) + P.RDATA_NS:.1f}n")
+        assert not assert_every_bound_visited(name, request)[0]
+        # -- the deck's own matrix cards are the truncated program's: nothing
+        #    past the stop, the inputs still hold-then-switch
+        assert "\n".join(P.input_cards(probe_cycles, n, P.VIH, coupled=True)) in deck
+
+
+def test_x_probe_fails_closed() -> None:
+    """#823: ``--set x-probe`` without ``--point``, with a malformed or an
+    unmapped point, with a ``--cycles`` outside the program, or without a
+    resolvable PDK refuses and writes nothing."""
+    with tempfile.TemporaryDirectory(prefix="test-x-probe-refuse-") as tmp:
+        out = Path(tmp) / "r"
+        for extra in ([], ["--point", "ff:125"], ["--point", "ff:125:2.5"], ["--point", "xx:125:1.98"],
+                      ["--point", "ff:125:1.98", "--cycles", "0"],
+                      ["--point", "ff:125:1.98", "--cycles", "76"]):
+            with synthetic_pins():
+                rc, err = run_grid(out, *extra, which="x-probe")
+            assert isinstance(rc, SystemExit) and rc.code == 2, (extra, rc, err)
+            assert not out.exists(), (extra, err)
+        saved = mr._KLT_LIBS_REF
+        with mock.patch.object(mr, "libs_ref", side_effect=OSError("klt: not found")):
+            mr._KLT_LIBS_REF = mr._UNSET
+            try:
+                rc, err = run_grid(out, "--point", "ff:125:1.98", which="x-probe", libs_ref=False)
+            finally:
+                mr._KLT_LIBS_REF = saved
+        assert isinstance(rc, SystemExit) and rc.code == 2 and "Liberty" in err, err
+        assert not out.exists()
+
+
+def test_gate_model_nets_read_the_emitted_model() -> None:
+    """#823: ``GateModelNets`` reads an emitted gate model back as its graph --
+    the committed nominal model's 456 flops, 1808 genluts, 75 clock-tree nets
+    (root, 8 intermediate, 66 leaves, root first) and the sampler pins'
+    two-level cone -- and a ``.model`` line's continuation never lands on the
+    A-card before it (the first cut glued ``reset_delay=... ic=0)`` onto every
+    flop card and found no flop at all)."""
+    import gate_model_lib as G
+    gate = gzip.decompress((HERE / "runs/20261114-gate-model-full/gate-model.cir.gz").read_bytes()).decode()
+    nets = G.GateModelNets(gate)
+    assert (len(nets.flops), len(nets.genlut_inputs), len(nets.clock_tree)) == (456, 1808, 75)
+    assert all(" " not in inst and ")" not in ins for inst, ins in nets.genlut_inputs.items())
+    assert nets.clock_tree[0] == "dn_clknet_0_clk"
+    assert nets.clock_tree[1:9] == [f"dn_clknet_3_{i}__leaf_clk" for i in range(8)]
+    assert nets.clock_tree[9:] == [f"dn_clknet_leaf_{i}_clk" for i in range(66)]
+    assert nets.boundary == ["dn_clk", "dn_raw_bit", "dn_raw_valid", "dn_rst_n"]
+    assert nets.genlut_inputs["_1460_"] == ["dn_raw_bit"] and nets.genlut_out["_1460_"] == "dn__1421_"
+    assert nets.flops["_3297_"] == ["dn_bus_rdata_r_0_"]
+    xp = G.XProbe(nets)
+    assert [len(lv) for lv in xp.cone_levels] == [4, 19] and len(xp.waveform_nets) == 102
+    assert len(xp.census_nets) == 456
+    a_cards = [c for c in xp.cards() if c.startswith("Axdac_")]
+    assert [c.split()[0] for c in a_cards] == [f"Axdac_wave_{i}" for i in range(2)] + \
+        [f"Axdac_q_{i}" for i in range(8)]            # 102 / 456 nets in cards of 64
+    assert xp.cards()[-1].startswith(".model x_probe_dac dac_bridge(")
+    assert xp.first_x_cards()[1]["spice"] == ".meas tran t_x_raw_bit WHEN v(xp_dn_raw_bit)=2.5 RISE=1"
+
+
 def test_grid_fails_closed_without_libs_ref() -> None:
     """#815: the grid needs the PDK's decks. With no ``--libs-ref`` and no
     resolvable ``klt pdk find`` it refuses, naming the flag, and writes
@@ -1586,6 +1754,9 @@ def main() -> int:
     test_grid_plans_carry_gate_model_pvt()
     test_grid_emits_twelve_coupled_requests()
     test_grid_fails_closed_without_libs_ref()
+    test_gate_model_nets_read_the_emitted_model()
+    test_x_probe_request()
+    test_x_probe_fails_closed()
     result = unittest.TextTestRunner(verbosity=1).run(
         unittest.defaultTestLoader.loadTestsFromTestCase(TestAgainstRealPdk))
     if not result.wasSuccessful():
