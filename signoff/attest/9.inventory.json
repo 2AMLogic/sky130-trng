@@ -23,7 +23,7 @@
     "layout/bin/_klt_common.py",
     "layout/bin/_pex_rewrite.py"
   ],
-  "member_count": 153,
+  "member_count": 154,
   "members": [
     {
       "path": "REPRODUCE.md",
@@ -387,7 +387,7 @@
     },
     {
       "path": "sim/post-layout-whole-block/analysis/first-x.py",
-      "sha256": "sha256:0b5363b370719eeb124788ff31f716047a27b648b107d154941908d12f6fcdcb"
+      "sha256": "sha256:628a7e00cf2a80c982e7a584e3c3001c6b15cf87d6118feee0d05f99b0a0d863"
     },
     {
       "path": "sim/post-layout-whole-block/analysis/reduce-whole-block.py",
@@ -472,6 +472,10 @@
     {
       "path": "sim/post-layout-whole-block/test_cross_check_icarus_sdf.py",
       "sha256": "sha256:a366faadc1756e9d323869336dbc39f2fe145765c167ee716f360ed1c3c6cb47"
+    },
+    {
+      "path": "sim/post-layout-whole-block/test_first_x_census.py",
+      "sha256": "sha256:34502a6a8937d2f0d30470708becda48a5f765f25e82c9ff08e0809a87ef90c1"
     },
     {
       "path": "sim/post-layout-whole-block/test_make_netlist.py",
