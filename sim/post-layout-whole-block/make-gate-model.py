@@ -208,12 +208,11 @@ PDK = "sky130A"
 #: is recorded. Tool gap filed upstream as klayout-tools#5638.
 NETLIST_SOURCE = "extracted"
 
-#: raw_bit stimulus for the standalone digital run. In a coupled run raw_bit
-#: comes across the boundary from the analog sampler; standalone it has to be
-#: driven, so this committed, arbitrary-but-fixed pattern is used and the SAME
-#: bits are fed to the normative model for the comparison. It is stimulus, not
-#: entropy evidence.
-RAW_BIT_PATTERN = "1001011100011110010101100011101011010010111001000110111101000011"
+#: raw_bit stimulus for the standalone digital run: ``program.RAW_BIT_PATTERN``
+#: (#826), re-exported for the load_module callers -- the same committed,
+#: arbitrary-but-fixed pattern the Icarus + SDF bench and the cross-check
+#: drive. It is stimulus, not entropy evidence.
+RAW_BIT_PATTERN = P.RAW_BIT_PATTERN
 
 
 # --------------------------------------------------------------------------
@@ -225,36 +224,26 @@ RAW_BIT_PATTERN = "1001011100011110010101100011101011010010111001000110111101000
 # Stimulus, request and plan
 # --------------------------------------------------------------------------
 
-def raw_bits(n: int) -> list[int]:
-    if n > len(RAW_BIT_PATTERN):
-        raise GateModelError(f"RAW_BIT_PATTERN has {len(RAW_BIT_PATTERN)} bits, need {n}")
-    return [int(c) for c in RAW_BIT_PATTERN[:n]]
-
-
 def stimulus_cards(cycles: list[dict], vih: float) -> list[str]:
     """PWL cards for every driven input, plus clk/rst_n/raw_bit.
 
     The clock, reset and per-cycle bus PWL shapes are the whole-block deck's
     (``make-requests.py`` ``deck_body``/``input_cards``), so the digital half is
     driven exactly as it is inside the coupled run. ``raw_bit`` is testbench
-    driven here (standalone), from the committed RAW_BIT_PATTERN.
+    driven here (standalone), from the committed RAW_BIT_PATTERN through
+    ``program.stimulus_vectors``.
     """
-    inputs = P.cycle_inputs(cycles)
+    try:
+        vectors = P.stimulus_vectors(cycles, RAW_BIT_PATTERN)
+    except ValueError as exc:
+        raise GateModelError(str(exc)) from exc
     cards: list[str] = [
         f"Vrst_n rst_n 0 PULSE(0 {vih} {P.RST_N_RELEASE_NS:.0f}n 100p 100p 10u 20u)",
         f"Vclk clk 0 PULSE(0 {vih} {P.T0_NS:.0f}n 100p 100p 49.8n {P.TS_NS:.0f}n)",
     ]
     # raw_bit: the sampler's output in a coupled run; driven here. It changes
     # one skew after the edge of each sample cycle and holds.
-    bits = raw_bits(sum(1 for i in inputs if i["raw_valid"]))
-    seq: list[int] = []
-    bi = 0
-    for inp in inputs:
-        if inp["raw_valid"]:
-            seq.append(bits[bi])
-            bi += 1
-        else:
-            seq.append(seq[-1] if seq else 0)
+    seq = [v["raw_bit"] for v in vectors]
     cards += wrap_card(P.waveform_card("raw_bit", seq, P.t_stop_ns(cycles), vih))
     for card in P.input_cards(cycles, len(cycles), vih):
         cards += wrap_card(card)

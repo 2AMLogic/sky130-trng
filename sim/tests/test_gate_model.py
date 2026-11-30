@@ -903,7 +903,7 @@ class TestReducerMeasurementCompleteness(unittest.TestCase):
 
     @staticmethod
     def scalars(values: dict[str, float] | None = None) -> list[dict]:
-        # the four scalar observables of cycle 0, names per _SCALAR_RE in
+        # the four scalar observables of cycle 0, names per SCALAR_RE in
         # program.py (the comparator both CLIs share): <sig>_k0 for
         # alarm/gated/startup_done/out_valid
         values = values or {}
@@ -1233,6 +1233,7 @@ class TestSharedEmitter(unittest.TestCase):
     def test_the_emitter_reads_the_boundary_from_program(self):
         self.assertIs(GL.P, G.P)
         self.assertIs(GL.ROUTED_V, G.P.ROUTED_V)
+        self.assertIs(G.RAW_BIT_PATTERN, G.P.RAW_BIT_PATTERN)  # #826
 
     def test_the_comparator_shares_the_coupled_oracle_with_the_reducer(self):
         self.assertIs(CMP.sampler_valid, CMP.P.sampler_valid)

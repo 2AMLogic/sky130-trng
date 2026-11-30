@@ -35,7 +35,6 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import re
 import shutil
 import subprocess
 import sys
@@ -69,9 +68,6 @@ DEFAULT_GATE_REPORT = SLUG / "runs" / "20261114-gate-model-full" / "report.json"
 DEFAULT_GATE_PLAN = SLUG / "corners" / "gate-model-full" / "plan.json"
 
 SCALAR_SIGNALS = ("out_valid", "alarm", "gated", "startup_done")
-_RDATA_RE = re.compile(r"^rdata_k(\d+)_b(\d+)$")
-_ODATA_RE = re.compile(r"^odata_k(\d+)_b(\d+)$")
-_SCALAR_RE = re.compile(r"^(alarm|gated|startup_done|out_valid)_k(\d+)$")
 
 
 class CrossCheckError(ValueError):
@@ -91,6 +87,9 @@ def build_stimulus_vectors(
     ``shared_input_cards_sha256`` matches ``test_standalone_waveform_bytes``'s
     40-card request hash; ``gate_stimulus_cards_sha256`` matches its full
     gate-model stimulus hash (``Vrst_n``, ``Vclk``, ``Vraw_bit`` + 40 cards).
+    The vectors and the ``stimulus.txt`` text are ``program.stimulus_vectors``
+    rendered by ``program.format_stimulus_text`` -- the same schedule the
+    cocotb bench drives (#826).
     """
     if n_cycles <= 0:
         raise CrossCheckError(f"n_cycles must be positive, got {n_cycles}")
@@ -98,38 +97,14 @@ def build_stimulus_vectors(
     if len(cycles) != n_cycles:
         raise CrossCheckError(
             f"program has only {len(cycles)} cycles, cannot take N={n_cycles}")
-    inputs = P.cycle_inputs(cycles)
-    n_samples = sum(1 for inp in inputs if inp["raw_valid"])
-    pattern = _GATE_GEN.RAW_BIT_PATTERN if raw_bit_pattern is None else raw_bit_pattern
-    if n_samples > len(pattern):
-        raise CrossCheckError(
-            f"raw_bit_pattern has {len(pattern)} bits, need {n_samples}")
-    used_pattern = pattern[:n_samples]
-    bits = [int(c) for c in used_pattern]
+    try:
+        vectors = P.stimulus_vectors(cycles, raw_bit_pattern)
+    except ValueError as exc:
+        raise CrossCheckError(str(exc)) from exc
+    n_samples = sum(1 for v in vectors if v["raw_valid"])
+    pattern = P.RAW_BIT_PATTERN if raw_bit_pattern is None else raw_bit_pattern
+    stimulus_text = P.format_stimulus_text(vectors)
 
-    vectors: list[dict] = []
-    bit_i = 0
-    raw_bit_cur = 0
-    for k, inp in enumerate(inputs):
-        if inp["raw_valid"]:
-            raw_bit_cur = bits[bit_i]
-            bit_i += 1
-        vectors.append({
-            "cycle": k,
-            "raw_bit": raw_bit_cur,
-            "raw_valid": inp["raw_valid"],
-            "addr": inp["addr"],
-            "we": inp["we"],
-            "re": inp["re"],
-            "wdata": inp["wdata"],
-            "out_ready": inp["out_ready"],
-        })
-
-    stimulus_text = "".join(
-        f"{v['raw_bit']} {v['raw_valid']} {v['addr']} {v['we']} {v['re']} "
-        f"{v['wdata']:08x} {v['out_ready']}\n"
-        for v in vectors
-    )
     shared_cards = P.input_cards(cycles, n_cycles, P.VIH)
     gate_cards = _GATE_GEN.stimulus_cards(cycles, P.VIH)
     return {
@@ -137,36 +112,13 @@ def build_stimulus_vectors(
         "cycles": cycles,
         "phases": phases,
         "vectors": vectors,
-        "raw_bit_pattern": used_pattern,
+        "raw_bit_pattern": pattern[:n_samples],
         "stimulus_text": stimulus_text,
         "stimulus_text_sha256": sha256_text(stimulus_text),
         "shared_input_cards_count": len(shared_cards),
         "shared_input_cards_sha256": sha256_text("\n".join(shared_cards) + "\n"),
         "gate_stimulus_cards_sha256": sha256_text("\n".join(gate_cards) + "\n"),
     }
-
-
-def _decode_word(
-    prefix: str,
-    k: int,
-    samples: dict[int, float | None],
-    supply_v: float,
-    undecodable: list[dict],
-) -> int | None:
-    missing = sorted(set(range(32)) - set(samples))
-    if missing:
-        raise CrossCheckError(
-            f"{prefix}_k{k}: bit measurements absent for {missing} -- refusing")
-    word = 0
-    bad = False
-    for bit, value in samples.items():
-        b = P.decode(value, supply_v)
-        if b is None:
-            undecodable.append({"measurement": f"{prefix}_k{k}_b{bit}", "value": value})
-            bad = True
-        elif b:
-            word |= 1 << bit
-    return None if bad else word
 
 
 def extract_gate_model_trace(report: dict, plan: dict, n_cycles: int) -> dict:
@@ -200,19 +152,19 @@ def extract_gate_model_trace(report: dict, plan: dict, n_cycles: int) -> dict:
     odata_bits: dict[int, dict[int, float | None]] = {}
     scalars: dict[int, dict[str, int | None]] = {}
     for name, value in measured.items():
-        m = _RDATA_RE.match(name)
+        m = P.RDATA_RE.match(name)
         if m:
             k = int(m.group(1))
             if k + 1 < n_cycles:
                 rdata_bits.setdefault(k, {})[int(m.group(2))] = value
             continue
-        m = _ODATA_RE.match(name)
+        m = P.ODATA_RE.match(name)
         if m:
             k = int(m.group(1))
             if k < n_cycles:
                 odata_bits.setdefault(k, {})[int(m.group(2))] = value
             continue
-        m = _SCALAR_RE.match(name)
+        m = P.SCALAR_RE.match(name)
         if m:
             sig, k = m.group(1), int(m.group(2))
             if k < n_cycles:
@@ -221,14 +173,19 @@ def extract_gate_model_trace(report: dict, plan: dict, n_cycles: int) -> dict:
                     undecodable.append({"measurement": name, "value": value})
                 scalars.setdefault(k, {})[sig] = b
 
-    rdata = {
-        k: _decode_word("rdata", k, rdata_bits[k], supply_v, undecodable)
-        for k in sorted(rdata_bits)
-    }
-    odata = {
-        k: _decode_word("odata", k, odata_bits[k], supply_v, undecodable)
-        for k in sorted(odata_bits)
-    }
+    # program.decode_word refuses a partial word with ValueError; here that
+    # is a CrossCheckError like every other malformed report
+    try:
+        rdata = {
+            k: P.decode_word("rdata", k, rdata_bits[k], supply_v, undecodable)
+            for k in sorted(rdata_bits)
+        }
+        odata = {
+            k: P.decode_word("odata", k, odata_bits[k], supply_v, undecodable)
+            for k in sorted(odata_bits)
+        }
+    except ValueError as exc:
+        raise CrossCheckError(str(exc)) from exc
 
     for k in range(n_cycles):
         row = scalars.get(k, {})
@@ -284,6 +241,62 @@ def _fmt_val(val, *, is_word: bool) -> str:
     if _is_resolved_int(val):
         return f"0x{val:08x}" if is_word else str(val)
     return str(val)
+
+
+def _three_way_check(
+    signal: str,
+    cycle: int,
+    g_val,
+    i_val,
+    m_val: int,
+    *,
+    is_word: bool,
+    measurement: str,
+    read_cycle: int | None = None,
+) -> tuple[dict, dict | None]:
+    """One ``(gate, icarus, model)`` resolution check; ``(entry, disagreement)``.
+
+    ``entry`` carries the three values and their pairwise agreements;
+    ``disagreement`` is ``None`` when all three agree, else the report row. A
+    word entry (``is_word``) names the cycle whose read it answers in
+    ``read_cycle`` (``None`` for the streaming port); a scalar entry has none.
+    Used once per bus_rdata word, out_data word and per-cycle scalar, so the
+    three blocks of :func:`compare_traces` cannot drift apart (#826).
+    """
+    gi_ok = _is_resolved_int(g_val) and _is_resolved_int(i_val) and g_val == i_val
+    gm_ok = _is_resolved_int(g_val) and g_val == m_val
+    im_ok = _is_resolved_int(i_val) and i_val == m_val
+    entry = {
+        "signal": signal,
+        "measurement": measurement,
+        "cycle": cycle,
+        "gate": g_val,
+        "icarus": i_val,
+        "model": m_val,
+        "gate_vs_icarus": gi_ok,
+        "gate_vs_model": gm_ok,
+        "icarus_vs_model": im_ok,
+        "all_match": gi_ok and gm_ok and im_ok,
+    }
+    if is_word:
+        entry["read_cycle"] = read_cycle
+    if entry["all_match"]:
+        return entry, None
+    shown = {src: _fmt_val(val, is_word=is_word)
+             for src, val in (("gate", g_val), ("icarus", i_val), ("model", m_val))}
+    where = f" (read in cycle {read_cycle})" if read_cycle is not None else ""
+    disagreement = {
+        "kind": "word" if is_word else "scalar",
+        "cycle": cycle,
+        "signal": signal,
+        "measurement": measurement,
+        **shown,
+        "detail": (
+            f"{signal} mismatch at cycle {cycle}{where}: "
+            f"gate={shown['gate']} icarus={shown['icarus']} model={shown['model']}"
+        ),
+    }
+    return entry, disagreement
 
 
 def compare_traces(
@@ -343,42 +356,16 @@ def compare_traces(
         obs_k = read_k + 1
         if obs_k >= n_cycles:
             continue
-        g_val = gate_obs["rdata"][read_k]
-        i_val = icarus_rows[obs_k]["bus_rdata"]
-        m_val = int(model_rows[obs_k]["model"]["bus_rdata"])
-        gi_ok = _is_resolved_int(g_val) and _is_resolved_int(i_val) and g_val == i_val
-        gm_ok = _is_resolved_int(g_val) and g_val == m_val
-        im_ok = _is_resolved_int(i_val) and i_val == m_val
-        entry = {
-            "signal": "bus_rdata",
-            "measurement": f"rdata_k{read_k}_b*",
-            "read_cycle": read_k,
-            "cycle": obs_k,
-            "gate": g_val,
-            "icarus": i_val,
-            "model": m_val,
-            "gate_vs_icarus": gi_ok,
-            "gate_vs_model": gm_ok,
-            "icarus_vs_model": im_ok,
-            "all_match": gi_ok and gm_ok and im_ok,
-        }
+        entry, disagreement = _three_way_check(
+            "bus_rdata", obs_k,
+            gate_obs["rdata"][read_k],
+            icarus_rows[obs_k]["bus_rdata"],
+            int(model_rows[obs_k]["model"]["bus_rdata"]),
+            is_word=True, measurement=f"rdata_k{read_k}_b*", read_cycle=read_k,
+        )
         word_checks.append(entry)
-        if not entry["all_match"]:
-            disagreements.append({
-                "kind": "word",
-                "cycle": obs_k,
-                "signal": "bus_rdata",
-                "measurement": entry["measurement"],
-                "gate": _fmt_val(g_val, is_word=True),
-                "icarus": _fmt_val(i_val, is_word=True),
-                "model": _fmt_val(m_val, is_word=True),
-                "detail": (
-                    f"bus_rdata mismatch at cycle {obs_k} (read in cycle {read_k}): "
-                    f"gate={_fmt_val(g_val, is_word=True)} "
-                    f"icarus={_fmt_val(i_val, is_word=True)} "
-                    f"model={_fmt_val(m_val, is_word=True)}"
-                ),
-            })
+        if disagreement:
+            disagreements.append(disagreement)
 
     # -- 2. out_data words captured by the gate model (observed in cycle k)
     for obs_k in sorted(gate_obs["odata"]):
@@ -403,81 +390,30 @@ def compare_traces(
                 "all_match": True,
             })
             continue
-        g_val = gate_obs["odata"][obs_k]
-        i_val = icarus_rows[obs_k]["out_data"]
-        m_val = int(model_rows[obs_k]["model"]["out_data"])
-        gi_ok = _is_resolved_int(g_val) and _is_resolved_int(i_val) and g_val == i_val
-        gm_ok = _is_resolved_int(g_val) and g_val == m_val
-        im_ok = _is_resolved_int(i_val) and i_val == m_val
-        entry = {
-            "signal": "out_data",
-            "measurement": f"odata_k{obs_k}_b*",
-            "read_cycle": None,
-            "cycle": obs_k,
-            "gate": g_val,
-            "icarus": i_val,
-            "model": m_val,
-            "gate_vs_icarus": gi_ok,
-            "gate_vs_model": gm_ok,
-            "icarus_vs_model": im_ok,
-            "all_match": gi_ok and gm_ok and im_ok,
-        }
+        entry, disagreement = _three_way_check(
+            "out_data", obs_k,
+            gate_obs["odata"][obs_k],
+            icarus_rows[obs_k]["out_data"],
+            int(model_rows[obs_k]["model"]["out_data"]),
+            is_word=True, measurement=f"odata_k{obs_k}_b*",
+        )
         word_checks.append(entry)
-        if not entry["all_match"]:
-            disagreements.append({
-                "kind": "word",
-                "cycle": obs_k,
-                "signal": "out_data",
-                "measurement": entry["measurement"],
-                "gate": _fmt_val(g_val, is_word=True),
-                "icarus": _fmt_val(i_val, is_word=True),
-                "model": _fmt_val(m_val, is_word=True),
-                "detail": (
-                    f"out_data mismatch at cycle {obs_k}: "
-                    f"gate={_fmt_val(g_val, is_word=True)} "
-                    f"icarus={_fmt_val(i_val, is_word=True)} "
-                    f"model={_fmt_val(m_val, is_word=True)}"
-                ),
-            })
+        if disagreement:
+            disagreements.append(disagreement)
 
     # -- 3. scalar observables across all N cycles
     for k in range(n_cycles):
         for sig in SCALAR_SIGNALS:
-            g_val = gate_obs["scalars"][k][sig]
-            i_val = icarus_rows[k][sig]
-            m_val = int(model_rows[k]["model"][sig])
-            gi_ok = _is_resolved_int(g_val) and _is_resolved_int(i_val) and g_val == i_val
-            gm_ok = _is_resolved_int(g_val) and g_val == m_val
-            im_ok = _is_resolved_int(i_val) and i_val == m_val
-            entry = {
-                "signal": sig,
-                "measurement": f"{sig}_k{k}",
-                "cycle": k,
-                "gate": g_val,
-                "icarus": i_val,
-                "model": m_val,
-                "gate_vs_icarus": gi_ok,
-                "gate_vs_model": gm_ok,
-                "icarus_vs_model": im_ok,
-                "all_match": gi_ok and gm_ok and im_ok,
-            }
+            entry, disagreement = _three_way_check(
+                sig, k,
+                gate_obs["scalars"][k][sig],
+                icarus_rows[k][sig],
+                int(model_rows[k]["model"][sig]),
+                is_word=False, measurement=f"{sig}_k{k}",
+            )
             scalar_checks.append(entry)
-            if not entry["all_match"]:
-                disagreements.append({
-                    "kind": "scalar",
-                    "cycle": k,
-                    "signal": sig,
-                    "measurement": entry["measurement"],
-                    "gate": _fmt_val(g_val, is_word=False),
-                    "icarus": _fmt_val(i_val, is_word=False),
-                    "model": _fmt_val(m_val, is_word=False),
-                    "detail": (
-                        f"{sig} mismatch at cycle {k}: "
-                        f"gate={_fmt_val(g_val, is_word=False)} "
-                        f"icarus={_fmt_val(i_val, is_word=False)} "
-                        f"model={_fmt_val(m_val, is_word=False)}"
-                    ),
-                })
+            if disagreement:
+                disagreements.append(disagreement)
 
     # -- 4. Icarus vs normative model across ALL N cycles (including non-read
     #       cycles where the gate model had no bus_rdata/out_data .meas card)
