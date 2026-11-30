@@ -1489,11 +1489,12 @@ def probe_cards(deck: str) -> list[str]:
 def test_x_probe_request() -> None:
     """#823: ``--set x-probe`` is ONE matrix point's own coupled deck -- the
     gate model, bridges and logic supply ``--set grid`` emits for it, byte
-    for byte -- truncated to ``--cycles`` and instrumented: the boundary, the
-    clock tree and the sampler pins' two-level fan-out read through a
+    for byte -- truncated to ``--cycles`` and instrumented: the boundary's
+    data and reset nets and the sampler pins' two-level fan-out read through a
     dac_bridge whose UNKNOWN level is outside the 0/1 swing and saved as
     waveforms, every flop output censused each cycle, and the boundary's first
-    UNKNOWN asked for by name."""
+    UNKNOWN asked for by name. The clock tree is NOT bridged (#843, see
+    ``test_x_probe_does_not_bridge_the_clock``)."""
     cycles, _ = P.build_program()
     n = 30
     probe_cycles, _ = P.build_program(limit=n)
@@ -1537,7 +1538,8 @@ def test_x_probe_request() -> None:
         check_sampler_path(deck)
         # -- the probe: every digital net of interest through one dac_bridge
         #    whose UNKNOWN sits outside the swing, in cards of at most
-        #    X_PROBE_DAC_WIDTH nodes, waveform nodes saved, census nodes not
+        #    X_PROBE_DAC_WIDTH nodes, waveform AND census nodes saved (#843:
+        #    a .meas reads only saved vectors under save_mode "netlist")
         nets = G.GateModelNets(gate_text_of(deck))
         xp = G.XProbe(nets)
         cards = probe_cards(deck)
@@ -1551,18 +1553,24 @@ def test_x_probe_request() -> None:
         assert f".model {G.X_PROBE_DAC} dac_bridge(out_low=0 out_high=1 out_undef=5 " in deck
         saved = " ".join(ln[len(".save "):] for ln in deck.splitlines() if ln.startswith(".save "))
         assert all(G.X_PROBE_PREFIX + n in saved.split() for n in xp.waveform_nets)
-        assert not any(tok.startswith(G.X_PROBE_Q_PREFIX) for tok in saved.split())
-        # -- what it observes: the boundary, the whole clock tree, the
-        #    sampler pins' cone, every flop output
+        assert all(G.X_PROBE_Q_PREFIX + n in saved.split() for n in xp.census_nets)
+        assert len([tok for tok in saved.split() if tok.startswith(G.X_PROBE_Q_PREFIX)]) == 456
+        assert xp.census_save() == [G.X_PROBE_Q_PREFIX + n for n in xp.census_nets]
+        assert plan["x_probe"]["census_nodes_saved"] is True
+        # -- what it observes: the boundary's data and reset nets, the
+        #    sampler pins' cone, every flop output; the clock tree (75 nets
+        #    read back from the model) is deliberately left out (#843)
         assert set(nets.boundary) == {"dn_clk", "dn_rst_n", "dn_raw_bit", "dn_raw_valid"}
         assert xp.sampler_pins == ["dn_raw_bit", "dn_raw_valid"]
         assert len(nets.clock_tree) == 75 and xp.cone_levels[0] == sorted(
             ["dn__0311_", "dn__1381_", "dn__1395_", "dn__1421_"])
-        assert set(nets.boundary + nets.clock_tree + [x for lv in xp.cone_levels for x in lv]) == set(
-            xp.waveform_nets)
+        assert set(xp.waveform_nets) == set(
+            ["dn_raw_bit", "dn_raw_valid", "dn_rst_n"] + [x for lv in xp.cone_levels for x in lv])
+        assert not any(n == "dn_clk" or n.startswith(G.X_PROBE_CLOCK_PREFIX) for n in xp.waveform_nets)
         assert len(xp.census_nets) == plan["gate_model_counts"]["primitives"]["d_dff"] == 456
         assert plan["x_probe"] == xp.describe()
         assert plan["x_probe"]["levels"].startswith("0 V = 0, 1 V = 1, 5 V = UNKNOWN")
+        assert plan["x_probe"]["clock_tree_bridged"] is False and plan["x_probe"]["clock_tree_nets"] == 75
         # -- the cards: the boundary's first UNKNOWN by name, the census at
         #    every cycle's mid-point, all inside the truncated transient
         meas = request["measurements"]
@@ -1572,7 +1580,7 @@ def test_x_probe_request() -> None:
         assert meas[:len(grid_meas)] == grid_meas          # the clipped matrix set first
         assert [m["spice"] for m in meas if m["name"].startswith("t_x_")] == [
             f".meas tran t_x_{b[3:]} WHEN v(xp_{b})={G._eng(G.X_PROBE_MID_V)} RISE=1"
-            for b in ("dn_clk", "dn_raw_bit", "dn_raw_valid", "dn_rst_n")]
+            for b in ("dn_raw_bit", "dn_raw_valid", "dn_rst_n")]
         census = [m for m in meas if m["name"].startswith(G.X_PROBE_Q_PREFIX)]
         assert len(census) == len(xp.census_nets) * n == 13680
         for net in xp.census_nets:
@@ -1610,6 +1618,57 @@ def test_x_probe_fails_closed() -> None:
         assert not out.exists()
 
 
+def test_x_probe_does_not_bridge_the_clock() -> None:
+    """#843: no probe ``dac_bridge`` reads a clock net, and the default cycle
+    count reaches past the residual X's first reading.
+
+    Why (measured on ngspice-47, the fleet's engine, locally at tt / -40 C /
+    1.98 V -- ``records/20261130-141500-823-x-probe.md`` aborts at 1.07095 us
+    on the committed deck): a ``dac_bridge`` posts a permanent breakpoint at
+    every digital event on its input, and the clock's 1 -> X event at each
+    falling edge lands on the solver's own 20 ps grid (the ``adc_bridge``
+    delay after the PULSE's fall-end breakpoint), so ngspice stops there and
+    restarts with a 2 ps step. In the ring-enable-low windows (the enables'
+    1 us pulse ends at 1005 ns; the first such edge is cycle 7's fall) that
+    restart does not converge at any cut -- ``timestep too small``,
+    ``vclk#branch`` -- at the same instant at all three UNMET points. A 100 ps
+    probe edge does not change it; taking ``dn_clk`` (or the whole clock tree)
+    out of the probe's bridges runs past it. The clock tree's reading was
+    settled by the first probe (X at every falling edge, benign, no X at any
+    rising edge) and is not what the census needs, so the probe no longer
+    bridges it; the boundary's data and reset nets and the sampler cone stay.
+    """
+    with tempfile.TemporaryDirectory(prefix="test-x-probe-clock-") as tmp:
+        with synthetic_pins():
+            rc, err = run_grid(Path(tmp) / "r", "--point", "ff:125:1.98", which="x-probe")
+        assert not isinstance(rc, SystemExit) and rc == 0, err
+        base = Path(tmp) / "r" / "x-probe-ff-125C-1.98V"
+        deck = (base / "netlist.cir").read_text()
+        request = json.loads((base / "request.json").read_text())
+        plan = json.loads((base / "plan.json").read_text())
+        cards = probe_cards(deck)
+        bridged = [n.lstrip("[") for c in cards for n in c.split("] [")[0].split()[1:]]
+        assert not any(n == "dn_clk" or n.startswith(G.X_PROBE_CLOCK_PREFIX) for n in bridged), bridged[:8]
+        assert "dn_raw_bit" in bridged and "dn_raw_valid" in bridged and "dn_rst_n" in bridged
+        # every card's node list is what the probe describes, and nothing else
+        assert len(bridged) == len(plan["x_probe"]["waveform_nets"]) + plan["x_probe"]["census_flop_outputs"]
+        # no card, save or measurement names a probe node the bridges do not drive
+        driven = {a.rstrip("]") for c in cards for a in c.split("] [")[1].split()[:-1]}
+        saved = " ".join(ln[len(".save "):] for ln in deck.splitlines() if ln.startswith(".save ")).split()
+        meas_nodes = re.findall(r"v\((x[pq]_\S+)\)", " ".join(m["spice"] for m in request["measurements"]))
+        probed = [n for n in saved + meas_nodes if n.startswith((G.X_PROBE_PREFIX, G.X_PROBE_Q_PREFIX))]
+        assert probed and all(n in driven for n in probed)
+        assert not re.search(r"\bxp_dn_clk\b|v\(xp_dn_clk\)|xp_dn_clknet_", deck + json.dumps(request))
+        # the default cycle count reaches past the first residual X reading
+        # (the cycle-37 RAW_DATA read, records/20261130-165141-e71effa5.md)
+        assert mr.X_PROBE_CYCLES >= 42
+        with synthetic_pins():
+            rc, err = run_grid(Path(tmp) / "d", "--point", "ff:125:1.98", which="x-probe")
+        assert not isinstance(rc, SystemExit) and rc == 0, err
+        assert json.loads((Path(tmp) / "d" / "x-probe-ff-125C-1.98V" / "plan.json").read_text())["program"][
+            "cycles"] == mr.X_PROBE_CYCLES
+
+
 def test_gate_model_nets_read_the_emitted_model() -> None:
     """#823: ``GateModelNets`` reads an emitted gate model back as its graph --
     the committed nominal model's 456 flops, 1808 genluts, 75 clock-tree nets
@@ -1629,13 +1688,13 @@ def test_gate_model_nets_read_the_emitted_model() -> None:
     assert nets.genlut_inputs["_1460_"] == ["dn_raw_bit"] and nets.genlut_out["_1460_"] == "dn__1421_"
     assert nets.flops["_3297_"] == ["dn_bus_rdata_r_0_"]
     xp = G.XProbe(nets)
-    assert [len(lv) for lv in xp.cone_levels] == [4, 19] and len(xp.waveform_nets) == 102
+    assert [len(lv) for lv in xp.cone_levels] == [4, 19] and len(xp.waveform_nets) == 26
     assert len(xp.census_nets) == 456
     a_cards = [c for c in xp.cards() if c.startswith("Axdac_")]
-    assert [c.split()[0] for c in a_cards] == [f"Axdac_wave_{i}" for i in range(2)] + \
-        [f"Axdac_q_{i}" for i in range(8)]            # 102 / 456 nets in cards of 64
+    assert [c.split()[0] for c in a_cards] == [f"Axdac_wave_{i}" for i in range(1)] + \
+        [f"Axdac_q_{i}" for i in range(8)]            # 26 / 456 nets in cards of 64
     assert xp.cards()[-1].startswith(".model x_probe_dac dac_bridge(")
-    assert xp.first_x_cards()[1]["spice"] == ".meas tran t_x_raw_bit WHEN v(xp_dn_raw_bit)=2.5 RISE=1"
+    assert xp.first_x_cards()[0]["spice"] == ".meas tran t_x_raw_bit WHEN v(xp_dn_raw_bit)=2.5 RISE=1"
 
 
 def test_grid_fails_closed_without_libs_ref() -> None:
@@ -1829,6 +1888,7 @@ def main() -> int:
     test_gate_model_nets_read_the_emitted_model()
     test_x_probe_request()
     test_x_probe_fails_closed()
+    test_x_probe_does_not_bridge_the_clock()
     result = unittest.TextTestRunner(verbosity=1).run(
         unittest.defaultTestLoader.loadTestsFromTestCase(TestAgainstRealPdk))
     if not result.wasSuccessful():
