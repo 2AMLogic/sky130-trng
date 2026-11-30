@@ -85,7 +85,6 @@ def analyse(probe_dir: Path) -> dict:
     supply = plan["corners"]["supply_v"]["Vvdd"][0]
     in_low = supply * (0.5 - BRIDGE_BAND_FRAC)
     in_high = supply * (0.5 + BRIDGE_BAND_FRAC)
-    name_of = {v["index"]: v["name"] for v in wf["variables"]}
     col = {v["name"]: i for i, v in enumerate(wf["variables"])}
     points = wf["points"]
 
@@ -98,7 +97,7 @@ def analyse(probe_dir: Path) -> dict:
                 and float(value) >= X_LEVEL_V:
             net, k = name.rsplit("_k", 1)
             census.setdefault(net[len(X_PROBE_Q_PREFIX):], []).append(int(k))
-    first_census_cycle = min((k for ks in census.values() for k in census), default=None)
+    first_census_cycle = min((k for ks in census.values() for k in ks), default=None)
 
     # -- the waveforms: first UNKNOWN per probe net, in time order -----------
     first_x: list[tuple[float, str]] = []
@@ -130,8 +129,8 @@ def analyse(probe_dir: Path) -> dict:
     for k in range(cycles):
         t0 = P.t_edge_ns(k) * 1e-9
         e: dict = {"k": k, "t_edge_ns": t0 * 1e9}
-        e["clk_in_high_ns"] = (x * 1e9 if (x := _first_crossing(clk_t, clk_v, in_high, rising=True, t_from=t0 - 1e-9)) else None)
-        e["dn_clk_rise_ns"] = (x * 1e9 if (x := _first_crossing(dclk_t, dclk_v, 0.5, rising=True, t_from=t0 - 1e-9)) else None)
+        e["clk_in_high_ns"] = (x * 1e9 if (x := _first_crossing(clk_t, clk_v, in_high, rising=True, t_from=t0 - 1e-9)) is not None else None)
+        e["dn_clk_rise_ns"] = (x * 1e9 if (x := _first_crossing(dclk_t, dclk_v, 0.5, rising=True, t_from=t0 - 1e-9)) is not None else None)
         leaf_rise = []
         for n in leaves:
             lt, lv = series(X_PROBE_PREFIX + n)
