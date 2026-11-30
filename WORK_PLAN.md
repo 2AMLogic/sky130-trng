@@ -3,7 +3,7 @@
 This roadmap is generated from the current GitHub label state.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-11-29T21:24:14Z (snapshot; compare against live labels)_
+_Generated: 2026-11-30T08:53:18Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -34,12 +34,13 @@ Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human 
 - **#372**: Move the layout klt pin (pdk-nightly.yml, pdk.json, REPRODUCE.md) to klayout-tools 0.8.0 *(held)*
 - **#383**: pdk-nightly is red *(held)*
 - **#596**: Whole-block PVT (DR-0017 option b): build the coupled analog + gate-model deck and measure one fleet run to size the 12-point matrix *(held)*
+- **#823**: Coupled whole-block deck: the digital gate model latches X at tt/-40C/1.98V, ff/-40C/1.98V and ff/125C/1.98V -- localise the first X edge, fix the deck, re-run the three points
 
 ## Ready
 
 Human-approved issues (`loom:issue`) ready for implementation — excluding held (`loom:blocked`/`loom:operator`/`loom:frozen`), `loom:building`, and issues with an open linked PR (native admission `OPEN_PR`; listed under Issues with Open PRs).
 
-- **#307**: Run and record the 12-point coupled whole-block PVT matrix on the klt batch fleet
+_None._
 
 ## Issues with Open PRs (Not Dispatchable)
 
@@ -72,7 +73,7 @@ Issues currently being built (`loom:building`).
 
 PRs waiting on Judge (`loom:review-requested`).
 
-_None._
+- **#824**: sim: run and record the 12-point coupled whole-block PVT matrix on the fleet (9 of 12 MET)
 
 ## Approved (Awaiting Merge)
 
@@ -117,6 +118,7 @@ Issues carrying `loom:curated`.
 - **#767**: Remove the unconditional equivalence claim from RTL-cosim reports *(curated)*
 - **#773**: Infra: host defaults.json (208 KB) breaks loom_resolve_config's jq merge with E2BIG *(curated)* *(held)*
 - **#808**: Loom pin for generate-agents-md.sh now describes an unreachable exit condition (retired upstream) *(curated)*
+- **#823**: Coupled whole-block deck: the digital gate model latches X at tt/-40C/1.98V, ff/-40C/1.98V and ff/125C/1.98V -- localise the first X edge, fix the deck, re-run the three points *(curated)*
 
 ## Proposed (Architect / Hermit)
 
@@ -136,13 +138,13 @@ Issues carrying `loom:curated`.
 |------|-------|
 | Operator merge-risk holds | 9 |
 | Very important | 1 |
-| Important | 6 |
-| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 1 |
+| Important | 7 |
+| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
 | In Progress (`loom:building`) | 13 |
 | Held, no other bucket | 18 |
-| PRs awaiting review | 0 |
+| PRs awaiting review | 1 |
 | Approved PRs awaiting merge | 10 |
-| Curated | 24 |
+| Curated | 25 |
 | Architect / Hermit proposals | 4 |
 | Active epics | 2 |
 <!-- guide:plan-body:end -->
