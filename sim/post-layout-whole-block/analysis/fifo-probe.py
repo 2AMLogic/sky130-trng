@@ -61,7 +61,6 @@ _CENSUS_RE = re.compile(r"^xq_(\S+)_k(\d+)$")
 #: the reset state the model shows during cycle 0 (``cycle()`` applies the
 #: edge that ENDS a cycle, so the reading at ``t_edge(0) + 50 ns`` is it)
 RESET = {"raw_count": 0, "raw_sr": 0, "raw_level": 0, "ctrl": 0}
-_CLOCK_RE = re.compile(r"^clk_(rise1|fall1|rise2)_k(\d+)$")
 #: ``xq_<flop output>_<rise|fall>_k<k>``: a censused bit's first rise / fall
 #: after an edge (``--edge-times``), ``not_reached`` when the bit was quiet
 _EDGE_RE = re.compile(r"^xq_(\S+?)_(rise|fall)_k(\d+)$")
