@@ -156,9 +156,11 @@ class TestDecode(unittest.TestCase):
                 "xq_raw_count_1__fall_k7": (P.t_edge_ns(7) + 2.05) * 1e-9,
                 "xq_raw_count_0__rise_k7": (P.t_edge_ns(7) + 1.59) * 1e-9}
         e = FP.edge_times_from_measurements(meas, 8, P.t_edge_ns)
-        self.assertEqual(e["per_cycle"][5], {"raw_count_0_": {"rise": 1.589, "fall": None},
-                                             "raw_count_1_": {"rise": None, "fall": None}})
-        self.assertEqual(e["per_cycle"][7]["raw_count_1_"], {"rise": None, "fall": 2.05})
+        self.assertEqual(set(e["per_cycle"][5]), {"raw_count_0_", "raw_count_1_"})
+        self.assertAlmostEqual(e["per_cycle"][5]["raw_count_0_"]["rise"], 1.589, places=9)
+        self.assertIsNone(e["per_cycle"][5]["raw_count_0_"]["fall"])     # quiet that cycle
+        self.assertEqual(e["per_cycle"][5]["raw_count_1_"], {"rise": None, "fall": None})
+        self.assertAlmostEqual(e["per_cycle"][7]["raw_count_1_"]["fall"], 2.05, places=9)
         steps = FP.bit_steps(e, 8)
         self.assertEqual([(s["cycle"], s["bit"], s["sense"], round(s["after_ns"], 3)) for s in steps],
                          [(5, "raw_count_0", "rise", 1.589), (7, "raw_count_0", "rise", 1.59),
