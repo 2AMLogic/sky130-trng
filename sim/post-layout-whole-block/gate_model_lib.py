@@ -1336,7 +1336,6 @@ FIFO_PROBE_CENSUSES = {
 }
 #: the leaf clock the edge detector reads unless one is named: the one
 #: clocking ``raw_count[0]``, which toggles at every count
-FIFO_PROBE_DEFAULT_REGISTER = "raw_count"
 FIFO_PROBE_DEFAULT_BIT = "dn_raw_count_0_"
 #: the edge detector's cards start this long after each edge (ns): past the
 #: adc_bridge's 1 ns default delay and the tree, before the rise it times
