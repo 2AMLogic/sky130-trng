@@ -31,6 +31,7 @@ _PATH = REPO_ROOT / "sim" / "raw-bit-min-entropy" / "analysis" / "raw-bit-batter
 sys.path.insert(0, os.path.join(REPO_ROOT, "sim", "bin"))
 from loadmod import load_module  # noqa: E402
 import bitstream_stats  # noqa: E402
+import raw_bit_volume  # noqa: E402
 B = load_module("raw_bit_battery", _PATH)
 from raw_bit_model import pack_hex  # noqa: E402  (issue #797: the shared model library, not the CLI)
 
@@ -249,7 +250,7 @@ class TestRecordCaveat(unittest.TestCase):
                       B.entropy_estimates(ideal(10))["caveat"])
 
     def test_report_on_real_record_is_insufficient(self):
-        recs = B.raw_bit_entropy.campaign_records(B.RECORDS_DIR)
+        recs = B.campaign_records(B.RECORDS_DIR)
         if not recs:
             self.skipTest("no campaign record")
         body, summary = B.analyse_record(recs[-1])
@@ -482,7 +483,14 @@ class TestSharedStatsLibrary(unittest.TestCase):
                      "format_binding", "_failed", "_serial", "igamc", "t_monobit",
                      "t_runs", "_LONGEST"):
             self.assertIs(getattr(B, name), getattr(bitstream_stats, name), name)
-        self.assertIs(B.raw_bit_entropy.mcv_estimate, bitstream_stats.mcv_estimate)
+
+    def test_cli_imports_the_record_helpers_from_the_shared_reader(self):
+        for name in ("campaign_records", "extract_sequence"):
+            self.assertIs(getattr(B, name), getattr(raw_bit_volume, name), name)
+        self.assertFalse(hasattr(B, "raw_bit_entropy"))
+        src = _PATH.read_text()
+        for needle in ("load_module", "loadmod", "raw_bit_entropy"):
+            self.assertNotIn(needle, src, needle)
 
     def test_library_analyse_stream_takes_an_explicit_segment_len(self):
         with self.assertRaises(TypeError):
@@ -504,19 +512,13 @@ class TestSharedStatsLibrary(unittest.TestCase):
                 self.assertRegex((REPO_ROOT / rel).read_text(),
                                  r"(?m)^from bitstream_stats import ")
 
-    #: outside this seam: the CLI under test and the volume-campaign generator
-    #: still execute `raw-bit-entropy.py` for its record helpers
-    #: (`extract_sequence`, `campaign_records`)
-    BY_PATH_ALLOWED = {
-        "sim/raw-bit-min-entropy/analysis/raw-bit-battery.py",
-        "sim/raw-bit-volume-campaign/behavioral_raw_bit.py",
-    }
-    BY_PATH = re.compile(r"load_module\(\s*['\"]raw_bit_(?:battery|entropy)['\"]")
+    BY_PATH = re.compile(
+        r"load_module\(\s*['\"](?:raw_bit_(?:battery|entropy)|health_test_replay)['\"]")
 
     def test_no_campaign_executes_the_clis_by_path_for_the_math(self):
         for path in sorted((REPO_ROOT / "sim").rglob("*.py")):
             rel = path.relative_to(REPO_ROOT).as_posix()
-            if rel.startswith("sim/tests/") or rel in self.BY_PATH_ALLOWED:
+            if rel.startswith("sim/tests/"):
                 continue
             with self.subTest(script=rel):
                 self.assertIsNone(self.BY_PATH.search(path.read_text()))
@@ -524,8 +526,16 @@ class TestSharedStatsLibrary(unittest.TestCase):
     def test_the_by_path_scan_would_catch_a_re_fork(self):
         for src in ('B = load_module("raw_bit_battery", p)\n',
                     "load_module('raw_bit_entropy', REPO / 'x.py')\n",
-                    'm = load_module(\n    "raw_bit_battery", _BATTERY)\n'):
+                    'm = load_module(\n    "raw_bit_battery", _BATTERY)\n',
+                    'mod = load_module("health_test_replay", _REPLAY)\n',
+                    "load_module(\n    'health_test_replay', REPLAY)\n"):
             self.assertIsNotNone(self.BY_PATH.search(src), src)
+
+    def test_the_by_path_scan_leaves_other_by_path_loads_alone(self):
+        for src in ('mr = load_module("make_requests", p)\n',
+                    "load_module('health_detection_coverage', H)\n",
+                    "load_module('health_test_replay_v2', p)\n"):
+            self.assertIsNone(self.BY_PATH.search(src), src)
 
 
 if __name__ == "__main__":
