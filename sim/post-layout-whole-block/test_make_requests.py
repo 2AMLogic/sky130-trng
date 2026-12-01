@@ -2236,13 +2236,14 @@ class TestAgainstRealPdk(unittest.TestCase):
             del request["batch"]["poll_timeout_s"]
         self.assertEqual(grid, measured)
         # the deck embeds the Liberty deck's install path: where that path is
-        # the recorded one, the deck the #843 re-run executed at this point IS
+        # the recorded one, the deck the #862 re-run executed at this point IS
         # the live deck, by sha256 (the measured one above predates both
-        # bridge changes and is no longer reconstructible from the live deck)
+        # bridge changes and the one-delay rule, and is no longer
+        # reconstructible from the live deck)
         plan, deck = self.points[("ss", -40.0, 1.62)]
         if Path(plan["liberty_deck"]) == Path(measured_plan["liberty_deck"]):
             self.assertNotEqual(plan["netlist_sha256"], measured_plan["netlist_sha256"])
-            self.assertEqual(sha256_text(deck), SS_M40C_162_DECK_SHA843)
+            self.assertEqual(sha256_text(deck), SS_M40C_162_DECK_SHA862)
 
     def test_explicit_libs_ref_matches_the_resolved_install(self):
         out = Path(self.tmp.name) / "explicit"
@@ -2254,10 +2255,12 @@ class TestAgainstRealPdk(unittest.TestCase):
             self.assertEqual(json.loads(p.read_text()), by_name[p.parent.name], p.parent.name)
 
 
-#: the deck the #843 twelve-point re-run executed at ss / -40 C / 1.62 V
-#: (records/20261130-195809-ba5306bb, job klt-sim-16e0ef417e21), pinned so a
-#: later generator edit that moves the deck is seen
-SS_M40C_162_DECK_SHA843 = "97ab3c40aecffaa86fe54fd9e06bb1236ab75e368e983bae3d09de3ff6da3be9"
+#: the deck the #862 twelve-point re-run executed at ss / -40 C / 1.62 V
+#: (records/20261201-*-<sha>.md, job klt-sim-19b31624b9e1): the #843 deck
+#: (`97ab3c40aecf...`, records/20261130-195809-ba5306bb) with every primitive's
+#: rise/fall pair replaced by the pair's maximum (#862), pinned so a later
+#: generator edit that moves the deck is seen
+SS_M40C_162_DECK_SHA862 = "f9959d0f057c3f883d475c230c276b0de73b5944e5ca669bdeed942e24007d1f"
 
 
 def sha256_file_text(path: Path) -> str:
