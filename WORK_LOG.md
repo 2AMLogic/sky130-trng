@@ -8,6 +8,7 @@ Chronological record of recently merged pull requests and closed issues.
 
 ### 2026-11-30
 
+- **PR #858**: fix: resolve scoped netlist_path envelopes in the synthesis harness
 - **PR #856**: fix: make every adc_bridge a comparator, fix the x probe, and record the twelve-point re-run (11 of 12 MET)
 - **PR #851**: refactor(sim): extract shared RO-array sizing, operating-point and combining math into sim/bin/ro_array_math.py
 - **PR #850**: refactor: consolidate the standalone test harness onto Checker.raises and a shared library-seam check
