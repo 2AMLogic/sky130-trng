@@ -185,7 +185,9 @@ class TimingGraph:
 
     ``flops``: instance -> ``{d, clk, q, set, reset, clk_delay, rise, fall}``
     (the ``d_dff``'s ``rise_delay`` / ``fall_delay`` are its CLK->Q delays; the
-    generator already folds the async clear / preset arcs into them).
+    generator already folds the async clear / preset arcs into them; ``q`` is
+    its first observed output, Q or else QN -- every observed output is in
+    ``driver``, so a flop driving both reads as the driver of either).
     ``gates``: instance -> ``{ins, out, rise, fall, table}`` for every
     ``d_genlut`` and every declared polarity ``d_inverter`` (table "10").
     ``driver``: net -> the instance driving it. ``inputs``: every net an
@@ -408,7 +410,9 @@ def time_design(g: TimingGraph, *, sampler_offset_ps: tuple[float, float],
     if unclocked:
         raise MarginError(f"flops clocked outside the clock cone: {unclocked[:5]}")
     a_clk = {inst: arr[f["clk"]] + f["clk_delay"] for inst, f in g.flops.items()}
-    flop_by_q = {f["q"]: inst for inst, f in g.flops.items()}
+    # every observed output of every flop, Q and QN both -- the same nets
+    # fanin_delays stops at (driver in flops), so a cone reading QN finds its launch
+    flop_by_q = {n: inst for n, inst in g.driver.items() if inst in g.flops}
 
     reg_paths: list[dict] = []
     boundary_paths: list[dict] = []
@@ -452,7 +456,7 @@ def time_design(g: TimingGraph, *, sampler_offset_ps: tuple[float, float],
                     "launch_min_ps": early, "launch_max_ps": late,
                     "slack_min_ps": a_clk[cap] - (late + hi),
                     "slack_max_ps": a_clk[cap] - (early + lo),
-                    "setup_margin_ps": a_clk[cap] + ts_ns * 1e3 - (early + hi)})
+                    "setup_margin_ps": a_clk[cap] + ts_ns * 1e3 - (late + hi)})
 
     def reg_table(paths: list[dict]) -> dict:
         if not paths:

@@ -91,11 +91,16 @@ def _word(levels: dict[str, int | None], register: str, width: int) -> int | Non
 def census_from_measurements(measured: dict[str, float | None], n_cycles: int) -> dict:
     """``{"per_cycle": [{register: int | None}], "undecodable": [names]}`` from
     the ``xq_<register>_<bit>_k<k>`` cards; a register with any bit absent or
-    off both rails is ``None`` at that cycle."""
+    off both rails is ``None`` at that cycle. The ``--edge-times`` cards
+    (``_EDGE_RE``) share the ``xq_`` prefix and are not census readings: a
+    reached edge is ~1e-6 s, within ``LEVEL_TOL_V`` of 0 V, and a quiet bit is
+    ``None`` -- either would otherwise drown a real UNKNOWN alert."""
     per_cycle: list[dict[str, int | None]] = []
     undecodable: list[dict] = []
     levels: list[dict[str, int | None]] = [{} for _ in range(n_cycles)]
     for name, value in measured.items():
+        if _EDGE_RE.match(name):
+            continue
         m = _CENSUS_RE.match(name)
         if not m:
             continue
@@ -156,8 +161,10 @@ def edge_times_from_measurements(measured: dict[str, float | None], n_cycles: in
 
 def bit_steps(edge_times: dict, n_cycles: int) -> list[dict]:
     """Every move of every censused bit: ``(cycle, bit, sense, ns after the
-    edge)`` in time order within a cycle -- a bit that moved twice in one
-    cycle, or after its siblings' moves, reads straight off this."""
+    edge)``, alphabetical by bit name within a cycle and rise before fall
+    within a bit -- a bit that moved twice in one cycle reads straight off
+    this; the ns says where each move falls among its siblings' moves.
+    ``render()`` lists them in this order."""
     out = []
     for k in range(min(n_cycles, len(edge_times["per_cycle"]))):
         for bit, mv in sorted(edge_times["per_cycle"][k].items()):
