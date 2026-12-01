@@ -44,6 +44,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -698,7 +699,11 @@ class TestNldmReduction(unittest.TestCase):
             #   silent reduction would have given -- that is the point.
             dff = [ln for ln in model.body if ".model mu2 d_dff" in ln]
             self.assertEqual(len(dff), 1, model.body)
-            self.assertIn("rise_delay=1.025e-09", dff[0])
+            # since #862 the emitted pair is ONE delay, the pair's maximum
+            # (GL.ONE_DELAY_RULE): 1.125 ns in both directions. The Liberty
+            # rise, 1.025 ns, is still what CellModel.delays() returns -- the
+            # reduction above is unchanged, only what the emitter writes.
+            self.assertIn("rise_delay=1.125e-09", dff[0])
             self.assertIn("fall_delay=1.125e-09", dff[0])
             self.assertIn(f"clk_delay={G._eng(G.MIN_DELAY_S)}", dff[0])
 
@@ -846,6 +851,263 @@ class TestEmittedStructure(unittest.TestCase):
             with self.assertRaises(GateModelError) as cm:
                 build(Path(td), verilog=v)
             self.assertIn("collision", str(cm.exception))
+
+
+# --------------------------------------------------------------------------
+# 4b. one delay per primitive: a gate cannot sit at a value its inputs do not
+#     imply under the coupled solver (issue #862)
+# --------------------------------------------------------------------------
+# records/20261130-223000-697d5750.md: under the coupled deck an a21oi whose
+# two inputs move 10.8 ps apart (rise 113 ps, fall 44 ps) answered the first
+# input and never the second, and sat at the wrong value for the rest of the
+# cycle. The ngspice-47 source says why. EVTqueue_output (evt/evtqueue.c)
+# splices a new output event in time order and, when it lands BEFORE a pending
+# event of the same output, marks the pending one ``removed``. That needs the
+# pending transition to be the SLOWER one: a rise of 113 ps pending, a fall of
+# 44 ps posted 10.8 ps later. EVTdequeue_output then consumes the remover and
+# steps ``current`` past the removed event -- but dctran.c dequeues events up
+# to the PROJECTED timepoint before the step is accepted, and a rejected step
+# runs EVTbackup_output_queue, which resets ``current`` to "first event with
+# event_time > new_time" WITHOUT skipping ``removed`` events. Backed out into
+# (remover, removed] = (+54.8, +113] ps, the removed rise is current again and
+# fires at +113 ps with its input events already consumed: no corrector.
+# With ONE delay per primitive a primitive's own events are always posted in
+# chronological order, nothing is ever spliced before anything, and the path
+# is closed. The real-engine reproducer below pins both halves.
+
+_MALIGNANT_A21OI_LIB = liberty(
+    comb_cell("sky130_fd_sc_hd__a21oi_1", ["A1", "A2", "B1"], "Y", A21OI_FUNCTION,
+              rise=("0.300",) * 4, fall=("0.120",) * 4)
+    + comb_cell("sky130_fd_sc_hd__inv_1", ["A"], "Y", "(!A)")
+    + comb_cell("sky130_fd_sc_hd__and2_1", ["A", "B"], "X", "(A&B)")
+    + DFRTP + NO_FUNCTION + DIODE)
+
+
+def primitive_delays(card: str) -> tuple[float, float]:
+    """(rise, fall) of one emitted ``d_genlut`` / ``d_dff`` model card."""
+    rise = re.search(r"rise_delay=\[?\s*([0-9.e+-]+)\s*\]?", card)
+    fall = re.search(r"fall_delay=\[?\s*([0-9.e+-]+)\s*\]?", card)
+    assert rise and fall, card
+    return float(rise.group(1)), float(fall.group(1))
+
+
+class TestOneDelayPerPrimitive(unittest.TestCase):
+    """Every emitted primitive carries ONE delay, the maximum of its Liberty
+    rise/fall pair at the operating point, in both directions."""
+
+    def cards(self, model) -> dict[str, str]:
+        out = {}
+        for ln in model.body:
+            m = re.match(r"^\.model (m\S+) (d_genlut|d_dff)\(", ln)
+            if m:
+                out[m.group(1)] = self.unwrapped(model.body, f".model {m.group(1)} ")
+        return out
+
+    def unwrapped(self, body: list[str], prefix: str) -> str:
+        out = None
+        for ln in body:
+            if ln.startswith(prefix):
+                out = ln
+            elif out is not None and ln.startswith("+"):
+                out += " " + ln[1:].strip()
+            elif out is not None:
+                break
+        assert out is not None, prefix
+        return out
+
+    def test_every_primitive_is_emitted_with_one_delay(self):
+        with tempfile.TemporaryDirectory() as td:
+            _, model = build(Path(td))
+        cards = self.cards(model)
+        self.assertEqual(sorted(cards), ["mu1", "mu2", "mu3", "mu5"])
+        for name, card in cards.items():
+            rise, fall = primitive_delays(card)
+            self.assertEqual(rise, fall, f"{name}: rise {rise} != fall {fall}: a primitive "
+                             "with a slower direction lets the event kernel remove a pending "
+                             "transition and revive it after a rejected step (#862)")
+
+    def test_the_delay_is_the_liberty_pairs_maximum(self):
+        # Hand arithmetic at the synthetic operating point (slew 0.1 ns =
+        # index_1[0], so only the fast-slew row is used; see
+        # TestNldmReduction for the pair). Comb cells: cell_rise row 0 runs
+        # 0.1 .. 0.3 ns and cell_fall row 0 0.2 .. 0.4 ns over load
+        # 0.001 .. 0.009 pF, so the pair's maximum is always the fall row.
+        #   mu1 a21oi: n1 is read by u2.D only, 0.004 pF -> frac 0.375
+        #              -> rise 0.175, fall 0.275 -> 0.275 ns
+        #   mu3 inv:   n2 is read by u5.A (0.002 pF; 'gated' is an alias of
+        #              n2 and carries no port load) -> frac 0.125
+        #              -> rise 0.125, fall 0.225 -> 0.225 ns
+        #   mu5 and2:  alarm is a port with no receiver -> C_load 0, clamped
+        #              to index_2[0] -> rise 0.100, fall 0.200 -> 0.200 ns
+        #   mu2 dff:   q1 is read by u3.A, u4.A, u5.B = 0.006 pF -> CLK arc
+        #              rise 1.025, fall 1.125; the RESET_B arc is 0.7/0.8
+        #              flat, so the max over arcs is the CLK arc -> 1.125 ns
+        with tempfile.TemporaryDirectory() as td:
+            _, model = build(Path(td))
+        cards = self.cards(model)
+        expected = {"mu1": 0.275e-9, "mu3": 0.225e-9, "mu5": 0.200e-9, "mu2": 1.125e-9}
+        for name, want in expected.items():
+            rise, fall = primitive_delays(cards[name])
+            self.assertAlmostEqual(rise, want, delta=1e-15, msg=name)
+            self.assertAlmostEqual(fall, want, delta=1e-15, msg=name)
+
+    def test_the_liberty_pair_is_unchanged_by_the_rule(self):
+        with tempfile.TemporaryDirectory() as td:
+            v, l = write_pair(Path(td))
+            design = parse_verilog(v)
+            blocks, header, templates = extract_cell_blocks(l, set(design.cell_histogram()))
+            dfrtp = CellModel("sky130_fd_sc_hd__dfrtp_1",
+                              blocks["sky130_fd_sc_hd__dfrtp_1"], templates)
+            rise, fall = dfrtp.delays(0.1, 0.006, "Q")
+            self.assertAlmostEqual(rise, 1.025e-9)
+            self.assertAlmostEqual(fall, 1.125e-9)
+            self.assertAlmostEqual(dfrtp.delay(0.1, 0.006, "Q"), 1.125e-9)
+
+    def test_manifest_records_the_rule_and_its_cost(self):
+        with tempfile.TemporaryDirectory() as td:
+            _, model = build(Path(td))
+        r = model.manifest["reductions"]
+        self.assertIn("one delay per primitive", r["cell_delay"])
+        self.assertIn("#862", r["cell_delay"])
+        self.assertIn("pair's maximum", r["dff"])
+        # the a21oi (0.3/0.12) and the and2 (0.1/0.2) pairs differ; the inv
+        # and the dff pairs differ too (0.1/0.2 and 1.025/1.125 at their
+        # loads): every emitted primitive here had an asymmetric pair, and the
+        # largest equalisation is the flop's 0.1 ns
+        cost = r["asymmetric_liberty_pairs"]
+        self.assertEqual(cost["instances"], 4)
+        self.assertEqual(cost["cell_types"], sorted("sky130_fd_sc_hd__" + c
+                                  for c in ("and2_1", "a21oi_1", "dfrtp_1", "inv_1")))
+        self.assertAlmostEqual(cost["max_difference_s"], 0.1e-9)
+        self.assertIn("one delay per primitive", model.manifest["realisation"])
+        self.assertTrue(any(ln.startswith("* one delay per primitive") for ln in model.body))
+
+
+# The real-engine reproducer. The digital side is the record's gate: two
+# flops on one leaf clock with CLK->Q fall 300 ps and rise 310.8 ps (the
+# 10.8 ps offset of records/20261130-223000, scaled with the gate's delays)
+# feeding !((q0 & en) | q1), table 11100000, the gate's .model card whatever
+# build_gate_model emits for the synthetic a21oi above. The analog partition
+# is a sine-driven diode behind an RC: its exponential turn-on is the
+# curvature that makes the solver reject the one step whose backup lands
+# between the remover's and the removed event's times. The timepoints are the
+# solver's (ngspice-47, trtol forced to 1 with A-devices), so the disturber's
+# delay is placed where that reject was measured to fall (2.02 ns for the
+# 300/120 ps pair); it is not a function of the card.
+REPRO_DECK = """\
+* issue #862 reproducer: !((q0 & en) | q1), inputs 10.8 ps apart, analog on the solver
+.param VDD=1.98
+Vvdd vdd 0 dc {VDD}
+Vvss vss 0 dc 0
+Vclk clk 0 PWL(0 0 1.5n 0 1.6n {VDD} 41.6n {VDD} 41.7n 0 60n 0)
+Aadc_clk [clk] [dn_clk] adc_b
+Aadc_vdd [vdd] [one] adc_b
+Aadc_vss [vss] [zero] adc_b
+.model adc_b adc_bridge(in_low=0.99 in_high=0.99 rise_delay=1p fall_delay=1p)
+AF0 zero dn_clk null null q0 null mF0
+.model mF0 d_dff(rise_delay=300p fall_delay=300p clk_delay=1p set_delay=1p reset_delay=1p ic=1)
+AF1 one dn_clk null null q1 null mF1
+.model mF1 d_dff(rise_delay=310.8p fall_delay=310.8p clk_delay=1p set_delay=1p reset_delay=1p ic=0)
+Aa [q0 one q1] [y] ma
+GATE_MODEL
+Adac [q0 q1 y] [q0a q1a ya] dac_b
+.model dac_b dac_bridge(out_low=0 out_high={VDD} out_undef=0.99 t_rise=2p t_fall=2p)
+DISTURBER
+.tran 0.5p 3n 1.4n 100p
+.print tran v(ya) v(q0a) v(q1a)
+.end
+"""
+REPRO_DISTURBED = """\
+Vr rk 0 SIN(0 1.5 2.5G 2.02n)
+R1 rk r 1k
+D1 r 0 DM
+C1 r 0 20f
+.model DM D"""
+REPRO_QUIET = """\
+Vr rk 0 DC 0
+R1 rk r 1k
+D1 r 0 DM
+C1 r 0 20f
+.model DM D"""
+NGSPICE = shutil.which("ngspice")
+
+
+def run_repro(card: str, disturber: str) -> tuple[float, float, float]:
+    """Run the reproducer once; return (v(y) at the end, v(q0), v(q1)) read
+    from the last timepoint of the ``.print`` table."""
+    with tempfile.TemporaryDirectory() as td:
+        deck = Path(td) / "repro.cir"
+        deck.write_text(REPRO_DECK.replace("GATE_MODEL", card.replace(".model mu1 ", ".model ma "))
+                        .replace("DISTURBER", disturber))
+        proc = subprocess.run([NGSPICE, "-b", "-o", str(Path(td) / "log"), str(deck)],
+                              capture_output=True, text=True, timeout=300)
+        log = (Path(td) / "log").read_text()
+    assert proc.returncode == 0 and "Transient Analysis" in log, log[-2000:]
+    # ngspice splits a wide table into blocks that share the row index
+    rows: dict[int, dict[str, float]] = {}
+    for blk in re.split(r"\n(?=Index\s+time)", log):
+        head = blk.split("\n", 1)[0]
+        cols = head.split()[1:]
+        for ln in blk.splitlines()[2:]:
+            parts = ln.split()
+            if len(parts) >= 2 and re.match(r"^\d+$", parts[0]):
+                rows.setdefault(int(parts[0]), {}).update(zip(cols, map(float, parts[1:])))
+    last = rows[max(rows)]
+    return last["v(ya)"], last["v(q0a)"], last["v(q1a)"]
+
+
+@unittest.skipUnless(NGSPICE is not None, "needs ngspice on PATH (ngspice-47 is the measured engine)")
+class TestEngineReproducer(unittest.TestCase):
+    """The real engine, on the card ``build_gate_model`` emits."""
+
+    def emitted_a21oi_card(self) -> str:
+        with tempfile.TemporaryDirectory() as td:
+            _, model = build(Path(td), lib=_MALIGNANT_A21OI_LIB)
+        card = next(ln for ln in model.body if ln.startswith(".model mu1 d_genlut("))
+        return card
+
+    def test_the_emitted_card_keeps_the_gate_at_what_its_inputs_imply(self):
+        # q0 = 0 and q1 = 1 imply y = !((0 & 1) | 1) = 0, and the gate must
+        # END there whatever the solver does with its steps
+        y, q0, q1 = run_repro(self.emitted_a21oi_card(), REPRO_DISTURBED)
+        self.assertEqual((q0, q1), (0.0, 1.98))
+        self.assertLess(y, 0.1, f"the gate sits at {y} V with q0 = 0, q1 = 1: the lost "
+                        "transition of records/20261130-223000, reproduced")
+
+    def test_premise_an_asymmetric_pair_in_the_malignant_direction_is_lost(self):
+        # The engine defect this realisation works around, pinned so the day a
+        # pinned engine stops showing it, this fails and DR-0021 is revisited:
+        # a 300 ps rise pending, a 120 ps fall posted 10.8 ps later -- the
+        # fall removes the rise, the remover is consumed, a rejected step is
+        # backed out between them and the removed rise fires with nothing
+        # left to correct it
+        card = ('.model ma d_genlut(table_values="11100000" rise_delay=[300p] '
+                'fall_delay=[120p] input_load=[1p 1p 1p])')
+        y, q0, q1 = run_repro(card, REPRO_DISTURBED)
+        self.assertEqual((q0, q1), (0.0, 1.98))
+        self.assertGreater(y, 1.9, "ngspice no longer loses the transition: the #862 pin "
+                        "premise is gone, revisit DR-0021")
+
+    def test_the_same_asymmetric_card_is_correct_without_the_analog_partition(self):
+        # the record's isolated slice: the same pair, no rejected step, the
+        # pending rise is cancelled and never revived
+        card = ('.model ma d_genlut(table_values="11100000" rise_delay=[300p] '
+                'fall_delay=[120p] input_load=[1p 1p 1p])')
+        y, q0, q1 = run_repro(card, REPRO_QUIET)
+        self.assertEqual((q0, q1), (0.0, 1.98))
+        self.assertLess(y, 0.1)
+
+    def test_the_reversed_asymmetry_is_not_malignant(self):
+        # 120 ps rise pending, 300 ps fall posted later: the fall is appended
+        # AFTER the pending rise, nothing is removed, the gate pulses and
+        # ends where its inputs put it -- the malignant case needs the pending
+        # transition to be the slower one, which is why the rule is equality
+        # and not "fall >= rise"
+        card = ('.model ma d_genlut(table_values="11100000" rise_delay=[120p] '
+                'fall_delay=[300p] input_load=[1p 1p 1p])')
+        y, q0, q1 = run_repro(card, REPRO_DISTURBED)
+        self.assertEqual((q0, q1), (0.0, 1.98))
+        self.assertLess(y, 0.1)
 
 
 # --------------------------------------------------------------------------
@@ -1167,7 +1429,10 @@ class TestAgainstRealLiberty(unittest.TestCase):
         self.assertEqual(REAL_LIB.name, Path(committed["liberty_deck"]).name)
         # since #823 the live manifest also records the raw pins' own card,
         # and since #843 the band's two edges are the threshold: that is the
-        # whole of the difference from the measured one
+        # whole of the difference from the measured one until #862, which
+        # emits one delay per primitive (GL.ONE_DELAY_RULE): the realisation
+        # string, the three reduction texts that say so, and the per-deck
+        # cost of the rule are the whole of the difference since
         live = json.loads(json.dumps(model.manifest))
         raw_pins = live["boundary"].pop("raw_pins")
         self.assertEqual(raw_pins, ["raw_bit", "raw_valid"])
@@ -1175,8 +1440,69 @@ class TestAgainstRealLiberty(unittest.TestCase):
         expected["liberty_deck"] = str(REAL_LIB)
         thr = committed["reductions"]["supply_v"] * committed["reductions"]["liberty_threshold_pct"] / 100
         expected["reductions"]["adc_bridge_in_low_v"] = expected["reductions"]["adc_bridge_in_high_v"] = thr
+        expected["realisation"] += "; one delay per primitive since #862"
+        r = expected["reductions"]
+        r["nldm_reduction"] += (" -- the Liberty rise/fall pair, which the emitter then "
+                                "replaces by one delay (cell_delay)")
+        r["cell_delay"] = GL.ONE_DELAY_RULE
+        r["dff"] = r["dff"].replace("one scalar rise/fall pair per flop",
+                                    "one delay per flop (the Liberty pair's maximum, "
+                                    "see cell_delay)")
+        cost = live["reductions"]["asymmetric_liberty_pairs"]
+        self.assertEqual(sorted(cost), ["cell_types", "instances", "max_difference_s"])
+        self.assertTrue(0 < cost["instances"] <= 1808 + 456, cost)
+        self.assertTrue(0 < cost["max_difference_s"] < 1e-9, cost)
+        r["asymmetric_liberty_pairs"] = cost
         self.assertEqual(live, expected,
                          "the committed manifest is not what the generator now emits")
+
+
+@unittest.skipUnless(REAL_LIB is not None,
+                     "needs the pinned sky130A PDK install (klt pdk find)")
+class TestOneDelayPerPrimitiveOnTheRealDeck(unittest.TestCase):
+    """The same invariant on the routed netlist at the deck the fault was
+    seen at (ff_n40C_1v95, the Liberty deck of ff / -40 C / 1.98 V)."""
+
+    @classmethod
+    def setUpClass(cls):
+        sys.path.insert(0, str(BLOCK))
+        pvt = load_module("pvt_deck_map", BLOCK / "pvt_deck_map.py")
+        import program as P  # noqa: E402
+        cls.design = parse_verilog(ROUTED_V)
+        row = pvt.deck_row("ff", -40.0, 1.98)
+        path = REAL_LIB.parent / row["liberty_deck"]
+        cells, pct = load_liberty_cells(path, set(cls.design.cell_histogram()),
+                                        P.EXPECTED_THRESHOLD_PCT)
+        cls.model = GL.build_gate_model(
+            cls.design, cells, supply_v=1.98, slew_ns=GL.DEFAULT_SLEW_NS,
+            port_load_pf=GL.DEFAULT_PORT_LOAD_PF, liberty_path=path,
+            liberty_sha256=row["liberty_sha256"], threshold_pct=pct)
+
+    def test_every_primitive_has_one_delay_including_the_gate_that_lost_one(self):
+        body = self.model.body
+        cards = {}
+        for i, ln in enumerate(body):
+            m = re.match(r"^\.model (m\S+) (d_genlut|d_dff)\(", ln)
+            if m:
+                card = ln
+                for cont in body[i + 1:]:
+                    if not cont.startswith("+"):
+                        break
+                    card += " " + cont[1:].strip()
+                cards[m.group(1)] = card
+        self.assertEqual(len(cards), 1808 + 456)
+        asymmetric = [n for n, c in cards.items() if primitive_delays(c)[0] != primitive_delays(c)[1]]
+        self.assertEqual(asymmetric, [])
+        # the a21oi of raw_count[1]'s carry (records/20261130-223000): the
+        # Liberty pair at its load is 113.0 ps rise / 44.0 ps fall (rounded
+        # there to 0.1 ps); emitted, one delay, the rise -- never below
+        # either direction of the pair
+        rise, fall = primitive_delays(cards["m_2344_"])
+        self.assertEqual(rise, fall)
+        self.assertAlmostEqual(rise * 1e12, 113.0, delta=0.1)
+        cost = self.model.manifest["reductions"]["asymmetric_liberty_pairs"]
+        self.assertGreater(cost["instances"], 0, "the real deck has asymmetric pairs")
+        self.assertGreater(cost["max_difference_s"], 0.0)
 
 
 # --------------------------------------------------------------------------

@@ -35,14 +35,32 @@ matrix point by importing it, never by running this CLI.
 Declared reductions (each one a *disclosed deviation*, recorded with its
 source -- none of them is silently taken):
 
-1. **NLDM table -> scalar delay.** Liberty ``cell_rise``/``cell_fall`` are 2-D
-   tables over (``input_net_transition``, ``total_output_net_capacitance``);
+1. **NLDM table -> scalar delay, one per primitive (#862).** Liberty
+   ``cell_rise``/``cell_fall`` are 2-D tables over
+   (``input_net_transition``, ``total_output_net_capacitance``);
    ``d_genlut``/``d_dff`` take scalars. Each output pin's pair is a **bilinear
    interpolation** of its tables at the operating point
    (``--slew-ns``, C_load), **clamped** to the table's own index range (never
    extrapolated), and then the **maximum over every delay arc** reaching that
    pin -- the conservative STA convention, so a functional match is not an
-   artefact of an optimistic delay. Index ``[0][0]`` is *not* taken.
+   artefact of an optimistic delay. Index ``[0][0]`` is *not* taken. Since
+   #862 the emitter writes the pair's **maximum in both directions**
+   (``gate_model_lib.ONE_DELAY_RULE``): with an asymmetric pair the XSPICE
+   event kernel can schedule a primitive's response to a later input before
+   a pending, slower response to an earlier one -- it marks the pending event
+   ``removed`` -- and a rejected analog step backed out between the two
+   revives it (ngspice-47 ``EVTbackup_output_queue``); the gate then sits at
+   a value its inputs do not imply, which is the lost transition of
+   ``records/20261130-223000-697d5750.md`` at the coupled ff / -40 C / 1.98 V
+   point. The faster direction of an asymmetric pair therefore waits for the
+   slower one -- never more than the pair's difference, recorded per deck in
+   the manifest (``reductions.asymmetric_liberty_pairs``) -- and a hazard
+   pulse is propagated at its full width instead of being cancelled;
+   ``analysis/hold-setup-margins.py`` times the emitted model at every deck
+   (the table under this rule is in the #862 record,
+   ``records/20261201-*-<sha>.md``). The pair itself is still reduced and
+   reported (``CellModel.delays``); only what is emitted changed. Decision
+   record: DR-0021.
 2. **C_load is derived, not declared.** For each driven net it is the sum of
    the Liberty input-pin ``capacitance`` of every receiver on that net
    (``diode_2``'s antenna tie included -- see 5), plus ``--port-load-pf``
@@ -74,13 +92,13 @@ source -- none of them is silently taken):
    ``dfrtp``/``dfstp`` carry ``clear : "!RESET_B"`` / ``preset : "!SET_B"``.
    One zero-delay ``d_inverter`` per *distinct* driving net is emitted and
    shared, counted separately as ``polarity_inverters``.
-7. **One scalar rise/fall pair per flop output.** ``d_dff``'s per-input
-   ``clk_delay``/``set_delay``/``reset_delay`` are at XSPICE's own 1 ps floor
+7. **One delay per flop output.** ``d_dff``'s per-input
+    ``clk_delay``/``set_delay``/``reset_delay`` are at XSPICE's own 1 ps floor
    (it refuses 0), so the asynchronous
    clear/preset arc is not modelled separately from the CLK->Q arc; the single
-   pair is the max over both (see 1). ``ic=0``: the real cells power up
-   undefined and the deck's reset (``rst_n`` low until 300 ns) establishes the
-   state every comparison relies on.
+   delay is the pair's maximum over both (see 1). ``ic=0``: the real cells
+   power up undefined and the deck's reset (``rst_n`` low until 300 ns)
+   establishes the state every comparison relies on.
 8. **``input_load`` is the Liberty input-pin capacitance -- since #595 this
    IS DR-0017's boundary-load model, option 2.** The cards need *some*
    ``input_load`` to elaborate at all; the real per-pin capacitance of the
