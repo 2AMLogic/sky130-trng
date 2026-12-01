@@ -167,6 +167,42 @@ class TestDecode(unittest.TestCase):
                           (7, "raw_count_1", "fall", 2.05)])
         self.assertEqual(FP.edge_times_from_measurements({}, 8, P.t_edge_ns)["cards"], 0)
 
+    def test_edge_time_cards_are_not_census_readings(self):
+        # a --edge-times run puts xq_<bit>_<rise|fall>_k<k> cards beside the
+        # census cards, and _CENSUS_RE matches both: a reached edge (~1e-6 s,
+        # within LEVEL_TOL_V of 0 V) must not decode as a 0 into the census,
+        # and a quiet bit (not_reached -> None) must not be an undecodable
+        # census reading drowning a real UNKNOWN (5 V) alert
+        meas = {"xq_raw_count_0__k5": 1.0, "xq_raw_count_1__k5": 0.0, "xq_raw_count_2__k5": 0.0,
+                "xq_raw_count_3__k5": 0.0, "xq_raw_count_4__k5": 0.0, "xq_raw_count_5__k5": 0.0,
+                "xq_raw_count_0__rise_k5": (P.t_edge_ns(5) + 1.589) * 1e-9,
+                "xq_raw_count_1__fall_k5": None,
+                "xq_raw_count_1__k6": 5.0,                   # a real UNKNOWN beside an edge card
+                "xq_raw_count_0__rise_k6": (P.t_edge_ns(6) + 1.0) * 1e-9}
+        c = FP.census_from_measurements(meas, 8)
+        self.assertEqual(c["undecodable"], [{"measurement": "xq_raw_count_1__k6", "value": 5.0}])
+        self.assertEqual(c["per_cycle"][5]["raw_count"], 1)
+        self.assertIsNone(c["per_cycle"][6]["raw_count"])
+        # an edge card alone at a cycle leaves every register absent, as before
+        self.assertEqual(c["per_cycle"][4], {"raw_count": None, "raw_level": None, "ctrl": None, "raw_sr": None})
+        # and the same cards still read as edge times
+        e = FP.edge_times_from_measurements(meas, 8, P.t_edge_ns)
+        self.assertAlmostEqual(e["per_cycle"][5]["raw_count_0_"]["rise"], 1.589, places=9)
+        self.assertEqual(e["per_cycle"][5]["raw_count_1_"], {"rise": None, "fall": None})
+        self.assertAlmostEqual(e["per_cycle"][6]["raw_count_0_"]["rise"], 1.0, places=9)
+
+    def test_bit_steps_are_alphabetical_by_bit_not_by_time(self):
+        # the documented order: by bit name within a cycle, rise before fall
+        # within a bit -- a bit named later that moved earlier still lists
+        # after its alphabetically-earlier sibling; the ns says which moved first
+        meas = {"xq_raw_count_1__rise_k5": (P.t_edge_ns(5) + 1.1) * 1e-9,
+                "xq_raw_count_0__rise_k5": (P.t_edge_ns(5) + 2.2) * 1e-9,
+                "xq_raw_count_0__fall_k5": (P.t_edge_ns(5) + 0.3) * 1e-9}
+        steps = FP.bit_steps(FP.edge_times_from_measurements(meas, 8, P.t_edge_ns), 8)
+        self.assertEqual([(s["cycle"], s["bit"], s["sense"], round(s["after_ns"], 3)) for s in steps],
+                         [(5, "raw_count_0", "rise", 2.2), (5, "raw_count_0", "fall", 0.3),
+                          (5, "raw_count_1", "rise", 1.1)])
+
 
 class TestModel(unittest.TestCase):
     def test_model_counter_after_every_edge(self):

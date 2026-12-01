@@ -323,13 +323,15 @@ name: CI
 #     moves only with a full --check re-verification against the new
 #     build (0.6.0 changed gen-compose's via-drop/tap-role handling,
 #     klayout-tools#2312). The invocation still passes --tiers-doc
-#     pointing at the vendored copy under signoff/ even though the 0.6.0
-#     wheel's bundled copy is currently byte-identical to it: 0.6.0 pins
+#     pointing at the vendored copy under signoff/. The 0.6.0 wheel's
+#     bundled copy was byte-identical to it under that pin; under the
+#     current 0.8.0 pin the two differ (measured 2026-12-01), so the
+#     explicit --tiers-doc is what keeps grading on the copy this repo
+#     reviews and re-vendors deliberately. Since 0.6.0 the grader pins
 #     the governing checklist into the report by content hash
 #     (source_doc_content_hash, klayout-tools#2191), so grading against
-#     the wheel's bundled default would silently follow whatever doc a
-#     future wheel bundles instead of the copy this repo reviews and
-#     re-vendors deliberately. The
+#     the wheel's bundled default would silently follow whatever doc the
+#     installed or a future wheel bundles. The
 #     envelope-vs-artifact staleness axis (GDS changed, envelope NOT
 #     regenerated) is outside this gate and is
 #     covered by the PDK nightly's compose-cell --check reproductions
