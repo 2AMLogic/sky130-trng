@@ -3,7 +3,7 @@
 This roadmap is generated from the current GitHub label state.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-11-30T09:48:56Z (snapshot; compare against live labels)_
+_Generated: 2026-12-01T01:10:31Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -12,11 +12,9 @@ Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human 
 - **#612**: sim/area-limiter-study: measure the area row's structural options (FIFO storage leads at 47.5%, best combination 0.0607 mm2) *(held: champion ratification hold)*
 - **#620**: feat(sim): raw-rate row options evidence -- sample-before-combine and 3-inversion ring study *(held: champion ratification hold)*
 - **#628**: sim: measured sampler_core active-power budget at Ts=20us; DR-0021 corrected to measured values *(held: The two 100 ns controls for #604 need a fleet worker provisioned with the batch-runner-submit AWS profile.)*
-- **#684**: docs(signoff): drop the rottable grader-pin value from the pdk-nightly.yml cross-reference *(held: champion critical-file hold)*
-- **#709**: feat(signoff): regenerate item-9 attestation aggregate on main (DR-0021) *(held: champion critical-file hold)*
 - **#711**: feat(digital): two-word FIFOs with RTL and mapped-netlist equivalence evidence *(held: champion ratification hold)*
-- **#763**: docs: drop rotted no-tagged-release claim about pinned klt commit *(held: champion critical-file hold)*
 - **#810**: docs: record generate-agents-md.sh pin as permanent, repo-owned *(held: champion ratification hold)*
+- **#868**: chore: resync installed Loom surfaces to 0.20.62, adding the docs-only fast-path siblings *(held: champion merge-risk hold)*
 
 ## Very Important
 
@@ -33,7 +31,6 @@ Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human 
 - **#314**: Re-pin open_pdks to f6eeac7 (ciel) — fleet retires volare c6d73a3
 - **#372**: Move the layout klt pin (pdk-nightly.yml, pdk.json, REPRODUCE.md) to klayout-tools 0.8.0 *(held)*
 - **#383**: pdk-nightly is red *(held)*
-- **#823**: Coupled whole-block deck: the digital gate model latches X at tt/-40C/1.98V, ff/-40C/1.98V and ff/125C/1.98V -- localise the first X edge, fix the deck, re-run the three points *(held)*
 
 ## Ready
 
@@ -67,6 +64,9 @@ Issues currently being built (`loom:building`).
 - **#762**: pdk-nightly.yml's klt install comment still claims no tagged release contains commit 5edb557f91d0 — four releases now do
 - **#767**: Remove the unconditional equivalence claim from RTL-cosim reports
 - **#808**: Loom pin for generate-agents-md.sh now describes an unreachable exit condition (retired upstream)
+- **#853**: ff / -40 C / 1.98 V stays UNMET on the comparator deck: the first raw word is assembled six cycles early -- a timing race at the fastest Liberty deck, mechanism not established
+- **#860**: Installed Loom surfaces missing judge-docs-only-fast-path.md and champion-docs-only-fast-path.md, so the docs-only fast path is unreachable
+- **#864**: friction-ledger: 37 of 38 rows marked "open" are closed upstream, hiding retirable workarounds
 
 ## PRs Awaiting Review
 
@@ -83,11 +83,12 @@ PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-me
 - **#612**: sim/area-limiter-study: measure the area row's structural options (FIFO storage leads at 47.5%, best combination 0.0607 mm2) — closes #599 *(held: champion ratification hold)*
 - **#620**: feat(sim): raw-rate row options evidence -- sample-before-combine and 3-inversion ring study — closes #600 *(held: champion ratification hold)*
 - **#628**: sim: measured sampler_core active-power budget at Ts=20us; DR-0021 corrected to measured values *(held: The two 100 ns controls for #604 need a fleet worker provisioned with the batch-runner-submit AWS profile.)*
-- **#684**: docs(signoff): drop the rottable grader-pin value from the pdk-nightly.yml cross-reference — closes #679 *(held: champion critical-file hold)*
-- **#709**: feat(signoff): regenerate item-9 attestation aggregate on main (DR-0021) — closes #697 *(held: champion critical-file hold)*
+- **#684**: docs(signoff): drop the rottable grader-pin value from the pdk-nightly.yml cross-reference — closes #679
+- **#709**: feat(signoff): regenerate item-9 attestation aggregate on main (DR-0021) — closes #697
 - **#711**: feat(digital): two-word FIFOs with RTL and mapped-netlist equivalence evidence — closes #701 *(held: champion ratification hold)*
-- **#763**: docs: drop rotted no-tagged-release claim about pinned klt commit *(held: champion critical-file hold)*
+- **#763**: docs: drop rotted no-tagged-release claim about pinned klt commit
 - **#810**: docs: record generate-agents-md.sh pin as permanent, repo-owned — closes #808 *(held: champion ratification hold)*
+- **#868**: chore: resync installed Loom surfaces to 0.20.62, adding the docs-only fast-path siblings — closes #860 *(held: champion merge-risk hold)*
 
 ## Proposed
 
@@ -117,7 +118,10 @@ Issues carrying `loom:curated`.
 - **#767**: Remove the unconditional equivalence claim from RTL-cosim reports *(curated)*
 - **#773**: Infra: host defaults.json (208 KB) breaks loom_resolve_config's jq merge with E2BIG *(curated)* *(held)*
 - **#808**: Loom pin for generate-agents-md.sh now describes an unreachable exit condition (retired upstream) *(curated)*
-- **#823**: Coupled whole-block deck: the digital gate model latches X at tt/-40C/1.98V, ff/-40C/1.98V and ff/125C/1.98V -- localise the first X edge, fix the deck, re-run the three points *(curated)* *(held)*
+- **#853**: ff / -40 C / 1.98 V stays UNMET on the comparator deck: the first raw word is assembled six cycles early -- a timing race at the fastest Liberty deck, mechanism not established *(curated)*
+- **#857**: Resolve scoped netlist paths in synthesize-and-verify.py with the host klt *(curated)* *(held)*
+- **#860**: Installed Loom surfaces missing judge-docs-only-fast-path.md and champion-docs-only-fast-path.md, so the docs-only fast path is unreachable *(curated)*
+- **#864**: friction-ledger: 37 of 38 rows marked "open" are closed upstream, hiding retirable workarounds *(curated)*
 
 ## Proposed (Architect / Hermit)
 
@@ -135,15 +139,15 @@ Issues carrying `loom:curated`.
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 9 |
+| Operator merge-risk holds | 7 |
 | Very important | 1 |
-| Important | 6 |
+| Important | 5 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 13 |
-| Held, no other bucket | 18 |
+| In Progress (`loom:building`) | 16 |
+| Held, no other bucket | 23 |
 | PRs awaiting review | 0 |
-| Approved PRs awaiting merge | 10 |
-| Curated | 25 |
+| Approved PRs awaiting merge | 11 |
+| Curated | 28 |
 | Architect / Hermit proposals | 4 |
 | Active epics | 2 |
 <!-- guide:plan-body:end -->
