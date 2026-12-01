@@ -163,8 +163,8 @@ from gate_model_lib import (  # noqa: E402
     wrap_card,
 )
 
-# the whole-block deck constants are program.py's (#804), re-exported here
-# for the load_module callers
+# the whole-block deck constants are program.py's (#804). ROUTED_V is a local
+# alias for program.ROUTED_V, used only as the --verilog argparse default
 ROUTED_V = P.ROUTED_V
 
 #: Liberty threshold every bridge must sit at; asserted against the deck.
