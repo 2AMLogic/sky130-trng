@@ -6,6 +6,15 @@ Chronological record of recently merged pull requests and closed issues.
 
 - [2026-09](work_log/WORK_LOG_2026-09.md)
 
+### 2026-12-01
+
+- **PR #870**: docs(friction-ledger): mark 36 rows closed upstream and place their fixes against the pins
+- **PR #863**: analysis: establish the ff/-40C/1.98V mechanism -- a lost d_genlut transition in the gate model's realisation, the design race-free
+- **PR #861**: refactor(sim): move raw-bit record and Ts20us stream loaders into sim/bin/raw_bit_volume.py
+- **Issue #864** (closed): friction-ledger: 37 of 38 rows marked "open" are closed upstream, hiding retirable workarounds
+- **Issue #855** (closed): Move raw-bit record and Ts20us stream loaders into sim/bin/raw_bit_volume.py to retire three cross-campaign load_module calls
+- **Issue #853** (closed): ff / -40 C / 1.98 V stays UNMET on the comparator deck: the first raw word is assembled six cycles early -- a timing race at the fastest Liberty deck, mechanism not established
+
 ### 2026-11-30
 
 - **PR #858**: fix: resolve scoped netlist_path envelopes in the synthesis harness
