@@ -8,6 +8,22 @@ Chronological record of recently merged pull requests and closed issues.
 
 ### 2026-12-01
 
+- **PR #886**: chore: prune two retired command paths from install-metadata manifest
+- **PR #885**: refactor(layout): import verify_whole_lib's continuation folder from _pex_rewrite
+- **PR #883**: docs(sim): correct ROUTED_V comment in make-gate-model.py and regenerate T1 item-9 attestation
+- **PR #880**: refactor(sim): trim make-gate-model.py's gate_model_lib re-exports to the names callers read
+- **PR #877**: test(sim): pin a dual-output capture flop's FIFO register attribution
+- **PR #876**: docs(ci): replace the 0.6.0 byte-identical tiers-doc claim with the measured 0.8.0 divergence
+- **PR #872**: fix(sim): keep edge-time cards out of the FIFO census and time QN launches and worst-case sampler setup
+- **PR #868**: chore: resync installed Loom surfaces to 0.20.62, adding the docs-only fast-path siblings
+- **Issue #882** (closed): make-gate-model.py's ROUTED_V comment still claims a load_module re-export no caller reads
+- **Issue #881** (closed): Remove verify_whole_lib.join_continuations: fork of _pex_rewrite.join_continuations (#638 consolidation missed it)
+- **Issue #879** (closed): Trim make-gate-model.py's gate_model_lib re-export surface: 23 of 38 names reach no load_module caller, and the comment says they are for those callers
+- **Issue #875** (closed): ci.yml:326-328 still describes the 0.6.0 wheel's bundled tiers doc in the present tense; the job installs 0.8.0
+- **Issue #874** (closed): Pin the dual-output flop's capture-side FIFO register attribution in test_hold_setup_margins.py
+- **Issue #869** (closed): install-metadata.json manifest still over-claims two retired command-surface paths after the 0.20.62 resync
+- **Issue #866** (closed): Fix minor edge-case bugs in analysis/fifo-probe.py and analysis/hold-setup-margins.py
+- **Issue #860** (closed): Installed Loom surfaces missing judge-docs-only-fast-path.md and champion-docs-only-fast-path.md, so the docs-only fast path is unreachable
 - **PR #870**: docs(friction-ledger): mark 36 rows closed upstream and place their fixes against the pins
 - **PR #863**: analysis: establish the ff/-40C/1.98V mechanism -- a lost d_genlut transition in the gate model's realisation, the design race-free
 - **PR #861**: refactor(sim): move raw-bit record and Ts20us stream loaders into sim/bin/raw_bit_volume.py
