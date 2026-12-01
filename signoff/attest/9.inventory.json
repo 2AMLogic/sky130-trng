@@ -351,11 +351,11 @@
     },
     {
       "path": "sim/post-layout-sampler-core/analysis/active-power-budget.md",
-      "sha256": "sha256:66ff4199e0cbffcfa00c5343a3f1831f8e5646766a06233fb2933429ad292259"
+      "sha256": "sha256:5b34c776bf84ee38613ef5e1b6f3a6c51e04efef7a78df7595dd53c520c38785"
     },
     {
       "path": "sim/post-layout-sampler-core/analysis/disposition.md",
-      "sha256": "sha256:88f6a1e9a77e683c29bab5adfe1a7804aa574e24e3e580af3ae0a625c4efa391"
+      "sha256": "sha256:b5bcccba475a9aaafd03851286ec7429cca66c703d38ab27c1b126d1b45d5397"
     },
     {
       "path": "sim/post-layout-sampler-core/analysis/reduce-active-power-budget.py",
