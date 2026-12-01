@@ -131,7 +131,6 @@ _A_DFF_RE = re.compile(r"^A(\S+) (\S+) (\S+) (\S+) (\S+) (\S+) (\S+) m(\S+)$")
 _A_LUT_RE = re.compile(r"^A(\S+) \[([^\]]*)\] \[(\S+)\] m(\S+)$")
 _A_INV_RE = re.compile(r"^A(\S+) (\S+) (\S+) (\S+)$")
 _A_BRIDGE_RE = re.compile(r"^A(\S+) \[([^\]]*)\] \[([^\]]*)\] (\S+)$")
-_MODEL_RE = re.compile(r"^\.model (\S+) (d_genlut|d_dff|d_inverter)\((.*)$")
 _TABLE_RE = re.compile(r'\btable_values="([^"]*)"')
 _NUM_RE = r"[-+]?\d*\.?\d+(?:[eE][-+]?\d+)?"
 

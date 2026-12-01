@@ -145,47 +145,21 @@ from _klt_common import BuildError, libs_ref  # noqa: E402
 
 # issue #776: the stdlib-only Verilog/Liberty/NLDM parsing frontend lives in
 # gate_model_lib.py; since #815 the XSPICE emitter (build_gate_model and its
-# helpers) does too. Every name below is re-exported for the load_module
-# callers (sim/tests/test_gate_model.py, test_make_requests.py,
-# analysis/deck-axis-sensitivity.py).
+# helpers) does too. The names below are the ones this CLI uses itself and the
+# emitter/deck surface its load_module callers read off it (G.build_gate_model,
+# G._eng, G.WRAP_COLS, G.MIN_DELAY_S in sim/tests/test_gate_model.py); the
+# frontend names those callers use they import from gate_model_lib directly.
 from gate_model_lib import (  # noqa: E402
-    CELL_PREFIX,
-    DAC_EDGE_S,
     DEFAULT_PORT_LOAD_PF,
     DEFAULT_SLEW_NS,
-    DELAY_ARC_TYPES,
     MIN_DELAY_S,
     WRAP_COLS,
-    CellModel,
-    Design,
     GateModelError,
     GateModel,
-    LibGroup,
-    NldmTable,
-    _ASSIGN_RE,
-    _ATTR_RE,
-    _CALL_RE,
-    _COMMENT_RE,
-    _CONN_RE,
-    _FuncParser,
-    _GROUP_RE,
-    _INST_RE,
-    _MODULE_RE,
-    _PORTDIR_RE,
-    _TOK_RE,
     _eng,
-    _ff_pin,
-    _logical_lines,
-    _numbers,
-    _tokenize,
     build_gate_model,
-    compile_function,
-    extract_cell_blocks,
     load_liberty_cells,
-    netname,
-    parse_liberty_group,
     parse_verilog,
-    truth_table,
     wrap_card,
 )
 
@@ -217,11 +191,6 @@ NETLIST_SOURCE = "extracted"
 #: drive. It is stimulus, not entropy evidence.
 RAW_BIT_PATTERN = P.RAW_BIT_PATTERN
 
-
-# --------------------------------------------------------------------------
-# Verilog / Liberty / NLDM parsing and the XSPICE emitter: gate_model_lib.py
-# (issues #776, #815)
-# --------------------------------------------------------------------------
 
 # --------------------------------------------------------------------------
 # Stimulus, request and plan
