@@ -281,7 +281,8 @@ class TestRegToReg(unittest.TestCase):
         self.assertEqual(set(paths), {("F1", "q1", "F2"), ("F1", "qn1", "F5")})
         # F1 on leaf A, F5 on leaf B through minvq: the F1 -> F2 numbers by hand
         p = paths[("F1", "qn1", "F5")]
-        self.assertEqual(p["launch_register"], "qn1")
+        # the physical net is kept; the register is the flop's, not the net's
+        self.assertEqual((p["launch_q"], p["launch_register"]), ("qn1", "q1"))
         self.assertEqual((p["a_launch_ps"], p["a_capture_ps"]), (151.0, 251.0))
         self.assertEqual((p["clk_to_q_min_ps"], p["clk_to_q_max_ps"]), (200.0, 220.0))
         self.assertEqual((p["logic_min_ps"], p["logic_max_ps"]), (30.0, 40.0))
@@ -291,6 +292,30 @@ class TestRegToReg(unittest.TestCase):
         # QN never falls into the testbench-input branch
         self.assertEqual(res["boundary"]["inputs"], ["dn_bus_we"])
         self.assertEqual([p["source"] for p in res["boundary"]["sampler_paths"]], ["dn_raw_bit"])
+
+    def _fifo_dual_output_report(self, q_name, qn_name):
+        # F1 drives Q and QN; F2 captures Q, F5 captures QN (through minvq).
+        # Whichever output carries the FIFO name, both paths launch from the
+        # raw_count register, so its table must count both and show the worst.
+        extra = ("Ainvq [qn1] [nqn1] minvq\n"
+                 ".model minvq d_genlut(table_values=\"10\" rise_delay=[1.5e-10] fall_delay=[1.5e-10] input_load=[0])\n"
+                 "AF5 nqn1 dn_leaf_A null dn_pol0_rst_n q5 null mF5\n"
+                 ".model mF5 d_dff(rise_delay=2e-10 fall_delay=2.2e-10 clk_delay=1e-12 set_delay=1e-12 reset_delay=1e-12 ic=0)")
+        text = (_model(extra).replace("dn_pol0_rst_n q1 null mF1", f"dn_pol0_rst_n {q_name} {qn_name} mF1")
+                .replace("[q1]", f"[{q_name}]").replace("[qn1]", f"[{qn_name}]"))
+        return _time(text)
+
+    def test_dual_output_flop_counts_under_its_fifo_register_either_name(self):
+        for q_name, qn_name in (("dn_raw_count_0_", "qn1"), ("q1", "dn_raw_count_0_")):
+            res = self._fifo_dual_output_report(q_name, qn_name)
+            by_launch = {p["launch_q"]: p for p in res["reg_to_reg"]["paths"] if p["launch"] == "F1"}
+            self.assertEqual(set(by_launch), {q_name, qn_name}, (q_name, qn_name))
+            for p in by_launch.values():          # physical net kept, register from the flop
+                self.assertEqual(p["launch_register"], "raw_count")
+            row = res["fifo_registers"]["raw_count"]["reg_to_reg"]
+            self.assertEqual(row["paths"], 2, (q_name, qn_name))
+            self.assertEqual(row["min_hold_margin_ps"],
+                             min(p["hold_margin_ps"] for p in by_launch.values()))
 
 
 class TestBoundary(unittest.TestCase):
