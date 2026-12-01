@@ -49,6 +49,11 @@ diverged in the failure direction:
   per-script fork, and no ``spec_from_file_location`` loader of
   ``compose-whole.py``, in every ``layout/bin`` script but the one that
   defines them (#617's guard).
+- the ngspice ``+``-line folder ``join_continuations`` must stay in
+  ``_pex_rewrite.py``: no per-script fork in any other ``layout/bin``
+  script -- #638's own guard names only the three scripts it consolidated,
+  so ``verify_whole_lib.py``'s copy outlived it -- and the consumer whose
+  fork #881 retired must import the shared one (#881's guard).
 - the non-FV ``sim/`` harnesses must reach klt through the shared readers:
   no raw ``klt --version`` argv, no direct ``["pdk", "find", ...]`` call,
   no ``startswith(str(REPO_ROOT))`` ``rel()`` fork, anywhere under
@@ -736,6 +741,55 @@ def check_the_gds_geometry_helpers_live_in_one_place() -> None:
                          '"hashing", here / "_hashing.py")\n') is None)
 
 
+def check_the_continuation_folder_lives_in_one_place() -> None:
+    """Issue #881's regression guard over the #638 helper ``join_continuations``:
+    the ngspice ``+``-line folder lives in _pex_rewrite.py and must not grow
+    back as a per-script fork in any other layout/bin script. #638's own guard
+    (``test_pex_netlist.py``) watches only the three scripts it consolidated,
+    so ``verify_whole_lib.py``'s pre-#638 copy -- which silently swallowed an
+    orphan leading ``+`` line where the shared one refuses -- was never seen.
+    A docstring, a comment or the import from the shared home may name it; a
+    ``def`` may not."""
+    bin_dir = Path(__file__).resolve().parent / "bin"
+    shared = (bin_dir / "_pex_rewrite.py").read_text()
+    _check("_pex_rewrite.py defines join_continuations()",
+           re.search(r"^def join_continuations\(", shared, re.M) is not None)
+    fork = re.compile(r"^def join_continuations\b", re.M)
+    scripts = _scanned_bin_scripts(bin_dir, home="_pex_rewrite.py")
+    for script in scripts:
+        hit = fork.search((bin_dir / script).read_text())
+        _check(f"{script} carries no local fork of the continuation folder",
+               hit is None, hit.group(0) if hit else None)
+    _check("the scan covers the anchor scripts (#638, #784)",
+           all(t in scripts for t in _NO_FORK_ANCHORS),
+           sorted(t for t in _NO_FORK_ANCHORS if t not in scripts))
+    # The consumer whose fork #881 retired must reach the shared home: the
+    # no-fork scan alone would also pass had the folder merely been dropped.
+    _, taken = imports_of(bin_dir / "verify_whole_lib.py")
+    _check("verify_whole_lib.py takes join_continuations from _pex_rewrite",
+           "join_continuations" in taken.get("_pex_rewrite", set()),
+           sorted(taken.get("_pex_rewrite", set())))
+    # Negative controls (#617's convention): the caught shape is the fork #881
+    # deleted; the sanctioned spellings that share the token must stay silent.
+    _check("the fork regex catches the copied verify_whole_lib.py folder",
+           fork.search('def join_continuations(text: str) -> list[str]:\n'
+                       "    out: list[str] = []\n"
+                       '    for line in text.split("\\n"):\n'
+                       '        if line.startswith("+") and out:\n'
+                       '            out[-1] += " " + line[1:].strip()\n'
+                       "        else:\n"
+                       "            out.append(line)\n"
+                       "    return out\n") is not None)
+    _check("the fork regex stays silent on a longer name (join_continuations_into)",
+           fork.search("def join_continuations_into(lines):\n    return lines\n") is None)
+    _check("the fork regex stays silent on a prose mention",
+           fork.search("# join_continuations lives in _pex_rewrite.py\n"
+                       '"""folds ``+`` lines via join_continuations"""\n') is None)
+    _check("the fork regex stays silent on the import from the shared home",
+           fork.search("from _pex_rewrite import join_continuations  # noqa: E402\n")
+           is None)
+
+
 def _local_test_forks(path: Path) -> list[str]:
     """Every ``def _check`` / ``def _raises`` in the module at *path*, by
     AST and at any depth (nested, ``async`` and method definitions
@@ -865,6 +919,7 @@ def main() -> int:
     check_dumps_matches_write_json()
     check_the_consolidated_helpers_live_in_one_place()
     check_the_gds_geometry_helpers_live_in_one_place()
+    check_the_continuation_folder_lives_in_one_place()
     check_standalone_tests_share_test_check()
     return _checker.summary("layout/test_klt_common.py")
 

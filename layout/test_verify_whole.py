@@ -59,6 +59,7 @@ from _test_check import Checker, public_names  # noqa: E402
 import drc_coverage_audit as A  # noqa: E402
 import physical_estimates as PE  # noqa: E402
 import physical_estimates_lib as PEL  # noqa: E402
+import _pex_rewrite as rw  # noqa: E402
 import verify_whole_lib as V  # noqa: E402
 
 _checker = Checker()
@@ -98,6 +99,29 @@ def check_flatten() -> None:
     # i1.y and i2.a are the same internal net m
     nets = Counter(t for c in cards for t in c[1:5])
     _check("the internal net m joins the two instances", nets["a_m"] == 4, dict(nets))
+
+
+def check_parse_subckts_folds_continuations() -> None:
+    """The ``+``-line folder behind parse_subckts is _pex_rewrite's (issue
+    #881), not this library's retired fork: a continuation joins its card
+    before tokenising, and a deck that opens with an orphan ``+`` refuses as a
+    BuildError instead of the line being silently dropped."""
+    folded = ANALOG.replace(
+        "XMn y a vss vss sky130_fd_pr__nfet_01v8 L=0.15u W=0.42u",
+        "XMn y a vss vss sky130_fd_pr__nfet_01v8\n+ L=0.15u W=0.42u")
+    subs = V.parse_subckts(folded)
+    _check("parse_subckts folds a `+` line into its card before tokenising",
+           subs["inner"]["cards"][1] == ["XMn", "y", "a", "vss", "vss",
+                                         "sky130_fd_pr__nfet_01v8", "L=0.15u", "W=0.42u"],
+           subs["inner"]["cards"])
+    _check("a deck split over `+` lines parses to the cards of the flat one",
+           {k: v["cards"] for k, v in subs.items()}
+           == {k: v["cards"] for k, v in V.parse_subckts(ANALOG).items()})
+    _raises("parse_subckts refuses a deck that opens with an orphan `+` line",
+            lambda: V.parse_subckts("+ orphan\n.subckt top a\n.ends\n"),
+            "starts with a continuation line", exc_type=rw.BuildError)
+    _check("parse_subckts' folder is _pex_rewrite's, not a fork",
+           V.join_continuations is rw.join_continuations)
 
 
 def check_canonicalise() -> None:
@@ -758,6 +782,7 @@ def check_dispatcher_publication() -> None:
 
 def main() -> int:
     check_flatten()
+    check_parse_subckts_folds_continuations()
     check_canonicalise()
     check_endpoints()
     check_build_reference()
