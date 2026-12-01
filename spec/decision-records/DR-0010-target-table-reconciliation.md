@@ -152,7 +152,13 @@ the best combination on the `rep65-slew0531` baseline estimates **0.060740
 mm² (1.215× target)** — still short of 0.05 mm², the routed digital macro
 remaining the largest limiter. An edge-aligned re-stack (a floorplan change
 that needs a pin-access check before it is a layout) is a geometric estimate
-of 0.055898 mm² on the best row. Holding the F1 analog dimensions fixed, the
+of 0.055898 mm² on the best row; that row uses fold option F2 (2x2 rings),
+which the study records as **not recommended**: F2 grows the analog macro by
+3,208 µm² and puts a vertical neighbour on every ring, an adjacency that is
+unmeasured against the DR-0003 §8 decorrelation requirement. Treat 0.055898
+mm² as an optimistic lower bound on a configuration whose entropy-source
+independence is unevidenced, not as an adoptable figure; the F1-based
+anchors above are the ones without that caveat. Holding the F1 analog dimensions fixed, the
 target would instead need a digital macro of about 116.6 µm per side (about
 49% of the variant's estimated die area): a trade-off between digital and
 analog/floorplan changes, not a statement that any one must change. Evidence
