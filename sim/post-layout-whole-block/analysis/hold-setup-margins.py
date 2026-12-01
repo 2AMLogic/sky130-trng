@@ -185,7 +185,9 @@ class TimingGraph:
 
     ``flops``: instance -> ``{d, clk, q, set, reset, clk_delay, rise, fall}``
     (the ``d_dff``'s ``rise_delay`` / ``fall_delay`` are its CLK->Q delays; the
-    generator already folds the async clear / preset arcs into them).
+    generator already folds the async clear / preset arcs into them; ``q`` is
+    its first observed output, Q or else QN -- every observed output is in
+    ``driver``, so a flop driving both reads as the driver of either).
     ``gates``: instance -> ``{ins, out, rise, fall, table}`` for every
     ``d_genlut`` and every declared polarity ``d_inverter`` (table "10").
     ``driver``: net -> the instance driving it. ``inputs``: every net an
@@ -229,7 +231,7 @@ class TimingGraph:
                     raise MarginError(f"{inst}: d_dff card does not parse: {card}")
                 q = [gname for gname in m.groups()[5:7] if gname != "null"]
                 self.flops[inst] = {
-                    "d": m.group(2), "clk": m.group(3), "q": q[0] if q else None,
+                    "d": m.group(2), "clk": m.group(3), "q": q[0] if q else None, "outs": q,
                     "set": m.group(4), "reset": m.group(5),
                     "clk_delay": _scalar(params[toks[-1]], "clk_delay", inst) / PS,
                     "rise": _scalar(params[toks[-1]], "rise_delay", inst) / PS,
@@ -267,6 +269,13 @@ class TimingGraph:
                 raise MarginError(f"{inst}: a d_dff with neither Q nor QN observed")
 
     # -- lookups -----------------------------------------------------------
+    def register_of_flop(self, inst: str) -> str:
+        """The register a flop belongs to, from whichever of its outputs
+        (Q and/or QN) carries the name: a FIFO register's name wins, else the
+        first output's."""
+        regs = [register_of(n) for n in self.flops[inst]["outs"]]
+        return next((r for r in regs if r in FIFO_REGISTERS), regs[0])
+
     def flop_of(self, net: str) -> str | None:
         d = self.driver.get(net)
         return d if d in self.flops else None
@@ -408,7 +417,9 @@ def time_design(g: TimingGraph, *, sampler_offset_ps: tuple[float, float],
     if unclocked:
         raise MarginError(f"flops clocked outside the clock cone: {unclocked[:5]}")
     a_clk = {inst: arr[f["clk"]] + f["clk_delay"] for inst, f in g.flops.items()}
-    flop_by_q = {f["q"]: inst for inst, f in g.flops.items()}
+    # every observed output of every flop, Q and QN both -- the same nets
+    # fanin_delays stops at (driver in flops), so a cone reading QN finds its launch
+    flop_by_q = {n: inst for n, inst in g.driver.items() if inst in g.flops}
 
     reg_paths: list[dict] = []
     boundary_paths: list[dict] = []
@@ -426,8 +437,8 @@ def time_design(g: TimingGraph, *, sampler_offset_ps: tuple[float, float],
                 hold = (base + min(lf["rise"], lf["fall"]) + lo) - a_clk[cap]
                 setup = a_clk[cap] + ts_ns * 1e3 - (base + max(lf["rise"], lf["fall"]) + hi)
                 reg_paths.append({
-                    "launch": launch, "launch_q": src, "launch_register": register_of(src),
-                    "capture": cap, "capture_register": register_of(cf["q"]),
+                    "launch": launch, "launch_q": src, "launch_register": g.register_of_flop(launch),
+                    "capture": cap, "capture_register": g.register_of_flop(cap),
                     "capture_clk": cf["clk"],
                     "a_launch_ps": a_clk[launch], "a_capture_ps": a_clk[cap],
                     "clk_to_q_min_ps": min(lf["rise"], lf["fall"]), "clk_to_q_max_ps": max(lf["rise"], lf["fall"]),
@@ -446,13 +457,13 @@ def time_design(g: TimingGraph, *, sampler_offset_ps: tuple[float, float],
                 # (same-edge capture); slack < 0: after it
                 boundary_paths.append({
                     "source": src, "kind": "sampler" if src in sampler_pins else "input",
-                    "capture": cap, "capture_register": register_of(cf["q"]),
+                    "capture": cap, "capture_register": g.register_of_flop(cap),
                     "capture_clk": cf["clk"], "a_capture_ps": a_clk[cap],
                     "logic_min_ps": lo, "logic_max_ps": hi,
                     "launch_min_ps": early, "launch_max_ps": late,
                     "slack_min_ps": a_clk[cap] - (late + hi),
                     "slack_max_ps": a_clk[cap] - (early + lo),
-                    "setup_margin_ps": a_clk[cap] + ts_ns * 1e3 - (early + hi)})
+                    "setup_margin_ps": a_clk[cap] + ts_ns * 1e3 - (late + hi)})
 
     def reg_table(paths: list[dict]) -> dict:
         if not paths:
