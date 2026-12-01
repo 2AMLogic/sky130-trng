@@ -39,7 +39,6 @@ Usage::
 from __future__ import annotations
 
 import argparse
-import json
 import math
 import random
 import statistics
@@ -56,24 +55,12 @@ from evidence_record import mint_behavioral_record  # noqa: E402
 from model import params  # noqa: E402
 from model.health import (AdaptiveProportionTest, HealthMonitor,  # noqa: E402
                           RepetitionCountTest)
-from raw_bit_volume import load_volume_source  # noqa: E402
+from raw_bit_volume import TS20US_SOURCES as SOURCES  # noqa: E402
+from raw_bit_volume import TS_NAME, load_ts20us_streams  # noqa: E402
+from raw_bit_volume import stream_label as label  # noqa: E402
 
 #: DR-0003 §2: the raw rate the health tests run at (20 us per sample).
 RAW_RATE_BPS = 50_000.0
-
-TS_NAME = "Ts20us"
-
-#: (volume-campaign record, min-entropy record derived from it). Explicit,
-#: never auto-selected: the 24-sample transistor streams and the 20260905/06
-#: records must not be picked up by a glob.
-SOURCES = [
-    ("sim/raw-bit-volume-campaign/records/20261008-061809-56e0fb7.json",
-     "sim/raw-bit-min-entropy/records/20261008-124312-5d44390.json"),
-    # 125 C hot corner (#197); min-entropy record minted by this PR with the
-    # existing --volume-record adapter (derived, no simulator).
-    ("sim/raw-bit-volume-campaign/records/20261008-135454-847b454.json",
-     "sim/raw-bit-min-entropy/records/20261008-150026-cd45d91.json"),
-]
 
 #: Injection offsets (sample index of the first injected sample). Chosen not
 #: to be multiples of the 1024-sample APT window.
@@ -232,37 +219,12 @@ def verdict(h: float) -> str:
 # --------------------------------------------------------------------------
 
 def load_streams() -> list[dict]:
-    """Ts = 20 us streams (hash-verified) joined to their min-H estimate."""
-    out = []
-    for vol_rel, h_rel in SOURCES:
-        hrec = json.loads((REPO_ROOT / h_rel).read_text())
-        if hrec["source_json"] != vol_rel:
-            raise SystemExit(f"{h_rel} was not derived from {vol_rel}")
-        hmap = {(r["corner"], r["temp_c"], r["vdd_v"]): r
-                for r in hrec["ts20us_min_entropy"]}
-        fails = {}
-        for r in hrec["analysis_payload"]["per_stream"]:
-            if r["ts_name"] == TS_NAME:
-                fails[(r["corner"], r["temp_c"], r["vdd_v"])] = [
-                    k for k, v in r["single_sequence"]["tests"].items()
-                    if v["status"] == "FAIL"]
-        _, streams, _ = load_volume_source(REPO_ROOT / vol_rel)
-        for row, bits in streams:
-            if row["ts_name"] != TS_NAME:
-                continue
-            key = (row["corner"], row["temp_c"], row["vdd_v"])
-            est = hmap[key]
-            out.append({"corner": key[0], "temp_c": key[1], "vdd_v": key[2],
-                        "h": est["h_min_bits"],
-                        "binding": est["binding_estimator"],
-                        "battery_fails": fails[key],
-                        "volume_record": hrec["source_record"],
-                        "h_record": hrec["record_id"], "bits": bits})
-    return out
+    """Ts = 20 us streams (hash-verified) joined to their min-H estimate.
 
-
-def label(s: dict) -> str:
-    return f"{s['corner']} {s['temp_c']:g} C {s['vdd_v']:g} V"
+    Thin wrapper over `raw_bit_volume.load_ts20us_streams`: `REPO_ROOT`,
+    `SOURCES` and `TS_NAME` are looked up here at call time.
+    """
+    return load_ts20us_streams(REPO_ROOT, SOURCES, TS_NAME)
 
 
 # --------------------------------------------------------------------------
