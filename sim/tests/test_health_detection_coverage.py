@@ -26,11 +26,13 @@ import os
 import unittest
 from decimal import Decimal
 from pathlib import Path
+from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 _PATH = REPO_ROOT / "sim" / "digital-section-behavioral" / "harness" / "health-detection-coverage.py"
 sys.path.insert(0, os.path.join(REPO_ROOT, "sim", "bin"))
 from loadmod import load_module  # noqa: E402
+import raw_bit_volume  # noqa: E402
 H = load_module("health_detection_coverage", _PATH)
 
 from model import lagcount as LC  # noqa: E402  (H put digital/ on sys.path)
@@ -281,6 +283,31 @@ class Experiment_J_Streams(unittest.TestCase):
         self.assertEqual(a, b)
         self.assertEqual(len(a), 75)
         self.assertEqual(a[0][0], "control fair")
+
+
+class SharedReaderSeam(unittest.TestCase):
+    def test_corner_replay_uses_the_shared_stream_loader(self):
+        self.assertIs(H.load_ts20us_streams, raw_bit_volume.load_ts20us_streams)
+        self.assertIs(H.stream_label, raw_bit_volume.stream_label)
+        self.assertFalse(hasattr(H, "_REPLAY"))
+
+    def test_corner_replay_looks_up_its_repo_root_at_call_time(self):
+        with mock.patch.object(H, "load_ts20us_streams", return_value=[]) as loader:
+            self.assertEqual(H.corner_replay(), [])
+        loader.assert_called_once_with(H.REPO_ROOT)
+
+    def test_harness_executes_no_cli_by_path(self):
+        src = _PATH.read_text()
+        for needle in ("load_module", "loadmod", "health_test_replay"):
+            self.assertNotIn(needle, src, needle)
+
+    def test_corner_replay_covers_the_18_committed_corner_streams(self):
+        rows = H.corner_replay()
+        self.assertEqual(len(rows), 18)
+        self.assertEqual(len({r["label"] for r in rows}), 18)
+        for r in rows:
+            self.assertEqual(r["n"], 131072)
+            self.assertEqual(set(r["cfg"]), set(H.REPLAY_CONFIGS))
 
 
 if __name__ == "__main__":
