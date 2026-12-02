@@ -41,7 +41,7 @@ timing evidence is simulation-derived and provisional.
     uv venv .venv && uv pip install --python .venv/bin/python \
         "klayout-tools==0.7.0" "cocotb==2.0.1"
     python3 sim/digital-sdf-timed-verification/harness/fv-sdf-cosim.py \
-        --klt .venv/bin/klt --emit-record
+        --klt "$PWD/.venv/bin/klt" --emit-record
 """
 
 from __future__ import annotations
@@ -57,6 +57,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 from pathlib import Path
 
@@ -176,6 +177,48 @@ def sdf_census(text: str, netlist_text: str) -> dict:
         "netlist_instances_absent_count": len(set(net) - set(sdf_inst)),
         "sdf_instances_absent_from_netlist": len(set(sdf_inst) - set(net)),
     }
+
+
+# Only these files may accompany a new run in Git (DR-0016, issue #771).
+PUBLIC_RUN_FILES = (
+    "timed-declared.report.json",
+    "input-hashes.json",
+    "trng_digital.baseline.sdf.gz",
+    "timed-declared.model-observations.txt",
+)
+
+
+def report_evidence(label: str, run: dict, mistarget_detected: bool) -> dict[str, str]:
+    """Preserve the tool output that actually determined this run's verdict."""
+    text = (run["dir"] / "report.json").read_text()
+    evidence = {}
+    if label == "ctl-sdf-mistargeted" and mistarget_detected and run["rc"] != 0:
+        if not run["stderr"].strip():
+            raise ValueError(f"{label}: missing rejection diagnostic on stderr")
+        evidence[f"{label}.stderr.json"] = run["stderr"] + "\n"
+        if not text:
+            return evidence
+
+    report = json.loads(text)
+    if (not isinstance(report, dict) or report.get("status") not in ("pass", "fail")
+            or report != run["report"]):
+        raise ValueError(f"{label}: staged report disagrees with the campaign verdict")
+    evidence[f"{label}.report.json"] = text
+    return evidence
+
+
+def partition_artifacts(stage: Path) -> tuple[Path, list[Path]]:
+    """Bundle private evidence with its original filenames, including repeated traces."""
+    public = [stage / name for name in PUBLIC_RUN_FILES]
+    for path in public:
+        if not path.is_file() or not path.stat().st_size:
+            raise ValueError(f"missing or empty signoff evidence: {path.name}")
+    archive = stage.parent / "private-evidence.tar.gz"
+    with tarfile.open(archive, "w:gz") as tar:
+        for path in sorted(stage.iterdir()):
+            if path not in public:
+                tar.add(path, arcname=path.name)
+    return archive, public
 
 
 # ---------------------------------------------------------------------- main
@@ -353,7 +396,7 @@ def main(argv=None) -> int:
            mis, mis["run"]["rc"] != 0 and "did not fully apply" in err
            and not timed_ok(mis),
            f"tool exit {mis['run']['rc']} (error envelope on stderr, preserved as "
-           f"`ctl-sdf-mistargeted.stderr.json`): {err[:230]}...")
+           f"`ctl-sdf-mistargeted.stderr.json`): {san(err)[:230]}...")
 
     # exact delay-shift: oracle still passes, latency moves by exactly SHIFT_PS
     shift = go("ctl-delay-shift", "delay-shift", CLK_DECLARED_NS)
@@ -434,7 +477,7 @@ def main(argv=None) -> int:
     repro = ("uv venv .venv && uv pip install --python .venv/bin/python "
              "\"klayout-tools==0.7.0\" \"cocotb==2.0.1\" && "
              "python3 sim/digital-sdf-timed-verification/harness/fv-sdf-cosim.py "
-             "--klt .venv/bin/klt --emit-record")
+             '--klt "$PWD/.venv/bin/klt" --emit-record')
     all_ok = not problems
     verdict = {"timed_declared_baseline": timed_ok(declared),
                "timed_at_speed_baseline": timed_ok(fast),
@@ -551,34 +594,30 @@ def main(argv=None) -> int:
     # -- stage + mint ----------------------------------------------------------
     stage = work / "stage"
     stage.mkdir()
-    arts: list[Path] = []
 
     def stage_text(name: str, text: str) -> None:
         p = stage / name
         p.write_text(san(text))
-        arts.append(p)
 
     def stage_run(x: dict) -> None:
         d, lab = x["run"]["dir"], x["label"]
         stage_text(f"{lab}.request.json", (d / "request.json").read_text())
-        stage_text(f"{lab}.report.json", (d / "report.json").read_text())
+        reports = report_evidence(lab, x["run"], controls["sdf-mistargeted"]["detected"])
+        for name, text in reports.items():
+            stage_text(name, text)
         xml = d / ".klt" / "functional-verification" / "results_icarus.xml"
         if xml.exists():
             stage_text(f"{lab}.results.xml", xml.read_text())
-        if not (x["run"]["report"] or None) and x["run"]["stderr"]:
-            stage_text(f"{lab}.stderr.json", x["run"]["stderr"] + "\n")
         if x["probe_path"].exists():
             stage_text(f"{lab}.timing-probe.json", x["probe_path"].read_text())
         if (x["traces"] / "observations.txt").exists():
             for nm in ("stimulus", "observations", "model-observations"):
                 shutil.copy2(x["traces"] / f"{nm}.txt", stage / f"{lab}.{nm}.txt")
-                arts.append(stage / f"{lab}.{nm}.txt")
 
     for x in (declared, fast, removed, mis, shift, fail, f5, f5n):
         stage_run(x)
     sdf_gz = stage / "trng_digital.baseline.sdf.gz"
     sdf_gz.write_bytes(gz_bytes(sdf_base))
-    arts.append(sdf_gz)
     for k in ("mistargeted", "delay-shift", "delay-fail"):
         d = unified(sdf_base, sdf_variants[k], f"trng_digital.{k}.sdf")
         stage_text(f"sdf-{k}.diff.txt", d if d else "(no difference)\n")
@@ -587,9 +626,10 @@ def main(argv=None) -> int:
     stage_text("sdf-census.json", json.dumps(census, indent=2) + "\n")
     stage_text("input-hashes.json", json.dumps(input_hashes, indent=2) + "\n")
 
+    archive, public = partition_artifacts(stage)
     summary = {
         "verdict": verdict,
-        "native_report": "klt functional-verification --format json; one report.json per run, preserved (paths sanitised)",
+        "native_report": "klt functional-verification --format json; reports and the mistargeted control stderr preserved (paths sanitised)",
         "coverage_class": "SDF-annotated (partial: no TIMINGCHECK), single corner tt_025C_1v80, routed netlist; provisional",
         "timed_runs": {x["label"]: {**x["summary"], "clock_period_ns": x["clk_ns"],
                                     "trace_lines": x["lens"], "sdf": x["sdf"],
@@ -621,7 +661,7 @@ def main(argv=None) -> int:
         level="gate (post-route as-built netlist, SDF-annotated, single corner)",
         seeds={"cosim_stimulus_seed": args.seed, "cocotb_random_seed": 1},
         tools={"klt": klt_version, "cocotb": PINS["cocotb"], "iverilog": iverilog_v},
-        artifacts=arts)
+        artifacts=[archive], public_artifacts=public)
     print(f"\nrecord id: {rid}", file=sys.stderr)
     return 0
 

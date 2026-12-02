@@ -366,6 +366,13 @@ class Freshness(unittest.TestCase):
         (self.root / SLUG / "runs" / RID / chk.ORACLE_FILE).write_text("tampered")
         self.assert_fails(f"DRIFT {chk.ORACLE_KEY}")
 
+    def test_missing_oracle_and_corrupt_local_sdf(self):
+        run = self.root / SLUG / "runs" / RID
+        (run / chk.ORACLE_FILE).unlink()
+        (run / "trng_digital.baseline.sdf.gz").write_bytes(b"corrupt gzip")
+        self.assert_fails(f"{chk.ORACLE_KEY}: cannot read")
+        self.assert_fails("derived SDF: baseline (uncompressed): cannot read")
+
     def test_missing_file(self):
         (self.root / "layout/trng_digital/sta.json").unlink()
         self.assert_fails("layout/trng_digital/sta.json: cannot read")
