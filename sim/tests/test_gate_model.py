@@ -1194,9 +1194,8 @@ class TestPointFlag(unittest.TestCase):
     def test_parse_point(self):
         self.assertEqual(G.parse_point("ss:-40:1.62"), ("ss", -40.0, 1.62))
         self.assertEqual(G.parse_point("tt:27:1.8"), ("tt", 27.0, 1.8))
-        # malformed -> GateModelError; well-formed but unmapped -> a
-        # DeckMapError raised from make-gate-model's own pvt_deck_map
-        # import -- a ValueError under either module identity
+        # malformed -> ValueError; well-formed but unmapped -> DeckMapError
+        # (a ValueError subclass) from pvt_deck_map.parse_point
         for bad in ("ss:-40", "ls:-40:1.62", "ss:-40C:1.62", "", "ss:40:1"):
             with self.assertRaises((GateModelError, ValueError), msg=bad):
                 G.parse_point(bad)
