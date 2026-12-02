@@ -6,6 +6,13 @@ Chronological record of recently merged pull requests and closed issues.
 
 - [2026-09](work_log/WORK_LOG_2026-09.md)
 
+## Entries
+
+### 2026-12-02
+
+- **PR #888**: refactor(sim): trim unread re-exports from four campaign CLIs
+- **Issue #884** (closed): Trim identity-only library re-exports in four campaign CLIs (operating-point, array-sizing, behavioral_raw_bit, raw-bit-battery)
+
 ### 2026-12-01
 
 - **PR #886**: chore: prune two retired command paths from install-metadata manifest
