@@ -427,7 +427,7 @@
     },
     {
       "path": "sim/post-layout-whole-block/make-netlist.py",
-      "sha256": "sha256:e7d05ded734517c55fe54e42613c3557368667a1d210dbf7cff7c06d15c9acea"
+      "sha256": "sha256:a6613af08df3098c6d1fefc1cf7275c73e5faa2e52af70d48f04e5588fc73e7f"
     },
     {
       "path": "sim/post-layout-whole-block/make-requests.py",
@@ -495,7 +495,7 @@
     },
     {
       "path": "sim/post-layout-whole-block/test_make_netlist.py",
-      "sha256": "sha256:d09a0e5f1f404f342e69ef959d87d9238649e5577cee98375cce6e53687d0de8"
+      "sha256": "sha256:72587afd55d17a64f3736422ee892778b4dc5002a573b3f8800b2222591b3772"
     },
     {
       "path": "sim/post-layout-whole-block/test_make_requests.py",
