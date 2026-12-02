@@ -65,6 +65,7 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO_ROOT / "digital"))
 sys.path.insert(0, str(REPO_ROOT / "sim" / "bin"))
 
+from check_signoff_sim_freshness import STUDY_ONLY_MODELS  # noqa: E402
 from evidence_record import mint_behavioral_record  # noqa: E402
 
 
@@ -462,9 +463,10 @@ def main(argv=None) -> int:
 
     # -- hashes ---------------------------------------------------------------
     sdf_plain_hash = "sha256:" + __import__("hashlib").sha256(sdf_src.encode()).hexdigest()
+    model_files = [p for p in FV.MODEL_FILES if p.name not in STUDY_ONLY_MODELS]
     input_hashes = {rel(p): sha256(p) for p in
                     [ROUTED, SDF_GZ, STA_JSON, PNR_REQ, TB_DIR / f"{TB_MODULE}.py",
-                     FV.RTL_COSIM, Path(__file__).resolve(), *FV.MODEL_FILES]}
+                     FV.RTL_COSIM, Path(__file__).resolve(), *model_files]}
     input_hashes["layout/trng_digital/trng_digital.sdf (decompressed)"] = sdf_plain_hash
     for k, p in sdf_paths.items():
         input_hashes[f"derived SDF: {k} (uncompressed)"] = sha256(p)

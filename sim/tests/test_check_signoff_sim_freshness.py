@@ -17,9 +17,6 @@ from loadmod import load_module  # noqa: E402
 chk = load_module("chk", REPO / "sim" / "bin" / "check_signoff_sim_freshness.py")
 
 SLUG = "sim/digital-sdf-timed-verification"
-# Records are append-only evidence, so this one stays on disk even after the
-# live citation is removed or moved on; it backs the fixtures in that case.
-FALLBACK_RID = "20261009-172301-8cbd26a"
 ITEM = chk.DEFAULT_ITEM
 
 
@@ -31,7 +28,12 @@ def live_rid(src):
     return Path(cite).parts[3] if isinstance(cite, str) else None
 
 
-RID = live_rid(REPO) or FALLBACK_RID
+def fixture_rid(src):
+    """Follow the active citation, or use the latest retained report in this fixture."""
+    return live_rid(src) or max((src / SLUG / "runs").glob("*/timed-declared.report.json")).parent.name
+
+
+RID = fixture_rid(REPO)
 
 PEX_ITEM = "7.analog"
 PEX_SLUG = "sim/pex-sampler-core"
@@ -81,8 +83,8 @@ def make_pex_tree(dst, report=PEX_EXEMPT_REPORT, *, harness_digest=HARNESS_EXEMP
 def make_tree(dst, src=REPO, rid=None):
     """Copy the record + every repo file it pins from src into dst.  The record
     is the one src's manifest cites (so a legitimate new citation just works),
-    falling back to the historical record when nothing is cited."""
-    rid = rid or live_rid(src) or FALLBACK_RID
+    falling back to the latest retained run when nothing is cited."""
+    rid = rid or fixture_rid(src)
     run = Path(SLUG) / "runs" / rid
     rel = [run / "input-hashes.json", run / "timed-declared.report.json", Path(SLUG) / "records" / f"{rid}.json",
            run / "trng_digital.baseline.sdf.gz", run / chk.ORACLE_FILE]

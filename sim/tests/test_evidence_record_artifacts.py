@@ -231,10 +231,10 @@ class ArtifactCollision(unittest.TestCase):
 
 class SdfEvidence(unittest.TestCase):
     slug = "digital-sdf-timed-verification"
-    public_names = {
+    public_names = frozenset({
         "timed-declared.report.json", "input-hashes.json", "trng_digital.baseline.sdf.gz",
         "timed-declared.model-observations.txt",
-    }
+    })
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

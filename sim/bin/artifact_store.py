@@ -95,7 +95,7 @@ def summary_text(bench: str, run_id: str, manifest_rel: str, entries: list[dict]
     lines = [
         f"# {bench} {run_id} -- stored evidence",
         "",
-        "The raw outputs of this run are in the fleet artifact store, not in git.",
+        "The manifest lists the evidence stored for this run in the fleet artifact store.",
         f"Manifest: `{manifest_rel}`.  Check from a fleet worker with "
         f"`klt artifact verify {manifest_rel}`.",
         "",
