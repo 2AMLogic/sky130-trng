@@ -287,6 +287,26 @@ def deck_row(process: str, temp_c: float, supply_v: float) -> dict:
             "the row there, do not pick a deck ad hoc") from None
 
 
+_POINT_RE = re.compile(r"^(tt|ss|ff):(-?\d+(?:\.\d+)?):(\d+(?:\.\d+)?)$")
+
+
+def parse_point(spec: str) -> tuple[str, float, float]:
+    """``(process, temperature_c, supply_v)`` from a ``--point`` argument.
+
+    ``ss:-40:1.62`` -> ``("ss", -40.0, 1.62)``. Raises :class:`ValueError` on
+    a malformed spec (naming the expected shape) and :class:`DeckMapError`
+    (also a ``ValueError``) when the point is outside the 12-point matrix --
+    fail closed rather than picking a deck ad hoc.
+    """
+    m = _POINT_RE.match(spec.strip())
+    if not m:
+        raise ValueError(
+            f"--point {spec!r} is not PROC:TEMP_C:VDD (e.g. ss:-40:1.62)")
+    proc, temp, vdd = m.group(1), float(m.group(2)), float(m.group(3))
+    deck_row(proc, temp, vdd)  # fail closed: unmapped points have no deck
+    return proc, temp, vdd
+
+
 def deck_path(row: dict, libs_ref_dir: Path | None) -> Path:
     """The deck's path: absolute under *libs_ref_dir* when the install is
     known, else the install-relative form (recorded as such in plan.json)."""

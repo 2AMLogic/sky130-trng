@@ -140,6 +140,7 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(REPO / "layout" / "bin"))
 import program as P  # noqa: E402
 import pvt_deck_map as PVT  # noqa: E402
+from pvt_deck_map import parse_point  # noqa: E402
 from _hashing import sha256_file, sha256_text  # noqa: E402
 from _klt_common import BuildError, libs_ref  # noqa: E402
 
@@ -254,27 +255,6 @@ def ngspice_version() -> str:
         return "unavailable"
 
 
-_POINT_RE = re.compile(r"^(tt|ss|ff):(-?\d+(?:\.\d+)?):(\d+(?:\.\d+)?)$")
-
-
-def parse_point(spec: str) -> tuple[str, float, float]:
-    """``(process, temperature_c, supply_v)`` from a ``--point`` argument.
-
-    ``ss:-40:1.62`` -> ``("ss", -40.0, 1.62)``. Raises :class:`GateModelError`
-    on a malformed spec (the message names the expected shape) and
-    :class:`pvt_deck_map.DeckMapError` (also a ``ValueError``) when the point
-    is outside the 12-point matrix -- issue #595's mapping table is the only
-    deck source; no deck is ever picked ad hoc.
-    """
-    m = _POINT_RE.match(spec.strip())
-    if not m:
-        raise GateModelError(
-            f"--point {spec!r} is not PROC:TEMP_C:VDD (e.g. ss:-40:1.62)")
-    proc, temp, vdd = m.group(1), float(m.group(2)), float(m.group(3))
-    PVT.deck_row(proc, temp, vdd)  # fail closed: unmapped points have no deck
-    return proc, temp, vdd
-
-
 def resolve_liberty(explicit: str | None, corner: str) -> Path:
     r"""Resolve the Liberty deck through the repo's documented order.
 
@@ -356,7 +336,7 @@ def main(argv: list[str] | None = None) -> int:
             ap.error(f"--point and {'/'.join(given)} are mutually exclusive")
         try:
             proc, temp_c, vdd = parse_point(args.point)
-        except ValueError as exc:  # GateModelError | DeckMapError
+        except ValueError as exc:  # malformed spec | DeckMapError
             raise GateModelError(str(exc)) from exc
         pvt_row = PVT.deck_row(proc, temp_c, vdd)
         args.corner = pvt_row["liberty_corner"]
