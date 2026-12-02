@@ -102,6 +102,7 @@ SELECTORS = {
         "REPRODUCE.md",
         "design/pdk.json",
         "design/_pdk_search.py",
+        "design/_test_check.py",
         "sim/pdk.json",
         "layout/pdk.json",
         "layout/bin/_hashing.py",
