@@ -76,9 +76,12 @@ OUT_RECORDS = REPO_ROOT / "sim" / "ro-array-sizing" / "records"
 sys.path.insert(0, str(REPO_ROOT / "sim" / "bin"))
 from evidence_record import mint_record, new_record_id
 # The sizing laws and the timestep-convergence loader are the shared ones
-# (sim/bin/ro_array_math.py, issue #849); re-exported here for this CLI's callers.
+# (sim/bin/ro_array_math.py, issue #849); the names bound here are the ones
+# this CLI uses itself. The Baudet bound constants live in the same library
+# and are not re-exported: the sizing law reads them there, and no script
+# reads them through this CLI.
 from ro_array_math import (  # noqa: E402
-    BAUDET_A as BAUDET_A, BAUDET_B as BAUDET_B, H0_TARGET, MARGIN_M, T_S_TARGET,
+    H0_TARGET, MARGIN_M, T_S_TARGET,
     deflate, h_from_q, load_convergence, q_for_h, q_ring, sized_n,
 )
 

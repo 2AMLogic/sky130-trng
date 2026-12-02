@@ -75,12 +75,12 @@ OUT_RECORDS = REPO_ROOT / "sim" / "ro-array-operating-point" / "records"
 
 sys.path.insert(0, str(REPO_ROOT / "sim" / "bin"))
 from evidence_record import mint_record, new_record_id
-# The w_90 interpolation rule and the committed-record loaders are the shared ones
-# (sim/bin/ro_array_math.py, issue #849); re-exported here for this CLI's callers.
-from ro_array_math import (  # noqa: E402
-    SWING_KEY as SWING_KEY, W90_BAR as W90_BAR, WIDTHS_DESC as WIDTHS_DESC,
-    interpolate_w90 as interpolate_w90, load_ring5_points, load_sizing, load_xor_points,
-)
+# The committed-record loaders are the shared ones (sim/bin/ro_array_math.py,
+# issue #849); the names bound here are the ones this CLI uses itself. The w_90
+# interpolation rule and its keys live in the same library and are not
+# re-exported: the scripts that read them import them from ro_array_math
+# directly.
+from ro_array_math import load_ring5_points, load_sizing, load_xor_points  # noqa: E402
 
 RATE_TABLE_BPS = [1.0e7, 1.0e6, 1.0e5, 7.766998e4, 5.0e4, 1.0e4]
 RATE_LABELS = {
