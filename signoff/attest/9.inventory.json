@@ -503,7 +503,7 @@
     },
     {
       "path": "sim/raw-bit-min-entropy/analysis/raw-bit-battery.py",
-      "sha256": "sha256:cea4562b13b143860e3cde39ed888ce11c343c035e20888b0c29c8a735909a9d"
+      "sha256": "sha256:59104213c80e44e55ebe54e0c121132253a81fcc0c6b4d3af89682e6cce07f55"
     },
     {
       "path": "sim/raw-bit-min-entropy/analysis/raw-bit-entropy.py",
@@ -515,7 +515,7 @@
     },
     {
       "path": "sim/raw-bit-volume-campaign/behavioral_raw_bit.py",
-      "sha256": "sha256:73447ebcd5d353e696c190e558fb3cdba323397649c6cfcb29d04a058c1c2bc1"
+      "sha256": "sha256:79d434ac9945cfc06eafbbdaf80943349c9bd04b4a360e0cb67b72fb5b951147"
     },
     {
       "path": "sim/raw-bit-volume-campaign/derive-combining.py",
@@ -551,11 +551,11 @@
     },
     {
       "path": "sim/ro-array-operating-point/analysis/operating-point.py",
-      "sha256": "sha256:d1fdec5ec8346e4c338bb0b27b77b3008c1f8ca4bad8775455454c4c2445e76b"
+      "sha256": "sha256:1a3e3a39bba324fffe057eb0b11d2e14d8bba9c908ccb581aa9e27c82e7ae8bf"
     },
     {
       "path": "sim/ro-array-sizing/analysis/array-sizing.py",
-      "sha256": "sha256:1ed813f1e7d7e1672031969a2b0e73fc2db9cad3f9ca49eebae1c83ef37d7043"
+      "sha256": "sha256:3253516f7563c08beddff73c177a8cd3e42fe8fae1a7e3790fa78d92f8fcd908"
     },
     {
       "path": "sim/ro-array-supply-perturbation/make-requests.py",

@@ -480,8 +480,8 @@ class TestSharedStatsLibrary(unittest.TestCase):
     def test_cli_reexports_the_library(self):
         for name in ("ALPHA", "MIN_SEGMENTS", "TUPLE_CAP", "SOURCE_NOTE",
                      "run_battery", "entropy_estimates", "render_detail_tables",
-                     "format_binding", "_failed", "_serial", "igamc", "t_monobit",
-                     "t_runs", "_LONGEST"):
+                     "format_binding", "_failed", "igamc", "t_monobit",
+                     "t_runs"):
             self.assertIs(getattr(B, name), getattr(bitstream_stats, name), name)
 
     def test_cli_imports_the_record_helpers_from_the_shared_reader(self):
