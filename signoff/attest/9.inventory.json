@@ -17,13 +17,14 @@
     "REPRODUCE.md",
     "design/pdk.json",
     "design/_pdk_search.py",
+    "design/_test_check.py",
     "sim/pdk.json",
     "layout/pdk.json",
     "layout/bin/_hashing.py",
     "layout/bin/_klt_common.py",
     "layout/bin/_pex_rewrite.py"
   ],
-  "member_count": 158,
+  "member_count": 160,
   "members": [
     {
       "path": "REPRODUCE.md",
@@ -32,6 +33,10 @@
     {
       "path": "design/_pdk_search.py",
       "sha256": "sha256:5977ef72e074d53c17e35029ce1a8424104465c8b3476125e4d25ab9771ffea5"
+    },
+    {
+      "path": "design/_test_check.py",
+      "sha256": "sha256:081f4c3a20882b0d8897959f70b34e31c629cbcc716d97956b3266395fe83e0b"
     },
     {
       "path": "design/pdk.json",
@@ -383,7 +388,11 @@
     },
     {
       "path": "sim/post-layout-whole-block/analysis/cross-check-icarus-sdf.py",
-      "sha256": "sha256:003e0f963d33343d57e474699193ea990b47b8ca41c3266be9bdd33039289464"
+      "sha256": "sha256:696084d1192d1e3ecab6c2909b784e26dc6ee38f71dd6374528a9fbfe6266484"
+    },
+    {
+      "path": "sim/post-layout-whole-block/analysis/cross_check_lib.py",
+      "sha256": "sha256:6efe0de549d38a1924fc286e2a5ccef246f8ac91d526cc7bd041c88884d300dc"
     },
     {
       "path": "sim/post-layout-whole-block/analysis/deck-axis-sensitivity.py",
@@ -483,7 +492,7 @@
     },
     {
       "path": "sim/post-layout-whole-block/test_cross_check_icarus_sdf.py",
-      "sha256": "sha256:a366faadc1756e9d323869336dbc39f2fe145765c167ee716f360ed1c3c6cb47"
+      "sha256": "sha256:3bc5d2d1c4f5022fed36d95b4085dd18c4f8bf94d7ffccfce281464e0543bb5f"
     },
     {
       "path": "sim/post-layout-whole-block/test_first_x.py",
