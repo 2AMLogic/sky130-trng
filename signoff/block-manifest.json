@@ -329,7 +329,7 @@
     },
     "9": {
       "file": "signoff/attest/9.json",
-      "content_hash": "sha256:0100d71a387029f1f074512ede440f57f8007e82a4411207362b9fb27e318bf8"
+      "content_hash": "sha256:128a3c0120c06ddaf90fb8035638708ade4e42dd4e033eb7032d3bed328dc18a"
     },
     "10": {
       "file": "signoff/attest/10.json",
