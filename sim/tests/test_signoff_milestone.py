@@ -43,11 +43,14 @@ RUN_URL = "https://github.com/2AMLogic/sky130-trng/actions/runs/1234567890"
 MANIFEST = "signoff/block-manifest.json"
 # This retained run includes the raw control requests and reports.
 CONTROL_RUN = Path(fx.SLUG) / "runs/20261009-172301-8cbd26a"
+ARCHIVE_MANIFEST = Path("manifests/artifacts") / f"digital-sdf-timed-verification-{fx.RID}.manifest.json"
 
 
 def make_digital_fixture(dst):
     fx.make_tree(dst)
-    # Private-archive records pin a public copy, already copied by make_tree.
+    if (REPO / ARCHIVE_MANIFEST).is_file():
+        (dst / ARCHIVE_MANIFEST).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(REPO / ARCHIVE_MANIFEST, dst / ARCHIVE_MANIFEST)
     # Older records list their run-local request alongside their report.
     run = Path(fx.SLUG) / "runs" / fx.RID
     request = run / "timed-declared.request.json"
@@ -355,6 +358,41 @@ class MilestoneRecord(unittest.TestCase):
         request.write_bytes(request.read_bytes() + b"\n")
         self.sha = commit_all(self.root, "change only the public request encoding")
         self.assert_blocked(f"record {fx.RID}: DRIFT {chk.DECLARED_REQUEST}")
+
+    def test_archived_request_requires_the_cited_runs_manifest_and_archive(self):
+        record = self.root / fx.SLUG / "records" / f"{fx.RID}.json"
+        data = json.loads(record.read_text())
+        if not data.get("artifact_manifest"):
+            self.skipTest("the fixture uses run-local requests")
+        manifest = self.root / ARCHIVE_MANIFEST
+        manifests = (REPO / ARCHIVE_MANIFEST.parent).glob("digital-sdf-timed-verification-*.manifest.json")
+        other = next(p for p in manifests if p.name != manifest.name)
+        original = manifest.read_bytes()
+        malformed = json.loads(original)
+        del malformed["entries"][0]["sha256"]
+        archive = f"{fx.SLUG}/runs/{fx.RID}/private-evidence.tar.gz"
+
+        for label, contents, diagnostic in (
+            ("omit the private manifest", None, manifest.name),
+            ("substitute another run's manifest", other.read_bytes(), archive),
+            ("omit the archive digest", json.dumps(malformed).encode(), "sha256"),
+        ):
+            with self.subTest(label=label):
+                if contents is None:
+                    manifest.unlink()
+                else:
+                    manifest.write_bytes(contents)
+                self.sha = commit_all(self.root, label)
+                self.assert_blocked(DIGITAL, manifest.name, diagnostic)
+
+        # Even a valid entry at another path cannot establish the record's manifest.
+        manifest.write_bytes(original)
+        alternate = manifest.with_name("other.manifest.json")
+        alternate.write_bytes(original)
+        data["artifact_manifest"] = alternate.relative_to(self.root).as_posix()
+        record.write_text(json.dumps(data))
+        self.sha = commit_all(self.root, "cite the correct archive under another manifest path")
+        self.assert_blocked(DIGITAL, manifest.name)
 
     def test_legacy_run_requires_its_own_listed_request(self):
         report = self.root / self.read_manifest()["evidence"][DIGITAL]["file"]
