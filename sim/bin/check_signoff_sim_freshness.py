@@ -284,6 +284,58 @@ def check_pex_results(report, tag):
     return []
 
 
+def _report_field(report, dotted):
+    node = report
+    for part in dotted.split("."):
+        if not isinstance(node, dict) or part not in node:
+            return None
+        node = node[part]
+    return node
+
+
+# (path field, digest field) of each repo-local netlist the PEX producer hashed
+# for the simulation: the schematic, the extracted netlist and the flattened
+# schematic the legs were measured on.
+PEX_NETLIST_BINDINGS = (
+    ("reference_netlist.path", "reference_netlist_sha256"),
+    ("netlist.path", "extraction.netlist_sha256"),
+    ("schematic_flatten.netlist.path", "schematic_flatten.netlist_sha256"),
+)
+
+
+def check_pex_netlists(root, report, tag):
+    """Bind each repo-local netlist the report names to the digest the PEX producer
+    recorded for it, so the measured legs cannot come from different bytes."""
+    problems = []
+    root = Path(root)
+    for path_field, digest_field in PEX_NETLIST_BINDINGS:
+        rel, recorded = _report_field(report, path_field), _report_field(report, digest_field)
+        if not isinstance(rel, str) or not rel or ".." in Path(rel).parts or Path(rel).is_absolute():
+            problems.append(f"{tag}: missing or unsafe {path_field} in PEX report")
+            continue
+        scope = _report_field(report, path_field.rsplit(".", 1)[0] + ".scope")
+        if scope != "repo":
+            problems.append(f"{tag}: {path_field} is not a repository-scoped netlist")
+            continue
+        if not isinstance(recorded, str):
+            problems.append(f"{tag}: missing {digest_field} in PEX report")
+            continue
+        # extraction.netlist_sha256 is recorded bare; the others carry "sha256:".
+        recorded = recorded if recorded.startswith("sha256:") else f"sha256:{recorded}"
+        if not DIGEST.fullmatch(recorded):
+            problems.append(f"{tag}: malformed {digest_field} in PEX report")
+            continue
+        try:
+            actual = sha256_file(root / rel, prefix=True)
+        except OSError as exc:
+            problems.append(f"{tag}: cannot read {rel}: {exc}")
+            continue
+        if actual != recorded:
+            problems.append(f"{tag}: {rel} differs from the netlist the PEX report simulated "
+                            f"({digest_field}: recorded {recorded}, file {actual})")
+    return problems
+
+
 def check_sdf_report(root, report_path, record, citation=None):
     """Match the native report to the declared run, its pinned baseline SDF and its results."""
     tag = f"{DEFAULT_ITEM} {report_path.name}"
@@ -358,6 +410,7 @@ def check(root, manifest_path, item=DEFAULT_ITEM, required=False):
         problems = check_pex_layout(root, citation, pex, report_tag)
         if required:
             problems += check_pex_results(pex, report_tag)
+            problems += check_pex_netlists(root, pex, report_tag)
         if not hashes_path.is_file():
             raise Usage(f"{tag}: {hashes_path.relative_to(root)} is missing")
         hashes = load_json(hashes_path)

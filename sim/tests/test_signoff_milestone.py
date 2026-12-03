@@ -53,6 +53,18 @@ def make_fixture(dst):
         # to this fixture's layout so no live manifest or replay is needed.
         pex = json.loads((REPO / fx.PEX_EXEMPT_REPORT).read_text())
         pex["provenance"]["input"]["content_hash"] = chk.sha((analog / chk.PEX_LAYOUT).read_bytes())
+        # Bind the three repo-local netlists to this fixture's files, as the PEX
+        # producer's own digests do for a real run (the extraction digest is bare).
+        for path_field, digest_field in chk.PEX_NETLIST_BINDINGS:
+            node = pex
+            for part in path_field.split("."):
+                node = node[part]
+            digest = chk.sha((analog / node).read_bytes())
+            *parents, leaf = digest_field.split(".")
+            holder = pex
+            for part in parents:
+                holder = holder[part]
+            holder[leaf] = digest.removeprefix("sha256:") if parents == ["extraction"] else digest
         (analog / fx.PEX_EXEMPT_REPORT).write_text(json.dumps(pex))
         for p in sorted(analog.rglob("*")):
             rel = p.relative_to(analog).as_posix()
@@ -323,6 +335,39 @@ class MilestoneRecord(unittest.TestCase):
         report.write_text(json.dumps(original))
         self.sha = commit_all(self.root, "hide extracted failures in row verdicts too")
         self.assert_blocked(ANALOG, "delta")
+
+    def test_pex_netlists_must_match_the_digests_the_report_recorded(self):
+        report = self.root / self.read_manifest()["evidence"][ANALOG]["file"]
+        original = json.loads(report.read_text())
+        self.mint()
+        self.out.unlink()
+        for path_field, digest_field in chk.PEX_NETLIST_BINDINGS:
+            with self.subTest(digest_field=digest_field):
+                changed = json.loads(json.dumps(original))
+                *parents, leaf = digest_field.split(".")
+                holder = changed
+                for part in parents:
+                    holder = holder[part]
+                holder[leaf] = ("" if parents == ["extraction"] else "sha256:") + "0" * 64
+                report.write_text(json.dumps(changed))
+                self.sha = commit_all(self.root, f"mismatch {digest_field}")
+                self.assert_blocked(ANALOG, digest_field)
+
+    def test_pex_netlist_reference_must_be_present_and_repo_local(self):
+        report = self.root / self.read_manifest()["evidence"][ANALOG]["file"]
+        original = json.loads(report.read_text())
+        for label, edit in (
+            ("no reference path", lambda d: d["reference_netlist"].pop("path")),
+            ("escaping path", lambda d: d["netlist"].update(path="../outside.spice")),
+            ("not repo scope", lambda d: d["schematic_flatten"]["netlist"].update(scope="run")),
+            ("no digest", lambda d: d["extraction"].pop("netlist_sha256")),
+        ):
+            with self.subTest(label=label):
+                changed = json.loads(json.dumps(original))
+                edit(changed)
+                report.write_text(json.dumps(changed))
+                self.sha = commit_all(self.root, label)
+                self.assert_blocked(ANALOG)
 
     def test_pex_delta_pct_must_match_measured_values(self):
         report = self.root / self.read_manifest()["evidence"][ANALOG]["file"]
