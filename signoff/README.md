@@ -145,9 +145,10 @@ The fleet reader can install a reviewed copy of `signoff/attest.py` and
 From outside the graded checkout, run
 `python3 -I "$installation/signoff/attest.py" --repo-root "$checkout" --render "$scratch"`.
 The producer reads the selected tree as data. If an input resolves outside
-the checkout or the item-9 chain fails validation, render exits nonzero
-before publishing the effective manifest. Existing consumers can use the
-tracked manifest and report during the migration. [Fleet reader change](https://github.com/2AMLogic/2am/issues/9209)
+the checkout, a directory selected for traversal is a symlink, or the item-9
+chain fails validation, render exits nonzero before publishing the effective
+manifest. Existing consumers can use the tracked manifest and report during
+the migration. [Fleet reader change](https://github.com/2AMLogic/2am/issues/9209)
 
 ## Why the tiers doc is vendored
 

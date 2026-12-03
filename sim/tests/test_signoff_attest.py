@@ -298,6 +298,21 @@ class AttestTest(unittest.TestCase):
                     path.unlink()
                     target.rename(path)
 
+    def test_item9_rejects_linked_testbench_directory(self):
+        rel = "sim/pex-sampler-core/testbench"
+        bench = self.tmp / rel
+        shared = bench.rename(self.tmp / "shared-testbench")
+        bench.symlink_to(shared, target_is_directory=True)
+        self.assertTrue((bench / "tb_sampler_core_body.spice").is_file())
+
+        with tempfile.TemporaryDirectory() as scratch:
+            for args in (("--render", scratch), ("--check", "9")):
+                with self.subTest(mode=args[0]):
+                    rc, err = run(self.tmp, *args)
+                    self.assertEqual(rc, 1, err)
+                    self.assertIn(f"selected directory is a symlink: {rel}", err)
+            self.assertFalse((Path(scratch) / "signoff/block-manifest.json").exists())
+
     def test_item9_accepts_file_link_to_checkout_data(self):
         path = self.tmp / "REPRODUCE.md"
         target = path.rename(self.tmp / "instructions.md")

@@ -159,11 +159,12 @@ def walk(root, selectors):
         dirnames[:] = sorted(
             d for d in dirnames if d not in SKIP_DIRS and needed((parent / d).as_posix())
         )
-        # os.walk skips linked directories. Reject an external target before
-        # it can silently drop a selected subtree from the inventory.
+        # os.walk skips directory symlinks, even when their targets are in the checkout.
         for dirname in dirnames:
             if (Path(dirpath) / dirname).is_symlink():
-                checkout_path(root, parent / dirname)
+                rel = parent / dirname
+                checkout_path(root, rel)
+                raise ValueError(f"selected directory is a symlink: {rel}")
         for name in sorted(filenames):
             if name.endswith(SKIP_SUFFIXES):
                 continue
