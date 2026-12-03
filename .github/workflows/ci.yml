@@ -641,6 +641,13 @@ jobs:
       - name: sim/tests/test_check_signoff_sim_freshness.py (freshness checker test)
         run: python3 sim/tests/test_check_signoff_sim_freshness.py
 
+      # 2AMLogic/2am#9146: the checker's --require mode and the item-7
+      # milestone record (signoff/milestone.py) that the dispatch-only
+      # signoff-milestone job below mints.  The job re-runs this test on the
+      # candidate before gating, so the gate tests its own tooling first.
+      - name: sim/tests/test_signoff_milestone.py (item-7 milestone gate -- strict --require, record minting, job wiring)
+        run: python3 sim/tests/test_signoff_milestone.py
+
       - name: Cited 7.digital SDF record still matches current inputs
         run: python3 sim/bin/check_signoff_sim_freshness.py
 
@@ -714,6 +721,64 @@ jobs:
           python3 sim/bin/characterization_report.py --root /tmp/cr
           cmp signoff/characterization-report.json /tmp/cr/signoff/characterization-report.json
           cmp signoff/characterization-report.md /tmp/cr/signoff/characterization-report.md
+
+  # Milestone signoff gate (2AMLogic/2am#9146) -- dispatch-only.  The release
+  # or tape-out handoff requires the item-7 record this job mints for ONE
+  # candidate commit: it checks out the run's immutable `github.sha` (never
+  # the branch tip, which can move between dispatch and checkout) and
+  # verifies both required item-7 simulation rows against that tree.  The
+  # rows are declared in signoff/milestone.py, never read from the manifest,
+  # so a deleted citation fails the gate instead of passing as "nothing to
+  # revalidate" -- the routine freshness step's documented recovery path,
+  # which signoff-check keeps.  signoff/milestone.py re-runs both strict
+  # checks itself and writes nothing unless they pass, so the record cannot
+  # be produced by step order alone.  An absent record, a skipped job, or a
+  # record naming another commit leaves both item-7 claims unsigned -- see
+  # signoff/README.md "Milestone signoff record".  Deliberately NOT in
+  # ci-result's `needs`: that aggregate is the push/PR verdict, this job is
+  # skipped there by its own `if`, and adding it would give that gate a
+  # second skipped reason; the milestone's verdict is the record itself.
+  signoff-milestone:
+    name: Milestone signoff gate (item-7 record for the dispatched candidate SHA)
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: sim/tests/test_signoff_milestone.py (milestone gate tests)
+        run: python3 sim/tests/test_signoff_milestone.py
+
+      - name: Strict freshness (both required item-7 rows must be cited and match this tree)
+        run: |
+          python3 sim/bin/check_signoff_sim_freshness.py --item 7.digital --require
+          python3 sim/bin/check_signoff_sim_freshness.py --item 7.analog --require
+
+      - name: Mint the item-7 milestone signoff record (only after both strict checks succeed)
+        run: |
+          python3 signoff/milestone.py \
+            --sha "$GITHUB_SHA" \
+            --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            --out signoff-milestone-record.json
+          {
+            echo "## Item-7 milestone signoff record"
+            echo
+            echo '```json'
+            cat signoff-milestone-record.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the record (item-7-signoff-<candidate SHA>)
+        uses: actions/upload-artifact@v4
+        with:
+          name: item-7-signoff-${{ github.sha }}
+          path: signoff-milestone-record.json
+          if-no-files-found: error
 
   # CI Result (issue #542) -- the always-reporting aggregate verdict. The
   # `pull_request` trigger above is now unfiltered, so this workflow starts on

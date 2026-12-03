@@ -30,6 +30,18 @@ a 130 nm CMOS open PDK, designed and verified by AI agents. Apache-2.0.
   SP 800-22-style batteries) run on simulated bitstreams, with the standing
   caveat that simulation-derived entropy claims are provisional until
   measured on silicon.
+- **Signoff evidence is minted at milestones, not after every change**
+  (fleet rule: 2AMLogic/2am `FLEET.md` §"Signoff evidence cadence",
+  [2am#9146](https://github.com/2AMLogic/2am/issues/9146)). Keep a record
+  and its producer across documentation, a behaviour-preserving refactor,
+  or a klt patch that leaves the verdict unchanged. Mint fresh evidence for
+  a release or tape-out gate (dispatch `ci.yml` on the candidate; see
+  `signoff/README.md` §"Milestone signoff record") or when a cited design
+  input a claim rests on changes, and surface a failed check immediately.
+  Freshness findings between milestones go to this repo's **one** open
+  freshness tracker issue — search for it and add the citation; never file
+  an issue per record or per pass, and Hermit and Auditor reuse it. Grader
+  re-pins are batched: at most one per repo per klt minor release.
 - Spec changes go through `spec/` with a decision record; agents do not
   relax the ratified spec to make results pass.
 

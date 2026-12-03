@@ -599,6 +599,95 @@ for an item, its citation is added to the manifest and the report
 regenerated — never by citing an envelope that does not actually support
 the item to make a row go green.
 
+## Milestone signoff record (release / tape-out handoff)
+
+Signoff evidence is minted at milestones, not after every change
+([2AMLogic/2am#9146](https://github.com/2AMLogic/2am/issues/9146); the fleet
+rule is 2AMLogic/2am `FLEET.md` §"Signoff evidence cadence"). For this block
+the milestone entry point is the manual dispatch of
+[`.github/workflows/ci.yml`](../.github/workflows/ci.yml) on the release or
+tape-out candidate ref. Its dispatch-only `signoff-milestone` job:
+
+1. checks out the run's immutable `github.sha` — the commit the dispatch
+   named, never a branch tip that may have moved since;
+2. runs `sim/bin/check_signoff_sim_freshness.py --require` on both required
+   item-7 rows, `7.digital` and `7.analog`. The rows are declared in
+   `signoff/milestone.py` (`MILESTONE_ITEMS`), not read from the manifest,
+   and `--require` turns a missing citation into a failure that names the
+   row. The routine freshness step in `signoff-check` still passes an
+   uncited row as "nothing to revalidate"; that recovery path is unchanged
+   between milestones;
+3. mints the **item-7 signoff record** (`signoff/milestone.py`) only after
+   both strict checks pass. The script confirms the candidate SHA and runs
+   both checks on a private checkout of that commit. It reads the committed
+   manifest and accepts a `--manifest` override only if its bytes match.
+   The digital check verifies that the citation, results and annotated SDF
+   match the recorded `timed-declared` baseline. Both the request and the
+   report must name `trng_digital` and its `test_trng_digital_fv` testbench.
+   The request must select the pinned cell models, routed netlist and
+   testbench directory, and request the baseline SDF at the `typ` corner
+   with all entries.
+   The analog check verifies the `design/sampler_core.spice` reference,
+   matches each measurement side to its digest-checked netlist, and
+   reconciles the PEX totals and verdict with the measurement rows. The
+   current report passes this freshness check with 130 passes and two
+   disclosed power failures. For the historical harness exemption, the replay
+   verifies each request and response against the testbench for that side,
+   temperature and voltage. It rehashes the testbench and its included DUT
+   before comparing the measurements with every reported delta. A failed
+   check blocks the record and upload.
+
+```bash
+gh workflow run ci.yml --ref <release-or-tape-out-candidate>
+```
+
+The record is the run artifact `item-7-signoff-<candidate SHA>`, also
+printed in the job summary. It names the checked commit, the run URL, the
+gate, and for each required row the cited file and its record id:
+
+```json
+{ "schema": "signoff-milestone-record/v1", "block": "sky130-trng",
+  "candidate_sha": "<the commit the job verified>", "run_url": "<the run>",
+  "items": { "7.digital": {"citation": "<report>", "record_id": "<id>", "status": "pass"},
+             "7.analog":  {"citation": "<report>", "record_id": "<id>", "status": "pass"} } }
+```
+
+**The handoff requires that record for its exact candidate.** An absent
+record, a skipped or failed `signoff-milestone` job, or a record naming
+another commit leaves both item-7 claims unsigned: the record authorizes
+the commit it names and no other, so a later successful run never signs an
+earlier one. Every other tier requirement still applies — the gate verifies
+the two cited simulation claims against the candidate and changes nothing
+in `t1-report.json`.
+
+**What each kind of change owes** (the fleet rule, applied here):
+
+| Change | Action |
+|---|---|
+| Documentation, a behaviour-preserving refactor, or a klt patch with the same verdict | Keep the record and its producer. Freshness drift against a candidate is a finding for this repo's one open freshness tracker, not a new issue per record. |
+| A cited RTL, layout, stimulus or oracle change that affects a claim, or a changed grading verdict | Name the claim and the input. Fresh evidence is required before the claim is used for the changed design, and a failed check is surfaced immediately. |
+| Release or tape-out gate | Dispatch on the candidate. Reuse valid evidence and refresh what is due; missing, corrupt or stale required evidence blocks the signoff. |
+
+**Rollout order.** The strict gate lands first and is exercised on two test
+refs with otherwise matching inputs: one with `evidence["7.digital"]`
+deleted from the manifest and its artifact left on disk, which must fail
+naming the row and mint nothing, and one with the citation restored, which
+must pass and name the restored commit. Routine freshness drift becomes
+advisory only after that gate is operational on `main`; until then
+`signoff-check` keeps failing on it. The dispatched pair, on the gate as it
+landed:
+
+- Negative control: [run 47009020255](https://github.com/2AMLogic/sky130-trng/actions/runs/47009020255)
+  on commit `73596e3c` checked out that commit, passed its self-test, and
+  failed the strict check with `FAIL: 7.digital: no active evidence cited;
+  this row is required for a milestone signoff`. The mint and upload steps
+  were skipped and the run has no record artifact.
+- Restored candidate: [run 47009031419](https://github.com/2AMLogic/sky130-trng/actions/runs/47009031419)
+  on commit `817992dd` passed both item-7 checks and uploaded
+  `item-7-signoff-817992dd10de4ab5d9e5b382dedc7c1a5a6e9f57`, whose
+  `candidate_sha` is `817992dd`. That record authorizes `817992dd` and no
+  other commit, so it does not sign `73596e3c`.
+
 ## CI
 
 `.github/workflows/ci.yml`'s `signoff-check` job installs the pinned
@@ -613,3 +702,9 @@ above, and fails if its output differs from the committed
 `t1-report.json` — so a manifest citing an artifact that has since
 changed goes red instead of rotting. The PR path needs no PDK and no
 KLayout: grading is a pure JSON transform over committed envelopes.
+
+The same workflow's `signoff-milestone` job runs only on a manual
+dispatch and mints the item-7 signoff record a release or tape-out handoff
+requires for its exact candidate commit — see "Milestone signoff record"
+above. It is deliberately outside `ci-result`'s `needs`: that aggregate is
+the push and PR verdict, and the milestone's verdict is the record itself.
