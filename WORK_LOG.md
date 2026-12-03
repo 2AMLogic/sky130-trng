@@ -11,6 +11,12 @@ Chronological record of recently merged pull requests and closed issues.
 
 ### 2026-12-03
 
+- **PR #907**: feat(signoff): generate the item-9 aggregate instead of committing it
+- **PR #905**: refactor(sim): pin each mapped Liberty deck sha256 once in pvt_deck_map
+- **PR #901**: feat(signoff): render item-9 evidence into an effective manifest
+- **PR #897**: feat: gate the item-7 signoff record behind strict milestone checks
+- **Issue #900** (closed): Stop committing the item-9 signoff aggregate; compute it instead of a bot push to main
+- **Issue #904** (closed): Store and verify each mapped Liberty deck pin once per verification pass
 - **PR #810**: docs: record generate-agents-md.sh pin as permanent, repo-owned
 - **PR #763**: docs: drop rotted no-tagged-release claim about pinned klt commit
 - **Issue #808** (closed): Loom pin for generate-agents-md.sh now describes an unreachable exit condition (retired upstream)
