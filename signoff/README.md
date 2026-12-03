@@ -596,10 +596,13 @@ tape-out candidate ref. Its dispatch-only `signoff-milestone` job:
    both checks on a private checkout of that commit. It reads the committed
    manifest and accepts a `--manifest` override only if its bytes match.
    The digital check verifies that the citation, results and annotated SDF
-   match the recorded `timed-declared` baseline. The analog check reconciles
-   the PEX totals and verdict with the measurement rows. The current report
-   passes this freshness check with 130 passes and two disclosed power
-   failures. When the analog check uses the historical harness exemption,
+   match the recorded `timed-declared` baseline. Both the request and the
+   report must name `trng_digital` and its `test_trng_digital_fv` testbench.
+   The analog check verifies the `design/sampler_core.spice` reference,
+   matches each measurement side to its digest-checked netlist, and
+   reconciles the PEX totals and verdict with the measurement rows. The
+   current report passes this freshness check with 130 passes and two
+   disclosed power failures. When the analog check uses the historical harness exemption,
    it also replays the recorded schematic and extracted measurements against
    every reported delta. A failed check blocks the record and upload.
 

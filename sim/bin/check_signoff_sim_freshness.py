@@ -60,9 +60,10 @@ from _hashing import sha256_bytes, sha256_file  # noqa: E402
 
 DEFAULT_ITEM = "7.digital"
 PEX_LAYOUT = "layout/sampler_core/sampler_core.gds"
+PEX_SCHEMATIC = "design/sampler_core.spice"
 PEX_REQUIRED_FILES = [
     PEX_LAYOUT,
-    "design/sampler_core.spice",
+    PEX_SCHEMATIC,
     "sim/pex-sampler-core/harness/pex-measure.py",
     "sim/pex-sampler-core/testbench/tb_sampler_core_body.spice",
     "sim/pex-sampler-core/net-aliases.json",
@@ -333,6 +334,14 @@ def check_pex_netlists(root, report, tag):
         if actual != recorded:
             problems.append(f"{tag}: {rel} differs from the netlist the PEX report simulated "
                             f"({digest_field}: recorded {recorded}, file {actual})")
+    if _report_field(report, "reference_netlist.path") != PEX_SCHEMATIC:
+        problems.append(f"{tag}: expected reference_netlist.path {PEX_SCHEMATIC}")
+    for side, source in (("schematic", "schematic_flatten.netlist"), ("extracted", "netlist")):
+        measured = f"measurement.sides.{side}.netlist"
+        expected_path = _report_field(report, f"{source}.path")
+        if (_report_field(report, f"{measured}.scope") != "repo"
+                or _report_field(report, f"{measured}.path") != expected_path):
+            problems.append(f"{tag}: {measured} must match {source} (repo path {expected_path!r})")
     return problems
 
 
@@ -363,6 +372,21 @@ def check_sdf_report(root, report_path, record, citation=None):
             or report_path.relative_to(root).as_posix() not in artifacts
             or environment.get("results_xml") != baseline_xml):
         return [f"{tag}: expected the recorded timed-declared baseline report"]
+    request_path = report_path.with_name("timed-declared.request.json")
+    if request_path.relative_to(root).as_posix() not in artifacts:
+        return [f"{tag}: record does not list {request_path.name}"]
+    try:
+        request = load_json(request_path)
+    except Usage as exc:
+        return [f"{tag}: {exc}"]
+    for field, request_field, expected in (
+        ("hdl_toplevel", "hdl_toplevel", "trng_digital"),
+        ("testbench", "testbench.module", "test_trng_digital_fv"),
+    ):
+        if _report_field(request, request_field) != expected:
+            return [f"{tag}: expected {request_field} {expected!r} in {request_path.name}"]
+        if report.get(field) != expected:
+            return [f"{tag}: {field} differs from the baseline request (expected {expected!r})"]
     if (sdf.get("file") != f"<work>/sdf/{BASELINE_SDF}"
             or not isinstance(baseline, dict) or sdf != baseline.get("sdf")):
         return [f"{tag}: SDF annotation differs from the recorded baseline SDF"]

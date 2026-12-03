@@ -43,11 +43,17 @@ RUN_URL = "https://github.com/2AMLogic/sky130-trng/actions/runs/1234567890"
 MANIFEST = "signoff/block-manifest.json"
 
 
+def make_digital_fixture(dst):
+    fx.make_tree(dst)
+    request = Path(fx.SLUG) / "runs" / fx.RID / "timed-declared.request.json"
+    shutil.copy(REPO / request, dst / request)
+
+
 def make_fixture(dst):
     """Build a tree citing both item-7 rows, each self-consistent and passing."""
     analog = Path(tempfile.mkdtemp())
     try:
-        fx.make_tree(dst)
+        make_digital_fixture(dst)
         fx.make_pex_tree(analog, harness_digest=None)
         # Keep the historical measurements and verdict, but bind the report
         # to this fixture's layout so no live manifest or replay is needed.
@@ -115,7 +121,7 @@ class RequireFlag(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
-        fx.make_tree(self.root)
+        make_digital_fixture(self.root)
         self.manifest = self.root / MANIFEST
 
     def remove_citation(self):
@@ -286,6 +292,42 @@ class MilestoneRecord(unittest.TestCase):
         self.sha = commit_all(self.root, "record a different baseline SDF corner")
         self.assert_blocked(DIGITAL, "baseline")
 
+    def test_digital_report_and_request_must_identify_the_baseline_design_and_testbench(self):
+        report = self.root / self.read_manifest()["evidence"][DIGITAL]["file"]
+        request = report.with_name("timed-declared.request.json")
+        original_report, original_request = report.read_bytes(), request.read_bytes()
+        for field, other in (("hdl_toplevel", "sampler_core"), ("testbench", "test_sampler_core")):
+            for change in ("report", "request", "both"):
+                with self.subTest(field=field, change=change):
+                    result, inputs = json.loads(original_report), json.loads(original_request)
+                    if change in ("report", "both"):
+                        result[field] = other
+                    if change in ("request", "both"):
+                        if field == "testbench":
+                            inputs[field]["module"] = other
+                        else:
+                            inputs[field] = other
+                    report.write_text(json.dumps(result))
+                    request.write_text(json.dumps(inputs))
+                    self.sha = commit_all(self.root, f"substitute the {field} in the {change}")
+                    self.assert_blocked(DIGITAL, field)
+
+    def test_digital_baseline_request_must_be_recorded_and_readable(self):
+        report = self.root / self.read_manifest()["evidence"][DIGITAL]["file"]
+        request = report.with_name("timed-declared.request.json")
+        record = self.root / fx.SLUG / "records" / f"{report.parent.name}.json"
+        original = record.read_bytes()
+        data = json.loads(original)
+        data["artifacts"].remove(request.relative_to(self.root).as_posix())
+        record.write_text(json.dumps(data))
+        self.sha = commit_all(self.root, "omit the request from the recorded artifacts")
+        self.assert_blocked(DIGITAL, request.name)
+
+        record.write_bytes(original)
+        request.unlink()
+        self.sha = commit_all(self.root, "drop the baseline request")
+        self.assert_blocked(DIGITAL, request.name)
+
     def test_digital_unverifiable_content_hash_pin_is_blocked(self):
         # The supported unpinned citation still mints cleanly.
         self.mint()
@@ -352,6 +394,35 @@ class MilestoneRecord(unittest.TestCase):
                 report.write_text(json.dumps(changed))
                 self.sha = commit_all(self.root, f"mismatch {digest_field}")
                 self.assert_blocked(ANALOG, digest_field)
+
+    def test_pex_reference_must_be_the_sampler_schematic_even_with_a_matching_digest(self):
+        report = self.root / self.read_manifest()["evidence"][ANALOG]["file"]
+        data = json.loads(report.read_text())
+        other = Path("design/ro_ring5.spice")
+        shutil.copy(REPO / other, self.root / other)
+        data["reference_netlist"]["path"] = other.as_posix()
+        data["reference_netlist_sha256"] = chk.sha((self.root / other).read_bytes())
+        report.write_text(json.dumps(data))
+        self.sha = commit_all(self.root, "substitute a different reference schematic and its digest")
+        self.assert_blocked(ANALOG, "reference_netlist", "design/sampler_core.spice")
+
+    def test_each_pex_side_must_measure_its_verified_repo_netlist(self):
+        report = self.root / self.read_manifest()["evidence"][ANALOG]["file"]
+        original = report.read_bytes()
+        for side, other in (("schematic", "extracted"), ("extracted", "schematic")):
+            for change in ("path", "scope", "missing"):
+                with self.subTest(side=side, change=change):
+                    data = json.loads(original)
+                    sides = data["measurement"]["sides"]
+                    if change == "missing":
+                        del sides[side]["netlist"]
+                    elif change == "scope":
+                        sides[side]["netlist"]["scope"] = "run"
+                    else:
+                        sides[side]["netlist"]["path"] = sides[other]["netlist"]["path"]
+                    report.write_text(json.dumps(data))
+                    self.sha = commit_all(self.root, f"substitute the {side} measurement netlist ({change})")
+                    self.assert_blocked(ANALOG, f"measurement.sides.{side}.netlist")
 
     def test_pex_netlist_reference_must_be_present_and_repo_local(self):
         report = self.root / self.read_manifest()["evidence"][ANALOG]["file"]
