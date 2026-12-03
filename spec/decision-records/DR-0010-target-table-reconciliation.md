@@ -118,25 +118,26 @@ Proposed / operator-owned status are unchanged.
 
 ## Operator options: area (not pre-decided)
 
-Option A-1 — **hold `< 0.05 mm²` and name the work needed.** The compaction
-study shows no utilisation setting suffices (best estimate 1.87× target; floor
-0.042349 mm² with zero overhead), so holding the target requires structural
-changes, which #226 lists as separate, unfiled proposals: a folded or
-side-by-side analog arrangement (the 330.96 µm-wide single-row `sampler_core`
-sets a 0.029273 mm² analog row), a smaller digital section (standard cells
-alone are 46 % of the target; FIFO depth/storage style is the named candidate,
-with functional risk and a decision-record requirement), reduced composition
-overhead (inter-macro lanes, supply escape, pad row), and possibly a smaller
-`N` or other architectural change. Cost: new design and re-verification work
-across the sign-off chain, with no evidence yet that it closes the gap.
+Option A-1 — **hold `< 0.05 mm²`.** Route and compose the corrected 50 kHz
+mapping to measure the gap, if any. Its synthesis record gives 21,647.0112 µm²
+of mapped cell area. The October compaction study (#226) tested three
+utilisations on the pre-#909 design. Its best estimate was 1.87× target,
+and its routed cells alone occupied 46 % of the target at that setting.
+If the corrected layout also misses, #226 lists several candidates for study.
+Folding the 330.96 µm-wide analog row or placing the macros side by side could
+reduce the 0.029273 mm² row allowance. Other proposals include changing FIFO
+depth or storage, reducing space for inter-macro lanes, supply escape and pads,
+or changing `N`. FIFO or architecture changes would require a design decision
+and re-verification.
 
-Option A-2 — **amend the target with justification.** The operator picks a new
-figure (and states its basis: whole block vs macros) and the rationale. The
-measured anchors for choosing it are 0.126116 mm² (committed, verified), 0.093609
-mm² (best compaction estimate, not composed, degraded electrical layout), and
-0.042349 mm² (absolute floor of this netlist and analog macro). Cost: the
-row stops being a constraint the design is judged against, so the
-justification must be stronger than "the design does not meet it".
+Option A-2 — **amend the target with justification.** The operator would
+need the corrected whole-block footprint and a rationale for the new limit
+and its scope. The pre-#909 composition measured 0.126116 mm². Its best
+compaction estimate was 0.093609 mm², with degraded electrical results and
+no composed layout at that setting. The study's 0.042349 mm² floor added
+23,052.1 µm² of routed cells to the analog macro at zero overhead. All three
+figures describe the historical implementation. The corrected footprint
+remains pending in row 7.
 
 ## Operator options: power
 

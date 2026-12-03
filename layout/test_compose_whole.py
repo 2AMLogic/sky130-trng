@@ -396,26 +396,14 @@ def check_committed_evidence() -> None:
            report["status"] == cw.STATUS_PENDING and "pending" in report["status"])
     _check("DRC/LVS/characterization are listed as not claimed",
            len(report["verification_not_claimed"]) == 3)
-    stale = []
-    for path, digest in report["inputs_sha256"].items():
-        full = _REPO_ROOT / path
-        if not full.is_file() or cw.sha256_file(full) != digest:
-            stale.append(path)
-    # The composition predates the stream-pop fix. When only its RTL differs,
-    # bind the recorded RTL to the routed macro's synthesis input and the
-    # live RTL to both corrected mappings.
-    rtl = "digital/rtl/trng_digital.v"
-    pins = json.loads((_REPO_ROOT / "digital/flow/place-and-route/tool-pins.json").read_text())
-    _check("composition RTL hash matches the routed macro synthesis input",
-           report["inputs_sha256"][rtl] == pins["input_netlist_klt_content_hash"])
-    if stale == [rtl] and (_REPO_ROOT / rtl).is_file():
-        mapping = _REPO_ROOT / "sim/digital-synthesis/records/20261203-191903-6dcb829d.json"
-        configs = json.loads(mapping.read_text())["configs"]
-        _check("both #909 mappings pin the live RTL following the historical composition",
-               {c["label"] for c in configs} == {"unconstrained", "50khz-constrained"}
-               and {c["netlist_content_hash_input"] for c in configs} == {cw.sha256_file(_REPO_ROOT / rtl)})
-    else:
-        _check("every recorded composition input matches", not stale, stale)
+    model = _model()
+    drift = cw.diff_dict(report["inputs_sha256"], cw.input_hashes(model))
+    _check("the rebuild reproduces every recorded input digest", not drift, drift)
+    live, routed = model.live_rtl, model.path["dig_rtl"]
+    _raises("the corrected RTL cannot stand in for the P&R input",
+            lambda: cw.check_rtl_sources(live, live), "archived RTL differs")
+    _raises("reverting the live RTL to the routed version is detected",
+            lambda: cw.check_rtl_sources(routed, routed), "pin the live RTL")
     for name, info in report["outputs"].items():
         if cw.sha256_file(SPEC_DIR / name) != info["sha256"]:
             _check(f"output {name} matches its recorded hash", False, name)

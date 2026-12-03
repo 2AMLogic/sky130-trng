@@ -74,6 +74,20 @@ def require_file(path: Path) -> Path:
     return path
 
 
+def check_rtl_sources(live: Path, routed: Path) -> None:
+    """Bind each source to the synthesis that consumed it."""
+    pins = load_json(REPO_ROOT / "digital/flow/place-and-route/tool-pins.json")
+    if sha256_file(require_file(routed)) != pins["input_netlist_klt_content_hash"]:
+        raise BuildError(f"{routed}: archived RTL differs from the P&R input pin")
+
+    record = REPO_ROOT / "sim/digital-synthesis/records/20261203-191903-6dcb829d.json"
+    configs = load_json(record)["configs"]
+    live_hash = sha256_file(require_file(live))
+    if (sorted(c["label"] for c in configs) != ["50khz-constrained", "unconstrained"]
+            or any(c["netlist_content_hash_input"] != live_hash for c in configs)):
+        raise BuildError(f"{live}: expected both mappings in {record.name} to pin the live RTL")
+
+
 def mirror_point(orientation: str, origin: dict, x: float, y: float):
     """Macro-local (x, y) -> composed frame, per klt gen-compose semantics.
 
@@ -279,10 +293,11 @@ class Model:
         macros = fp["macros"]
         self.dig = macros["digital"]
         self.ana = macros["analog"]
+        dig_gds = require_file(spec_dir / self.dig["gds"])
         self.path = {
-            "dig_gds": require_file(spec_dir / self.dig["gds"]),
+            "dig_gds": dig_gds,
             "dig_def": require_file(spec_dir / self.dig["def"]),
-            "dig_rtl": require_file(spec_dir / self.dig["rtl"]),
+            "dig_rtl": dig_gds.parent / "inputs/trng_digital.v",
             "dig_routed_v": require_file(spec_dir / self.dig["routed_verilog"]),
             "dig_abstract": require_file(spec_dir / self.dig["abstract_spice"]),
             "ana_gds": require_file(spec_dir / self.ana["gds"]),
@@ -290,6 +305,8 @@ class Model:
             "ana_recipe": require_file(spec_dir / self.ana["compose_recipe"]),
             "ana_spice": require_file(spec_dir / self.ana["reference"]),
         }
+        self.live_rtl = spec_dir / self.dig["rtl"]
+        check_rtl_sources(self.live_rtl, self.path["dig_rtl"])
         self.pins = parse_def_pins(read_text(self.path["dig_def"]))
         self.rtl_bits = expand_rtl_bits(parse_rtl_ports(read_text(self.path["dig_rtl"])))
         self.ana_pins = parse_spice_pins(
@@ -1113,7 +1130,12 @@ def input_hashes(model: Model) -> dict[str, str]:
         "digital_tool_pins": REPO_ROOT / "digital/flow/place-and-route/tool-pins.json",
         "layout_pdk": REPO_ROOT / "layout/pdk.json",
     }
-    return {rel(p): sha256_file(require_file(p)) for p in paths.values()}
+    # The report names the RTL by its path at synthesis time. Hash the same
+    # archived bytes used for the port audit under that original name.
+    return {
+        rel(model.live_rtl if key == "dig_rtl" else path): sha256_file(require_file(path))
+        for key, path in paths.items()
+    }
 
 
 def stable_view(report: dict) -> dict:

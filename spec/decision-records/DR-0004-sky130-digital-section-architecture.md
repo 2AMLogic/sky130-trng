@@ -307,8 +307,10 @@ The health monitor flushes the conditioned FIFO before the `DATA` read,
 so the registered readback is zero. The raw FIFO stays readable.
 
 The gf180 implementation suppresses streaming valid during a register
-read of the selected FIFO. Adopting that rule on sky130 would change the
-port observed by existing streaming receivers. RCT and APT run upstream
+read of the selected FIFO. This proposal keeps sky130's `out_valid` a
+function of the selected FIFO's occupancy. A register read can therefore
+advance the FIFO without putting the bus read strobe and address on the
+combinational path to the streaming handshake. RCT and APT run upstream
 and cannot detect reuse when two independent consumers receive the same
 word. An integration that cannot enforce single ownership needs arbitration
 before it can promise disjoint delivery. Adopting the gf180 rule would

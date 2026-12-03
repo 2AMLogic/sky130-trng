@@ -185,14 +185,19 @@ SPEF/SDF gzipped, abstract layout SPICE, klt JSON reports) and the
 append-only record under `sim/digital-pnr/records/` (versions, input
 hashes, area, per-corner timing, negative controls).
 
-What it establishes (see the record for numbers): the section routes with 0
-route-DRC and 0 antenna violations; `klt drc --deck sky130` is clean on the
-routed GDS; cell-level LVS matches the as-built netlist; `klt sta` on the
-routed DEF plus extracted SPEF meets setup and hold at all 16 shipped
-`sky130_fd_sc_hd` Liberty corners at 20000 ns; the routed netlist
-reproduces the normative model over the existing directed program (gate
-co-sim); and four negative controls (LVS pin swap, LVS deleted instance, a
-1 ns clock, an xor-to-and mutant in co-sim) are detected.
+The October 3 P&R record reports zero route-DRC and antenna violations,
+a clean `klt drc --deck sky130` check on the GDS, and a cell-level LVS
+match to the as-built netlist. The routed DEF and extracted SPEF met setup
+and hold at all 16 shipped `sky130_fd_sc_hd` Liberty corners at 20000 ns.
+All four negative controls were detected (LVS pin swap, deleted instance,
+1 ns clock and xor-to-and co-simulation mutant).
+
+The committed `layout/trng_digital/trng_digital.routed.v` matched the
+**pre-#909 model and directed program** at `fa76b17` on all 4,239 cycles
+(seed 20260905). Against the corrected model and 7,727-cycle program, that
+same routed netlist differs on 109 cycles. The current RTL and both synthesized
+netlists passed the updated program. A routed implementation of the fix is pending.
+[October P&R record](../sim/digital-pnr/records/20261003-212010-fa76b17.md) · [Corrected synthesis record](../sim/digital-synthesis/records/20261203-191903-6dcb829d.md)
 
 What it does **not** establish: the DRC deck is klt's curated `sky130` deck,
 not the foundry deck, with no metal-fill/density coverage; LVS compares

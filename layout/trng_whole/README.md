@@ -53,7 +53,7 @@ area, connectivity and routed behavior require a new route and composition.
 | composed-stream connectivity audit (li1..met5, labels) | 18 nets -> 18 distinct clusters; 107 digital external pins isolated; `vddr1`-`vddr4` distinct, none merged with `vdd`/`vss`; `vdd` = `VPWR`, `vss` = `VGND` | `audits.composed_connectivity` |
 | combined reference structure audit | pass (123-port `trng_whole`, 11 subckts, digital black box) | `trng_whole.ref.spice`, `audits.reference_structure` |
 | area | **Unmet**, 0.126116 mm2 vs 0.05 mm2 | `report.json` `area` |
-| `compose-whole.py --check` (isolated rebuild) | matches; the rebuilt `trng_whole.gds` is **byte-identical** to the committed one | see "Reproducing" |
+| `compose-whole.py --check` (isolated rebuild) | reproduces the pre-#909 composition using the RTL that went into its digital macro | see "Reproducing" |
 | `layout/test_compose_whole.py` | PASS (composition-contract checks, below) | `layout/test_compose_whole.py` |
 | informational `klt drc` on the composed stream | **clean, 0 violations** since the issue #181 regeneration of `sampler_core` (klt `0.6.0+g5edb557f91d0`, deck `sha256:2bcbd625…`). Before #181: 5664 `licon1.ongrid.1`, all inside `sampler_core` (`ana__` origin), 0 from the routing, pads or digital macro. **Not sign-off** | `drc-informational.json` |
 
@@ -191,8 +191,11 @@ there is none -- two independent rebuilds produced a byte-identical `trng_whole.
 | `design/trng_top.spice` | `3d1ecc97b757f961c5f9fa7b63555132723bc87be373e9e5c3cbd1f18bde6a3b` |
 | `design/xschem/trng_top.sch` | `78aaa0bfeeed5299b564d823cdb7d3f21411f39805e48285dac9c01d294c568c` |
 
-(All inputs, including the rest, are in `report.json` `inputs_sha256`; the design and RTL
-files are **unmodified** -- `layout/test_compose_whole.py` re-hashes every recorded input.)
+The full input list is in `report.json` under `inputs_sha256`. The RTL row keeps
+its original source path. The rebuild audits ports and hashes the archived RTL
+from synthesis revision `a4c3194` at `layout/trng_digital/inputs/trng_digital.v`.
+It checks that file against the P&R input pin and the working-tree RTL against
+both mappings in synthesis record `20261203-191903-6dcb829d`.
 
 | Output | sha256 |
 |---|---|
@@ -204,8 +207,9 @@ files are **unmodified** -- `layout/test_compose_whole.py` re-hashes every recor
 
 Tool pins. Composing (recomposed by issue #181): klt `0.6.0+g5edb557f91d0`, the exact
 klayout-tools source commit `layout/pdk.json`'s `klt_version_pin`/`ci_klt_install` now name.
-This is not a tagged release, and `compose-whole.py --check` is not on CI. The grader pin is
-still 0.6.0. KLayout 0.30.12 via klt, python `klayout` 0.30.12 for the audits, open_pdks
+The PDK nightly runs `compose-whole.py --check` with that source commit.
+The grader uses release 0.6.0. The composition used KLayout 0.30.12 via klt,
+Python `klayout` 0.30.12 for the audits and open_pdks
 `c6d73a35...`. The macros were produced by *different* klt builds. `trng_digital` used
 `0.6.0+g10f3da34c088` + OpenROAD `26Q3-1510-g6cb3f2b704`, from
 `digital/flow/place-and-route/tool-pins.json`. `sampler_core` used `0.6.0+g5edb557f91d0`
