@@ -82,16 +82,29 @@ def make_tree(dst, src=REPO, rid=None):
     """Copy the record + every repo file it pins from src into dst.  The record
     is the one src's manifest cites (so a legitimate new citation just works),
     falling back to the historical record when nothing is cited."""
-    rid = rid or live_rid(src) or FALLBACK_RID
+    cited_rid = live_rid(src)
+    rid = rid or cited_rid or FALLBACK_RID
     run = Path(SLUG) / "runs" / rid
     rel = [run / "input-hashes.json", run / "timed-declared.report.json", Path(SLUG) / "records" / f"{rid}.json",
            run / "trng_digital.baseline.sdf.gz", run / chk.ORACLE_FILE]
     hashes = json.loads((src / run / "input-hashes.json").read_text())
-    rel += [Path(k) for k in hashes if "(" not in k and not k.startswith("$")]
+    local_inputs = [k for k in hashes if "(" not in k and not k.startswith("$")]
+    rel += [Path(k) for k in local_inputs]
     rel += [p.relative_to(src) for p in (src / chk.MODEL_DIR).glob("*.py")]
     for r in rel:
         (dst / r).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(src / r, dst / r)
+    # A retired record supplies the shape of the synthetic fixture.
+    # Bind both copies of its pins to the fixture's inputs. The independent
+    # live-manifest test checks the actual evidence without alteration.
+    if cited_rid is None:
+        for key in local_inputs:
+            hashes[key] = chk.sha((dst / key).read_bytes())
+        (dst / run / "input-hashes.json").write_text(json.dumps(hashes))
+        record_path = dst / SLUG / "records" / f"{rid}.json"
+        record = json.loads(record_path.read_text())
+        record["input_hashes"] = hashes
+        record_path.write_text(json.dumps(record))
     (dst / "signoff").mkdir()
     write_manifest(dst, f"{run}/timed-declared.report.json")
 

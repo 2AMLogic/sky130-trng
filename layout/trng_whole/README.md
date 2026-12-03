@@ -35,6 +35,12 @@ composition-time statement, left as recorded. The verification verdict lives in
 `verify/verify.json`. Still **not** foundry sign-off, and #170, #18 AC3, DR-0003 section 8 and DR-0009 stay
 open (characterization is #174).
 
+The committed composition and its 0.126116 mm² footprint describe the route
+before the #909 streaming fix. `report.json` retains the RTL input hash
+`219738aae7c5…`. The corrected RTL (`aed80bb406da…`) has two verified
+mappings in synthesis record `20261203-191903-6dcb829d`. Its whole-block
+area, connectivity and routed behavior require a new route and composition.
+
 ## Result
 
 | Step | Verdict | Evidence |

@@ -170,30 +170,28 @@ EVIDENCE: dict[str, list[dict]] = {
     "Area": [
         {
             "record": "sim/digital-floorplan-compaction/records/20261009-214736-760b4d3.json",
-            "check": "target_status == met (target 0.05 mm2)",
+            "check": "pre-#909 route: target_status == met (target 0.05 mm2)",
             "field": "target_status", "op": "eq", "value": "met", "pvt": None,
         },
         {
             "record": "sim/digital-repaired-compaction/records/20261010-105914-824542d.json",
-            "check": "target_status == met (target 0.05 mm2)",
+            "check": "pre-#909 route: target_status == met (target 0.05 mm2)",
             "field": "target_status", "op": "eq", "value": "met", "pvt": None,
         },
+        {
+            "record": "sim/post-layout-whole-block/records/<pending-corrected-route>.json",
+            "check": "whole-block drawn area < 0.05 mm2. The pre-#909 composition missed "
+                     "at 0.126116 mm2. The corrected mapping awaits routing and composition.",
+            "field": "area_mm2", "op": "lt", "value": 0.05, "pvt": None,
+        },
     ],
-    # DR-0018: idle envelope ratified at <= 200 uW worst-corner. The idle half
-    # is evidenced pre-layout; the 125 C digital Liberty term is a labelled
-    # extrapolation from the ff_100C_1v95 view (no 125 C library corner).
-    # The whole-block active figure (< 500 uW) has no record yet: #308 (gated
-    # on #307) must land one. Its declared path is absent on purpose -- an
-    # absent record renders `not measured`; pointing at the existing
-    # 20261012-042202-dd84c67 whole-block record would render `unmet` and
-    # misreport "not yet measured" as "target failed".
     "Power": [
         {
-            "record": "sim/ro-array-idle-leakage/records/20261106-185750-8deaf42.json",
-            "check": "idle: worst-corner combined standby 114.87 uW (analog .op + digital Liberty "
-                     "leakage) <= 200 uW envelope (DR-0018); the 125 C digital term is a LABELLED "
-                     "EXTRAPOLATION from the ff_100C_1v95 view, not a 125 C library corner "
-                     "(38.04 uW without it). Pre-layout sampler_core; provisional until silicon.",
+            "record": "sim/ro-array-idle-leakage/records/<pending-corrected-mapping>.json",
+            "check": "idle: worst-corner combined standby <= 200 uW (DR-0018). The prior "
+                     "27-point survey (20261106-185750-8deaf42) used 2,320 cells and gave "
+                     "114.9 uW with the 125 C digital extrapolation. The corrected mapping "
+                     "has a TT digital estimate only.",
             "field": "worst.combined_with_hot_extrapolation.value_uw", "op": "le", "value": 200,
             "pvt": "rows[]",
         },
@@ -263,12 +261,17 @@ EVIDENCE: dict[str, list[dict]] = {
     # time-to-first-valid is derived in DR-0004 section 6, not recorded.
     "Interface": [
         {
-            "record": "sim/digital-rtl-equivalence/records/20260905-192519-2ecb0a3.json",
+            "record": "sim/digital-rtl-equivalence/records/20261203-191600-28faf8ef.json",
             "check": "RTL is cycle-for-cycle equivalent to the behavioural model (0 mismatches)",
             "field": "mismatches", "op": "le", "value": 0, "pvt": None,
         },
         {
-            "record": "sim/digital-functional-verification/records/20261009-120511-d9f51a4.json",
+            "record": "sim/digital-synthesis/records/20261203-191903-6dcb829d.json",
+            "check": "both corrected mappings match the model in gate cosimulation (0 mismatches)",
+            "field": "configs[].gate_cosim.mismatches", "op": "eq", "value": 0, "pvt": None,
+        },
+        {
+            "record": "sim/digital-functional-verification/records/<pending-corrected-route>.json",
             "check": "routed gate-level netlist passes the directed suite (functional/unit-delay)",
             "field": "verdict.routed_gate_baseline", "op": "eq", "value": True, "pvt": None,
         },

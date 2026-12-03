@@ -214,8 +214,14 @@ class Committed(unittest.TestCase):
         spec = [r["parameter"] for r in cr.parse_spec_table((REPO / "README.md").read_text())]
         self.assertEqual([r["parameter"] for r in rep["rows"]], spec)
         self.assertEqual(cr.main(["--check"]), 0)
-        # area is stated unmet, not relaxed
-        self.assertEqual(verdicts(rep)["Area"], "unmet")
+        area = next(r for r in rep["rows"] if r["parameter"] == "Area")
+        self.assertEqual(area["verdict"], "unmet")
+        self.assertEqual([e["verdict"] for e in area["evidence"]],
+                         ["unmet", "unmet", "not measured"])
+        self.assertIn("0.126116 mm2", area["evidence"][-1]["check"])
+        interface = next(r for r in rep["rows"] if r["parameter"] == "Interface")
+        self.assertEqual([e["verdict"] for e in interface["evidence"]],
+                         ["met", "met", "not measured", "met"])
         # DR-0010 row 3 is open on #221: the failing tt mismatch record keeps it unmet
         self.assertEqual(verdicts(rep)["Raw min-entropy per bit"], "unmet")
         ent = {e["record_id"]: e["verdict"] for e in rep["rows"][2]["evidence"]}
@@ -226,16 +232,14 @@ class Committed(unittest.TestCase):
         self.assertTrue(all("#221" in e["check"] for e in health["evidence"][:2]))
 
     def test_power_row_declared_not_measured(self):
-        # DR-0018 idle envelope is evidenced (met on the committed record);
-        # whole-block active power has no record yet (#308), so the row
-        # stays `not measured` (precedence keeps it from being met).
         rep = cr.build_report(REPO)
         power = next(r for r in rep["rows"] if r["parameter"] == "Power")
         self.assertEqual(power["verdict"], "not measured")
         self.assertEqual(len(power["evidence"]), 2)
         idle, active = power["evidence"]
-        self.assertEqual(idle["verdict"], "met")
-        self.assertEqual(idle["record_id"], "20261106-185750-8deaf42")
+        self.assertEqual(idle["verdict"], "not measured")
+        self.assertIsNone(idle["record_id"])
+        self.assertIn("20261106-185750-8deaf42", idle["check"])
         self.assertEqual(active["verdict"], "not measured")
         self.assertIsNone(active["record_id"])
         self.assertIn("#308", active["check"])
@@ -243,10 +247,11 @@ class Committed(unittest.TestCase):
         # renders `not measured`; pointing at the existing whole-block
         # record would render `unmet` instead
         self.assertFalse((REPO / active["record_path"]).exists())
-        # pvt_labels must read the record's `process` key: 27 corners
-        # (3 process x 3 temp x 3 vdd), each process-prefixed
-        self.assertEqual(len(idle["pvt"]), 27)
-        self.assertIn("ff 125C 1.98V", idle["pvt"])
+        # The historical survey still exercises PVT label decoding.
+        survey = REPO / "sim/ro-array-idle-leakage/records/20261106-185750-8deaf42.json"
+        labels = cr.pvt_labels(json.loads(survey.read_text()), "rows[]")
+        self.assertEqual(len(labels), 27)
+        self.assertIn("ff 125C 1.98V", labels)
 
     def test_strict_targets_graded_strictly(self):
         # issue #538: a strict README target must not be graded with an

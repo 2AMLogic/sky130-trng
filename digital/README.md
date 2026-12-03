@@ -57,7 +57,7 @@ Word-addressed; software byte offset is `4 × word`.
 | 0x0 | 0x00 | `CTRL` | RW | `[0]` EN, `[1]` OUT_MODE (0 = raw, 1 = conditioned), `[2]` SOFT_RST (self-clearing) |
 | 0x1 | 0x04 | `STATUS` | RO | `[0]` STARTUP_DONE, `[1]` GATED, `[2]` RAW_TAP_VALID, `[3]` RAW_FIFO_VALID, `[4]` COND_FIFO_VALID, `[5]` ALARM, `[11:8]` raw FIFO level, `[15:12]` conditioned FIFO level, `[16]` RAW_OVF, `[17]` COND_OVF |
 | 0x2 | 0x08 | `RAW_DATA` | RO, pops | 32 raw bits, LSB-first. **Never gated** |
-| 0x3 | 0x0C | `DATA` | RO, pops | one conditioned word; reads 0 and does not pop while gated |
+| 0x3 | 0x0C | `DATA` | RO, pops | one non-vetted CRC-32 word (no full-entropy claim, DR-0004 §3.3); reads 0 and does not pop while gated |
 | 0x4 | 0x10 | `ALARM` | RW1C | `[0]` RCT, `[1]` APT, `[2]` STARTUP |
 | 0x5 | 0x14 | `HT_RCT_CUTOFF` | RO | `C_RCT` as built (81) |
 | 0x6 | 0x18 | `HT_APT_CUTOFF` | RO | `C_APT` as built (824) |
@@ -65,6 +65,12 @@ Word-addressed; software byte offset is `4 × word`.
 | 0x8 | 0x20 | `HT_STARTUP` | RO | start-up test length as built (1024) |
 | 0x9 | 0x24 | `HT_COND_BLOCK` | RO | raw bits per conditioned word (256) |
 | 0xA | 0x28 | `ID` | RO | `0x54524E47` ("TRNG") |
+
+A stream transfer accepts the selected head when ready and valid are both
+high before the rising edge. If a register read takes the same FIFO on that
+edge, both ports see the same head and the register pop advances it once.
+Use one consumer per FIFO when software needs disjoint words. This preserves
+register-read priority and the word already presented to a ready receiver.
 
 The four `HT_*` registers exist because the cutoffs are **provisional**: they
 are a formula evaluation at an assumed `H`, and no sky130 raw bitstream has
@@ -117,7 +123,7 @@ cell-count baseline), one at this block's own 50 kHz sample-clock period
 (`clock_period_ns: 20000`). Both map to 2400 instances (21785.89 µm² /
 21647.01 µm² respectively — record `20261203-191903-6dcb829d`, the
 re-mapping after the #909 stream-pop fix; the first mapping in
-`20260910-001436-a4c3194` was 2320 instances); `klt equiv` (`"yosys-sequential"` engine --
+`20260910-001436-a4c3194` was 2320 instances on klt 0.4.0 / yosys 0.69+post); `klt equiv` (`"yosys-sequential"` engine --
 this design has flip-flops, so the default combinational engine is a hard
 scope error) proves both mapped netlists sequentially equivalent to the
 source RTL, and the same directed stimulus program
@@ -129,11 +135,15 @@ record for cell count, area, ABC's pre-layout `critical_path_ps` estimate
 for both configurations, and `sim/README.md`'s "`level: gate` records"
 section for the convention.
 
-**Cold-start reproduction** (pinned to `sim/pdk.json`'s open_pdks commit;
-`klt --version` at time of record mint is in the record's own `tools`
-block):
+To reproduce the corrected mapping, use the record’s klt
+`0.10.1.dev21+g7f17a3e6f2cf`, yosys `0.67+post` and sky130A build below.
+The earlier synthesis and the general simulation default use open_pdks
+`c6d73a35`. Both synthesis records pin the same TT Liberty deck
+(`sha256:8e78e14442062dba34d414fca6490b2f6b96038d4510d1438ca44fee31487135`).
 
 ```bash
+volare enable --pdk sky130 f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7
+klt pdk find --pdk sky130A --format json  # verify the resolved version is f6eeac7d…
 # either request document, run standalone --
 PDK=sky130A klt synthesize digital/flow/unconstrained/synthesize-trng-digital.json --format json
 PDK=sky130A klt synthesize digital/flow/constrained-50khz/synthesize-trng-digital-50khz.json --format json

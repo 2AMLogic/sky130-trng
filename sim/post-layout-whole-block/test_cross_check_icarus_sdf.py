@@ -144,13 +144,13 @@ class TestCrossCheckComparison(unittest.TestCase):
         self.assertEqual(res["first_out_valid"], {
             "gate": 36, "icarus": 36, "model": 36, "status": "match",
         })
-        self.assertEqual(res["counts"]["words_compared"], 11)
-        self.assertEqual(res["counts"]["words_matched"], 11)
-        self.assertEqual(res["counts"]["words_not_compared"], 3)
+        self.assertEqual(res["counts"]["words_compared"], 12)
+        self.assertEqual(res["counts"]["words_matched"], 12)
+        self.assertEqual(res["counts"]["words_not_compared"], 2)
         self.assertEqual(res["counts"]["scalars_compared"], 300)
         self.assertEqual(res["counts"]["scalars_matched"], 300)
-        self.assertEqual(res["counts"]["gate_vs_icarus_total"], 311)
-        self.assertEqual(res["counts"]["gate_vs_icarus_matched"], 311)
+        self.assertEqual(res["counts"]["gate_vs_icarus_total"], 312)
+        self.assertEqual(res["counts"]["gate_vs_icarus_matched"], 312)
 
     def test_injected_one_cycle_out_valid_shift_delayed_fails(self) -> None:
         n = 75
@@ -222,7 +222,7 @@ class TestCrossCheckComparison(unittest.TestCase):
         })
         self.assertNotEqual(res["first_out_valid"]["status"], "match")
 
-    def test_committed_gate_model_report_decodes_and_matches_synthetic_icarus(self) -> None:
+    def test_pre_fix_gate_model_disagrees_with_corrected_trace_at_cycle_74(self) -> None:
         report = json.loads(COMMITTED_REPORT.read_text())
         gate = CCL.extract_gate_model_trace(report, self.plan, 75)
         self.assertEqual(gate["undecodable"], [])
@@ -230,7 +230,9 @@ class TestCrossCheckComparison(unittest.TestCase):
         self.assertEqual(gate["odata"][36], 0x5C6A78E9)
         icarus = _synthetic_icarus_rows(self.model_rows, 75)
         res = CCL.compare_traces(gate, icarus, self.model_rows, 75)
-        self.assertEqual(res["verdict"], "pass")
+        self.assertEqual(res["verdict"], "fail")
+        self.assertEqual([(d["measurement"], d["gate"], d["model"]) for d in res["disagreements"]],
+                         [("odata_k74_b*", "0x00000000", "0xc2f6274b"), ("out_valid_k74", "0", "1")])
         self.assertEqual(res["first_out_valid"]["status"], "match")
         self.assertEqual(res["first_out_valid"]["gate"], 36)
 

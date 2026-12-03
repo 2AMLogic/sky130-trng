@@ -1027,14 +1027,16 @@ class TestReducerMeasurementCompleteness(unittest.TestCase):
         self.assertTrue(check["match"])
         self.assertEqual(result["verdict"], "pass")
 
-    def test_committed_full_run_shape_still_passes(self):
+    def test_committed_full_run_exposes_missing_stream_word(self):
         # the committed 749-measurement run clears both new guards: the count
         # matches the plan and every word is complete
         plan = json.loads(COMMITTED_GATE_PLAN.read_text())
         report = json.loads(COMMITTED_GATE_REPORT.read_text())
         result = CMP.compare(report, plan)
-        self.assertEqual(result["verdict"], "pass")
-        self.assertEqual(result["checks_matched"], result["checks_total"])
+        self.assertEqual(result["verdict"], "fail")
+        self.assertEqual((result["checks_matched"], result["checks_total"]), (310, 312))
+        self.assertEqual([(m["measurement"], m["simulated"], m["model"]) for m in result["mismatches"]],
+                         [("odata_k74_b*", 0, 0xc2f6274b), ("out_valid_k74", 0, 1)])
 
 
 COUPLED_PLAN = BLOCK / "runs" / "20261128-coupled-full" / "requests" / "coupled-full" / "plan.json"
@@ -1068,11 +1070,13 @@ class TestCoupledReplay(unittest.TestCase):
     def sample(self, name):
         return next(m for m in self.report["corners"][0]["measurements"] if m["name"] == name)
 
-    def test_live_run_replays_cleanly(self):
+    def test_pre_fix_capture_loses_the_second_valid(self):
         result = CMP.compare(self.report, self.plan)
-        self.assertEqual((result["checks_matched"], result["checks_total"]), (311, 311))
+        self.assertEqual((result["checks_matched"], result["checks_total"]), (310, 311))
+        self.assertEqual([(m["measurement"], m["simulated"], m["model"]) for m in result["mismatches"]],
+                         [("out_valid_k68", 0, 1)])
         self.assertEqual(result["valid_mismatches"], [])
-        self.assertEqual(result["verdict"], "pass")
+        self.assertEqual(result["verdict"], "fail")
         self.assertTrue(result["pass_criterion"]["within_budget"])
         self.assertAlmostEqual(result["rate"]["s_per_simulated_ns"], 431.63 / 7870.0)
 
@@ -1081,7 +1085,7 @@ class TestCoupledReplay(unittest.TestCase):
         sample["value"] = 1.8 - sample["value"]
         result = CMP.compare(self.report, self.plan)
         self.assertEqual(result["verdict"], "fail")
-        self.assertTrue(result["mismatches"])
+        self.assertTrue(any(m["measurement"].startswith(("rdata_", "odata_")) for m in result["mismatches"]))
         self.assertEqual(result["valid_mismatches"], [])
         self.assertTrue(result["pass_criterion"]["within_budget"])
 
@@ -1110,7 +1114,6 @@ class TestCoupledReplay(unittest.TestCase):
         result = CMP.compare(self.report, self.plan)
         self.assertEqual(result["standalone_strobe_low"], STANDALONE_STROBE_LOW)
         self.assertEqual(result["valid_mismatches"], [])
-        self.assertEqual(result["verdict"], "pass")
         cycles, _ = CMP.P.build_program()
         self.assertEqual(CMP.sampler_valid(cycles), [1] * len(cycles))
         # derived from the deck's own reset and clock timing, not assumed:

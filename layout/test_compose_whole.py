@@ -401,8 +401,21 @@ def check_committed_evidence() -> None:
         full = _REPO_ROOT / path
         if not full.is_file() or cw.sha256_file(full) != digest:
             stale.append(path)
-    _check("every recorded input hash still matches the committed input (inputs unchanged)",
-           not stale, stale)
+    # The composition predates the stream-pop fix. When only its RTL differs,
+    # bind the recorded RTL to the routed macro's synthesis input and the
+    # live RTL to both corrected mappings.
+    rtl = "digital/rtl/trng_digital.v"
+    pins = json.loads((_REPO_ROOT / "digital/flow/place-and-route/tool-pins.json").read_text())
+    _check("composition RTL hash matches the routed macro synthesis input",
+           report["inputs_sha256"][rtl] == pins["input_netlist_klt_content_hash"])
+    if stale == [rtl] and (_REPO_ROOT / rtl).is_file():
+        mapping = _REPO_ROOT / "sim/digital-synthesis/records/20261203-191903-6dcb829d.json"
+        configs = json.loads(mapping.read_text())["configs"]
+        _check("both #909 mappings pin the live RTL following the historical composition",
+               {c["label"] for c in configs} == {"unconstrained", "50khz-constrained"}
+               and {c["netlist_content_hash_input"] for c in configs} == {cw.sha256_file(_REPO_ROOT / rtl)})
+    else:
+        _check("every recorded composition input matches", not stale, stale)
     for name, info in report["outputs"].items():
         if cw.sha256_file(SPEC_DIR / name) != info["sha256"]:
             _check(f"output {name} matches its recorded hash", False, name)
