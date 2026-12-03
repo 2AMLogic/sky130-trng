@@ -350,7 +350,11 @@ measure burst tolerance from empty. To avoid the first drop, a pop must
 complete **before** the third arrival at 1.92 ms or 15.36 ms respectively.
 An arrival sees the FIFO before a same-cycle pop. Sustained service must
 then average at least one pop per 0.64 ms raw or 5.12 ms conditioned.
-All intervals scale inversely with the valid raw-bit rate.
+These millisecond intervals assume 50,000 valid raw bits/s and scale inversely
+with that rate. At the same rate the four-word queues first dropped a word
+at 3.20 ms raw or 25.60 ms conditioned. A mode change (§4.2) now discards up
+to two queued words per path, down from four, as well as any partial raw word
+(up to 31 bits) and partial conditioning block (up to 255 bits).
 
 Each FIFO holds 64 bits. OpenTitan's post-health-test observe FIFO buffers
 1,024 bits. Once full it discards further arrivals until firmware drains the
@@ -361,9 +365,18 @@ loss-free raw-capture deadline. The operator selected the shorter service
 windows in #610 on the measured mapped-area tradeoff.
 [OpenTitan ENTROPY_SRC programming guide](https://opentitan.org/book/hw/ip/entropy_src/doc/programmers_guide.html) · [TI CC13x2/CC26x2 TRNG registers](https://software-dl.ti.com/simplelink/esd/simplelink_cc13xx_cc26xx_sdk/7.10.02.23/exports/docs/driverlib_cc13xx_cc26xx/cc13x2_cc26x2/register_descriptions/CPU_MMAP/TRNG.html)
 
-The deadlines above assume completed register pops. With an empty FIFO and
-an always-ready streaming receiver, the two-word RTL delivered 0 of 3 raw and
-0 of 3 conditioned words. Issue #909 tracks the handshake repair on both paths.
+A register host must meet both the first-pop deadline and the sustained word
+period. DR-0011's proposed 50 kHz serial read takes at least 36 clocks per
+word. Even without framing overhead it exceeds the 32-clock raw word period.
+For conditioned output, the 256-clock period leaves time for the transfer,
+but the integration still has to bound host latency.
+
+The always-ready streaming receiver starting empty accepted 0 of 3 raw and
+0 of 3 conditioned words. The same stimulus reproduces the loss on the
+four-word RTL and the normative model. Both can pop on the enqueue edge
+before the receiver observes VALID. The earlier four-word Interface grade
+missed this failure because the model and RTL agreed on the lost transfers. Issue #909 tracks the RTL and model repair and requires all three
+payloads in order on each path.
 [Receiver measurement](../../sim/digital-rtl-equivalence/records/20261203-200734-f094ae68.md)
 
 The depth change also changes the digital leakage term in DR-0018's idle
