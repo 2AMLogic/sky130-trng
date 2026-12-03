@@ -22,9 +22,9 @@ to revalidate; a present but malformed citation is still exit 2).  Exit 1: drift
 (each problem names the path and record).  Exit 2: usage or unreadable input.
 
 With --require the item is a required row (a milestone signoff, 2AMLogic/2am#9146):
-a missing citation is exit 1 naming the row. The digital citation must contain
-an SDF-annotated functional-verification report, and use of the historical
-analog harness exemption requires its measurement replay to pass.
+a missing citation is exit 1 naming the row. The digital citation must match
+the declared baseline run and its SDF. The analog summary must agree with the
+delta measurements, and the historical harness exemption requires a successful replay.
 
 On drift: mint a NEW verification record (never edit hashes of an old one) and
 update the manifest citation, or remove the citation with a stated reason and
@@ -107,7 +107,8 @@ MODEL_DIR = "digital/model"
 STUDY_ONLY_MODELS = frozenset({"lagcount.py"})
 REQUIRED_DECOMPRESSED = ["layout/trng_digital/trng_digital.sdf (decompressed)"]
 # pin key -> run-dir file holding its bytes
-RECORD_LOCAL_SDF = {"derived SDF: baseline (uncompressed)": "trng_digital.baseline.sdf.gz"}
+BASELINE_SDF = "trng_digital.baseline.sdf"
+RECORD_LOCAL_SDF = {"derived SDF: baseline (uncompressed)": BASELINE_SDF + ".gz"}
 ORACLE_KEY = "model-observations.txt (oracle trace)"
 ORACLE_FILE = "timed-declared.model-observations.txt"
 REQUIRED_DERIVED = [f"derived SDF: {n} (uncompressed)"
@@ -157,9 +158,7 @@ def locate(root, manifest_path, item):
     return ev, report, run_dir, run_dir / "input-hashes.json", record
 
 
-def check_pex_layout(root, citation, report_path):
-    report = load_json(report_path)
-    tag = f"7.analog {report_path.relative_to(root)}"
+def check_pex_layout(root, citation, report, tag):
     try:
         layout = report["layout"]
         if layout["scope"] != "repo" or layout["path"] != PEX_LAYOUT:
@@ -183,8 +182,61 @@ def check_pex_layout(root, citation, report_path):
     return problems
 
 
-def check_sdf_report(report_path):
-    """Check the SDF annotation and the native report's per-test results and totals."""
+def check_pex_results(report, tag):
+    """Recount the native PEX summary from the measured schematic and extracted legs."""
+    rows = report.get("delta")
+    if not isinstance(rows, list) or not rows:
+        return [f"{tag}: expected nonempty PEX delta rows"]
+    counts = {"pass": 0, "fail": 0, "error": 0}
+    schematic_failed = 0
+    corners = set()
+    leg_statuses = ("pass", "fail", "error", "absent")
+    for index, row in enumerate(rows):
+        if not isinstance(row, dict):
+            return [f"{tag}: invalid PEX delta row {index}"]
+        schematic, extracted = row.get("schematic_status"), row.get("extracted_status")
+        if schematic not in leg_statuses or extracted not in leg_statuses:
+            return [f"{tag}: invalid measurement status in PEX delta row {index}"]
+        # KLT grades the extracted side. A missing comparison is an error;
+        # an optional measurement absent on both sides is a pass.
+        if "error" in (schematic, extracted) or (schematic == "absent") != (extracted == "absent"):
+            status = "error"
+        else:
+            status = "fail" if extracted == "fail" else "pass"
+        if row.get("status") != status:
+            return [f"{tag}: PEX delta row {index} disagrees with its measurement statuses"]
+        corner = row.get("corner_id")
+        if not isinstance(corner, str) or not corner:
+            return [f"{tag}: missing corner in PEX delta row {index}"]
+        corners.add(corner)
+        counts[status] += 1
+        schematic_failed += schematic == "fail"
+
+    totals = {"passed": counts["pass"], "failed": counts["fail"], "errored": counts["error"],
+              "schematic_failed": schematic_failed, "corner_count": len(corners)}
+    for key, expected in totals.items():
+        if type(report.get(key)) is not int or report[key] != expected:
+            return [f"{tag}: PEX {key} disagrees with delta rows (expected {expected})"]
+    coverage = report.get("coverage", {})
+    if not isinstance(coverage, dict):
+        return [f"{tag}: invalid PEX delta coverage"]
+    if "coverage" in report:
+        for key, expected in (("delta_rows", len(rows)), ("corners_compared", len(corners))):
+            if type(coverage.get(key)) is not int or coverage[key] != expected:
+                return [f"{tag}: PEX coverage.{key} disagrees with delta rows (expected {expected})"]
+    if counts["error"]:
+        verdict = "error"
+    elif counts["fail"]:
+        verdict = "fail"
+    else:
+        verdict = "pass_partial" if coverage.get("skipped") else "pass"
+    if report.get("status") != verdict:
+        return [f"{tag}: PEX status disagrees with delta rows (expected {verdict})"]
+    return []
+
+
+def check_sdf_report(root, report_path, record):
+    """Match the native report to the declared run, its pinned baseline SDF and its results."""
     tag = f"{DEFAULT_ITEM} {report_path.name}"
     try:
         report = load_json(report_path)
@@ -199,6 +251,17 @@ def check_sdf_report(report_path):
     sdf = environment.get("sdf") if isinstance(environment, dict) else None
     if not isinstance(sdf, dict) or sdf.get("annotated") is not True:
         return [f"{tag}: missing SDF annotation"]
+    timed_runs = record.get("timed_runs")
+    baseline = timed_runs.get("timed-declared") if isinstance(timed_runs, dict) else None
+    artifacts = record.get("artifacts")
+    baseline_xml = "<work>/timed-declared/.klt/functional-verification/results_icarus.xml"
+    if (report_path.name != "timed-declared.report.json" or not isinstance(artifacts, list)
+            or report_path.relative_to(root).as_posix() not in artifacts
+            or environment.get("results_xml") != baseline_xml):
+        return [f"{tag}: expected the recorded timed-declared baseline report"]
+    if (sdf.get("file") != f"<work>/sdf/{BASELINE_SDF}"
+            or not isinstance(baseline, dict) or sdf != baseline.get("sdf")):
+        return [f"{tag}: SDF annotation differs from the recorded baseline SDF"]
     counts = {"passed": 0, "failed": 0, "skipped": 0}
     for test in tests:
         status = test.get("status") if isinstance(test, dict) else None
@@ -211,6 +274,9 @@ def check_sdf_report(report_path):
         return [f"{tag}: functional-verification counts disagree with test results"]
     if report.get("status") != ("fail" if counts["failed"] else "pass"):
         return [f"{tag}: functional-verification status disagrees with test results"]
+    if (baseline.get("status") != report["status"]
+            or any(baseline.get(key) != n for key, n in counts.items())):
+        return [f"{tag}: test results disagree with the recorded timed-declared baseline"]
     return []
 
 
@@ -233,7 +299,11 @@ def check(root, manifest_path, item=DEFAULT_ITEM, required=False):
     rid = run_dir.name
     tag = f"record {rid}"
     if item == "7.analog":
-        problems = check_pex_layout(root, citation, report)
+        pex = load_json(report)
+        report_tag = f"{item} {report.relative_to(root)}"
+        problems = check_pex_layout(root, citation, pex, report_tag)
+        if required:
+            problems += check_pex_results(pex, report_tag)
         if not hashes_path.is_file():
             raise Usage(f"{tag}: {hashes_path.relative_to(root)} is missing")
         hashes = load_json(hashes_path)
@@ -262,8 +332,6 @@ def check(root, manifest_path, item=DEFAULT_ITEM, required=False):
     for p in (report, hashes_path):
         if not p.is_file():
             raise Usage(f"{tag}: {p.relative_to(root)} is missing")
-    if required and item == DEFAULT_ITEM:
-        problems += check_sdf_report(report)
     hashes = load_json(hashes_path)
     if not isinstance(hashes, dict):
         raise Usage(f"{tag}: input-hashes.json is not an object")
@@ -273,6 +341,10 @@ def check(root, manifest_path, item=DEFAULT_ITEM, required=False):
         problems.append(f"{tag}: no matching record {record_path.relative_to(root)}")
     else:
         rec = load_json(record_path)
+        if not isinstance(rec, dict):
+            raise Usage(f"{item} {tag}: record is not an object")
+        if required and item == DEFAULT_ITEM:
+            problems += check_sdf_report(root, report, rec)
         if rec.get("record_id") != rid:
             problems.append(f"{tag}: {record_path.relative_to(root)} has record_id "
                             f"{rec.get('record_id')!r}")

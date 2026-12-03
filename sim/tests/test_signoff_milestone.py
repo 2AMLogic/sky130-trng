@@ -49,6 +49,11 @@ def make_fixture(dst):
     try:
         fx.make_tree(dst)
         fx.make_pex_tree(analog, harness_digest=None)
+        # Keep the historical measurements and verdict, but bind the report
+        # to this fixture's layout so no live manifest or replay is needed.
+        pex = json.loads((REPO / fx.PEX_EXEMPT_REPORT).read_text())
+        pex["provenance"]["input"]["content_hash"] = chk.sha((analog / chk.PEX_LAYOUT).read_bytes())
+        (analog / fx.PEX_EXEMPT_REPORT).write_text(json.dumps(pex))
         for p in sorted(analog.rglob("*")):
             rel = p.relative_to(analog).as_posix()
             if p.is_file() and rel != MANIFEST:
@@ -237,6 +242,61 @@ class MilestoneRecord(unittest.TestCase):
                 report.write_text(contents)
                 self.sha = commit_all(self.root, label)
                 self.assert_blocked(DIGITAL, report.name)
+
+    def test_passing_delay_shift_control_cannot_stand_in_for_the_baseline(self):
+        manifest = self.read_manifest()
+        baseline = Path(manifest["evidence"][DIGITAL]["file"])
+        control = baseline.with_name("ctl-delay-shift.report.json")
+        shutil.copy(REPO / fx.SLUG / "runs" / fx.FALLBACK_RID / control.name, self.root / control)
+        manifest["evidence"][DIGITAL]["file"] = control.as_posix()
+        self.manifest.write_text(json.dumps(manifest))
+        self.sha = commit_all(self.root, "cite the passing delay-shift control")
+        self.assert_blocked(DIGITAL, "baseline")
+
+    def test_baseline_report_must_name_the_recorded_run_and_sdf(self):
+        report = self.root / self.read_manifest()["evidence"][DIGITAL]["file"]
+        original = json.loads(report.read_text())
+        control = json.loads((REPO / fx.SLUG / "runs" / fx.FALLBACK_RID /
+                              "ctl-delay-shift.report.json").read_text())
+        for field in ("sdf", "results_xml"):
+            with self.subTest(field=field):
+                data = dict(original, environment=dict(original["environment"]))
+                data["environment"][field] = control["environment"][field]
+                report.write_text(json.dumps(data))
+                self.sha = commit_all(self.root, f"substitute the control's {field}")
+                self.assert_blocked(DIGITAL, "baseline")
+
+        report.write_text(json.dumps(original))
+        record = self.root / fx.SLUG / "records" / f"{report.parent.name}.json"
+        data = json.loads(record.read_text())
+        data["timed_runs"]["timed-declared"]["sdf"]["corner"] = "max"
+        record.write_text(json.dumps(data))
+        self.sha = commit_all(self.root, "record a different baseline SDF corner")
+        self.assert_blocked(DIGITAL, "baseline")
+
+    def test_pex_summary_must_disclose_the_measured_failures(self):
+        report = self.root / self.read_manifest()["evidence"][ANALOG]["file"]
+        original = json.loads(report.read_text())
+        failed = [row["spec_row"] for row in original["delta"] if row["status"] == "fail"]
+        self.assertEqual(failed, ["active_power_uw", "active_power_uw"])
+        self.assertEqual((original["passed"], original["failed"]), (130, 2))
+        self.mint()
+        self.out.unlink()
+        for change in (dict(passed=132, failed=0, status="pass"), dict(status="pass"),
+                       dict(errored=False), dict(schematic_failed=0), dict(corner_count=132),
+                       dict(coverage=dict(original["coverage"], delta_rows=130))):
+            with self.subTest(change=change):
+                report.write_text(json.dumps(dict(original, **change)))
+                self.sha = commit_all(self.root, f"alter PEX summary {change}")
+                self.assert_blocked(ANALOG, "delta")
+
+        # Even a self-consistent tally must agree with the replayed leg statuses.
+        for row in original["delta"]:
+            row["status"] = "pass"
+        original.update(passed=132, failed=0, status="pass")
+        report.write_text(json.dumps(original))
+        self.sha = commit_all(self.root, "hide extracted failures in row verdicts too")
+        self.assert_blocked(ANALOG, "delta")
 
     def test_historical_analog_pin_requires_a_successful_replay(self):
         hashes = self.root / Path(fx.PEX_EXEMPT_REPORT).parent / "input-hashes.json"
