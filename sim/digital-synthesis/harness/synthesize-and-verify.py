@@ -91,6 +91,50 @@ def synthesize(klt: str, pdk: str, request: Path, env: dict[str, str]) -> dict:
                    env=env, klt=klt)
 
 
+def resolve_netlist_path(value, *, label: str, repo_root: Path) -> Path:
+    """The on-disk netlist a ``klt synthesize`` response's ``netlist_path``
+    names -- the one place that field is read (issue #857).
+
+    ``klt synthesize`` has spelled the field two ways, and both must open,
+    since the committed records were minted under the older spelling:
+
+    * a bare path string (``schema_version`` 1, every build before
+      klayout-tools #1844): ``Path(value)`` unchanged, the pre-#857
+      behaviour -- absolute opens as is, relative anchors to the cwd.
+    * ``{"path": "<repo-relative POSIX path>", "scope": "repo"}``, the
+      envelope ``klayout_tools.env_provenance.repo_relative_path`` builds
+      (``schema_version`` 2; reader contract klayout-tools#6046). klt makes
+      that path relative to the repo root it discovered from the
+      synthesis request's own directory, which is this checkout, so it is
+      anchored at *repo_root* here and never at the cwd: the harness must
+      run the same from any directory the operator starts it in. The
+      envelope's other scopes carry ``path: null`` on purpose --
+      ``external`` (written outside the repo), ``absent`` (none resolved) --
+      so there is nothing to open.
+
+    Anything else -- a missing field, ``external``/``absent``, an unknown
+    scope, a ``repo`` envelope with no path, an empty or non-string value
+    -- raises :class:`BuildError` naming ``netlist_path`` and *label*: the
+    ``__main__`` handler turns that into a one-line ``error: ...`` (exit 1)
+    before the proof, the cosim, or artifact staging touches a path that
+    does not exist, instead of the ``TypeError`` a ``Path(dict)`` raised.
+    The response is never mutated: the record serializes ``synth`` exactly
+    as klt wrote it, envelope included.
+    """
+    if isinstance(value, str) and value:
+        return Path(value)
+    if isinstance(value, dict) and value.get("scope") == "repo":
+        relative = value.get("path")
+        if isinstance(relative, str) and relative:
+            return repo_root / relative
+    raise BuildError(
+        f"{label}: klt synthesize response carries no usable netlist_path "
+        f"({value!r}); expected a path string or a "
+        f"{{'path': <repo-relative>, 'scope': 'repo'}} envelope -- "
+        f"scope 'external'/'absent' records no path to open"
+    )
+
+
 def equiv(klt: str, gold: Path, gate_netlist: Path, liberty: Path,
          timeout_s: float, workdir: Path, env: dict[str, str]) -> dict:
     req = {
@@ -159,7 +203,8 @@ def main(argv: list[str] | None = None) -> int:
         cfg_dir.mkdir(parents=True, exist_ok=True)
 
         synth = synthesize(args.klt, args.pdk, cfg["request"], env)
-        netlist_path = Path(synth["netlist_path"])
+        netlist_path = resolve_netlist_path(synth.get("netlist_path"),
+                                            label=label, repo_root=REPO_ROOT)
         deck = synth["provenance"]["deck"]
         liberty_path = libs_ref / "sky130_fd_sc_hd" / "lib" / f"{deck['name']}.lib"
         if not liberty_path.exists():
@@ -353,9 +398,11 @@ if __name__ == "__main__":
     # Same `BuildError` -> "error: ..." on stderr, exit 1 spelling
     # layout/bin/compose-cell.py and layout/bin/pex-netlist.py use for the
     # shared helper's two fatal cases (no JSON response, or an `error`
-    # object), so a klt failure stays a one-line diagnostic rather than a
-    # traceback. Raised out of `main()` rather than swallowed inside it, so
-    # an importing caller can still handle it itself.
+    # object) -- and for an unusable `netlist_path` envelope, which
+    # `resolve_netlist_path` raises before any downstream tool runs -- so a
+    # klt failure stays a one-line diagnostic rather than a traceback.
+    # Raised out of `main()` rather than swallowed inside it, so an
+    # importing caller can still handle it itself.
     try:
         raise SystemExit(main())
     except BuildError as exc:

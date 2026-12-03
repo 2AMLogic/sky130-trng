@@ -13,8 +13,10 @@ DRC and mixed-level LVS within stated coverage
 ([`layout/trng_whole/verify/`](../layout/trng_whole/verify/README.md)); whole-block post-layout characterization
 is not done.
 
-The graded verdict is [`signoff/t1-report.json`](../signoff/t1-report.json) (`klt signoff` 0.8.0, re-rendered
-and byte-diffed in CI): **15 of 22 T1 rows met.** Tracker: #3.
+The graded verdict is the `klt signoff` 0.8.0 render of `signoff/block-manifest.json` over generated
+item-9 evidence ([rendered on demand](../signoff/README.md#rendering-the-report-ci-does-exactly-this),
+re-rendered in CI on every pull request and merge-queue candidate and uploaded as a run artifact):
+**15 of 22 T1 rows met.** Tracker: #3.
 
 | T1 item | Analog | Digital | Why a row is unmet |
 |---|---|---|---|

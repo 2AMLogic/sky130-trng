@@ -12,11 +12,18 @@ prove (a skipped or inconclusive proof must not be followed by a fixed
 "proven equivalent" paragraph), the timing/leakage/scope notes survive,
 and the record writer is reached only by a fully passing run with
 ``--emit-record``.
+
+Issue #857 adds the ``netlist_path`` read: ``klt synthesize`` spells that
+field as a bare string on older builds and as a ``{path, scope}`` envelope
+on current ones, so the harness must resolve both to one openable path --
+a ``scope: "repo"`` envelope against the checkout, not the cwd -- and must
+refuse an envelope that names no path before the proof or cosimulation runs.
 """
 from __future__ import annotations
 
 import contextlib
 import io
+import json
 import sys
 import tempfile
 import unittest
@@ -82,18 +89,29 @@ class ControlledResponses(unittest.TestCase):
                 "observations_path": str(self.tmp / "observations.txt"),
                 "iverilog_version": "11 (fake)"}
 
-    def drive(self, argv, equiv_status="equivalent"):
+    def drive(self, argv, equiv_status="equivalent", *, synth=None,
+              repo_root=None, cwd=None):
         """Run main(argv) under stubs; return (rc, stdout, stderr, mints).
 
         ``equiv_status=None`` leaves the stub's proof response None, which
         only ``--skip-equiv`` reaches (the harness never calls ``equiv``
         then). ``--keep`` is always forced into the temp tree so no
         mkdtemp()-style scratch directory leaks outside it.
+
+        ``synth`` replaces the synthesis response (default: the legacy
+        bare-string ``netlist_path`` fixture). ``repo_root`` re-anchors the
+        harness's ``REPO_ROOT`` -- what a ``scope: "repo"`` envelope
+        resolves against -- and ``cwd`` runs ``main()`` from that directory,
+        so a repo-relative envelope can be driven from outside the checkout.
+        The proof and cosimulation stubs are kept on ``self.equiv_mock`` /
+        ``self.cosim_mock`` for call-argument checks.
         """
         mints = []
-        synth = self.synth()
+        synth = self.synth() if synth is None else synth
         eq = None if equiv_status is None else self.equiv(equiv_status)
         cosim = self.cosim()
+        self.equiv_mock = mock.Mock(return_value=eq)
+        self.cosim_mock = mock.Mock(return_value=cosim)
         patches = [
             mock.patch.object(harness, "pdk_find",
                               return_value={"variant": "sky130A",
@@ -101,9 +119,9 @@ class ControlledResponses(unittest.TestCase):
             mock.patch.object(harness, "libs_ref_of",
                               return_value=self.tmp / "libs"),
             mock.patch.object(harness, "synthesize", return_value=synth),
-            mock.patch.object(harness, "equiv", return_value=eq),
+            mock.patch.object(harness, "equiv", self.equiv_mock),
             mock.patch.object(harness, "gate_cosim",
-                              SimpleNamespace(run=lambda *a, **k: cosim)),
+                              SimpleNamespace(run=self.cosim_mock)),
             mock.patch.object(harness, "ll", SimpleNamespace(
                 parse_cell_leakage_nw=lambda liberty: ({}, None),
                 total_leakage_nw=lambda counts, by_cell: (1.0, []))),
@@ -112,10 +130,14 @@ class ControlledResponses(unittest.TestCase):
                               or "20261126-000000-0000000"),
             mock.patch("shutil.which", return_value="/usr/bin/true"),
         ]
+        if repo_root is not None:
+            patches.append(mock.patch.object(harness, "REPO_ROOT", repo_root))
         out, err = io.StringIO(), io.StringIO()
         with contextlib.ExitStack() as stack:
             for p in patches:
                 stack.enter_context(p)
+            if cwd is not None:
+                stack.enter_context(contextlib.chdir(cwd))
             with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
                 rc = harness.main(
                     [*argv, "--keep", str(self.tmp / "run")])
@@ -179,6 +201,77 @@ class ControlledResponses(unittest.TestCase):
         self.assertIn("`timing.critical_path_ps` is ABC's own", out)
         self.assertIn("Liberty `cell_leakage_power` sum", out)
         self.assertIn("No place-and-route, no DRC/LVS", out)
+
+    def test_repo_scoped_envelope_resolves_against_the_checkout_not_cwd(self):
+        # issue #857: current klt spells netlist_path as a repo-relative
+        # {path, scope} envelope. The netlist lives under the checkout
+        # (REPO_ROOT); a decoy of the same relative name sits under the cwd,
+        # so resolving against the cwd would pick the wrong file.
+        real = self.tmp / "out" / "netlist.v"
+        real.parent.mkdir()
+        real.write_text("real netlist\n")
+        elsewhere = self.tmp / "elsewhere"
+        (elsewhere / "out").mkdir(parents=True)
+        (elsewhere / "out" / "netlist.v").write_text("decoy netlist\n")
+        synth = self.synth()
+        synth["netlist_path"] = {"path": "out/netlist.v", "scope": "repo"}
+
+        rc, _out, _err, mints = self.drive(["--emit-record"], synth=synth,
+                                           repo_root=self.tmp, cwd=elsewhere)
+
+        self.assertEqual(rc, 0)
+        self.assertEqual(len(mints), 1)
+        # one proof + one cosim per configuration, each handed the
+        # checkout-anchored path
+        self.assertEqual(self.equiv_mock.call_count, 2)
+        self.assertEqual(self.cosim_mock.call_count, 2)
+        for call in self.equiv_mock.call_args_list:
+            self.assertEqual(call.args[2], real)
+        for call in self.cosim_mock.call_args_list:
+            self.assertEqual(call.args[0], real)
+        # artifact staging read the same resolved file
+        stage = self.tmp / "run" / "artifacts"
+        for label in ("unconstrained", "50khz-constrained"):
+            self.assertEqual(
+                (stage / f"{label}-trng_digital_synth.v").read_text(),
+                "real netlist\n")
+        # the synthesis response is serialized exactly as klt wrote it
+        serialized = json.loads(
+            (stage / "unconstrained-synthesize-output.json").read_text())
+        self.assertEqual(serialized["netlist_path"],
+                         {"path": "out/netlist.v", "scope": "repo"})
+        self.assertEqual(synth["netlist_path"],
+                         {"path": "out/netlist.v", "scope": "repo"})
+
+    def test_unusable_netlist_path_fails_before_proof_or_cosim(self):
+        unusable = {
+            "external": {"path": None, "scope": "external"},
+            "absent": {"path": None, "scope": "absent"},
+            "unknown-scope": {"path": "out/netlist.v", "scope": "workspace"},
+            "repo-null-path": {"path": None, "scope": "repo"},
+            "repo-empty-path": {"path": "", "scope": "repo"},
+            "empty-string": "",
+            "not-a-path": 42,
+        }
+        for name, value in unusable.items():
+            with self.subTest(shape=name):
+                synth = self.synth()
+                synth["netlist_path"] = value
+                with self.assertRaises(harness.BuildError) as caught:
+                    self.drive(["--emit-record"], synth=synth)
+                self.assertIn("netlist_path", str(caught.exception))
+                self.assertIn("unconstrained", str(caught.exception))
+                self.equiv_mock.assert_not_called()
+                self.cosim_mock.assert_not_called()
+        # a response with no netlist_path key at all is just as unusable
+        with self.subTest(shape="missing-key"):
+            synth = self.synth()
+            del synth["netlist_path"]
+            with self.assertRaises(harness.BuildError) as caught:
+                self.drive(["--emit-record"], synth=synth)
+            self.assertIn("netlist_path", str(caught.exception))
+            self.equiv_mock.assert_not_called()
+            self.cosim_mock.assert_not_called()
 
 
 if __name__ == "__main__":
