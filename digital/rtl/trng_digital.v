@@ -173,7 +173,7 @@ module trng_digital #(
             raw_ovf        = 1'b0;
             cond_ovf       = 1'b0;
             raw_tap_valid  = 1'b0;
-            for (i = 0; i < 4; i = i + 1) begin
+            for (i = 0; i < 2; i = i + 1) begin
                 raw_mem[i]  = 32'd0;
                 cond_mem[i] = 32'd0;
             end
