@@ -422,7 +422,7 @@ artifacts only):
 | `3.digital` | **four-word citation retired** `drc.json`, historical pin `sha256:c65e1581…` | `klt drc` `status: clean`, 0 violations, deck `sky130` (`sha256:ef7800eb…`). The pin is `provenance.input.content_hash`, the sha256 of the committed `trng_digital.gds`. |
 | `4.digital` | **four-word citation retired** `lvs.json`, historical pin `sha256:93fdea04…` | `status: match`, engine `klayout` 0.30.12, `power_connectivity.status: match`. The pin is the sha256 of the extracted `trng_digital.layout.abstract.spice` that was compared (`environment.layout_sha256`). |
 | `5.digital` | **not cited** | `sta.json` (16 Liberty corners, all `constrained`, non-negative setup/hold, SPEF-annotated) would grade `met` on its own, but item 5's digital rule is multi-corner STA *plus* a bit-exact functional suite. Native `klt functional-verification` reports now exist (issue #222, `sim/digital-functional-verification/records/20261009-120511-d9f51a4`; functional/unit-delay on the RTL and the routed netlist, not SDF-timed), so both halves were measured for the four-word RTL and four-word route. Two-word routed functional and timing checks await #702. The row is **still not cited**: item 5's note requires a ratified specification and DR-0004 (the digital section) is `Proposed`; that condition is unmet and stays explicitly unmet. |
-| `7.digital` | **not cited** (retired by #701) | The #227 SDF-annotated run (`sim/digital-sdf-timed-verification/runs/20261009-172301-8cbd26a`) was measured on the routed netlist and oracle of the pre-#701 four-word-FIFO design. #701 changed `FIFO_DEPTH` to 2 (`digital/model/params.py`) and the RTL memories (`digital/rtl/trng_digital.v`) without re-running place-and-route, so that record no longer describes the current design and is **not re-pinned**: re-pinning would claim a 13/13 SDF-timed result that was never measured at depth 2. The record stays in `sim/` unedited (append-only history). The row renders `unmet`/`no_evidence` until place-and-route and the SDF-timed run are repeated on the two-word design (#702). |
+| `7.digital` | **not cited** (retired by #701) | The #227 run and its #771 successor (`sim/digital-sdf-timed-verification/runs/20261203-173259-cf660393`) were measured on the routed netlist and oracle of the pre-#701 four-word-FIFO design. #701 changed `FIFO_DEPTH` to 2 (`digital/model/params.py`) and the RTL memories (`digital/rtl/trng_digital.v`) without re-running place-and-route, so that record no longer describes the current design and is **not re-pinned**: re-pinning would claim a 13/13 SDF-timed result that was never measured at depth 2. The record stays in `sim/` unedited (append-only history). The row renders `unmet`/`no_evidence` until place-and-route and the SDF-timed run are repeated on the two-word design (#702). |
 | `11.digital` | **four-word citations retired** `[erc.json, pnr.json, lvs.json]`, historical pins `sha256:c65e1581…` (GDS) / `9d2b8aed…` (P&R input netlist) / `93fdea04…` | Native `klt erc --findings-only` (klt 0.7.0 at audit time) on the committed routed GDS: VPWR and VGND one island each, zero findings, stackup covers every PDN strap layer (met1/met4/met5) and DEF special-net layer (met1–met5), drawn-nwell tie (43 wells, 704 tapcells) and a 704-box native-substrate tie both `checked`, nothing `skipped`; `pnr.json` `power.pdn` true with tapcell `sky130_fd_sc_hd__tapvpwrvgnd_1`; `lvs.json` `power_connectivity: match`. Five isolated negative controls plus a clean baseline (disconnection, short, missing well tie, missing substrate tie, wrong-net tie) are all detected. Spec, generator, controls, reproduction and limits: `layout/trng_digital/ERC.md`. |
 | `pnr.json` | not a citation | No T1 row grades a `place-and-route` envelope by itself; it is the PDN provenance for 11.digital and the layout provenance for item 2. |
 | `1, 2, 6, 8, 9, 10` | unchanged | No klt verb / no aggregated artifact, as before. |
@@ -430,12 +430,21 @@ artifacts only):
 **Freshness of the unpinned `7.digital` citation (issue #285).** CI's
 `signoff-check` job runs `python3 sim/bin/check_signoff_sim_freshness.py`,
 which follows the manifest citation to its run directory, requires the
-matching `sim/<slug>/records/<id>.json`, and re-hashes every pin in the
+matching `sim/<slug>/records/<id>.json`, and re-hashes the local inputs in the
 run's `input-hashes.json` (routed netlist, SDF and its decompressed form,
-STA report, P&R request, cocotb testbench, timing harness, RTL-cosim oracle,
-each `digital/model/*.py`, the retained baseline SDF and oracle trace).
+STA report, P&R request, cocotb testbench, timing harness, shared simulator runner,
+RTL-cosim oracle, the signed-off digital models, the retained baseline SDF and oracle trace).
+The declared report, input hashes, compressed baseline SDF and oracle trace are
+the four public run files authorized in #771. The private archive contains the
+remaining evidence, including the DUT trace, control diagnostics and SDF
+diffs. At a milestone, `--require` reads the retained public request matching
+the archive member's SHA-256 and validates the DUT, testbench, sources and SDF.
+The oracle includes PR #772's RTL harness at `336dbfde`. A further edit to
+that file requires checking the citation against the new digest. The private manifest and public
+record share the run ID. [DR-0016](../spec/decision-records/DR-0016-evidence-bytes-in-artifact-store.md#public-evidence-for-digital-item-7)
+
 Pins for the PDK Verilog and the three fault-injected derived SDFs cannot be
-revalidated without the PDK / the discarded bytes; they are checked for
+revalidated from the public checkout; they are checked for
 presence and digest shape only and printed as `note:` lines. On drift, mint a
 **new** record and update the citation; or drop the citation with a reason
 and re-render the report ("Rendering the report"). Never edit an old record's hashes.
