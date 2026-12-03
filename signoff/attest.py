@@ -11,15 +11,22 @@ manifest entry pinning the same hash.  The artifact each envelope pins is the
 committed INVENTORY `signoff/attest/<key>.inventory.json`: a versioned list of
 repo files, each with a sha256.  This script
 
-  * `--write`  re-resolves every inventory's selectors against the tree, runs the
-               row's mechanical checks, and rewrites inventory + envelope + the
-               row's pin in signoff/block-manifest.json;
+  * `--write`  re-resolves every committed inventory's selectors against the tree,
+               runs the row's mechanical checks, and rewrites inventory + envelope
+               + the row's pin in signoff/block-manifest.json.  Item 9 is derived
+               data, never committed (issue #900): `--write 9` only verifies it;
   * `--check`  (default, read-only, CI) fails when a committed inventory no
                longer matches the tree (a file changed, appeared or vanished),
                when a check outcome differs from the committed envelope, or when
-               an envelope no longer pins its inventory. Item 9 must pass.
+               an envelope no longer pins its inventory.  Item 9 is built from
+               the tree being graded and must pass; the base manifest must
+               declare its producer rather than pin it, and no generated output
+               (the two item-9 JSONs, the full tier report) may sit in the tree;
   * `--render DIR` builds item 9 from source and writes its inventory, envelope
-               and a full effective manifest in a fresh scratch directory.
+               and a full effective manifest in a fresh scratch directory;
+  * `--check-report REPORT` fails unless REPORT, a `klt signoff --manifest`
+               render of that effective manifest, grades item 9 `met` on both
+               partitions from this tree's inventory.
 
 Stdlib only; no simulator, no PDK, no xschem.  The checks are PRESENCE and
 CONSISTENCY checks over committed files (see signoff/README.md "Items 1, 2, 9,
@@ -27,7 +34,7 @@ CONSISTENCY checks over committed files (see signoff/README.md "Items 1, 2, 9,
 made honestly is emitted with `status: "fail"` and the reason in `failures`,
 so the grader renders it unmet instead of going green.
 
-    attest.py [--repo-root DIR] {--render DIR | [--write | --check] [KEY ...]}
+    attest.py [--repo-root DIR] {--render DIR | --check-report REPORT | [--write | --check] [KEY ...]}
 
 Exit 0: consistent (check) / written (write).  Exit 1: drift.  Exit 2: usage.
 """
@@ -49,6 +56,13 @@ SCHEMA_VERSION = 1
 ATTEST_DIR = "signoff/attest"
 ITEM9_INVENTORY = f"{ATTEST_DIR}/9.inventory.json"
 ITEM9_ENVELOPE = f"{ATTEST_DIR}/9.json"
+# Item 9 is derived data, never committed (issue #900): its digest moves with every
+# inventoried `sim/` edit, so concurrent PRs conflicted on it.  The base manifest
+# declares the producer instead of pinning evidence, and each grader renders it.
+GENERATED = "9"
+PRODUCER = "signoff/attest.py"
+GENERATED_DECLARATION = {GENERATED: {"producer": PRODUCER}}
+GENERATED_FILES = (ITEM9_INVENTORY, ITEM9_ENVELOPE, "signoff/t1-report.json")
 SKIP_DIRS = {"__pycache__", ".git"}
 SKIP_SUFFIXES = (".pyc",)
 
@@ -60,6 +74,7 @@ ROWS = {
     "9": (9, None, "testbenches committed, cold-start index, pinned PDK revision"),
     "10": (10, None, "README, license, CI keeping harness and evidence formats valid"),
 }
+TRACKED_ROWS = tuple(key for key in ROWS if key != GENERATED)
 
 # Selectors: repo-relative file or fnmatch glob on the posix relpath; a leading
 # "!" removes matches (unit tests are not testbenches).
@@ -383,6 +398,68 @@ def render_item9(output, manifest, files, entry):
         (stage / "signoff").rename(output / "signoff")
 
 
+def check_generated_layout(root, manifest):
+    """Item 9 exists only as derived data (issue #900): the base manifest declares
+    its producer instead of pinning it, and no generated output sits in the tree,
+    where a stale copy would be read as a verdict of record."""
+    errs = []
+    have = manifest.get("generated_evidence") if manifest else None
+    if have != GENERATED_DECLARATION:
+        errs.append(f"signoff/block-manifest.json generated_evidence is {have!r}, expected {GENERATED_DECLARATION!r}")
+    if manifest and GENERATED in manifest.get("evidence", {}):
+        errs.append(f"signoff/block-manifest.json pins evidence[{GENERATED!r}]; item 9 is computed from the tree, never committed")
+    for rel in GENERATED_FILES:
+        if checkout_path(root, rel).exists():
+            errs.append(f"{rel} is generated, never committed (issue #900): remove it from the tree")
+    return errs
+
+
+def report_item9(report):
+    """{partition: (status, inventory digest the grader re-hashed)} for item 9
+    of a tier report; the digest is None unless the grader verified it."""
+    items = report.get("items") if isinstance(report, dict) else None
+    if not isinstance(items, list) or not all(isinstance(item, dict) for item in items):
+        raise ValueError("not a tier report: no items list")
+    rows = {}
+    for item in items:
+        if item.get("id") == 9:
+            binding = (item.get("citation") or {}).get("artifact_binding") or {}
+            verified = binding.get("content_hash") if binding.get("input_verified") is True else None
+            rows[item.get("partition")] = (item.get("status"), verified)
+    return rows
+
+
+def verify_report_item9(report, pin):
+    """Both partitions must be met from an inventory the grader re-hashed to `pin`."""
+    errs = []
+    rows = report_item9(report)
+    for partition in ("analog", "digital"):
+        status, verified = rows.get(partition, (None, None))
+        if status != "met" or verified != pin:
+            errs.append(f"report item 9 {partition}: status {status!r}, verified digest {verified!r}; expected met with {pin}")
+    return errs
+
+
+def check_report(repo_root, report_path):
+    """The report a consumer reads must grade item 9 from this tree's evidence."""
+    try:
+        root = Path(repo_root).resolve()
+        files = build(root, GENERATED)
+        verify_item9(files, manifest_entry(files, GENERATED))
+        report = json.loads(Path(report_path).read_text())
+        errs = verify_report_item9(report, digest(files[ITEM9_INVENTORY]))
+    except (OSError, ValueError, KeyError, TypeError, RuntimeError) as exc:
+        print(f"{GENERATED}: cannot check the report: {type(exc).__name__}: {exc}", file=sys.stderr)
+        return 1
+    for err in errs:
+        print(f"{GENERATED}: {err}", file=sys.stderr)
+    verdict = f"{report.get('t1_met_count')}/{report.get('t1_item_count')} T1 rows met, tier {report.get('tier')}"
+    if errs:
+        return 1
+    print(f"{GENERATED}: report grades item 9 met on both partitions from this tree's inventory ({verdict})")
+    return 0
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--repo-root", default=str(Path(__file__).resolve().parents[1]))
@@ -391,11 +468,15 @@ def main(argv=None):
     mode.add_argument("--check", action="store_true")
     mode.add_argument("--render", type=Path, metavar="DIR",
                       help="write the effective manifest and item-9 evidence under DIR/signoff")
+    mode.add_argument("--check-report", type=Path, metavar="REPORT",
+                      help="fail unless REPORT, a klt signoff --manifest render, grades item 9 met on both partitions")
     ap.add_argument("keys", nargs="*")
     args = ap.parse_args(argv)
-    if args.render and args.keys:
-        ap.error("--render takes a directory and no row keys")
-    keys = ["9"] if args.render else args.keys or list(ROWS)
+    if (args.render or args.check_report) and args.keys:
+        ap.error("--render and --check-report take no row keys")
+    if args.check_report:
+        return check_report(args.repo_root, args.check_report)
+    keys = [GENERATED] if args.render else args.keys or list(ROWS)
     bad = [k for k in keys if k not in ROWS]
     if bad:
         print(f"unknown key(s): {bad}; known: {list(ROWS)}", file=sys.stderr)
@@ -413,7 +494,7 @@ def main(argv=None):
         try:
             files = build(root, key)
             want = manifest_entry(files, key)
-            if key == "9" and not args.write:
+            if key == GENERATED:
                 verify_item9(files, want)
             if args.render:
                 output = args.render.resolve()
@@ -427,13 +508,19 @@ def main(argv=None):
             rc = 1
             continue
         status = json.loads(files[f"{ATTEST_DIR}/{key}.json"])["status"]
+        if key == GENERATED:
+            for err in check_generated_layout(root, manifest):
+                print(f"{key}: {err}", file=sys.stderr)
+                rc = 1
+            print(f"{key}: envelope status {status} (generated from the tree; nothing is written)")
+            continue
         for rel, text in files.items():
             path = paths[rel]
             if args.write:
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(text)
             elif not path.is_file() or path.read_text() != text:
-                print(f"{key}: STALE {rel} (run `python3 signoff/attest.py --write {key}` and regenerate signoff/t1-report.json)", file=sys.stderr)
+                print(f"{key}: STALE {rel} (run `python3 signoff/attest.py --write {key}`, then re-render the tier report as signoff/README.md describes)", file=sys.stderr)
                 rc = 1
         have = manifest["evidence"].get(key) if manifest else None
         if have != want:
