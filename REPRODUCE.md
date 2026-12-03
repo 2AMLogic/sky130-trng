@@ -202,7 +202,7 @@ python3 sim/digital-pnr/harness/pnr-and-verify.py --emit-record                #
 | `sim/digital-rtl-equivalence/` | `harness/rtl-cosim.py` (needs iverilog) |
 | `sim/digital-synthesis/` | `harness/synthesize-and-verify.py` |
 | `sim/digital-functional-verification/` | `harness/fv-cosim.py`; see its `README.md` |
-| `sim/digital-sdf-timed-verification/` | `harness/fv-sdf-cosim.py`; see its `README.md` |
+| `sim/digital-sdf-timed-verification/` | Simulation klt 0.7.0, open_pdks `f6eeac7d`, Icarus 13.0. [Campaign and model-hash checks](sim/digital-sdf-timed-verification/README.md#reproducing-the-cited-run) |
 | `sim/digital-pnr/` | `harness/pnr-and-verify.py` |
 | `sim/digital-electrical-repair/` | `bin/run-study.sh`; see its `README.md` |
 | `sim/digital-floorplan-compaction/` | `bin/run-study.sh`; see its `README.md` |
