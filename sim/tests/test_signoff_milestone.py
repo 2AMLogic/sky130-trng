@@ -702,13 +702,38 @@ class WorkflowWiring(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         text = (REPO / ".github" / "workflows" / "ci.yml").read_text()
-        head, sep, rest = text.partition("\n  signoff-milestone:\n")
+        _, sep, rest = text.partition("\n  signoff-check:\n")
+        assert sep, "ci.yml has no signoff-check job"
+        cls.routine, _, rest = rest.partition("\n  characterization-report-check:\n")
+        _, sep, rest = rest.partition("\n  signoff-milestone:\n")
         assert sep, "ci.yml has no signoff-milestone job"
         cls.job, _, _ = rest.partition("\n  ci-result:\n")
 
     def test_job_is_dispatch_only_and_checks_out_the_immutable_sha(self):
         self.assertIn("if: github.event_name == 'workflow_dispatch'", self.job)
         self.assertIn("ref: ${{ github.sha }}", self.job)
+
+    def test_routine_freshness_steps_are_advisory_only_because_the_gate_is_strict(self):
+        """2am#9146 rollout order, pinned: signoff-check warns on item-7 drift
+        while signoff-milestone exists, requires both rows and blocks on it."""
+
+        def invocations(job):
+            found = set()
+            for line in job.splitlines():
+                line = line.strip()
+                if line.startswith("#") or "sim/bin/check_signoff_sim_freshness.py" not in line:
+                    continue
+                found.add(line.removeprefix("run: "))
+            return found
+
+        self.assertEqual(invocations(self.routine), {
+            "python3 sim/bin/check_signoff_sim_freshness.py --advisory",
+            "python3 sim/bin/check_signoff_sim_freshness.py --item 7.analog --advisory"})
+        self.assertEqual(invocations(self.job), {
+            "python3 sim/bin/check_signoff_sim_freshness.py --item 7.digital --require",
+            "python3 sim/bin/check_signoff_sim_freshness.py --item 7.analog --require"})
+        # never continue-on-error: that would hide invalid evidence with the drift
+        self.assertNotIn("continue-on-error", self.routine)
 
     def test_strict_checks_precede_the_record_and_the_record_precedes_the_upload(self):
         i_require_d = self.job.index(f"--item {DIGITAL} --require")

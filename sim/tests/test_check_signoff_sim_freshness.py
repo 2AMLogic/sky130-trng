@@ -480,5 +480,146 @@ class Freshness(unittest.TestCase):
             self.run_chk()
 
 
+class AdvisoryDrift(unittest.TestCase):
+    """--advisory (2AMLogic/2am#9146): between milestones a stale record is a
+    warning, while invalid evidence still fails the routine check."""
+
+    PARAMS = "digital/model/params.py"
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        make_tree(self.root)
+        self.env = {k: v for k, v in os.environ.items() if k != "GITHUB_ACTIONS"}
+
+    def cli(self, *args):
+        return subprocess.run([sys.executable, chk.__file__, "--repo-root", str(self.root), *args],
+                              capture_output=True, text=True, env=self.env)
+
+    def drift(self, rel=PARAMS):
+        p = self.root / rel
+        p.write_bytes(p.read_bytes() + b"\n# behaviour-preserving edit\n")
+
+    def test_a_changed_pinned_input_is_classified_as_drift(self):
+        self.drift()
+        problems, _ = chk.check(self.root, self.root / "signoff/block-manifest.json")
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIsInstance(problems[0], chk.Drift)
+        self.assertIn(f"DRIFT {self.PARAMS}", problems[0])
+
+    def test_default_and_require_still_fail_on_drift(self):
+        self.drift()
+        self.assertEqual(self.cli().returncode, 1)
+        self.assertEqual(self.cli("--require").returncode, 1)
+
+    def test_advisory_drift_exits_0_and_warns_naming_the_input(self):
+        self.drift()
+        r = self.cli("--advisory")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn(f"warning: record {RID}: DRIFT {self.PARAMS}", r.stdout)
+        self.assertIn("freshness tracker", r.stdout)
+        self.assertIn("ok (advisory):", r.stdout)
+        self.assertNotIn("FAIL:", r.stderr)
+        self.assertNotIn("::warning::", r.stdout)
+
+    def test_advisory_drift_is_a_workflow_annotation_under_github_actions(self):
+        self.drift()
+        self.env["GITHUB_ACTIONS"] = "true"
+        r = self.cli("--advisory")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        [annotation] = [line for line in r.stdout.splitlines() if line.startswith("::warning::")]
+        self.assertIn(f"DRIFT {self.PARAMS}", annotation)
+        self.assertNotIn("::error::", r.stdout)
+
+    def test_advisory_clean_tree_is_ok_with_no_warning(self):
+        r = self.cli("--advisory")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("ok:", r.stdout)
+        self.assertNotIn("warning", r.stdout)
+        self.assertNotIn("advisory", r.stdout)
+
+    def test_advisory_keeps_invalid_evidence_visible(self):
+        """Only drift is advisory: every other failure class still exits 1 or 2."""
+        cases = [
+            ("missing cited artifact",
+             lambda: (self.run_dir() / "timed-declared.report.json").unlink(), "is missing", 2),
+            ("missing pinned input",
+             lambda: (self.root / "layout/trng_digital/sta.json").unlink(), "cannot read", 1),
+            ("missing record", lambda: self.record().unlink(), "no matching record", 1),
+            ("malformed digest", lambda: self._edit_hashes(
+                lambda h: h.update({"layout/trng_digital/sta.json": "sha256:abc"})),
+             "malformed digest", 1),
+            ("absent mandatory pin", lambda: self._edit_hashes(
+                lambda h: h.pop(self.PARAMS)), f"mandatory pin missing: {self.PARAMS}", 1),
+            ("pin outside the contract", lambda: self._edit_hashes(
+                lambda h: h.update({"surprise (thing)": "sha256:" + "0" * 64})),
+             "outside the declared input contract", 1),
+        ]
+        for label, break_it, needle, code in cases:
+            with self.subTest(label):
+                self.setUp()
+                break_it()
+                r = self.cli("--advisory")
+                self.assertEqual(r.returncode, code, r.stdout + r.stderr)
+                self.assertIn(needle, r.stderr)
+                self.assertNotIn("::warning::", r.stdout)
+                self.assertNotIn("ok", r.stdout)
+
+    def run_dir(self):
+        return self.root / SLUG / "runs" / RID
+
+    def record(self):
+        return self.root / SLUG / "records" / f"{RID}.json"
+
+    def _edit_hashes(self, fn):
+        p = self.run_dir() / "input-hashes.json"
+        h = json.loads(p.read_text())
+        fn(h)
+        p.write_text(json.dumps(h))
+        rp = self.record()
+        r = json.loads(rp.read_text())
+        r["input_hashes"] = h
+        rp.write_text(json.dumps(r))
+
+    def test_advisory_does_not_hide_a_hard_failure_beside_drift(self):
+        self.drift()
+        (self.root / "layout/trng_digital/sta.json").unlink()
+        r = self.cli("--advisory")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn(f"warning: record {RID}: DRIFT {self.PARAMS}", r.stdout)
+        self.assertIn("cannot read", r.stderr)
+        self.assertNotIn("ok", r.stdout)
+
+    def test_advisory_and_require_are_mutually_exclusive(self):
+        r = self.cli("--advisory", "--require")
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertNotIn("ok", r.stdout)
+
+    def test_advisory_uncited_row_still_passes_as_nothing_to_revalidate(self):
+        (self.root / "signoff/block-manifest.json").write_text(json.dumps({"evidence": {}}))
+        r = self.cli("--advisory")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("no active evidence cited", r.stdout)
+        self.assertNotIn("warning", r.stdout)
+
+    def test_advisory_pex_layout_drift_warns_and_exits_0(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_pex_tree(root)
+            gds = root / chk.PEX_LAYOUT
+            gds.write_bytes(b"regenerated GDS")
+            r = subprocess.run(
+                [sys.executable, chk.__file__, "--repo-root", str(root), "--item", PEX_ITEM,
+                 "--advisory"], capture_output=True, text=True, env=self.env)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertIn(f"warning: 7.analog {PEX_EXEMPT_REPORT}: DRIFT {chk.PEX_LAYOUT}", r.stdout)
+            self.assertIn("ok (advisory):", r.stdout)
+            # the same tree without --advisory still fails
+            strict = subprocess.run([sys.executable, chk.__file__, "--repo-root", str(root),
+                                     "--item", PEX_ITEM], capture_output=True, text=True, env=self.env)
+            self.assertEqual(strict.returncode, 1, strict.stdout + strict.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -329,11 +329,11 @@
     },
     "9": {
       "file": "signoff/attest/9.json",
-      "content_hash": "sha256:8e7ca2d083c8251c6301bae279b90f6329d73a57bf35958dd2ff4fbd6f56d63d"
+      "content_hash": "sha256:1d0d04f454f6fb9a4284acbf197e60cc9075680f1e6384db5ac28604a68daeef"
     },
     "10": {
       "file": "signoff/attest/10.json",
-      "content_hash": "sha256:ab090226ef1e5348639d37e0b9f02c8dfc0d682aabce7fe1eb6778d6645b15ca"
+      "content_hash": "sha256:c3c5e79c24a788071297d74a9828b481f4725e3890c82392a97a028dcc831903"
     },
     "8.analog": {
       "file": "signoff/characterization-envelope.json"
