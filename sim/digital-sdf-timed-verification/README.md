@@ -25,13 +25,31 @@ unit-delay baseline (`sim/digital-functional-verification`, #222) is untouched.
   hashed in each record). Timing results are simulation-derived and provisional;
   DR-0004 is still `Proposed`.
 
-Cold start (touches nothing host-wide; needs `iverilog` on PATH):
+### Reproducing the cited run
+
+Use Icarus 13.0 on PATH. The campaign uses simulation klt 0.7.0 and the
+signoff tier report uses klt 0.8.0. The measured PDK is sky130A at open_pdks
+`f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`. For a separate Ciel installation
+set `PDK_ROOT` to the directory containing that revision’s `sky130A/`. Compare
+the two SHA-256 values below with the `$PDK_LIBS_REF` entries in the cited
+run’s `input-hashes.json` before simulating.
 
 ```
 uv venv .venv
-uv pip install --python .venv/bin/python "klayout-tools==0.8.0" "cocotb==2.0.1"
-python3 sim/digital-sdf-timed-verification/harness/fv-sdf-cosim.py --klt "$PWD/.venv/bin/klt"            # dry run
-python3 sim/digital-sdf-timed-verification/harness/fv-sdf-cosim.py --klt "$PWD/.venv/bin/klt" --emit-record
+uv pip install --python .venv/bin/python "klayout-tools==0.7.0" "cocotb==2.0.1"
+sim_klt="$PWD/.venv/bin/klt"
+"$sim_klt" pdk find --pdk sky130A --format json
+libs_ref=$("$sim_klt" pdk find --pdk sky130A --format json | jq -r .assets.libs_ref)
+sha256sum "$libs_ref/sky130_fd_sc_hd/verilog/"{primitives,sky130_fd_sc_hd}.v
+stdbuf -oL -eL python3 sim/digital-sdf-timed-verification/harness/fv-sdf-cosim.py --klt "$sim_klt"
+```
+
+To mint on the fleet, set `KLT_ARTIFACT_BROKER` and keep an artifact-capable
+`klt` on PATH. The artifact manifest records its exact producer version.
+Line-buffered output preserves the Icarus diagnostics alongside cocotb logs.
+
+```sh
+stdbuf -oL -eL python3 sim/digital-sdf-timed-verification/harness/fv-sdf-cosim.py --klt "$sim_klt" --emit-record
 ```
 
 (Pass an absolute `--klt`; the harness runs each request from its own directory.)

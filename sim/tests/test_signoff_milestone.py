@@ -41,12 +41,29 @@ fx = load_module("fresh_fixtures", REPO / "sim" / "tests" / "test_check_signoff_
 DIGITAL, ANALOG = "7.digital", "7.analog"
 RUN_URL = "https://github.com/2AMLogic/sky130-trng/actions/runs/1234567890"
 MANIFEST = "signoff/block-manifest.json"
+# This retained run includes the raw control requests and reports.
+CONTROL_RUN = Path(fx.SLUG) / "runs/20261009-172301-8cbd26a"
+ARCHIVE_MANIFEST = Path("manifests/artifacts") / f"digital-sdf-timed-verification-{fx.RID}.manifest.json"
 
 
 def make_digital_fixture(dst):
     fx.make_tree(dst)
-    request = Path(fx.SLUG) / "runs" / fx.RID / "timed-declared.request.json"
-    shutil.copy(REPO / request, dst / request)
+    if (REPO / ARCHIVE_MANIFEST).is_file():
+        (dst / ARCHIVE_MANIFEST).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(REPO / ARCHIVE_MANIFEST, dst / ARCHIVE_MANIFEST)
+    # Older records list their run-local request alongside their report.
+    run = Path(fx.SLUG) / "runs" / fx.RID
+    request = run / "timed-declared.request.json"
+    if (REPO / request).is_file():
+        shutil.copy(REPO / request, dst / request)
+
+
+def fixture_request(root):
+    run = Path(fx.SLUG) / "runs" / fx.RID
+    record = json.loads((root / fx.SLUG / "records" / f"{fx.RID}.json").read_text())
+    if record.get("artifact_manifest"):
+        return root / chk.DECLARED_REQUEST
+    return root / run / "timed-declared.request.json"
 
 
 def make_fixture(dst):
@@ -265,7 +282,7 @@ class MilestoneRecord(unittest.TestCase):
         manifest = self.read_manifest()
         baseline = Path(manifest["evidence"][DIGITAL]["file"])
         control = baseline.with_name("ctl-delay-shift.report.json")
-        shutil.copy(REPO / fx.SLUG / "runs" / fx.FALLBACK_RID / control.name, self.root / control)
+        shutil.copy(REPO / CONTROL_RUN / control.name, self.root / control)
         manifest["evidence"][DIGITAL]["file"] = control.as_posix()
         self.manifest.write_text(json.dumps(manifest))
         self.sha = commit_all(self.root, "cite the passing delay-shift control")
@@ -274,7 +291,7 @@ class MilestoneRecord(unittest.TestCase):
     def test_baseline_report_must_name_the_recorded_run_and_sdf(self):
         report = self.root / self.read_manifest()["evidence"][DIGITAL]["file"]
         original = json.loads(report.read_text())
-        control = json.loads((REPO / fx.SLUG / "runs" / fx.FALLBACK_RID /
+        control = json.loads((REPO / CONTROL_RUN /
                               "ctl-delay-shift.report.json").read_text())
         for field in ("sdf", "results_xml"):
             with self.subTest(field=field):
@@ -294,7 +311,7 @@ class MilestoneRecord(unittest.TestCase):
 
     def test_digital_report_and_request_must_identify_the_baseline_design_and_testbench(self):
         report = self.root / self.read_manifest()["evidence"][DIGITAL]["file"]
-        request = report.with_name("timed-declared.request.json")
+        request = fixture_request(self.root)
         original_report, original_request = report.read_bytes(), request.read_bytes()
         for field, other in (("hdl_toplevel", "sampler_core"), ("testbench", "test_sampler_core")):
             for change in ("report", "request", "both"):
@@ -314,11 +331,14 @@ class MilestoneRecord(unittest.TestCase):
 
     def test_digital_baseline_request_must_be_recorded_and_readable(self):
         report = self.root / self.read_manifest()["evidence"][DIGITAL]["file"]
-        request = report.with_name("timed-declared.request.json")
+        request = fixture_request(self.root)
         record = self.root / fx.SLUG / "records" / f"{report.parent.name}.json"
         original = record.read_bytes()
         data = json.loads(original)
-        data["artifacts"].remove(request.relative_to(self.root).as_posix())
+        if data.get("artifact_manifest"):
+            del data["input_hashes"][chk.DECLARED_REQUEST]
+        else:
+            data["artifacts"].remove(request.relative_to(self.root).as_posix())
         record.write_text(json.dumps(data))
         self.sha = commit_all(self.root, "omit the request from the recorded artifacts")
         self.assert_blocked(DIGITAL, request.name)
@@ -328,27 +348,93 @@ class MilestoneRecord(unittest.TestCase):
         self.sha = commit_all(self.root, "drop the baseline request")
         self.assert_blocked(DIGITAL, request.name)
 
+    def test_archived_request_requires_its_measured_digest(self):
+        request = fixture_request(self.root)
+        record = self.root / fx.SLUG / "records" / f"{fx.RID}.json"
+        data = json.loads(record.read_text())
+        if not data.get("artifact_manifest"):
+            self.skipTest("the fixture uses run-local requests")
+        # Semantics still match. The archived bytes (including whitespace) must match too.
+        request.write_bytes(request.read_bytes() + b"\n")
+        self.sha = commit_all(self.root, "change only the public request encoding")
+        self.assert_blocked(f"record {fx.RID}: DRIFT {chk.DECLARED_REQUEST}")
+
+    def test_archived_request_requires_the_cited_runs_manifest_and_archive(self):
+        record = self.root / fx.SLUG / "records" / f"{fx.RID}.json"
+        data = json.loads(record.read_text())
+        if not data.get("artifact_manifest"):
+            self.skipTest("the fixture uses run-local requests")
+        manifest = self.root / ARCHIVE_MANIFEST
+        manifests = (REPO / ARCHIVE_MANIFEST.parent).glob("digital-sdf-timed-verification-*.manifest.json")
+        other = next(p for p in manifests if p.name != manifest.name)
+        original = manifest.read_bytes()
+        malformed = json.loads(original)
+        del malformed["entries"][0]["sha256"]
+        archive = f"{fx.SLUG}/runs/{fx.RID}/private-evidence.tar.gz"
+
+        for label, contents, diagnostic in (
+            ("omit the private manifest", None, manifest.name),
+            ("substitute another run's manifest", other.read_bytes(), archive),
+            ("omit the archive digest", json.dumps(malformed).encode(), "sha256"),
+        ):
+            with self.subTest(label=label):
+                if contents is None:
+                    manifest.unlink()
+                else:
+                    manifest.write_bytes(contents)
+                self.sha = commit_all(self.root, label)
+                self.assert_blocked(DIGITAL, manifest.name, diagnostic)
+
+        # Even a valid entry at another path cannot establish the record's manifest.
+        manifest.write_bytes(original)
+        alternate = manifest.with_name("other.manifest.json")
+        alternate.write_bytes(original)
+        data["artifact_manifest"] = alternate.relative_to(self.root).as_posix()
+        record.write_text(json.dumps(data))
+        self.sha = commit_all(self.root, "cite the correct archive under another manifest path")
+        self.assert_blocked(DIGITAL, manifest.name)
+
+    def test_legacy_run_requires_its_own_listed_request(self):
+        report = self.root / self.read_manifest()["evidence"][DIGITAL]["file"]
+        record = self.root / fx.SLUG / "records" / f"{fx.RID}.json"
+        data = json.loads(record.read_text())
+        local = report.with_name("timed-declared.request.json")
+        local.write_bytes(fixture_request(self.root).read_bytes())
+        data.pop("artifact_manifest", None)
+        hashes = data["input_hashes"]
+        hashes.pop(chk.DECLARED_REQUEST, None)
+        report.with_name("input-hashes.json").write_text(json.dumps(hashes))
+        path = local.relative_to(self.root).as_posix()
+        if path not in data["artifacts"]:
+            data["artifacts"].append(path)
+        record.write_text(json.dumps(data))
+        self.sha = commit_all(self.root, "legacy run-local request")
+        self.mint()
+        self.out.unlink()
+        local.unlink()
+        self.sha = commit_all(self.root, "omit the legacy request")
+        self.assert_blocked(DIGITAL, local.name)
+
     def test_digital_request_must_select_the_baseline_sdf_and_corner(self):
-        run = Path(self.read_manifest()["evidence"][DIGITAL]["file"]).parent
-        request = self.root / run / "timed-declared.request.json"
+        request = fixture_request(self.root)
+        original = request.read_bytes()
         for control in ("ctl-sdf-removed", "ctl-delay-shift"):
             with self.subTest(control=control):
-                shutil.copy(REPO / fx.SLUG / "runs" / fx.FALLBACK_RID / f"{control}.request.json",
+                shutil.copy(REPO / CONTROL_RUN / f"{control}.request.json",
                             request)
                 self.sha = commit_all(self.root, control)
                 self.assert_blocked(DIGITAL, "SDF", request.name)
 
         for field, value in (("corner", "max"), ("entries", "interconnect")):
             with self.subTest(field=field):
-                inputs = json.loads((REPO / run / request.name).read_text())
+                inputs = json.loads(original)
                 inputs["options"]["sdf"][field] = value
                 request.write_text(json.dumps(inputs))
                 self.sha = commit_all(self.root, f"request different SDF {field}")
                 self.assert_blocked(DIGITAL, "SDF", request.name)
 
     def test_digital_request_must_use_the_pinned_sources_and_testbench_directory(self):
-        report = self.root / self.read_manifest()["evidence"][DIGITAL]["file"]
-        request = report.with_name("timed-declared.request.json")
+        request = fixture_request(self.root)
         original = json.loads(request.read_text())
         models = original["sources"][:2]
         routed = original["sources"][2]

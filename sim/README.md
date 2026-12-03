@@ -1475,13 +1475,14 @@ re-run.
 
 ## Artifact store (issue #347, DR-0016)
 
-New run output does not go into git. `sim/bin/corner-run.py` and
+The default destination for new run output is the fleet artifact store. `sim/bin/corner-run.py` and
 `evidence_record.mint_behavioral_record(artifacts=[...])` stage the raw files in
 the git-ignored `.artifact-staging/`, store them with `klt artifact put`, and
 commit only a manifest (`manifests/artifacts/<bench>-<run-id>.manifest.json`:
 name, size, sha256, `artifact:<key>` URI per object) and a summary
 (`sim/<bench>/artifacts/<run-id>.md`). The record JSON's `artifact_manifest`
-names the manifest.
+names the manifest. For the four public files required by digital item 7, see
+[the DR-0016 exception](../spec/decision-records/DR-0016-evidence-bytes-in-artifact-store.md#public-evidence-for-digital-item-7).
 
 - Needs klayout-tools `7e3561f` or later (`klt artifact put|get|verify`) and
   `$KLT_ARTIFACT_BROKER` (set for agent sessions on fleet workers). Never write
