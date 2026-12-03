@@ -122,8 +122,17 @@ sha256_file = partial(_sha256_file, prefix=True)  # recorded as "sha256:<hex>"
 digest = partial(_sha256_text, prefix=True)      # recorded as "sha256:<hex>"
 
 
+COMMIT_ID = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})")
+
+
+def _raise_scan_error(exc):
+    raise exc
+
+
 def walk(root):
-    for dirpath, dirnames, filenames in os.walk(root):
+    # An unreadable directory must fail the build: os.walk would silently skip
+    # it, and the inventory would shrink while every count and hash still agree.
+    for dirpath, dirnames, filenames in os.walk(root, onerror=_raise_scan_error):
         dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS)
         for name in sorted(filenames):
             if name.endswith(SKIP_SUFFIXES):
@@ -210,6 +219,8 @@ def check_9(root, members):
     pins = {f: load_json(root, f).get("open_pdks_commit") for f in ("design/pdk.json", "sim/pdk.json", "layout/pdk.json")}
     if len(set(pins.values())) != 1 or None in pins.values():
         fails.append(f"open_pdks_commit disagrees across pdk.json files: {pins}")
+    elif not (isinstance(pins["sim/pdk.json"], str) and COMMIT_ID.fullmatch(pins["sim/pdk.json"])):
+        fails.append(f"open_pdks_commit is not a full commit identifier: {pins['sim/pdk.json']!r}")
     elif pins["sim/pdk.json"] not in (root / "REPRODUCE.md").read_text():
         fails.append("REPRODUCE.md does not state the pinned open_pdks_commit")
     return fails

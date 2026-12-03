@@ -183,6 +183,36 @@ class AttestTest(unittest.TestCase):
                     self.assertIn("open_pdks_commit disagrees", err)
             self.assertFalse((Path(scratch) / "signoff/block-manifest.json").exists())
 
+    def test_empty_or_malformed_pdk_pins_fail_check_and_render(self):
+        for bad in ("", "c6d73a3"):
+            for rel in ("design/pdk.json", "sim/pdk.json", "layout/pdk.json"):
+                p = self.tmp / rel
+                pins = json.loads(p.read_text())
+                pins["open_pdks_commit"] = bad
+                p.write_text(json.dumps(pins))
+            with self.subTest(pin=bad), tempfile.TemporaryDirectory() as scratch:
+                self.assertEqual(run(self.tmp, "--write", "9")[0], 0)
+                for args in (("--check",), ("--render", scratch)):
+                    rc, err = run(self.tmp, *args)
+                    self.assertEqual(rc, 1, err)
+                    self.assertIn("not a full commit identifier", err)
+                self.assertFalse((Path(scratch) / "signoff/block-manifest.json").exists())
+
+    def test_unreadable_input_directory_fails_instead_of_shrinking(self):
+        d = self.tmp / "sim/bin"
+        self.assertTrue(d.is_dir())
+        d.chmod(0)
+        self.addCleanup(d.chmod, 0o755)
+        if os.access(d, os.R_OK):
+            self.skipTest("permissions are not enforced for this user")
+        with tempfile.TemporaryDirectory() as scratch:
+            for args in (("--check",), ("--render", scratch)):
+                with self.subTest(mode=args[0]):
+                    rc, err = run(self.tmp, *args)
+                    self.assertEqual(rc, 1, err)
+                    self.assertIn("cannot build", err)
+            self.assertFalse((Path(scratch) / "signoff/block-manifest.json").exists())
+
     def test_item9_rejects_inconsistent_generated_chain(self):
         files = attest.build(self.tmp, "9")
         entry = attest.manifest_entry(files, "9")
