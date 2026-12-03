@@ -16,7 +16,9 @@ makes the two comparable:
 
 1. **Observe.** ``bus_rdata`` (registered from the previous cycle's read),
    ``out_valid`` / ``out_data`` and the status pins are read off the
-   *start-of-cycle* state.
+   *start-of-cycle* state. The streaming port as the receiver sees it
+   here -- which FIFO ``OUT_MODE`` selects, and whether it holds a word
+   -- is what qualifies this cycle's stream pop (step 6).
 2. **Sample.** If ``CTRL.EN`` and ``raw_valid``: the raw bit goes to the
    health tests, the raw packer, and -- only while the conditioned path is
    ungated -- the conditioner.
@@ -26,8 +28,11 @@ makes the two comparable:
    write-1-to-clear.
 5. **Bus read.** ``RAW_DATA`` / ``DATA`` pop; the value lands in
    ``bus_rdata`` for the next cycle.
-6. **Stream pop.** ``out_ready & out_valid`` pops the mode-selected FIFO,
-   unless a register read already popped that FIFO this cycle.
+6. **Stream pop.** ``out_ready`` with the start-of-cycle ``out_valid`` pops
+   the FIFO the receiver read from, unless a register read already popped
+   that FIFO this cycle or a flush in this cycle already discarded the
+   word. A word this cycle enqueues is not a transfer: it is visible after
+   the edge and can be taken from the next cycle on.
 """
 
 from __future__ import annotations
@@ -214,6 +219,15 @@ class TrngDigital:
         """Apply one clock edge; returns the outputs seen during the cycle."""
         obs = self.observe()
 
+        # 1. the streaming port as the receiver sees it this cycle. The pop
+        #    in step 6 is qualified by THIS state, never by the state after
+        #    this edge's enqueue: a word completed this cycle is not a
+        #    transfer, and popping it here would lose it before its first
+        #    visible valid cycle (issue #909).
+        sel = self._sel_fifo()
+        sel_name = "cond" if self.out_mode_conditioned else "raw"
+        sel_valid = sel.valid
+
         # 2/3. sample + gate
         self.raw_tap_valid = bool(raw_valid)
         if (self.ctrl & rm.CTRL_EN) and raw_valid:
@@ -268,10 +282,10 @@ class TrngDigital:
             elif popped == "cond":
                 self.cond_fifo.pop()
 
-        # 6. stream pop
-        sel = self._sel_fifo()
-        sel_name = "cond" if self.out_mode_conditioned else "raw"
-        if out_ready and sel.valid and popped != sel_name:
+        # 6. stream pop: what the receiver saw before the edge, if it is still
+        #    there (a mode switch, soft reset or gate flush in this cycle has
+        #    already discarded it), and a register read of the same FIFO wins
+        if out_ready and sel_valid and popped != sel_name and sel.valid:
             sel.pop()
 
         return obs

@@ -18,11 +18,11 @@
 //
 // Style note: the whole block is one clocked always block using BLOCKING
 // assignments, on purpose. The model's cycle contract is explicitly ordered
-// (sample -> gate -> bus write -> bus read -> stream pop), and blocking
-// assignments in a single always block are the Verilog construct whose
-// semantics are that same order. No other always block writes these
-// registers, so there is no intra-block race; outputs are continuous
-// assigns and the testbench samples them at the negedge.
+// (latch the streaming port -> sample -> gate -> bus write -> bus read ->
+// stream pop), and blocking assignments in a single always block are the
+// Verilog construct whose semantics are that same order. No other always
+// block writes these registers, so there is no intra-block race; outputs are
+// continuous assigns and the testbench samples them at the negedge.
 // -----------------------------------------------------------------------
 
 `default_nettype none
@@ -105,7 +105,10 @@ module trng_digital #(
     reg [31:0] rd_value;
     reg [1:0]  popped;            // 0 none, 1 raw, 2 cond
     reg [2:0]  new_ctrl;
-    reg        sel_valid;
+    reg        sel_valid_before;  // the streaming port as the receiver sees it
+    reg        sel_cond_before;   // ... this cycle, before the edge
+    reg        sel_flushed;       // ... and a flush this cycle discarded its word
+                                  //     (every FIFO flush below sets it)
     integer    i;
 
     // -- combinational outputs --------------------------------------------
@@ -178,6 +181,18 @@ module trng_digital #(
                 cond_mem[i] = 32'd0;
             end
         end else begin
+            // ---------------------------------------------------------------
+            // 1. latch the streaming port as the receiver sees it this cycle
+            //    (the same expression as out_valid). Step 6's pop is
+            //    qualified by THIS state, never by the state after this
+            //    edge's enqueue: a word completed this cycle is not a
+            //    transfer, and popping it here would lose it before its
+            //    first visible valid cycle.
+            // ---------------------------------------------------------------
+            sel_valid_before = sel_valid_w;
+            sel_cond_before  = sel_cond;
+            sel_flushed      = 1'b0;
+
             // ---------------------------------------------------------------
             // 2/3. sample the raw tap, run the health tests, gate on failure
             // ---------------------------------------------------------------
@@ -276,6 +291,7 @@ module trng_digital #(
                     crc_state  = CRC_INIT;
                     cond_count = 16'd0;
                     cond_level = 3'd0;
+                    if (sel_cond_before) sel_flushed = 1'b1;
                 end
             end
 
@@ -294,6 +310,7 @@ module trng_digital #(
                             raw_level  = 3'd0;
                             raw_sr     = 32'd0;
                             raw_count  = 6'd0;
+                            sel_flushed = 1'b1;
                         end
                         if (new_ctrl[2]) begin
                             // SOFT_RST: datapath + health tests; EN/OUT_MODE survive
@@ -314,6 +331,7 @@ module trng_digital #(
                             raw_count      = 6'd0;
                             raw_level      = 3'd0;
                             cond_level     = 3'd0;
+                            sel_flushed    = 1'b1;
                             bus_rdata_r    = 32'd0;
                             raw_ovf        = 1'b0;
                             cond_ovf       = 1'b0;
@@ -375,11 +393,13 @@ module trng_digital #(
             end
 
             // ---------------------------------------------------------------
-            // 6. stream pop (a register read of the same FIFO wins)
+            // 6. stream pop: what the receiver saw before the edge, from the
+            //    FIFO it read, unless a register read already took that head
+            //    (the read wins) or a flush in this cycle discarded it --
+            //    popping then would underflow the level counter
             // ---------------------------------------------------------------
-            sel_valid = ctrl[1] ? (cond_level != 3'd0) : (raw_level != 3'd0);
-            if (out_ready && sel_valid) begin
-                if (ctrl[1]) begin
+            if (out_ready && sel_valid_before && !sel_flushed) begin
+                if (sel_cond_before) begin
                     if (popped != 2'd2) begin
                         for (i = 0; i < 3; i = i + 1) cond_mem[i] = cond_mem[i+1];
                         cond_level = cond_level - 3'd1;
