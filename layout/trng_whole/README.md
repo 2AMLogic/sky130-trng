@@ -208,7 +208,8 @@ both mappings in synthesis record `20261203-191903-6dcb829d`.
 Tool pins. Composing (recomposed by issue #181): klt `0.6.0+g5edb557f91d0`, the exact
 klayout-tools source commit `layout/pdk.json`'s `klt_version_pin`/`ci_klt_install` now name.
 The PDK nightly runs `compose-whole.py --check` with that source commit.
-The grader uses release 0.6.0. The composition used KLayout 0.30.12 via klt,
+CI pins the tier grader to `klayout-tools==0.8.0`. [CI workflow](../../.github/workflows/ci.yml)
+The composition used KLayout 0.30.12 via klt,
 Python `klayout` 0.30.12 for the audits and open_pdks
 `c6d73a35...`. The macros were produced by *different* klt builds. `trng_digital` used
 `0.6.0+g10f3da34c088` + OpenROAD `26Q3-1510-g6cb3f2b704`, from

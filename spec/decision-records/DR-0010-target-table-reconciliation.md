@@ -43,10 +43,17 @@ target table as much as about the design.
 `CLAUDE.md` forbids agents relaxing the spec to make results pass, so the only
 legitimate path is a decision record routed to the operator. This is it.
 
-All figures below were re-read from the committed files cited in the table at
-the `origin/main` commit this record was written against (`0d8f3c7`), not
-copied from the issue or from the Chipalooza document. Where a re-read changed
-or sharpened a figure, that is called out in "Re-verification notes".
+The original reconciliation on 2026-10-10 used `origin/main` at `0d8f3c7`.
+Row 7 also uses the repaired-route study committed later that day at
+`60ab258c`. [Repaired routes][repaired-routes]
+
+For the #909 stream fix, the December 3 synthesis record at `208e99b8`
+supplies mapped area (row 5) and TT leakage (row 8). The RTL/model replay
+at `6dcb829d` covers the corrected interface (row 10). [Synthesis record](../../sim/digital-synthesis/records/20261203-191903-6dcb829d.md) · [Interface replay](../../sim/digital-rtl-equivalence/records/20261203-191600-28faf8ef.md)
+
+Row 8 takes its standby limit from DR-0018 and its 10 MHz sampler power
+from the corrected November 21 PEX summary at `7e950913`. The 50 kHz
+corner results come from the separate PR #628 at `0f6bf2cc`. [Standby decision](DR-0018-idle-power-target.md) · [10 MHz summary](../../sim/pex-sampler-core/records/20261121-041842-fa7dd286.md) · [50 kHz study on #628](https://github.com/2AMLogic/sky130-trng/blob/0f6bf2cc01e951613ad378a42277fac3930d4ceb/sim/post-layout-sampler-core/analysis/active-power-budget.md)
 
 ## The reconciliation table
 
@@ -63,7 +70,7 @@ Everything sky130-derived is simulation-derived and provisional until silicon.
 | 4 | Quality | designed-for-SP 800-90B (raw access + RCT/APT + entropy-source model); validation deferred to silicon (stretch: AIS-31 PTG.2 structure) | Raw access never gated, RCT/APT, start-up test (DR-0004 §2, §2.5, §4.1). Only Tier 1/Tier 2 work exists; the repository makes no Tier 3 claim (DR-0004 §3.3). No AIS-31 work exists. | **keep** (the "designed-for, validation deferred" wording already matches the evidence). Stretch: **defer** — no evidence or owning issue. |
 | 5 | Conditioning | non-vetted CRC-32 LFSR compression, `K` = 8 (256 raw bits : one 32-bit word) (stretch: vetted conditioner if area budget allows) | DR-0004 §3.3 limits the entropy claim to the raw tap. DATA carries no full-entropy claim. Implemented generator `0x04C11DB7`, register seeded `0xFFFFFFFF`, re-seeded per 256-bit block (DR-0004 §3.1; `sim/digital-conditioner-equivalence/`). Synthesized digital section 21647.01 µm² at the 50 kHz constraint, of which this block is a part (`sim/digital-synthesis/`, record `20261203-191903-6dcb829d`, open_pdks `f6eeac7d` off the `sim/pdk.json` pin `c6d73a35`, klt 0.10.1.dev21 / yosys 0.67+post). The earlier mapping used yosys 0.69+post at the project PDK pin, so the area difference cannot be attributed to the RTL alone. The pre-#909 composition missed the area limit. The corrected footprint needed to assess the stretch is pending (row 7). | **keep.** Stretch: **defer to the area decision** (row 7); it cannot be evaluated until the operator chooses the area option. |
 | 6 | Health tests | continuous RCT + APT on raw stream; cutoffs re-derived from sky130 corners, not copied | `C_RCT` = 81, `C_APT` = 824 at `H` = 0.5, α = 2⁻⁴⁰, `W` = 1024; exact APT degeneracy floor `H` = 0.0390625; table over an `H` grid so a measured `H` moves the cutoff by lookup (DR-0004 §2; `sim/digital-health-test-parameters/`). Values coincide with gf180-trng's because the formulas and parameters coincide; recomputed, not copied. **Conditional on row 3.** | **keep** (derived and implemented). Cutoff values **defer to #221** insofar as a changed `H` floor changes them. |
-| 7 | Area | `< 0.05 mm²` | The committed layout predates the #909 stream fix. A corrected layout is pending. **Whole block, drawn: 0.126116 mm² (378.16 × 333.5 µm), 2.522× target** — `layout/trng_whole/report.json` `area`. Macros: `trng_digital` 0.06005 mm² (die 60049.5 µm², core 54877.6 µm², 42.6334 % utilisation — `layout/trng_digital/pnr.json`), `sampler_core` 0.019297 mm². Digital macro alone exceeds the target. Compaction study (#226, `sim/digital-floorplan-compaction/records/20261009-214736-760b4d3.md`): digital P&R at 40/55/65 % requested utilisation gives die 0.060050 / 0.044291 / 0.037787 mm²; best re-stacked estimate (not composed) 0.093609 mm² (1.87× target) at 65 %, removing 42.7 % of the gap; floors — analog bbox alone 38.6 % of target, routed std-cell area 0.023052 mm² (46.1 %), cells + analog at 100 % utilisation with zero overhead 0.042349 mm². The 55/65 % points raise unrepaired library max-slew/cap violations and are not promoted. Earlier array-only *device-count estimate* 0.0026–0.0088 mm² (DR-0003 §7) is not a layout measurement and excludes sampler and digital. | **Operator decides; no recommendation made here.** See "Operator options: area" below. |
+| 7 | Area | `< 0.05 mm²` | The drawn pre-#909 whole block occupied **0.126116 mm²** (378.16 × 333.5 µm, 2.522× target, `layout/trng_whole/report.json`). The digital die alone occupied 0.060050 mm² (54,877.6 µm² core, 42.6334 % utilisation, `layout/trng_digital/pnr.json`) and the sampler occupied 0.019297 mm². In #226 the 40/55/65 % digital routes occupied 0.060050 / 0.044291 / 0.037787 mm². At 65 %, the unrepaired route (#226) and the repaired route (#251) both gave a **whole-block estimate of 0.093609 mm²** (1.87× target, closing 42.7 % of the gap). The original 55/65 % routes had slew and capacitance violations. The repaired 65 % route passed both final-route limits at all 16 audited corners. The unrepaired study’s zero-overhead floor was 0.042349 mm² from the routed cells (46.1 % of target) and analog macro (38.6 %). DR-0003 §7’s 0.0026–0.0088 mm² device-count estimate covers only the array. The corrected RTL still needs a route and whole-block composition. [Unrepaired study][original-routes] · [Repaired study][repaired-routes] | **Operator decides.** See “Operator options: area” below. |
 | 8 | Power | < 500 µW active; idle ≤ 200 µW worst-corner envelope, 125 °C digital term counted as a labelled extrapolation (simulation-derived, pre-layout; DR-0018) | With a 10 MHz clock (100 ns) at ff/1.98 V, the extracted `sampler_core` drew 585.3 µW at −40 °C and 602.6 µW at +125 °C. The extraction used off-pin open_pdks `f6eeac7d` (project pin `c6d73a35`). The absolute values use fleet model library SHA-256 `48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84` (`pex-sampler-core/20261121-041842-fa7dd286`, corrected summary and source report). The core contains the rings, buffers and XOR tree (`design/sampler_core.spice`), so these five-rail totals already include the array. They set lower bounds of 1.17× and 1.21× the active budget for the whole block under those conditions. At 50 kHz (20 µs), PR #628 reports a cold-corner miss. The hot reading has an unresolved functional check (#865). P-1 gives both readings. The in-tree design-point grade awaits a matching record. The DR-0018 standby survey passed for the earlier mapping at 114.9 µW including hot-corner extrapolation. The corrected mapping gives 9.35 / 9.26 nW at TT/25 °C/1.8 V (unconstrained / 50 kHz, off-pin open_pdks `f6eeac7d` versus `c6d73a35`, synthesis record in row 5). | **Operator decides** on active power (P-1/P-2 below). #174 measures the full rail sum. **Keep** the DR-0018 standby limit. |
 | 9 | Operating envelope | −40 … +125 °C; supply per device flavor (1.8 V core, 3.3 V I/O available) — confirm before ratification | Entropy source and sampler are built from the 1.8 V core pair, because sky130 ships no matched 3.3 V core N/P pair (DR-0001); PVT grids use 1.62 / 1.8 / 1.98 V (±10 %) and −40 / 27 / 125 °C (`sim/ro-array-core-combining/records/` incl. `20261008-1353{55,56,57}-847b454`; `sim/raw-bit-volume-campaign/records/20261008-135454-847b454.md`). | **keep** the temperature range. The supply wording "confirm before ratification" is discharged only by ratifying **DR-0001** (1.8 V ±10 % core); that is a clarification of the row, not a relaxation. |
 | 10 | Interface | streaming, mode-selectable raw / conditioned; raw access always available and never gated | Two-path register/streaming interface, raw path never gated, latch-and-gate failure policy on the conditioned path (DR-0004 §4, §2.5 failure policy; corrected RTL tested by `digital-rtl-equivalence/20261203-191600-28faf8ef`; routed functional evidence predates #909). Time-to-first-valid derived: 0.64 ms first raw word, 25.60 ms first conditioned word (DR-0004 §6). Register and stream consumers can see the same selected word on a coincident read. Assign one consumer per FIFO for disjoint delivery (Proposed DR-0004 §4.5). | **keep.** |
@@ -73,9 +80,9 @@ Everything sky130-derived is simulation-derived and provisional until silicon.
 - **R1 — rate.** DR-0003 §2 table and §3 were re-read; the 78 kbps / 50 kbps /
   `N = 4` / 19.31 µs / `H` = 0.5415 figures match the issue.
 - **R2 — area.** `layout/trng_whole/report.json` gives 0.126116 mm² and a
-  ratio to target of 2.522; the macro split and the compaction numbers above
-  match `sim/digital-floorplan-compaction/records/20261009-214736-760b4d3.md`
-  as committed. The README row does not state whether the `< 0.05 mm²` is a
+  ratio to target of 2.522 for the historical composition. Row 7 cites the
+  two digital compaction studies used to estimate a smaller footprint.
+  The README row does not state whether the `< 0.05 mm²` is a
   whole-block or an array-only figure; the Chipalooza scorecard grades it
   whole-block.
 - **R3 — power: the issue's 431.6 µW is not the worst array-only figure any
@@ -132,12 +139,18 @@ and re-verification.
 
 Option A-2 — **amend the target with justification.** The operator would
 need the corrected whole-block footprint and a rationale for the new limit
-and its scope. The pre-#909 composition measured 0.126116 mm². Its best
-compaction estimate was 0.093609 mm², with degraded electrical results and
-no composed layout at that setting. The study's 0.042349 mm² floor added
-23,052.1 µm² of routed cells to the analog macro at zero overhead. All three
-figures describe the historical implementation. The corrected footprint
-remains pending in row 7.
+and its scope. The pre-#909 composition measured 0.126116 mm². At 65 %
+utilisation, both historical digital routes gave the same re-stacked
+whole-block estimate of 0.093609 mm². The final-route audit of the original
+`util65` counted 1,522 max-slew and 48 max-capacitance violations. The repaired
+`rep65-slew0531` had zero of each across all 16 audited corners. Only the
+unrepaired study derived the 0.042349 mm² floor by adding 23,052.1 µm² of
+routed cells to the analog macro at zero overhead. Neither study composed the
+65 % digital macro into a whole block. The corrected design still needs its
+own route and composition. [Unrepaired study][original-routes] · [Repaired study and final-route audits][repaired-routes]
+
+[original-routes]: ../../sim/digital-floorplan-compaction/records/20261009-214736-760b4d3.md
+[repaired-routes]: ../../sim/digital-repaired-compaction/records/20261010-105914-824542d.md
 
 ## Operator options: power
 
