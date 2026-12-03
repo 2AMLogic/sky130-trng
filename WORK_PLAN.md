@@ -3,7 +3,7 @@
 This roadmap is generated from the current GitHub label state.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-03T01:42:32Z (snapshot; compare against live labels)_
+_Generated: 2026-12-03T08:40:46Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -14,8 +14,6 @@ Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human 
 - **#628**: sim: measured sampler_core active-power budget at Ts=20us; DR-0021 corrected to measured values *(held: The two 100 ns controls for #604 need a fleet worker provisioned with the batch-runner-submit AWS profile.)*
 - **#709**: feat(signoff): regenerate item-9 attestation aggregate on main (DR-0021) *(held: champion critical-file hold)*
 - **#711**: feat(digital): two-word FIFOs with RTL and mapped-netlist equivalence evidence *(held: champion ratification hold)*
-- **#763**: docs: drop rotted no-tagged-release claim about pinned klt commit *(held: champion critical-file hold)*
-- **#810**: docs: record generate-agents-md.sh pin as permanent, repo-owned *(held: champion ratification hold)*
 - **#895**: fix(signoff): publish verifiable SDF evidence for the digital tier grade *(held: champion ratification hold)*
 
 ## Very Important
@@ -66,17 +64,15 @@ Issues currently being built (`loom:building`).
 - **#697**: Committed signoff attestation artifacts serialize every concurrent sim/ PR into a merge-conflict treadmill
 - **#701**: Adopt two-word raw and conditioned FIFOs in DR-0004 and prove the production RTL and mapped netlists
 - **#749**: ro_array_core recipe no longer rebuilds: 0.8.0 leaf regens moved the taps its declared ports name (compose-cell --check red)
-- **#762**: pdk-nightly.yml's klt install comment still claims no tagged release contains commit 5edb557f91d0 — four releases now do
 - **#767**: Remove the unconditional equivalence claim from RTL-cosim reports
 - **#771**: 7.digital SDF evidence re-mint is blocked: empty-artifact staging and the post-#347 citation scheme
-- **#808**: Loom pin for generate-agents-md.sh now describes an unreachable exit condition (retired upstream)
 - **#862**: Re-realise the gate model so a d_genlut cannot lose a transition under the coupled solver (follow-up of #853)
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
-_None._
+- **#901**: feat(signoff): render item-9 evidence into an effective manifest
 
 ## Approved (Awaiting Merge)
 
@@ -90,9 +86,8 @@ PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-me
 - **#684**: docs(signoff): drop the rottable grader-pin value from the pdk-nightly.yml cross-reference — closes #679
 - **#709**: feat(signoff): regenerate item-9 attestation aggregate on main (DR-0021) — closes #697 *(held: champion critical-file hold)*
 - **#711**: feat(digital): two-word FIFOs with RTL and mapped-netlist equivalence evidence — closes #701 *(held: champion ratification hold)*
-- **#763**: docs: drop rotted no-tagged-release claim about pinned klt commit *(held: champion critical-file hold)*
-- **#810**: docs: record generate-agents-md.sh pin as permanent, repo-owned — closes #808 *(held: champion ratification hold)*
 - **#895**: fix(signoff): publish verifiable SDF evidence for the digital tier grade — closes #771 *(held: champion ratification hold)*
+- **#897**: feat: gate the item-7 signoff record behind strict milestone checks
 
 ## Proposed
 
@@ -118,19 +113,19 @@ Issues carrying `loom:curated`.
 - **#697**: Committed signoff attestation artifacts serialize every concurrent sim/ PR into a merge-conflict treadmill *(curated)*
 - **#701**: Adopt two-word raw and conditioned FIFOs in DR-0004 and prove the production RTL and mapped netlists *(curated)*
 - **#749**: ro_array_core recipe no longer rebuilds: 0.8.0 leaf regens moved the taps its declared ports name (compose-cell --check red) *(curated)*
-- **#762**: pdk-nightly.yml's klt install comment still claims no tagged release contains commit 5edb557f91d0 — four releases now do *(curated)*
 - **#767**: Remove the unconditional equivalence claim from RTL-cosim reports *(curated)*
 - **#771**: 7.digital SDF evidence re-mint is blocked: empty-artifact staging and the post-#347 citation scheme *(curated)*
 - **#773**: Infra: host defaults.json (208 KB) breaks loom_resolve_config's jq merge with E2BIG *(curated)* *(held)*
-- **#808**: Loom pin for generate-agents-md.sh now describes an unreachable exit condition (retired upstream) *(curated)*
 - **#857**: Resolve scoped netlist paths in synthesize-and-verify.py with the host klt *(curated)* *(held)*
 - **#862**: Re-realise the gate model so a d_genlut cannot lose a transition under the coupled solver (follow-up of #853) *(curated)*
+- **#900**: Stop committing the item-9 signoff aggregate; compute it instead of a bot push to main *(curated)* *(held)*
 
 ## Proposed (Architect / Hermit)
 
 - **#470**: Consolidate the eight hand-rolled SPICE continuation-line folders: three behaviours for the same input across layout and sim scripts *(hermit)* *(held)*
 - **#495**: Continue the #173 seam: move ~500 lines of PDK-free verdict logic out of verify-whole.py into verify_whole_lib.py *(hermit)* *(held)*
 - **#796**: Remove the Vth-drift replay fallback that masks a mismatched response digest *(hermit)* *(held)*
+- **#899**: Remove the npm alias for the retired worktree return helper *(hermit)* *(held)*
 
 ## Epics
 
@@ -141,15 +136,15 @@ Issues carrying `loom:curated`.
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 9 |
+| Operator merge-risk holds | 7 |
 | Very important | 1 |
 | Important | 7 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 19 |
+| In Progress (`loom:building`) | 17 |
 | Held, no other bucket | 19 |
-| PRs awaiting review | 0 |
-| Approved PRs awaiting merge | 11 |
-| Curated | 27 |
-| Architect / Hermit proposals | 3 |
+| PRs awaiting review | 1 |
+| Approved PRs awaiting merge | 10 |
+| Curated | 26 |
+| Architect / Hermit proposals | 4 |
 | Active epics | 2 |
 <!-- guide:plan-body:end -->
