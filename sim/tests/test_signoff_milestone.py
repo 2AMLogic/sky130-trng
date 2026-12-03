@@ -1,0 +1,314 @@
+#!/usr/bin/env python3
+"""Tests for the item-7 milestone signoff gate (2AMLogic/2am#9146 pilot).
+
+Covers the two halves of the gate:
+
+  * sim/bin/check_signoff_sim_freshness.py --require -- a required row whose
+    citation is gone FAILS and is named, instead of exiting 0 as "nothing to
+    revalidate" (the documented recovery path, kept for the routine check);
+  * signoff/milestone.py -- mints the item-7 signoff record for one candidate
+    SHA only after both required rows verify against that exact tree, and
+    writes nothing otherwise.
+
+Fixture trees carry BOTH item-7 citations: the real cited 7.digital record
+(copied by the freshness test's make_tree) plus the synthetic 7.analog PEX
+record (its make_pex_tree), merged into one manifest, under a throwaway git
+repository so the candidate-SHA check has a HEAD to compare.  Stdlib only.
+"""
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, os.path.join(REPO, "sim", "bin"))
+from loadmod import load_module  # noqa: E402
+
+chk = load_module("chk", REPO / "sim" / "bin" / "check_signoff_sim_freshness.py")
+milestone = load_module("milestone", REPO / "signoff" / "milestone.py")
+fx = load_module("fresh_fixtures", REPO / "sim" / "tests" / "test_check_signoff_sim_freshness.py")
+
+DIGITAL, ANALOG = "7.digital", "7.analog"
+RUN_URL = "https://github.com/2AMLogic/sky130-trng/actions/runs/1234567890"
+MANIFEST = "signoff/block-manifest.json"
+
+
+def make_fixture(dst):
+    """Build a tree citing both item-7 rows, each self-consistent and passing."""
+    analog = Path(tempfile.mkdtemp())
+    try:
+        fx.make_tree(dst)
+        fx.make_pex_tree(analog)
+        for p in sorted(analog.rglob("*")):
+            rel = p.relative_to(analog).as_posix()
+            if p.is_file() and rel != MANIFEST:
+                (dst / rel).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy(p, dst / rel)
+        m = json.loads((dst / MANIFEST).read_text())
+        m["evidence"][fx.PEX_ITEM] = json.loads((analog / MANIFEST).read_text())["evidence"][fx.PEX_ITEM]
+        m["block"], m["kind"] = "fixture-block", "mixed-signal"
+        (dst / MANIFEST).write_text(json.dumps(m))
+    finally:
+        shutil.rmtree(analog)
+
+
+def git(*args):
+    env = dict(os.environ, GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_SYSTEM="/dev/null")
+    r = subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid",
+                        "-c", "commit.gpgsign=false", *args],
+                       capture_output=True, text=True, env=env)
+    if r.returncode:
+        raise RuntimeError(r.stderr)
+    return r.stdout.strip()
+
+
+def commit_all(root, msg):
+    git("-C", str(root), "add", "-A")
+    git("-C", str(root), "commit", "-q", "-m", msg)
+    return git("-C", str(root), "rev-parse", "HEAD")
+
+
+def drop_row(manifest, item):
+    m = json.loads(manifest.read_text())
+    row = m["evidence"].pop(item)
+    manifest.write_text(json.dumps(m))
+    return row
+
+
+def restore_row(manifest, item, row):
+    m = json.loads(manifest.read_text())
+    m["evidence"][item] = row
+    manifest.write_text(json.dumps(m))
+
+
+class RequireFlag(unittest.TestCase):
+    """The checker's --require: a required row with no citation fails."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        fx.make_tree(self.root)
+        self.manifest = self.root / MANIFEST
+
+    def remove_citation(self):
+        m = json.loads(self.manifest.read_text())
+        del m["evidence"][chk.DEFAULT_ITEM]
+        self.manifest.write_text(json.dumps(m))
+
+    def test_cited_row_passes_required(self):
+        problems, notes = chk.check(self.root, self.manifest, required=True)
+        self.assertEqual(problems, [])
+        self.assertFalse(any("no active evidence" in n for n in notes), notes)
+
+    def test_removed_citation_fails_required_and_names_the_row(self):
+        self.remove_citation()
+        problems, notes = chk.check(self.root, self.manifest, required=True)
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn(chk.DEFAULT_ITEM, problems[0])
+        self.assertFalse(any("no active evidence" in n for n in notes), notes)
+        # only the citation is gone; the cited artifact is still on disk
+        report = self.root / fx.SLUG / "runs" / fx.RID / "timed-declared.report.json"
+        self.assertTrue(report.is_file())
+
+    def test_removed_citation_is_exit_0_without_require_and_1_with_it(self):
+        """The routine path is unchanged; strictness is opt-in."""
+        self.remove_citation()
+        self.assertEqual(chk.main(["--repo-root", str(self.root)]), 0)
+        r = subprocess.run([sys.executable, chk.__file__, "--repo-root", str(self.root), "--require"],
+                           capture_output=True, text=True)
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn(f"FAIL: {chk.DEFAULT_ITEM}", r.stderr)
+
+    def test_malformed_present_citation_still_rejected_when_required(self):
+        for bad in [None, 5, [], ["a", "b"], {"file": 3}]:
+            with self.subTest(bad=bad):
+                self.manifest.write_text(json.dumps({"evidence": {chk.DEFAULT_ITEM: bad}}))
+                with self.assertRaises(chk.Usage):
+                    chk.check(self.root, self.manifest, required=True)
+
+    def test_real_tree_passes_required_for_both_item_seven_rows(self):
+        for item in milestone.MILESTONE_ITEMS:
+            with self.subTest(item=item):
+                problems, _ = chk.check(REPO, REPO / MANIFEST, item, required=True)
+                self.assertEqual(problems, [])
+
+
+class MilestoneRecord(unittest.TestCase):
+    """signoff/milestone.py: the record exists only for a fully verified candidate."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        base = Path(self.tmp.name)
+        self.root = base / "tree"
+        self.root.mkdir()
+        make_fixture(self.root)
+        git("-C", str(self.root), "init", "-q")
+        self.manifest = self.root / MANIFEST
+        self.sha = commit_all(self.root, "fixture")
+        self.out = base / "record.json"
+
+    def mint(self, sha=None, *extra, expect=0):
+        r = subprocess.run(
+            [sys.executable, milestone.__file__, "--repo-root", str(self.root),
+             "--sha", sha or self.sha, "--run-url", RUN_URL, "--out", str(self.out), *extra],
+            capture_output=True, text=True)
+        self.assertEqual(r.returncode, expect, r.stdout + r.stderr)
+        return r
+
+    def assert_blocked(self, *needles):
+        r = self.mint(expect=1)
+        for n in needles:
+            self.assertIn(n, r.stderr)
+        self.assertFalse(self.out.exists(), "a blocked candidate must produce no record")
+        return r
+
+    def read_manifest(self):
+        return json.loads(self.manifest.read_text())
+
+    def test_matching_tree_mints_a_record_naming_sha_run_and_both_rows(self):
+        r = self.mint()
+        rec = json.loads(self.out.read_text())
+        self.assertEqual(rec["schema"], milestone.SCHEMA)
+        self.assertEqual(rec["candidate_sha"], self.sha)
+        self.assertEqual(rec["run_url"], RUN_URL)
+        self.assertEqual(rec["block"], "fixture-block")
+        self.assertEqual(rec["gate"], milestone.GATE)
+        self.assertEqual(sorted(rec["items"]), sorted([DIGITAL, ANALOG]))
+        evidence = self.read_manifest()["evidence"]
+        for item, row in rec["items"].items():
+            with self.subTest(item=item):
+                self.assertEqual(row["status"], "pass")
+                self.assertEqual(row["citation"], evidence[item]["file"])
+                self.assertEqual(row["record_id"], Path(evidence[item]["file"]).parts[3])
+        self.assertIn("content_hash", rec["items"][ANALOG])
+        self.assertNotIn("content_hash", rec["items"][DIGITAL])
+        self.assertIn(rec["items"][DIGITAL]["record_id"], r.stdout)
+        self.assertIn("generated_at", rec)
+
+    def test_removed_digital_citation_is_blocked_named_and_leaves_no_record(self):
+        """The issue's end-to-end case: the row is deleted, its artifact stays on disk."""
+        drop_row(self.manifest, DIGITAL)
+        report = next((self.root / fx.SLUG / "runs" / fx.RID).glob("timed-declared.report.json"))
+        self.sha = commit_all(self.root, "remove the digital citation")
+        self.assertTrue(report.is_file())
+        self.assert_blocked(DIGITAL, "required")
+
+    def test_removed_analog_citation_is_blocked_named_and_leaves_no_record(self):
+        drop_row(self.manifest, ANALOG)
+        self.sha = commit_all(self.root, "remove the analog citation")
+        self.assert_blocked(ANALOG, "required")
+
+    def test_required_rows_do_not_come_from_the_manifest(self):
+        """With both rows gone the gate still demands exactly item 7."""
+        m = self.read_manifest()
+        m["evidence"] = {}
+        self.manifest.write_text(json.dumps(m))
+        self.sha = commit_all(self.root, "empty evidence")
+        self.assert_blocked(DIGITAL, ANALOG)
+        self.assertEqual(milestone.MILESTONE_ITEMS, (DIGITAL, ANALOG))
+
+    def test_mismatched_cited_input_is_blocked(self):
+        p = self.root / "layout/trng_digital/sta.json"
+        p.write_bytes(p.read_bytes() + b"\n// substituted input\n")
+        self.assert_blocked("DRIFT layout/trng_digital/sta.json")
+
+    def test_missing_cited_artifact_is_blocked(self):
+        (self.root / fx.SLUG / "runs" / fx.RID / "timed-declared.report.json").unlink()
+        self.assert_blocked(DIGITAL)
+
+    def test_record_names_the_restored_commit_and_cannot_authorize_the_first(self):
+        """Commit A drops the citation; commit B restores it.  Only B gets a record."""
+        row = drop_row(self.manifest, DIGITAL)
+        sha_a = commit_all(self.root, "A: remove the digital citation")
+        self.sha = sha_a
+        self.assert_blocked(DIGITAL)
+        restore_row(self.manifest, DIGITAL, row)
+        sha_b = commit_all(self.root, "B: restore the digital citation")
+        self.assertNotEqual(sha_a, sha_b)
+        self.sha = sha_b
+        self.mint()
+        rec = json.loads(self.out.read_text())
+        self.assertEqual(rec["candidate_sha"], sha_b)
+        self.assertNotEqual(rec["candidate_sha"], sha_a)
+        # and the same tree presented under A's sha is still refused
+        self.out.unlink()
+        r = self.mint(sha=sha_a, expect=1)
+        self.assertIn(sha_a, r.stderr)
+        self.assertFalse(self.out.exists())
+
+    def test_head_mismatch_refuses_even_when_every_row_passes(self):
+        r = self.mint(sha="0" * 40, expect=1)
+        self.assertIn("0" * 40, r.stderr)
+        self.assertFalse(self.out.exists())
+
+    def test_tree_that_is_not_a_git_checkout_refuses(self):
+        shutil.rmtree(self.root / ".git")
+        r = self.mint(expect=1)
+        self.assertIn("git", r.stderr.lower())
+        self.assertFalse(self.out.exists())
+
+    def test_bad_arguments_are_usage_errors_and_write_nothing(self):
+        for args in (["--sha", "not-a-sha"], ["--sha", self.sha, "--out", str(self.out)],
+                     ["--run-url", RUN_URL, "--out", str(self.out)]):
+            with self.subTest(args=args):
+                r = subprocess.run([sys.executable, milestone.__file__, "--repo-root", str(self.root), *args],
+                                   capture_output=True, text=True)
+                self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+                self.assertFalse(self.out.exists())
+
+    def test_rerun_over_an_existing_record_replaces_only_on_success(self):
+        self.mint()
+        first = self.out.read_text()
+        verified = self.sha
+        drop_row(self.manifest, DIGITAL)
+        self.sha = commit_all(self.root, "remove the digital citation")
+        r = self.mint(expect=1)
+        self.assertIn(DIGITAL, r.stderr)
+        self.assertEqual(self.out.read_text(), first, "a blocked rerun must not touch the old record")
+        # the surviving record still names only the commit it verified
+        self.assertEqual(json.loads(first)["candidate_sha"], verified)
+        self.assertNotEqual(verified, self.sha)
+
+
+class WorkflowWiring(unittest.TestCase):
+    """The dispatch-only job in ci.yml is the entry point the handoff consumes."""
+
+    @classmethod
+    def setUpClass(cls):
+        text = (REPO / ".github" / "workflows" / "ci.yml").read_text()
+        head, sep, rest = text.partition("\n  signoff-milestone:\n")
+        assert sep, "ci.yml has no signoff-milestone job"
+        cls.job, _, _ = rest.partition("\n  ci-result:\n")
+
+    def test_job_is_dispatch_only_and_checks_out_the_immutable_sha(self):
+        self.assertIn("if: github.event_name == 'workflow_dispatch'", self.job)
+        self.assertIn("ref: ${{ github.sha }}", self.job)
+
+    def test_strict_checks_precede_the_record_and_the_record_precedes_the_upload(self):
+        i_require_d = self.job.index(f"--item {DIGITAL} --require")
+        i_require_a = self.job.index(f"--item {ANALOG} --require")
+        i_mint = self.job.index("signoff/milestone.py")
+        i_upload = self.job.index("actions/upload-artifact")
+        self.assertLess(max(i_require_d, i_require_a), i_mint)
+        self.assertLess(i_mint, i_upload)
+        self.assertNotIn("continue-on-error", self.job)
+        self.assertNotIn("if: always()", self.job)
+
+    def test_record_carries_the_run_sha_and_url_and_upload_requires_the_file(self):
+        self.assertIn('--sha "$GITHUB_SHA"', self.job)
+        self.assertIn("/actions/runs/$GITHUB_RUN_ID", self.job)
+        self.assertIn("if-no-files-found: error", self.job)
+        self.assertIn("sim/tests/test_signoff_milestone.py", self.job)
+
+    def test_negative_control_a_permitted_job_would_be_caught(self):
+        self.assertNotIn("if: github.event_name == 'workflow_dispatch'", "    runs-on: ubuntu-latest\n")
+
+
+if __name__ == "__main__":
+    unittest.main()
