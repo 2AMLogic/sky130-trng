@@ -17,7 +17,9 @@ repo files, each with a sha256.  This script
   * `--check`  (default, read-only, CI) fails when a committed inventory no
                longer matches the tree (a file changed, appeared or vanished),
                when a check outcome differs from the committed envelope, or when
-               an envelope no longer pins its inventory.
+               an envelope no longer pins its inventory. Item 9 must pass.
+  * `--render DIR` builds item 9 from source and writes its inventory, envelope
+               and a full effective manifest in a fresh scratch directory.
 
 Stdlib only; no simulator, no PDK, no xschem.  The checks are PRESENCE and
 CONSISTENCY checks over committed files (see signoff/README.md "Items 1, 2, 9,
@@ -25,7 +27,7 @@ CONSISTENCY checks over committed files (see signoff/README.md "Items 1, 2, 9,
 made honestly is emitted with `status: "fail"` and the reason in `failures`,
 so the grader renders it unmet instead of going green.
 
-    attest.py [--repo-root DIR] [--write | --check] [KEY ...]
+    attest.py [--repo-root DIR] {--render DIR | [--write | --check] [KEY ...]}
 
 Exit 0: consistent (check) / written (write).  Exit 1: drift.  Exit 2: usage.
 """
@@ -33,7 +35,9 @@ import argparse
 import fnmatch
 import json
 import os
+import re
 import sys
+import tempfile
 from functools import partial
 from pathlib import Path
 
@@ -43,6 +47,8 @@ from _hashing import sha256_file as _sha256_file, sha256_text as _sha256_text  #
 
 SCHEMA_VERSION = 1
 ATTEST_DIR = "signoff/attest"
+ITEM9_INVENTORY = f"{ATTEST_DIR}/9.inventory.json"
+ITEM9_ENVELOPE = f"{ATTEST_DIR}/9.json"
 SKIP_DIRS = {"__pycache__", ".git"}
 SKIP_SUFFIXES = (".pyc",)
 
@@ -276,28 +282,91 @@ def dump(obj):
     return json.dumps(obj, indent=2, sort_keys=False) + "\n"
 
 
+def verify_item9(files, entry):
+    """Check the fresh inventory -> envelope -> citation before grading it."""
+    inventory = json.loads(files[ITEM9_INVENTORY])
+    members = inventory["members"]
+    paths = [m["path"] for m in members]
+    if not paths or inventory["member_count"] != len(paths):
+        raise ValueError("incorrect item-9 inventory member_count or empty inventory")
+    if len(set(paths)) != len(paths):
+        raise ValueError("duplicate item-9 inventory member path")
+    if any(
+        not isinstance(m["path"], str) or not re.fullmatch(r"sha256:[0-9a-f]{64}", m["sha256"])
+        for m in members
+    ):
+        raise ValueError("invalid item-9 inventory member")
+
+    env = json.loads(files[ITEM9_ENVELOPE])
+    if env["kind"] != "generic" or env["t1_item"] != 9:
+        raise ValueError("unexpected item-9 envelope kind or t1_item")
+    if env["status"] != "pass":
+        raise ValueError(f"item-9 envelope failed: {env['failures']}")
+    pin = digest(files[ITEM9_INVENTORY])
+    if env["provenance"]["input"] != {"path": ITEM9_INVENTORY, "content_hash": pin}:
+        raise ValueError("item-9 envelope does not bind the generated inventory")
+    if entry != {"file": ITEM9_ENVELOPE, "content_hash": pin}:
+        raise ValueError("item-9 manifest citation does not bind the generated inventory")
+
+
+def render_item9(output, manifest, files, entry):
+    """Keep existing citations checkout-relative and locate generated files in scratch."""
+    if manifest is None:
+        raise ValueError("missing signoff/block-manifest.json")
+    env = json.loads(files[ITEM9_ENVELOPE])
+    env["provenance"]["input"]["path"] = str(output / ITEM9_INVENTORY)
+    manifest["evidence"]["9"] = dict(entry, file=str(output / ITEM9_ENVELOPE))
+
+    # Publish all three files together so readers always see a complete chain.
+    output.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=output) as tmp:
+        stage = Path(tmp)
+        (stage / ATTEST_DIR).mkdir(parents=True)
+        (stage / ITEM9_INVENTORY).write_bytes(files[ITEM9_INVENTORY].encode("utf-8"))
+        (stage / ITEM9_ENVELOPE).write_text(dump(env), encoding="utf-8")
+        (stage / "signoff/block-manifest.json").write_text(dump(manifest), encoding="utf-8")
+        (stage / "signoff").rename(output / "signoff")
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--repo-root", default=str(Path(__file__).resolve().parents[1]))
     mode = ap.add_mutually_exclusive_group()
     mode.add_argument("--write", action="store_true")
     mode.add_argument("--check", action="store_true")
+    mode.add_argument("--render", type=Path, metavar="DIR",
+                      help="write the effective manifest and item-9 evidence under DIR/signoff")
     ap.add_argument("keys", nargs="*")
     args = ap.parse_args(argv)
     root = Path(args.repo_root)
-    keys = args.keys or list(ROWS)
+    if args.render and args.keys:
+        ap.error("--render takes a directory and no row keys")
+    keys = ["9"] if args.render else args.keys or list(ROWS)
     bad = [k for k in keys if k not in ROWS]
     if bad:
         print(f"unknown key(s): {bad}; known: {list(ROWS)}", file=sys.stderr)
         return 2
     rc = 0
     mpath = root / "signoff/block-manifest.json"
-    manifest = json.loads(mpath.read_text()) if mpath.is_file() else None
+    try:
+        manifest = json.loads(mpath.read_text()) if mpath.is_file() else None
+    except (OSError, ValueError) as exc:
+        print(f"cannot read {mpath}: {exc}", file=sys.stderr)
+        return 1
     manifest_dirty = False
     for key in keys:
         try:
             files = build(root, key)
-        except (OSError, ValueError, KeyError) as exc:
+            want = manifest_entry(files, key)
+            if key == "9" and not args.write:
+                verify_item9(files, want)
+            if args.render:
+                output = args.render.resolve()
+                if output.is_relative_to(root.resolve()):
+                    raise ValueError("--render requires a scratch directory outside the input tree")
+                render_item9(output, manifest, files, want)
+                return 0
+        except (OSError, ValueError, KeyError, TypeError) as exc:
             print(f"{key}: cannot build: {type(exc).__name__}: {exc}", file=sys.stderr)
             rc = 1
             continue
@@ -310,7 +379,6 @@ def main(argv=None):
             elif not path.is_file() or path.read_text() != text:
                 print(f"{key}: STALE {rel} (run `python3 signoff/attest.py --write {key}` and regenerate signoff/t1-report.json)", file=sys.stderr)
                 rc = 1
-        want = manifest_entry(files, key)
         have = manifest["evidence"].get(key) if manifest else None
         if have != want:
             if args.write and manifest is not None:
