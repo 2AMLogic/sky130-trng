@@ -92,6 +92,7 @@ def make_tree(dst, src=REPO, rid=None):
     for r in rel:
         (dst / r).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(src / r, dst / r)
+    repin(dst, run)
     (dst / "signoff").mkdir()
     write_manifest(dst, f"{run}/timed-declared.report.json")
 
@@ -99,6 +100,41 @@ def make_tree(dst, src=REPO, rid=None):
 def write_manifest(root, cite):
     (root / "signoff/block-manifest.json").write_text(
         json.dumps({"evidence": {ITEM: {"file": cite}}}))
+
+
+def repin(root, run):
+    """Re-pin a fixture's repository-file pins to the bytes copied into it and
+    sync the record's copy.  A fixture is built from the live tree, which may
+    have drifted since its record was minted -- advisory between milestones
+    (2AMLogic/2am#9146) -- and every case needs the self-consistent tree that
+    record described.  Run metadata, external, derived and record-local pins
+    are not repository files; an exempt pin (its exemption keys on the recorded
+    digest) is left as recorded."""
+    root, run = Path(root), Path(run)
+    hashes_path = root / run / "input-hashes.json"
+    # A fixture helper only: the real run directories are append-only evidence.
+    assert not hashes_path.resolve().is_relative_to(REPO.resolve()), hashes_path
+    hashes = json.loads(hashes_path.read_text())
+    report = f"{run.as_posix()}/pex-report.json"
+    exempt = {pin for (path, pin, digest) in chk.PEX_PIN_EXEMPTIONS
+              if path == report and hashes.get(pin) == digest}
+    for key, digest in hashes.items():
+        if key.startswith(("_", "$")) or key in exempt:
+            continue
+        if key.endswith(" (decompressed)"):
+            archived = root / (key[: -len(" (decompressed)")] + ".gz")
+            data = gzip.decompress(archived.read_bytes())
+        elif "(" in key:
+            continue
+        else:
+            data = (root / key).read_bytes()
+        hashes[key] = chk.sha(data)
+    hashes_path.write_text(json.dumps(hashes))
+    record = root / run.parents[1] / "records" / f"{run.name}.json"
+    if record.is_file():
+        rec = json.loads(record.read_text())
+        rec["input_hashes"] = hashes
+        record.write_text(json.dumps(rec))
 
 
 class PexFreshness(unittest.TestCase):
@@ -126,7 +162,8 @@ class PexFreshness(unittest.TestCase):
     def test_real_cited_pex_run_passes(self):
         manifest = REPO / "signoff/block-manifest.json"
         problems, notes = chk.check(REPO, manifest, PEX_ITEM)
-        self.assertEqual(problems, [])
+        # Live drift is advisory between milestones; anything else is invalid.
+        self.assertEqual([p for p in problems if not isinstance(p, chk.Drift)], [], problems)
         located = chk.locate(REPO, manifest, PEX_ITEM)
         if located is None:
             self.assertTrue(any("no active evidence" in n for n in notes))
@@ -334,7 +371,9 @@ class Freshness(unittest.TestCase):
 
     def test_real_cited_record_passes(self):
         problems, notes = chk.check(REPO, REPO / "signoff/block-manifest.json")
-        self.assertEqual(problems, [])
+        # Live drift is advisory between milestones (the routine CI step warns on
+        # it and signoff-milestone blocks); anything else is invalid evidence.
+        self.assertEqual([p for p in problems if not isinstance(p, chk.Drift)], [], problems)
         if live_rid(REPO) is None:
             self.assertTrue(any("no active evidence" in n for n in notes))
         else:
@@ -343,6 +382,18 @@ class Freshness(unittest.TestCase):
 
     def test_fixture_passes(self):
         self.assertEqual(self.run_chk()[0], [])
+
+    def test_fixture_is_self_consistent_when_the_source_tree_has_drifted(self):
+        """The suite must not turn a live drift (advisory) into a red test."""
+        with tempfile.TemporaryDirectory() as t1, tempfile.TemporaryDirectory() as t2:
+            live, drifted = Path(t1), Path(t2)
+            make_tree(live)
+            p = live / "digital/model/params.py"
+            p.write_bytes(p.read_bytes() + b"\n# drift\n")
+            found = chk.check(live, live / "signoff/block-manifest.json")[0]
+            self.assertTrue(any(isinstance(q, chk.Drift) for q in found), found)
+            make_tree(drifted, src=live)
+            self.assertEqual(chk.check(drifted, drifted / "signoff/block-manifest.json")[0], [])
 
     def test_changed_inputs_drift(self):
         for rel in ["layout/trng_digital/trng_digital.routed.v", "digital/model/health.py",
