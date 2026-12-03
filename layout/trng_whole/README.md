@@ -38,7 +38,8 @@ open (characterization is #174).
 The committed composition and its 0.126116 mm² footprint describe the route
 before the #909 streaming fix. `report.json` retains the RTL input hash
 `219738aae7c5…`. The corrected RTL (`aed80bb406da…`) has two verified
-mappings in synthesis record `20261203-191903-6dcb829d`. Its whole-block
+mappings in synthesis record `20261203-191903-6dcb829d`, made with open_pdks
+`f6eeac7d` (project pin `c6d73a35`). Its whole-block
 area, connectivity and routed behavior require a new route and composition.
 
 ## Result

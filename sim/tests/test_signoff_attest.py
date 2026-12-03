@@ -514,7 +514,10 @@ class AttestTest(unittest.TestCase):
         run(self.tmp, "--write", "1.digital")
         env = json.loads((self.tmp / "signoff/attest/1.digital.json").read_text())
         self.assertEqual(env["status"], "fail")
-        self.assertTrue(any("synthesis stale" in f for f in env["failures"]))
+        rtl = attest.sha256_file(self.tmp / "digital/rtl/trng_digital.v")
+        failures = [f for f in env["failures"] if f.startswith("P&R reference mapping ")]
+        self.assertEqual(len(failures), 2)
+        self.assertTrue(all(rtl in f for f in failures))
 
     def test_vanished_input_is_not_a_silent_shrink(self):
         (self.tmp / "digital/flow/place-and-route/tool-pins.json").unlink()

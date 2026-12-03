@@ -405,6 +405,25 @@ class TestAlwaysReadyStreamingReceiver(unittest.TestCase):
                 self.assertEqual(received(trace, cycles), expected)
                 self.assertEqual(trace, rtl_cosim.model_trace(cycles))
 
+    @unittest.skipUnless(shutil.which("iverilog") and shutil.which("vvp"),
+                         "iverilog/vvp required for RTL register reads")
+    def test_gated_rtl_returns_raw_words_and_blocks_conditioned_reads(self):
+        cycles, phases = rtl_cosim.build_program(rtl_cosim.DEFAULT_SEED)
+        start, end = next((s, e) for name, s, e in phases
+                          if name == "gated: DATA blocked, RAW_DATA still readable")
+        with tempfile.TemporaryDirectory() as td:
+            trace, _ = rtl_cosim.rtl_trace(cycles[:end], Path(td))
+        reads = {rm.RAW_DATA: [], rm.DATA: []}
+        for i in range(start, end):
+            addr, _, re = cycles[i][2:5]
+            if re and addr in reads:
+                self.assertEqual(trace[i].split()[4], "1")
+                # The bus registers the read result at the rising edge.
+                reads[addr].append(int(trace[i + 1].split()[0], 16))
+        self.assertEqual(len(reads[rm.RAW_DATA]), 4)
+        self.assertTrue(any(reads[rm.RAW_DATA]))
+        self.assertEqual(reads[rm.DATA], [0] * 4)
+
     def test_directed_program_streams_through_each_coincident_flush(self):
         # The equivalence program's #909 phases only mean something if the
         # transfer really does coincide with the flush; pin that, per phase.

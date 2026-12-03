@@ -14,10 +14,10 @@ Simulation-derived and provisional until measured on silicon. Aggregates committ
 | Quality | designed-for-SP 800-90B (raw access + RCT/APT + entropy-source model); validation deferred to measured silicon | **met** | none | `20260905-192548-2ecb0a3` `aa792618bbdff957` met<br>`20260905-192548-2ecb0a3` `aa792618bbdff957` met<br>`20260905-192548-2ecb0a3` `aa792618bbdff957` met |
 | Conditioning | non-vetted CRC-32 LFSR compression, K = 8 (256 raw bits in : one 32-bit word out) | **met** | none | `20260905-192506-2ecb0a3` `883fb254c43cc628` met |
 | Health tests | continuous RCT + APT on the raw stream; cutoffs re-derived from sky130 noise/leakage corners, not copied from gf180 | **met** | ff -40C 1.62V, ff -40C 1.98V, ff 125C 1.62V, ff 125C 1.8V, ff 125C 1.98V, ff 27C 1.8V, ss -40C 1.62V, ss -40C 1.98V, ss 125C 1.62V, ss 125C 1.8V, ss 125C 1.98V, ss 27C 1.8V, tt -40C 1.62V, tt -40C 1.98V, tt 125C 1.62V, tt 125C 1.8V, tt 125C 1.98V, tt 27C 1.8V | `20261008-150251-cd45d91` `4a8c35d7694ccf2f` met<br>`20261008-150251-cd45d91` `4a8c35d7694ccf2f` met<br>`20261008-150251-cd45d91` `4a8c35d7694ccf2f` met |
-| Power | < 500 µW active; idle ≤ 200 µW worst-corner envelope, 125 °C digital term counted as a labelled extrapolation (simulation-derived, pre-layout; [DR-0018](spec/decision-records/DR-0018-idle-power-target.md)) | **not measured** | none | not measured: `sim/ro-array-idle-leakage/records/<pending-corrected-mapping>.json` missing<br>not measured: `sim/post-layout-whole-block/records/<pending-308>.json` missing |
-| Area | < 0.05 mm² | **unmet** | none | `20261009-214736-760b4d3` `8c145673c26a2d41` unmet<br>`20261010-105914-824542d` `eec70ff620edb501` unmet<br>not measured: `sim/post-layout-whole-block/records/<pending-corrected-route>.json` missing |
+| Power | < 500 µW active; idle ≤ 200 µW worst-corner envelope, 125 °C digital term counted as a labelled extrapolation (simulation-derived, pre-layout; [DR-0018](spec/decision-records/DR-0018-idle-power-target.md)) | **unmet** | ff -40C 1.62V, ff -40C 1.8V, ff -40C 1.98V, ff 125C 1.62V, ff 125C 1.8V, ff 125C 1.98V, ff 27C 1.62V, ff 27C 1.8V, ff 27C 1.98V, ff/-40C/1.98V, ff/125C/1.98V, ss -40C 1.62V, ss -40C 1.8V, ss -40C 1.98V, ss 125C 1.62V, ss 125C 1.8V, ss 125C 1.98V, ss 27C 1.62V, ss 27C 1.8V, ss 27C 1.98V, tt -40C 1.62V, tt -40C 1.8V, tt -40C 1.98V, tt 125C 1.62V, tt 125C 1.8V, tt 125C 1.98V, tt 27C 1.62V, tt 27C 1.8V, tt 27C 1.98V | `20261106-185750-8deaf42` `68940b0f31094454` met<br>not measured: `sim/ro-array-idle-leakage/records/<pending-corrected-mapping>.json` missing<br>`20261121-001303-7330672` `94c08d733963c002` unmet<br>not measured: `sim/post-layout-whole-block/records/<pending-308>.json` missing |
+| Area | < 0.05 mm² | **not measured** | none | not measured: `sim/post-layout-whole-block/records/<pending-corrected-route>.json` missing |
 | Operating envelope | −40 … +125 °C; supply per sky130 device flavor (1.8 V core, 3.3 V I/O devices available) — confirm before ratification | **met** | -40C 1.62V, -40C 1.98V, 125C 1.62V, 125C 1.8V, 125C 1.98V, 27C 1.8V | `20260825-094545-53f1f7a` `e547063c9d0ecd1a` met<br>`20260825-094718-53f1f7a` `1c39173f0840efa2` met<br>`20260825-094856-53f1f7a` `44a0e662eda22d9a` met<br>`20261008-135355-847b454` `7b4b18e14778f74f` met<br>`20261008-135356-847b454` `6e066ccad849983c` met<br>`20261008-135357-847b454` `4ab61f892e6b2112` met |
-| Interface | streaming, mode-selectable raw / conditioned; raw access always available and never gated | **not measured** | none | `20261203-191600-28faf8ef` `31cb12e38363ec2d` met<br>`20261203-191903-6dcb829d` `a24047683250cecc` met<br>not measured: `sim/digital-functional-verification/records/<pending-corrected-route>.json` missing<br>`20260905-192548-2ecb0a3` `aa792618bbdff957` met |
+| Interface | streaming, mode-selectable raw / conditioned; raw access always available and never gated | **not measured** | none | `20261203-191600-28faf8ef` `31cb12e38363ec2d` met<br>`20261203-191903-6dcb829d` `a24047683250cecc` met<br>not measured: `sim/digital-functional-verification/records/<pending-corrected-route>.json` missing<br>`20260905-192548-2ecb0a3` `aa792618bbdff957` met<br>`20260905-192548-2ecb0a3` `aa792618bbdff957` met |
 
 ## Per-row evidence
 
@@ -95,27 +95,27 @@ Simulation-derived and provisional until measured on silicon. Aggregates committ
   - verdict: met (observed 216/216 detected)
   - record id `20261008-150251-cd45d91`, level 'behavioral (derived -- no simulator)', sha256 `4a8c35d7694ccf2f5ec6682aa7b8575510b78ad2ab314b7b8eb02286664ff16a`
 
-### Power: not measured
+### Power: unmet
 
+- `sim/ro-array-idle-leakage/records/20261106-185750-8deaf42.json`
+  - check: historical standby <= 200 uW on the pre-#909 mapping, including the DR-0018 labelled 125 C digital extrapolation. The worst corner left 85.13 uW margin. Per-cell leakage varies with cell type and corner.
+  - verdict: met (observed 114.86867791175779)
+  - record id `20261106-185750-8deaf42`, level 'circuit', sha256 `68940b0f31094454c5ba45a419116ddb0fa55a6354ebab01c7a827d9d9f8c3cf`
 - `sim/ro-array-idle-leakage/records/<pending-corrected-mapping>.json`
-  - check: idle: worst-corner combined standby <= 200 uW (DR-0018). The prior 27-point survey (20261106-185750-8deaf42) used 2,320 cells and gave 114.9 uW with the 125 C digital extrapolation. The corrected mapping has a TT digital estimate only.
+  - check: corrected mapping: worst-corner combined standby <= 200 uW (DR-0018); only TT digital leakage is currently available.
   - verdict: not measured (record file not found)
+- `sim/pex-sampler-core/records/20261121-001303-7330672.json`
+  - check: necessary condition for whole-block active power < 500 uW: the extracted sampler_core (including the RO array) fits the budget. At 10 MHz, ff/1.98 V, it alone drew 585.3 uW at -40 C and 602.6 uW at +125 C.
+  - verdict: unmet (observed 602.6)
+  - record id `20261121-001303-7330672`, level 'transistor (klt pex schematic-vs-extracted delta, post-layout)', sha256 `94c08d733963c002163d09ff3fa0f15ebeb5627a598b49e922a8fb387dbf314f`
 - `sim/post-layout-whole-block/records/<pending-308>.json`
-  - check: active: whole-block active power < 500 uW -- NOT MEASURED. No whole-block active-power record exists yet; #308 (gated on #307) must land one. Re-point this entry at the real record id and field when it does.
+  - check: 50 kHz whole-block active power < 500 uW. No whole-block active-power record exists yet; #308 (gated on #307) must land one. Re-point this entry at the real record id and field when it does.
   - verdict: not measured (record file not found)
 
-### Area: unmet
+### Area: not measured
 
-- `sim/digital-floorplan-compaction/records/20261009-214736-760b4d3.json`
-  - check: pre-#909 route: target_status == met (target 0.05 mm2)
-  - verdict: unmet (observed 'unchanged: unmet')
-  - record id `20261009-214736-760b4d3`, level None, sha256 `8c145673c26a2d41833b89dde55178c9d54018c8575292de0cfc7322ecd78c7f`
-- `sim/digital-repaired-compaction/records/20261010-105914-824542d.json`
-  - check: pre-#909 route: target_status == met (target 0.05 mm2)
-  - verdict: unmet (observed 'unchanged: unmet')
-  - record id `20261010-105914-824542d`, level None, sha256 `eec70ff620edb50130b340d48968bc37975196cb914a8f785a35045343e6a58d`
 - `sim/post-layout-whole-block/records/<pending-corrected-route>.json`
-  - check: whole-block drawn area < 0.05 mm2. The pre-#909 composition missed at 0.126116 mm2. The corrected mapping awaits routing and composition.
+  - check: whole-block drawn area < 0.05 mm2. The pre-#909 composition missed at 0.126116 mm2. Both compaction studies (20261009-214736-760b4d3 and 20261010-105914-824542d) used the earlier RTL. The corrected footprint awaits routing.
   - verdict: not measured (record file not found)
 
 ### Operating envelope: met
@@ -152,12 +152,16 @@ Simulation-derived and provisional until measured on silicon. Aggregates committ
   - verdict: met (observed 0)
   - record id `20261203-191600-28faf8ef`, level 'behavioral (RTL co-simulation)', sha256 `31cb12e38363ec2d0e7017114948b09683951771f6855286d5d1464e861c8899`
 - `sim/digital-synthesis/records/20261203-191903-6dcb829d.json`
-  - check: both corrected mappings match the model in gate cosimulation (0 mismatches)
-  - verdict: met (observed 0)
+  - check: both corrected mappings pass the complete 7727-cycle gate cosimulation (off-pin open_pdks f6eeac7d, project pin c6d73a35; klt 0.10.1.dev21 / yosys 0.67+post)
+  - verdict: met (observed [(7727, 0), (7727, 0)] (cycles, mismatches))
   - record id `20261203-191903-6dcb829d`, level 'gate', sha256 `a24047683250cecc8ea7120496d2fe33a97a80a82f0754294d3a9edb9549a041`
 - `sim/digital-functional-verification/records/<pending-corrected-route>.json`
   - check: routed gate-level netlist passes the directed suite (functional/unit-delay)
   - verdict: not measured (record file not found)
+- `sim/digital-section-behavioral/records/20260905-192548-2ecb0a3.json`
+  - check: experiment F returns raw words while conditioned output is gated; the corrected RTL/model equivalence program replays gated RAW_DATA reads
+  - verdict: met (observed 4)
+  - record id `20260905-192548-2ecb0a3`, level 'behavioral', sha256 `aa792618bbdff957570072739cb1efca6ad917088e95f6e77cfcf1c4569de665`
 - `sim/digital-section-behavioral/records/20260905-192548-2ecb0a3.json`
   - check: raw path never gated: no conditioned data read while gated, gate asserted (experiment F)
   - verdict: met (observed 0)

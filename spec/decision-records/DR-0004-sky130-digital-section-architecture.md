@@ -32,6 +32,9 @@ related: "#20 (this record), #21 (the raw-bitstream min-entropy simulation every
   — none of those are touched by this addendum, and this entry does not
   edit the decision text above it.
 
+- 2026-12-03: **Proposed** clarification of consumer ownership in §4.5
+  after review of the #909 stream-pop fix.
+
 ## Context
 
 `design/README.md` has said, correctly, that the digital section is
@@ -291,6 +294,30 @@ against its ratified budget) is explicitly tied to FIFO depth, and
 tension in either direction. Four words is 32 bit-times of consumer slack at
 either path's word rate; deeper is a decision to be made against a measured
 area figure, which does not exist yet.
+
+#### 4.5 Consumer ownership of each FIFO (proposed)
+
+Assign one consumer to each FIFO when applications require disjoint random
+words. The streaming receiver accepts the selected head when it sees
+`out_valid` and `out_ready` before the rising edge. A simultaneous register
+read of that FIFO returns the same head. The register read has priority
+and the FIFO advances once. Independent consumers would both receive the
+same word. RCT and APT operate upstream and cannot detect that reuse.
+
+The gf180 implementation suppresses streaming valid during a register
+read of the selected FIFO. Adopting that rule on sky130 would change the
+port observed by existing streaming receivers and require a new model,
+RTL and verification pass. This proposal documents the behavior exercised
+by the sky130 compatibility tests. Hardware arbitration remains an operator option
+for integrations that need independent readers on one FIFO.
+[gf180-trng DR-0013 §3](https://github.com/2AMLogic/gf180-trng/blob/1bea5f46/spec/decision-records/DR-0013-interface-register-map-and-streaming-semantics.md)
+
+`TestStreamPopQualification.test_register_read_of_the_same_fifo_wins_over_the_stream_pop`
+checks both observed words and the FIFO level. The simultaneous-pop phase
+in RTL/model record `20261203-191600-28faf8ef` exercises register priority
+on the corrected RTL. The receiver regressions in
+`sim/tests/test_digital_section.py` verify the three successive transfers
+on each path with streaming alone.
 
 ### 5. The model is normative; the RTL is an implementation
 

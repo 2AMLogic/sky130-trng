@@ -36,9 +36,11 @@ passes on the combining deck's `overall == PASS` at the six supply/temperature
 points run (the -40 … +125 °C span is the union of those PVT labels, not a
 scalar any record asserts), and Quality compares raw-access and RCT/APT-trip
 behaviour only (the entropy-source model and any validation stay deferred to
-silicon). Raw rate, raw min-entropy and Area remain `unmet`. The Area row
-retains the measured miss and lists the corrected composition as pending.
-Power and Interface await new power characterization and routed verification.
+silicon). Raw rate, raw min-entropy and Power grade `unmet`. Extracted
+sampler power alone exceeds the active budget at two ff/1.98 V corners.
+The standby survey met DR-0018 for the earlier digital mapping. The
+corrected footprint and routed interface grade `not measured`. The Area
+row also identifies the earlier composition's measured miss.
 
 **Item 8 is cited** (issue #321): `8.analog` and `8.digital` both cite
 `characterization-envelope.json`, a `generic` envelope that the report

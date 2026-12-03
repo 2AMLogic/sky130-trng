@@ -71,6 +71,7 @@ high before the rising edge. If a register read takes the same FIFO on that
 edge, both ports see the same head and the register pop advances it once.
 Use one consumer per FIFO when software needs disjoint words. This preserves
 register-read priority and the word already presented to a ready receiver.
+The proposed integration decision is in [DR-0004 §4.5](../spec/decision-records/DR-0004-sky130-digital-section-architecture.md#45-consumer-ownership-of-each-fifo-proposed).
 
 The four `HT_*` registers exist because the cutoffs are **provisional**: they
 are a formula evaluation at an assumed `H`, and no sky130 raw bitstream has
@@ -122,8 +123,7 @@ are committed `klt synthesize` requests against `sky130_fd_sc_hd` at
 cell-count baseline), one at this block's own 50 kHz sample-clock period
 (`clock_period_ns: 20000`). Both map to 2400 instances (21785.89 µm² /
 21647.01 µm² respectively — record `20261203-191903-6dcb829d`, the
-re-mapping after the #909 stream-pop fix; the first mapping in
-`20260910-001436-a4c3194` was 2320 instances on klt 0.4.0 / yosys 0.69+post); `klt equiv` (`"yosys-sequential"` engine --
+off-pin #909 run described below); `klt equiv` (`"yosys-sequential"` engine --
 this design has flip-flops, so the default combinational engine is a hard
 scope error) proves both mapped netlists sequentially equivalent to the
 source RTL, and the same directed stimulus program
@@ -137,8 +137,11 @@ section for the convention.
 
 To reproduce the corrected mapping, use the record’s klt
 `0.10.1.dev21+g7f17a3e6f2cf`, yosys `0.67+post` and sky130A build below.
-The earlier synthesis and the general simulation default use open_pdks
-`c6d73a35`. Both synthesis records pin the same TT Liberty deck
+The project pins open_pdks `c6d73a35` in `sim/pdk.json`. The #909 run
+used `f6eeac7d`. The earlier mapping used the project pin, klt 0.4.0 and
+yosys 0.69+post. These runs do not isolate an RTL effect on area or leakage.
+The [provenance note](../sim/digital-synthesis/records/20261203-191903-6dcb829d/provenance.md) identifies both environments. Both synthesis records pin the same TT
+Liberty deck
 (`sha256:8e78e14442062dba34d414fca6490b2f6b96038d4510d1438ca44fee31487135`).
 
 ```bash

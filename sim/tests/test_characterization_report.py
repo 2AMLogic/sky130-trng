@@ -215,13 +215,13 @@ class Committed(unittest.TestCase):
         self.assertEqual([r["parameter"] for r in rep["rows"]], spec)
         self.assertEqual(cr.main(["--check"]), 0)
         area = next(r for r in rep["rows"] if r["parameter"] == "Area")
-        self.assertEqual(area["verdict"], "unmet")
+        self.assertEqual(area["verdict"], "not measured")
         self.assertEqual([e["verdict"] for e in area["evidence"]],
-                         ["unmet", "unmet", "not measured"])
+                         ["not measured"])
         self.assertIn("0.126116 mm2", area["evidence"][-1]["check"])
         interface = next(r for r in rep["rows"] if r["parameter"] == "Interface")
         self.assertEqual([e["verdict"] for e in interface["evidence"]],
-                         ["met", "met", "not measured", "met"])
+                         ["met", "met", "not measured", "met", "met"])
         # DR-0010 row 3 is open on #221: the failing tt mismatch record keeps it unmet
         self.assertEqual(verdicts(rep)["Raw min-entropy per bit"], "unmet")
         ent = {e["record_id"]: e["verdict"] for e in rep["rows"][2]["evidence"]}
@@ -231,27 +231,31 @@ class Committed(unittest.TestCase):
         self.assertEqual(len(health["evidence"]), 3)
         self.assertTrue(all("#221" in e["check"] for e in health["evidence"][:2]))
 
-    def test_power_row_declared_not_measured(self):
-        rep = cr.build_report(REPO)
-        power = next(r for r in rep["rows"] if r["parameter"] == "Power")
-        self.assertEqual(power["verdict"], "not measured")
-        self.assertEqual(len(power["evidence"]), 2)
-        idle, active = power["evidence"]
-        self.assertEqual(idle["verdict"], "not measured")
-        self.assertIsNone(idle["record_id"])
-        self.assertIn("20261106-185750-8deaf42", idle["check"])
-        self.assertEqual(active["verdict"], "not measured")
-        self.assertIsNone(active["record_id"])
-        self.assertIn("#308", active["check"])
-        # the declared active record path must not exist: an absent record
-        # renders `not measured`; pointing at the existing whole-block
-        # record would render `unmet` instead
-        self.assertFalse((REPO / active["record_path"]).exists())
-        # The historical survey still exercises PVT label decoding.
-        survey = REPO / "sim/ro-array-idle-leakage/records/20261106-185750-8deaf42.json"
-        labels = cr.pvt_labels(json.loads(survey.read_text()), "rows[]")
-        self.assertEqual(len(labels), 27)
-        self.assertIn("ff 125C 1.98V", labels)
+    def test_power_row_preserves_measured_scope(self):
+        power = next(r for r in cr.build_report(REPO)["rows"] if r["parameter"] == "Power")
+        self.assertEqual(power["verdict"], "unmet")
+        historical, idle, sampler, whole = power["evidence"]
+        self.assertEqual(historical["verdict"], "met")
+        self.assertEqual(len(historical["pvt"]), 27)
+        self.assertIn("ff 125C 1.98V", historical["pvt"])
+        self.assertEqual(sampler["verdict"], "unmet")
+        self.assertEqual(set(sampler["pvt"]), {"ff/-40C/1.98V", "ff/125C/1.98V"})
+        for pending in (idle, whole):
+            self.assertEqual(pending["verdict"], "not measured")
+            self.assertFalse((REPO / pending["record_path"]).exists())
+
+    def test_gate_cosim_needs_both_complete_traces(self):
+        entry = next(e for e in cr.EVIDENCE["Interface"] if e["op"] == "complete_cosim")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            path = root / entry["record"]
+            path.parent.mkdir(parents=True)
+            record = json.loads((REPO / entry["record"]).read_bytes())
+            configs = record["configs"]
+            for bad in ([configs[0]], [configs[1]],
+                        [configs[0], dict(configs[1], gate_cosim=dict(configs[1]["gate_cosim"], actual_len=1))]):
+                path.write_text(json.dumps(dict(record, configs=bad)))
+                self.assertEqual(cr.evaluate(root, entry)["verdict"], "unmet")
 
     def test_strict_targets_graded_strictly(self):
         # issue #538: a strict README target must not be graded with an
@@ -268,7 +272,7 @@ class Committed(unittest.TestCase):
         self.assertNotIn(">= 1 Mbps", entry["check"])
         self.assertNotIn("t_s <=", entry["check"])
         # Power: active is strict (`< 500 uW`), idle is inclusive (`<= 200 uW`)
-        idle, active = cr.EVIDENCE["Power"]
+        _, idle, _, active = cr.EVIDENCE["Power"]
         self.assertEqual(idle["op"], "le")
         self.assertIn("<= 200 uW", idle["check"])
         self.assertEqual(active["op"], "lt")

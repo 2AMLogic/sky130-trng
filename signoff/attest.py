@@ -215,7 +215,7 @@ def check_1_digital(root, members):
     for out in ("unconstrained-synthesize-output.json", "50khz-constrained-synthesize-output.json"):
         got = load_json(root, run + out).get("provenance", {}).get("input", {}).get("content_hash")
         if got != rtl:
-            fails.append(f"RTL sha256 {rtl} != input content_hash {got} pinned by {run}{out} (synthesis stale)")
+            fails.append(f"P&R reference mapping {run}{out} used RTL {got}; current RTL is {rtl}")
     pins = load_json(root, "digital/flow/place-and-route/tool-pins.json")
     if pins.get("input_netlist_klt_content_hash") != rtl:
         fails.append("tool-pins.json input_netlist_klt_content_hash != current RTL sha256")

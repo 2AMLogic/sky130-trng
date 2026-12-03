@@ -59,7 +59,9 @@ MET, UNMET, NOT_MEASURED = "met", "unmet", "not measured"
 
 # spec parameter -> list of evidence entries. Each entry names one committed
 # record, one comparison on one field ("a.b[].c": "[]" takes the worst case
-# over the list), and where its PVT coverage is read from.
+# over the list), and where its PVT coverage is read from. A <pending-...>
+# path names a required record that does not exist yet. evaluate() reports
+# that entry as "not measured" until a real record replaces it.
 EVIDENCE: dict[str, list[dict]] = {
     "Raw rate": [{
         "record": "sim/ro-array-operating-point/records/20260825-093740-53f1f7a.json",
@@ -169,35 +171,40 @@ EVIDENCE: dict[str, list[dict]] = {
     ],
     "Area": [
         {
-            "record": "sim/digital-floorplan-compaction/records/20261009-214736-760b4d3.json",
-            "check": "pre-#909 route: target_status == met (target 0.05 mm2)",
-            "field": "target_status", "op": "eq", "value": "met", "pvt": None,
-        },
-        {
-            "record": "sim/digital-repaired-compaction/records/20261010-105914-824542d.json",
-            "check": "pre-#909 route: target_status == met (target 0.05 mm2)",
-            "field": "target_status", "op": "eq", "value": "met", "pvt": None,
-        },
-        {
             "record": "sim/post-layout-whole-block/records/<pending-corrected-route>.json",
             "check": "whole-block drawn area < 0.05 mm2. The pre-#909 composition missed "
-                     "at 0.126116 mm2. The corrected mapping awaits routing and composition.",
+                     "at 0.126116 mm2. Both compaction studies (20261009-214736-760b4d3 and "
+                     "20261010-105914-824542d) used the earlier RTL. The corrected footprint awaits routing.",
             "field": "area_mm2", "op": "lt", "value": 0.05, "pvt": None,
         },
     ],
     "Power": [
         {
-            "record": "sim/ro-array-idle-leakage/records/<pending-corrected-mapping>.json",
-            "check": "idle: worst-corner combined standby <= 200 uW (DR-0018). The prior "
-                     "27-point survey (20261106-185750-8deaf42) used 2,320 cells and gave "
-                     "114.9 uW with the 125 C digital extrapolation. The corrected mapping "
-                     "has a TT digital estimate only.",
+            "record": "sim/ro-array-idle-leakage/records/20261106-185750-8deaf42.json",
+            "check": "historical standby <= 200 uW on the pre-#909 mapping, including the "
+                     "DR-0018 labelled 125 C digital extrapolation. The worst corner left "
+                     "85.13 uW margin. Per-cell leakage varies with cell type and corner.",
             "field": "worst.combined_with_hot_extrapolation.value_uw", "op": "le", "value": 200,
             "pvt": "rows[]",
         },
         {
+            "record": "sim/ro-array-idle-leakage/records/<pending-corrected-mapping>.json",
+            "check": "corrected mapping: worst-corner combined standby <= 200 uW (DR-0018); "
+                     "only TT digital leakage is currently available.",
+            "field": "worst.combined_with_hot_extrapolation.value_uw", "op": "le", "value": 200,
+            "pvt": "rows[]",
+        },
+        {
+            "record": "sim/pex-sampler-core/records/20261121-001303-7330672.json",
+            "check": "necessary condition for whole-block active power < 500 uW: the extracted "
+                     "sampler_core (including the RO array) fits the budget. At 10 MHz, ff/1.98 V, "
+                     "it alone drew 585.3 uW at -40 C and 602.6 uW at +125 C.",
+            "field": "result.failing_rows[spec_row=active_power_uw].extracted_value",
+            "op": "lt", "value": 500, "pvt": "result.failing_rows[spec_row=active_power_uw].corner_id",
+        },
+        {
             "record": "sim/post-layout-whole-block/records/<pending-308>.json",
-            "check": "active: whole-block active power < 500 uW -- NOT MEASURED. No whole-block "
+            "check": "50 kHz whole-block active power < 500 uW. No whole-block "
                      "active-power record exists yet; #308 (gated on #307) must land one. "
                      "Re-point this entry at the real record id and field when it does.",
             "field": "active_power_uw", "op": "lt", "value": 500,
@@ -267,13 +274,21 @@ EVIDENCE: dict[str, list[dict]] = {
         },
         {
             "record": "sim/digital-synthesis/records/20261203-191903-6dcb829d.json",
-            "check": "both corrected mappings match the model in gate cosimulation (0 mismatches)",
-            "field": "configs[].gate_cosim.mismatches", "op": "eq", "value": 0, "pvt": None,
+            "check": "both corrected mappings pass the complete 7727-cycle gate cosimulation "
+                     "(off-pin open_pdks f6eeac7d, project pin c6d73a35; klt 0.10.1.dev21 / yosys 0.67+post)",
+            "field": "configs[label=unconstrained|50khz-constrained].gate_cosim", "op": "complete_cosim",
+            "value": 7727, "pvt": None,
         },
         {
             "record": "sim/digital-functional-verification/records/<pending-corrected-route>.json",
             "check": "routed gate-level netlist passes the directed suite (functional/unit-delay)",
             "field": "verdict.routed_gate_baseline", "op": "eq", "value": True, "pvt": None,
+        },
+        {
+            "record": "sim/digital-section-behavioral/records/20260905-192548-2ecb0a3.json",
+            "check": "experiment F returns raw words while conditioned output is gated; "
+                     "the corrected RTL/model equivalence program replays gated RAW_DATA reads",
+            "field": "experiments.F.raw_words_readable_while_gated", "op": "ge", "value": 1, "pvt": None,
         },
         {
             "record": "sim/digital-section-behavioral/records/20260905-192548-2ecb0a3.json",
@@ -365,6 +380,10 @@ def compare(values: list, op: str, want, missing: int = 0) -> tuple[bool, str]:
     if not values:
         return False, "field absent from record"
     try:
+        if op == "complete_cosim":
+            ok = all(v["ok"] is True and v["mismatches"] == 0
+                     and v["cycles"] == v["expected_len"] == v["actual_len"] == want for v in values)
+            return ok, f"observed {[(v['actual_len'], v['mismatches']) for v in values]} (cycles, mismatches)"
         if op == "all_detected":
             # each value is {"detected": int, "runs": int}; met only if detected == runs > 0
             pairs = [(v["detected"], v["runs"]) for v in values]

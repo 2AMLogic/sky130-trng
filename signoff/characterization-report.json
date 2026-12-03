@@ -327,7 +327,45 @@
     {
       "evidence": [
         {
-          "check": "idle: worst-corner combined standby <= 200 uW (DR-0018). The prior 27-point survey (20261106-185750-8deaf42) used 2,320 cells and gave 114.9 uW with the 125 C digital extrapolation. The corrected mapping has a TT digital estimate only.",
+          "check": "historical standby <= 200 uW on the pre-#909 mapping, including the DR-0018 labelled 125 C digital extrapolation. The worst corner left 85.13 uW margin. Per-cell leakage varies with cell type and corner.",
+          "detail": "observed 114.86867791175779",
+          "level": "circuit",
+          "pvt": [
+            "ff -40C 1.62V",
+            "ff -40C 1.8V",
+            "ff -40C 1.98V",
+            "ff 125C 1.62V",
+            "ff 125C 1.8V",
+            "ff 125C 1.98V",
+            "ff 27C 1.62V",
+            "ff 27C 1.8V",
+            "ff 27C 1.98V",
+            "ss -40C 1.62V",
+            "ss -40C 1.8V",
+            "ss -40C 1.98V",
+            "ss 125C 1.62V",
+            "ss 125C 1.8V",
+            "ss 125C 1.98V",
+            "ss 27C 1.62V",
+            "ss 27C 1.8V",
+            "ss 27C 1.98V",
+            "tt -40C 1.62V",
+            "tt -40C 1.8V",
+            "tt -40C 1.98V",
+            "tt 125C 1.62V",
+            "tt 125C 1.8V",
+            "tt 125C 1.98V",
+            "tt 27C 1.62V",
+            "tt 27C 1.8V",
+            "tt 27C 1.98V"
+          ],
+          "record_id": "20261106-185750-8deaf42",
+          "record_path": "sim/ro-array-idle-leakage/records/20261106-185750-8deaf42.json",
+          "sha256": "68940b0f31094454c5ba45a419116ddb0fa55a6354ebab01c7a827d9d9f8c3cf",
+          "verdict": "met"
+        },
+        {
+          "check": "corrected mapping: worst-corner combined standby <= 200 uW (DR-0018); only TT digital leakage is currently available.",
           "detail": "record file not found",
           "level": null,
           "pvt": [],
@@ -337,7 +375,20 @@
           "verdict": "not measured"
         },
         {
-          "check": "active: whole-block active power < 500 uW -- NOT MEASURED. No whole-block active-power record exists yet; #308 (gated on #307) must land one. Re-point this entry at the real record id and field when it does.",
+          "check": "necessary condition for whole-block active power < 500 uW: the extracted sampler_core (including the RO array) fits the budget. At 10 MHz, ff/1.98 V, it alone drew 585.3 uW at -40 C and 602.6 uW at +125 C.",
+          "detail": "observed 602.6",
+          "level": "transistor (klt pex schematic-vs-extracted delta, post-layout)",
+          "pvt": [
+            "ff/-40C/1.98V",
+            "ff/125C/1.98V"
+          ],
+          "record_id": "20261121-001303-7330672",
+          "record_path": "sim/pex-sampler-core/records/20261121-001303-7330672.json",
+          "sha256": "94c08d733963c002163d09ff3fa0f15ebeb5627a598b49e922a8fb387dbf314f",
+          "verdict": "unmet"
+        },
+        {
+          "check": "50 kHz whole-block active power < 500 uW. No whole-block active-power record exists yet; #308 (gated on #307) must land one. Re-point this entry at the real record id and field when it does.",
           "detail": "record file not found",
           "level": null,
           "pvt": [],
@@ -348,35 +399,45 @@
         }
       ],
       "parameter": "Power",
-      "pvt_coverage": [],
+      "pvt_coverage": [
+        "ff -40C 1.62V",
+        "ff -40C 1.8V",
+        "ff -40C 1.98V",
+        "ff 125C 1.62V",
+        "ff 125C 1.8V",
+        "ff 125C 1.98V",
+        "ff 27C 1.62V",
+        "ff 27C 1.8V",
+        "ff 27C 1.98V",
+        "ff/-40C/1.98V",
+        "ff/125C/1.98V",
+        "ss -40C 1.62V",
+        "ss -40C 1.8V",
+        "ss -40C 1.98V",
+        "ss 125C 1.62V",
+        "ss 125C 1.8V",
+        "ss 125C 1.98V",
+        "ss 27C 1.62V",
+        "ss 27C 1.8V",
+        "ss 27C 1.98V",
+        "tt -40C 1.62V",
+        "tt -40C 1.8V",
+        "tt -40C 1.98V",
+        "tt 125C 1.62V",
+        "tt 125C 1.8V",
+        "tt 125C 1.98V",
+        "tt 27C 1.62V",
+        "tt 27C 1.8V",
+        "tt 27C 1.98V"
+      ],
       "stretch": "\u2014",
       "target": "< 500 \u00b5W active; idle \u2264 200 \u00b5W worst-corner envelope, 125 \u00b0C digital term counted as a labelled extrapolation (simulation-derived, pre-layout; [DR-0018](spec/decision-records/DR-0018-idle-power-target.md))",
-      "verdict": "not measured"
+      "verdict": "unmet"
     },
     {
       "evidence": [
         {
-          "check": "pre-#909 route: target_status == met (target 0.05 mm2)",
-          "detail": "observed 'unchanged: unmet'",
-          "level": null,
-          "pvt": [],
-          "record_id": "20261009-214736-760b4d3",
-          "record_path": "sim/digital-floorplan-compaction/records/20261009-214736-760b4d3.json",
-          "sha256": "8c145673c26a2d41833b89dde55178c9d54018c8575292de0cfc7322ecd78c7f",
-          "verdict": "unmet"
-        },
-        {
-          "check": "pre-#909 route: target_status == met (target 0.05 mm2)",
-          "detail": "observed 'unchanged: unmet'",
-          "level": null,
-          "pvt": [],
-          "record_id": "20261010-105914-824542d",
-          "record_path": "sim/digital-repaired-compaction/records/20261010-105914-824542d.json",
-          "sha256": "eec70ff620edb50130b340d48968bc37975196cb914a8f785a35045343e6a58d",
-          "verdict": "unmet"
-        },
-        {
-          "check": "whole-block drawn area < 0.05 mm2. The pre-#909 composition missed at 0.126116 mm2. The corrected mapping awaits routing and composition.",
+          "check": "whole-block drawn area < 0.05 mm2. The pre-#909 composition missed at 0.126116 mm2. Both compaction studies (20261009-214736-760b4d3 and 20261010-105914-824542d) used the earlier RTL. The corrected footprint awaits routing.",
           "detail": "record file not found",
           "level": null,
           "pvt": [],
@@ -390,7 +451,7 @@
       "pvt_coverage": [],
       "stretch": "\u2014",
       "target": "< 0.05 mm\u00b2",
-      "verdict": "unmet"
+      "verdict": "not measured"
     },
     {
       "evidence": [
@@ -493,8 +554,8 @@
           "verdict": "met"
         },
         {
-          "check": "both corrected mappings match the model in gate cosimulation (0 mismatches)",
-          "detail": "observed 0",
+          "check": "both corrected mappings pass the complete 7727-cycle gate cosimulation (off-pin open_pdks f6eeac7d, project pin c6d73a35; klt 0.10.1.dev21 / yosys 0.67+post)",
+          "detail": "observed [(7727, 0), (7727, 0)] (cycles, mismatches)",
           "level": "gate",
           "pvt": [],
           "record_id": "20261203-191903-6dcb829d",
@@ -511,6 +572,16 @@
           "record_path": "sim/digital-functional-verification/records/<pending-corrected-route>.json",
           "sha256": null,
           "verdict": "not measured"
+        },
+        {
+          "check": "experiment F returns raw words while conditioned output is gated; the corrected RTL/model equivalence program replays gated RAW_DATA reads",
+          "detail": "observed 4",
+          "level": "behavioral",
+          "pvt": [],
+          "record_id": "20260905-192548-2ecb0a3",
+          "record_path": "sim/digital-section-behavioral/records/20260905-192548-2ecb0a3.json",
+          "sha256": "aa792618bbdff957570072739cb1efca6ad917088e95f6e77cfcf1c4569de665",
+          "verdict": "met"
         },
         {
           "check": "raw path never gated: no conditioned data read while gated, gate asserted (experiment F)",

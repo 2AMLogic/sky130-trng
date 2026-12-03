@@ -30,7 +30,8 @@ Runs (per `digital/flow/*/synthesize-trng-digital*.json`):
 Requires: `klt` (>= 0.4.0, `sky130_fd_sc_hd` + `yosys-sequential`
 support), a native `yosys` on `$PATH` (not a YoWASP build -- see
 `docs/cli/synthesize.md`'s "Which yosys matters"), `iverilog`, and an
-installed `sky130A` PDK. Use the open_pdks revision in the record being replayed.
+installed `sky130A` PDK at the open_pdks revision pinned in `sim/pdk.json`.
+To replay the off-pin #909 mapping, use its recorded revision (see digital/README.md).
 
 Usage::
 
