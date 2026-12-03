@@ -114,6 +114,21 @@ def restore_row(manifest, item, row):
     manifest.write_text(json.dumps(m))
 
 
+def repin_pex(root, run):
+    """Bind the historical PEX report to the fixture's copies of its live inputs
+    (GDS, reference schematic) the way the PEX producer's own digests do, so a
+    live drift -- advisory between milestones -- leaves this fixture consistent."""
+    fx.repin(root, run)
+    pex_path = Path(run) / "pex-report.json"
+    pex = json.loads((root / pex_path).read_text())
+    pex["provenance"]["input"]["content_hash"] = chk.sha((root / chk.PEX_LAYOUT).read_bytes())
+    pex["reference_netlist_sha256"] = chk.sha((root / chk.PEX_SCHEMATIC).read_bytes())
+    (root / pex_path).write_text(json.dumps(pex))
+    manifest = json.loads((root / MANIFEST).read_text())
+    manifest["evidence"][ANALOG]["content_hash"] = pex["provenance"]["input"]["content_hash"]
+    (root / MANIFEST).write_text(json.dumps(manifest))
+
+
 class RequireFlag(unittest.TestCase):
     """The checker's --require: a required row with no citation fails."""
 
@@ -580,10 +595,7 @@ class MilestoneRecord(unittest.TestCase):
                     "layout/bin/_hashing.py", "layout/bin/_klt_common.py", "layout/bin/_pex_rewrite.py"):
             (self.root / rel).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(REPO / rel, self.root / rel)
-        manifest = self.read_manifest()
-        pex = json.loads((self.root / fx.PEX_EXEMPT_REPORT).read_text())
-        manifest["evidence"][ANALOG]["content_hash"] = pex["provenance"]["input"]["content_hash"]
-        self.manifest.write_text(json.dumps(manifest))
+        repin_pex(self.root, run)
         self.sha = commit_all(self.root, "use the eight native responses and their committed inputs")
         self.mint()
         self.out.unlink()
