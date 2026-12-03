@@ -22,8 +22,9 @@ to revalidate; a present but malformed citation is still exit 2).  Exit 1: drift
 (each problem names the path and record).  Exit 2: usage or unreadable input.
 
 With --require the item is a required row (a milestone signoff, 2AMLogic/2am#9146):
-a missing citation is exit 1 naming the row. The digital citation must match
-the declared baseline run and its SDF. The analog summary must agree with the
+a missing citation is exit 1 naming the row. The digital citation must be
+unpinned (its envelope carries no input digest) and match the declared baseline
+run and its SDF. The analog summary and per-row delta_pct must agree with the
 delta measurements, and the historical harness exemption requires a successful replay.
 
 On drift: mint a NEW verification record (never edit hashes of an old one) and
@@ -47,6 +48,7 @@ whose freshness is gated by its replay test instead.
 import argparse
 import gzip
 import json
+import math
 import re
 import subprocess
 import sys
@@ -182,6 +184,29 @@ def check_pex_layout(root, citation, report, tag):
     return problems
 
 
+def _is_finite_number(value):
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+
+
+def _valid_pex_value(value, status):
+    if value is None:
+        return status in ("error", "absent")
+    return _is_finite_number(value)
+
+
+def _expected_delta_pct(reference_value, measured_value):
+    """Match klayout_tools.pex._delta_pct: 3-decimal rounding, null on zero or missing reference."""
+    if reference_value is None or measured_value is None or reference_value == 0:
+        return None
+    return round(100.0 * (measured_value - reference_value) / abs(reference_value), 3)
+
+
+def _delta_pct_matches(reported, expected):
+    if expected is None:
+        return reported is None
+    return _is_finite_number(reported) and reported == expected
+
+
 def check_pex_results(report, tag):
     """Recount the native PEX summary from the measured schematic and extracted legs."""
     rows = report.get("delta")
@@ -191,6 +216,8 @@ def check_pex_results(report, tag):
     schematic_failed = 0
     corners = set()
     leg_statuses = ("pass", "fail", "error", "absent")
+    device_only_fields = ("device_only_value", "representation_delta_pct",
+                          "parasitic_delta_pct", "device_only_status")
     for index, row in enumerate(rows):
         if not isinstance(row, dict):
             return [f"{tag}: invalid PEX delta row {index}"]
@@ -205,6 +232,28 @@ def check_pex_results(report, tag):
             status = "fail" if extracted == "fail" else "pass"
         if row.get("status") != status:
             return [f"{tag}: PEX delta row {index} disagrees with its measurement statuses"]
+        schematic_value, extracted_value = row.get("schematic_value"), row.get("extracted_value")
+        if not _valid_pex_value(schematic_value, schematic) or not _valid_pex_value(extracted_value, extracted):
+            return [f"{tag}: invalid measurement value in PEX delta row {index}"]
+        expected_pct = _expected_delta_pct(schematic_value, extracted_value)
+        if "delta_pct" not in row or not _delta_pct_matches(row["delta_pct"], expected_pct):
+            return [f"{tag}: PEX delta row {index} delta_pct disagrees with measured values "
+                    f"(expected {expected_pct!r}, got {row.get('delta_pct')!r})"]
+        if any(field in row for field in device_only_fields):
+            device_only_status = row.get("device_only_status")
+            if device_only_status not in leg_statuses:
+                return [f"{tag}: invalid device_only_status in PEX delta row {index}"]
+            device_only_value = row.get("device_only_value")
+            if not _valid_pex_value(device_only_value, device_only_status):
+                return [f"{tag}: invalid device_only_value in PEX delta row {index}"]
+            for field, ref, meas in (
+                ("representation_delta_pct", schematic_value, device_only_value),
+                ("parasitic_delta_pct", device_only_value, extracted_value),
+            ):
+                expected_part = _expected_delta_pct(ref, meas)
+                if field not in row or not _delta_pct_matches(row[field], expected_part):
+                    return [f"{tag}: PEX delta row {index} {field} disagrees with measured values "
+                            f"(expected {expected_part!r}, got {row.get(field)!r})"]
         corner = row.get("corner_id")
         if not isinstance(corner, str) or not corner:
             return [f"{tag}: missing corner in PEX delta row {index}"]
@@ -235,9 +284,12 @@ def check_pex_results(report, tag):
     return []
 
 
-def check_sdf_report(root, report_path, record):
+def check_sdf_report(root, report_path, record, citation=None):
     """Match the native report to the declared run, its pinned baseline SDF and its results."""
     tag = f"{DEFAULT_ITEM} {report_path.name}"
+    if isinstance(citation, dict) and "content_hash" in citation:
+        return [f"{tag}: manifest content_hash pin is unverifiable "
+                f"(the {DEFAULT_ITEM} envelope carries no input digest; cite unpinned)"]
     try:
         report = load_json(report_path)
     except Usage as exc:
@@ -275,7 +327,9 @@ def check_sdf_report(root, report_path, record):
     if report.get("status") != ("fail" if counts["failed"] else "pass"):
         return [f"{tag}: functional-verification status disagrees with test results"]
     if (baseline.get("status") != report["status"]
-            or any(baseline.get(key) != n for key, n in counts.items())):
+            or type(baseline.get("test_count")) is not int
+            or baseline.get("test_count") != len(tests)
+            or any(type(baseline.get(key)) is not int or baseline.get(key) != n for key, n in counts.items())):
         return [f"{tag}: test results disagree with the recorded timed-declared baseline"]
     return []
 
@@ -344,7 +398,7 @@ def check(root, manifest_path, item=DEFAULT_ITEM, required=False):
         if not isinstance(rec, dict):
             raise Usage(f"{item} {tag}: record is not an object")
         if required and item == DEFAULT_ITEM:
-            problems += check_sdf_report(root, report, rec)
+            problems += check_sdf_report(root, report, rec, citation=citation)
         if rec.get("record_id") != rid:
             problems.append(f"{tag}: {record_path.relative_to(root)} has record_id "
                             f"{rec.get('record_id')!r}")

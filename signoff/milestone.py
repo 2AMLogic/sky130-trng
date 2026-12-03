@@ -103,9 +103,9 @@ def verify(root, manifest_path):
         if found or located is None:
             continue
         citation = located[0]
-        cite = citation.get("file") if isinstance(citation, dict) else citation
+        cite = located[1].relative_to(root).as_posix()
         row = {"citation": cite, "record_id": located[2].name, "status": "pass"}
-        if isinstance(citation, dict) and "content_hash" in citation:
+        if item == "7.analog" and isinstance(citation, dict) and "content_hash" in citation:
             row["content_hash"] = citation["content_hash"]
         items[item] = row
     return items, problems, notes

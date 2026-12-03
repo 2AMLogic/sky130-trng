@@ -274,6 +274,32 @@ class MilestoneRecord(unittest.TestCase):
         self.sha = commit_all(self.root, "record a different baseline SDF corner")
         self.assert_blocked(DIGITAL, "baseline")
 
+    def test_digital_unverifiable_content_hash_pin_is_blocked(self):
+        # The supported unpinned citation still mints cleanly.
+        self.mint()
+        self.assertNotIn("content_hash", json.loads(self.out.read_text())["items"][DIGITAL])
+        self.out.unlink()
+
+        original = self.read_manifest()
+        for label, pin in [
+            ("all-zero sha256", "sha256:" + "0" * 64),
+            ("null pin", None),
+            ("malformed pin", "not-a-digest"),
+        ]:
+            with self.subTest(label=label):
+                edited = json.loads(json.dumps(original))
+                edited["evidence"][DIGITAL]["content_hash"] = pin
+                self.manifest.write_text(json.dumps(edited))
+                self.sha = commit_all(self.root, f"pin 7.digital with {label}")
+                self.assert_blocked(DIGITAL, "content_hash")
+                strict = subprocess.run(
+                    [sys.executable, chk.__file__, "--repo-root", str(self.root),
+                     "--item", DIGITAL, "--require"],
+                    capture_output=True, text=True)
+                self.assertEqual(strict.returncode, 1, strict.stdout + strict.stderr)
+                self.assertIn(DIGITAL, strict.stderr)
+                self.assertIn("content_hash", strict.stderr)
+
     def test_pex_summary_must_disclose_the_measured_failures(self):
         report = self.root / self.read_manifest()["evidence"][ANALOG]["file"]
         original = json.loads(report.read_text())
@@ -297,6 +323,90 @@ class MilestoneRecord(unittest.TestCase):
         report.write_text(json.dumps(original))
         self.sha = commit_all(self.root, "hide extracted failures in row verdicts too")
         self.assert_blocked(ANALOG, "delta")
+
+    def test_pex_delta_pct_must_match_measured_values(self):
+        report = self.root / self.read_manifest()["evidence"][ANALOG]["file"]
+        original = json.loads(report.read_text())
+        self.assertEqual((original["passed"], original["failed"]), (130, 2))
+        [ring1_idx] = [
+            i for i, row in enumerate(original["delta"])
+            if row["corner_id"] == "tt/27C/1.8V" and row["spec_row"] == "ring1_period_ns"
+        ]
+        self.assertEqual(original["delta"][ring1_idx]["delta_pct"], 131.095)
+        # Authentic report with its two disclosed power failures still mints.
+        self.mint()
+        self.out.unlink()
+
+        for label, bad_pct in [
+            ("zeroed", 0),
+            ("misrounded", 131.1),
+            ("null", None),
+            ("bool", False),
+            ("missing", "DELETE"),
+        ]:
+            with self.subTest(label=label):
+                mutated = json.loads(json.dumps(original))
+                if bad_pct == "DELETE":
+                    del mutated["delta"][ring1_idx]["delta_pct"]
+                else:
+                    mutated["delta"][ring1_idx]["delta_pct"] = bad_pct
+                report.write_text(json.dumps(mutated))
+                self.sha = commit_all(self.root, f"alter ring1_period_ns delta_pct ({label})")
+                self.assert_blocked(ANALOG, "delta_pct")
+
+    def test_pex_delta_pct_zero_reference_sign_and_device_only_conventions(self):
+        def make_report(row, *, status="pass", passed=1, failed=0, errored=0, schematic_failed=0):
+            return {
+                "status": status,
+                "passed": passed,
+                "failed": failed,
+                "errored": errored,
+                "schematic_failed": schematic_failed,
+                "corner_count": 1,
+                "delta": [row],
+            }
+
+        base = {
+            "corner_id": "tt/27C/1.8V",
+            "spec_row": "metric",
+            "schematic_status": "pass",
+            "extracted_status": "pass",
+            "status": "pass",
+        }
+        # Zero schematic reference -> delta_pct must be null, never 0.
+        zero_ok = dict(base, schematic_value=0.0, extracted_value=1.5, delta_pct=None)
+        self.assertEqual(chk.check_pex_results(make_report(zero_ok), ANALOG), [])
+        zero_bad = dict(base, schematic_value=0.0, extracted_value=1.5, delta_pct=0.0)
+        self.assertTrue(any("delta_pct" in p for p in chk.check_pex_results(make_report(zero_bad), ANALOG)))
+
+        # Negative schematic reference uses abs(schematic_value) in the denominator.
+        neg_ok = dict(base, schematic_value=-2.0, extracted_value=-1.0, delta_pct=50.0)
+        self.assertEqual(chk.check_pex_results(make_report(neg_ok), ANALOG), [])
+        neg_bad = dict(base, schematic_value=-2.0, extracted_value=-1.0, delta_pct=-50.0)
+        self.assertTrue(any("delta_pct" in p for p in chk.check_pex_results(make_report(neg_bad), ANALOG)))
+
+        # Zero delta accepts numeric 0/0.0 but rejects booleans.
+        eq_ok = dict(base, schematic_value=2.0, extracted_value=2.0, delta_pct=0.0)
+        self.assertEqual(chk.check_pex_results(make_report(eq_ok), ANALOG), [])
+        eq_bool = dict(base, schematic_value=2.0, extracted_value=2.0, delta_pct=False)
+        self.assertTrue(any("delta_pct" in p for p in chk.check_pex_results(make_report(eq_bool), ANALOG)))
+
+        # Null values are only valid on error/absent legs.
+        null_pass = dict(base, schematic_value=None, extracted_value=1.0, delta_pct=None)
+        self.assertTrue(chk.check_pex_results(make_report(null_pass), ANALOG))
+        null_err = dict(base, schematic_status="error", status="error",
+                        schematic_value=None, extracted_value=1.0, delta_pct=None)
+        self.assertEqual(chk.check_pex_results(
+            make_report(null_err, status="error", passed=0, errored=1), ANALOG), [])
+
+        # Optional device-only decomposition percentages are verified by the same rule.
+        dev_ok = dict(base, schematic_value=2.0, device_only_value=2.5, extracted_value=5.0,
+                      delta_pct=150.0, device_only_status="pass",
+                      representation_delta_pct=25.0, parasitic_delta_pct=100.0)
+        self.assertEqual(chk.check_pex_results(make_report(dev_ok), ANALOG), [])
+        for field in ("representation_delta_pct", "parasitic_delta_pct"):
+            dev_bad = dict(dev_ok, **{field: 0.0})
+            self.assertTrue(any(field in p for p in chk.check_pex_results(make_report(dev_bad), ANALOG)))
 
     def test_historical_analog_pin_requires_a_successful_replay(self):
         hashes = self.root / Path(fx.PEX_EXEMPT_REPORT).parent / "input-hashes.json"
