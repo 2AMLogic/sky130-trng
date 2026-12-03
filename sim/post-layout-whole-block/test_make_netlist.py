@@ -25,6 +25,7 @@ import sys
 import tempfile
 import time
 from pathlib import Path
+from unittest.mock import patch
 
 HERE = Path(__file__).resolve().parent
 spec = importlib.util.spec_from_file_location("make_netlist", HERE / "make-netlist.py")
@@ -159,6 +160,43 @@ def test_ports_path_follows_output() -> None:
         "(restored)")
 
 
+def test_check_uses_committed_archive() -> None:
+    """A leftover plain-text netlist must never affect the freshness result."""
+    fresh = ".SUBCKT trng_whole clk\nX1 clk 0 nfet\n.ENDS trng_whole\n"
+    stale = fresh.replace("nfet", "pfet")
+    with tempfile.TemporaryDirectory() as td:
+        root = Path(td)
+        local = root / "trng_whole.sim.spice"
+        archive = root / "trng_whole.sim.spice.gz"
+        request = root / "extract.request.json"
+        request.write_text(json.dumps({"pins": "clk"}))
+        with patch.multiple(
+            mn,
+            REPO=root,
+            DEFAULT_OUT=local,
+            COMMITTED_GZ=archive,
+            EXTRACT_REQUEST=request,
+            run_extract=_stub_extract(fresh),
+            klt_version=lambda: "test-klt",
+        ):
+            local.write_text(fresh)
+            archive.write_bytes(gzip.compress(stale.encode()))
+            with contextlib.redirect_stderr(io.StringIO()) as err:
+                assert mn.main(["--check"]) == 1, "local netlist masked a stale archive"
+            assert archive.name in err.getvalue()
+            assert "test-klt" in err.getvalue()
+            assert mn.PRODUCING_KLT_VERSION in err.getvalue()
+
+            archive.unlink()
+            with contextlib.redirect_stderr(io.StringIO()) as err:
+                assert mn.main(["--check"]) == 1, "missing archive passed verification"
+            assert archive.name in err.getvalue()
+
+            local.write_text(stale)
+            archive.write_bytes(gzip.compress(fresh.encode()))
+            assert mn.main(["--check"]) == 0, "stale local netlist hid a matching archive"
+
+
 def _committed_header_ports() -> list:
     """The port tokens of the committed netlist's .SUBCKT header, in order."""
     text = gzip.decompress((HERE / "trng_whole.sim.spice.gz").read_bytes()).decode()
@@ -241,6 +279,7 @@ def main() -> int:
     ).replace("res_missing", "sky130_fd_pr__nfet_01v8"), defined)
     test_body_rename()
     test_ports_path_follows_output()
+    test_check_uses_committed_archive()
     test_committed_header_matches_ports_json()
     print("test_make_netlist OK")
     return 0

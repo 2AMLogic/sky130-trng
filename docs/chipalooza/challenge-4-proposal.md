@@ -54,9 +54,9 @@ transistor / digital gate-level, connectivity-only extract)** (#307,
 transistor-level digital-current, IR and `Ts` rows stay UNMET, #308). The
 per-cell DRC/LVS counts and every layout increment are recorded in
 [`layout/README.md`](../../layout/README.md) — the current record; the
-graded 22-row sign-off verdict lives in
-[`signoff/t1-report.json`](../../signoff/t1-report.json) (15 of 22 rows
-met, re-rendered and byte-diffed in CI) and is summarised in
+graded 22-row sign-off verdict is the `klt signoff` render described in
+[`signoff/README.md`](../../signoff/README.md#rendering-the-report-ci-does-exactly-this)
+(15 of 22 rows met, re-rendered in CI) and is summarised in
 [`docs/ROADMAP.md`](../ROADMAP.md). Every decision record cited below
 carries status **Proposed** — drafted, not yet accepted by an operator —
 except

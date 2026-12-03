@@ -4,12 +4,26 @@ Chronological record of recently merged pull requests and closed issues.
 
 ## Archives
 
+- [2026-10](work_log/WORK_LOG_2026-10.md)
 - [2026-09](work_log/WORK_LOG_2026-09.md)
 
 ## Entries
 
+### 2026-12-03
+
+- **PR #810**: docs: record generate-agents-md.sh pin as permanent, repo-owned
+- **PR #763**: docs: drop rotted no-tagged-release claim about pinned klt commit
+- **Issue #808** (closed): Loom pin for generate-agents-md.sh now describes an unreachable exit condition (retired upstream)
+- **Issue #762** (closed): pdk-nightly.yml's klt install comment still claims no tagged release contains commit 5edb557f91d0 — four releases now do
+
 ### 2026-12-02
 
+- **PR #892**: fix: check whole-block netlist freshness against the committed archive
+- **PR #896**: refactor(sim): extract cross_check_lib and defer sibling-CLI loads
+- **PR #893**: refactor(sim): share parse_point from pvt_deck_map across CLIs
+- **Issue #780** (closed): Remove the local netlist override that masks stale whole-block archives in --check
+- **Issue #894** (closed): Split ~430 lines of pure extraction and comparison logic out of cross-check-icarus-sdf.py into cross_check_lib.py and defer its eager sibling-CLI loads
+- **Issue #891** (closed): Consolidate three parse_point copies into pvt_deck_map.py (closing unmapped-point drift in hold-setup-margins.py)
 - **PR #888**: refactor(sim): trim unread re-exports from four campaign CLIs
 - **Issue #884** (closed): Trim identity-only library re-exports in four campaign CLIs (operating-point, array-sizing, behavioral_raw_bit, raw-bit-battery)
 
@@ -656,11 +670,4 @@ Chronological record of recently merged pull requests and closed issues.
 ### 2026-10-04
 
 - **PR #171**: docs: Challenge #4 proposal scorecard after #166 (Part of #18)
-
-### 2026-10-03
-
-- **PR #169**: refactor: share ro_array_core LVS negative-control logic
-- **PR #167**: Place and route the DR-0004 digital section with physical sign-off evidence
-- **Issue #168** (closed): Deduplicate the remaining LVS negative-control logic across live and PoC scripts
-- **Issue #166** (closed): Place and route the DR-0004 digital section with reproducible physical sign-off evidence
 
