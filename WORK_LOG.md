@@ -9,6 +9,13 @@ Chronological record of recently merged pull requests and closed issues.
 
 ## Entries
 
+### 2026-12-03
+
+- **PR #810**: docs: record generate-agents-md.sh pin as permanent, repo-owned
+- **PR #763**: docs: drop rotted no-tagged-release claim about pinned klt commit
+- **Issue #808** (closed): Loom pin for generate-agents-md.sh now describes an unreachable exit condition (retired upstream)
+- **Issue #762** (closed): pdk-nightly.yml's klt install comment still claims no tagged release contains commit 5edb557f91d0 — four releases now do
+
 ### 2026-12-02
 
 - **PR #892**: fix: check whole-block netlist freshness against the committed archive
