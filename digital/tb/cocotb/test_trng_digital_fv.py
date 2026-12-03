@@ -66,8 +66,8 @@ FAULT = os.environ.get("TRNG_FV_FAULT", "")
 OBS_OUT = os.environ.get("TRNG_FV_OBS_OUT")
 # Clock period in ns. Default 10 reproduces the #222 functional/unit-delay
 # runs byte-for-byte; the SDF-timed campaign (#227) sets it from the declared
-# timing (inputs change at the falling edge, outputs are sampled one half
-# period later, i.e. input/output delay = period/2).
+# timing. Drive and observe on successive falling edges. Rising-edge capture
+# is half a period after drive and half a period before observation.
 CLK_NS = int(os.environ.get("TRNG_FV_CLK_NS", "10"))
 
 CYCLES, PHASES = rtl_cosim.build_program(SEED)

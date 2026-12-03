@@ -7,11 +7,13 @@ Standard library only. Everything runs in temporary directories; nothing is writ
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
 import subprocess
 import sys
+import tarfile
 import tempfile
 import unittest
 from pathlib import Path
@@ -22,6 +24,7 @@ sys.path.insert(0, str(REPO / "sim" / "bin"))
 sys.path.insert(0, str(REPO / "sim" / "tests"))
 import evidence_record as er  # noqa: E402
 import fake_klt  # noqa: E402
+from loadmod import load_module  # noqa: E402
 
 
 def use_fake_klt(case, tmp, mode="ok"):
@@ -226,6 +229,87 @@ class ArtifactCollision(unittest.TestCase):
                          [f"sim/slug/runs/{rid}/one.txt", f"sim/slug/runs/{rid}/two.txt"])
 
 
+class SdfEvidence(unittest.TestCase):
+    slug = "digital-sdf-timed-verification"
+    public_names = frozenset({
+        "timed-declared.report.json", "input-hashes.json", "trng_digital.baseline.sdf.gz",
+        "timed-declared.model-observations.txt",
+    })
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.work = Path(self.tmp.name)
+        self.stage = self.work / "stage"
+        self.stage.mkdir()
+        self.sdf = load_module("sdf", REPO / "sim" / self.slug / "harness/fv-sdf-cosim.py")
+
+    def test_only_detected_mistarget_may_lack_a_report(self):
+        control = "ctl-sdf-mistargeted"
+        report = self.work / "report.json"
+        report.write_text("")
+        stderr = '{"error":{"message":"SDF did not fully apply"}}'
+        run = {"dir": self.work, "rc": 1, "report": None, "stderr": stderr}
+        self.assertEqual(self.sdf.report_evidence(control, run, True),
+                         {"ctl-sdf-mistargeted.stderr.json": stderr + "\n"})
+        for label, detected, changes in [
+                (control, False, {}), (control, True, {"stderr": "  "}),
+                (control, True, {"rc": 0}), ("timed-declared", True, {})]:
+            with self.subTest(label=label, changes=changes), self.assertRaises(ValueError):
+                self.sdf.report_evidence(label, run | changes, detected)
+        for contents in ["unexpected stdout", "{}", '{"status":"pass"}']:
+            report.write_text(contents)
+            with self.assertRaises(ValueError):
+                self.sdf.report_evidence("timed-declared", run, False)
+
+    def test_private_archive_and_public_run_share_the_record_id(self):
+        root = self.work / "repo"
+        history = Path("sim") / self.slug / "runs/20261009-172301-8cbd26a"
+        trace = "ctl-delay-shift.observations.txt"
+        (root / history).mkdir(parents=True)
+        historical = (REPO / history / trace).read_bytes()
+        (root / history / trace).write_bytes(historical)
+        (self.stage / trace).write_bytes(historical)
+        for name in self.public_names:
+            (self.stage / name).write_text(name)
+        archive, public = self.sdf.partition_artifacts(self.stage)
+
+        def mint():
+            return er.mint_behavioral_record(root, self.slug, "c", "body", {},
+                                             artifacts=[archive], public_artifacts=public)
+
+        use_fake_klt(self, self.work, mode="partial")
+        with self.assertRaisesRegex(SystemExit, "artifact put failed"):
+            mint()
+        self.assertEqual(set(snapshot(root / "sim")), {str(history.relative_to("sim") / trace)})
+        self.assertFalse((root / "manifests").exists())
+        staged, = (root / ".artifact-staging").glob(f"*/{archive.name}")
+        with tarfile.open(staged) as tar:
+            self.assertEqual(tar.getnames(), [trace])
+            self.assertEqual(tar.extractfile(trace).read(), historical)
+
+        # Retry with a fresh id, as a campaign rerun would. The old staging
+        # directory must neither be published nor attached to the new record.
+        (self.work / "bin/mode").write_text("ok")
+        with mock.patch.object(er, "git_short_sha", return_value="123abcd"):
+            rid = mint()
+        base = root / "sim" / self.slug
+        self.assertEqual({p.name for p in (base / "runs" / rid).iterdir()}, self.public_names)
+        record = json.loads((base / "records" / f"{rid}.json").read_text())
+        self.assertEqual(record["record_id"], rid)
+        manifest = root / record["artifact_manifest"]
+        entry, = json.loads(manifest.read_text())["entries"]
+        self.assertEqual(entry["name"], f"sim/{self.slug}/runs/{rid}/{archive.name}")
+        self.assertEqual(entry["sha256"], hashlib.sha256(staged.read_bytes()).hexdigest())
+        self.assertEqual(set(record["artifacts"]),
+                         {f"sim/{self.slug}/runs/{rid}/{n}" for n in self.public_names | {archive.name}})
+        self.assertIn(manifest.name, (base / "artifacts" / f"{rid}.md").read_text())
+
+    def test_missing_public_artifact_prevents_packaging(self):
+        with self.assertRaisesRegex(ValueError, "missing"):
+            self.sdf.partition_artifacts(self.stage)
+
+
 def snapshot(root: Path):
     return {str(p.relative_to(root)): p.read_bytes() for p in root.rglob("*") if p.is_file()}
 
@@ -379,6 +463,12 @@ class PublicationIntegrity(unittest.TestCase):
 
     def test_artifact_copy_failure_behavioral(self):
         self._inject("_link_noreplace", lambda: self.behav(artifacts=[self.art]))
+
+    def test_late_publication_failure_rolls_back_public_and_private_metadata(self):
+        public = self.tmp / "public.json"
+        public.write_text("{}")
+        self._inject("_link_noreplace", lambda: er.mint_behavioral_record(
+            self.root, "slug", "c", "b", {}, artifacts=[self.art], public_artifacts=[public]))
 
     def test_publication_failure_mint_record(self):
         self._inject("_link_noreplace", lambda: self.mint_rec({"x": 1}, rid="20260101-000009-abc1234"))
