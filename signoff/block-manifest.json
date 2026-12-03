@@ -308,6 +308,9 @@
         "content_hash": "sha256:93fdea0485c580a02ea38c30d35bd0b7b68127b563fe405830df33a1681c591e"
       }
     ],
+    "7.digital": {
+      "file": "sim/digital-sdf-timed-verification/runs/20261009-172301-8cbd26a/timed-declared.report.json"
+    },
     "1.analog": {
       "file": "signoff/attest/1.analog.json",
       "content_hash": "sha256:cebcaa4f70b6a069924aaffe49d334bf6aa2754cf2007dcdcadd5649ff877a68"
