@@ -173,7 +173,7 @@
     "                    the cited PEX input even for a failing report.",
     "  7.digital          (issue #227) CITED: a native, SDF-annotated `klt",
     "                    functional-verification` report",
-    "                    (sim/digital-sdf-timed-verification/runs/20261202-222121-9234cc83/timed-declared.report.json):",
+    "                    (sim/digital-sdf-timed-verification/runs/20261203-173259-cf660393/timed-declared.report.json):",
     "                    environment.sdf.annotated true, 13/13 tests, routed",
     "                    netlist vs the independent oracle. Disclosures that",
     "                    travel with it: sdf.partial is true (Icarus 13.0",
@@ -323,7 +323,7 @@
       }
     ],
     "7.digital": {
-      "file": "sim/digital-sdf-timed-verification/runs/20261202-222121-9234cc83/timed-declared.report.json"
+      "file": "sim/digital-sdf-timed-verification/runs/20261203-173259-cf660393/timed-declared.report.json"
     },
     "1.analog": {
       "file": "signoff/attest/1.analog.json",
@@ -343,7 +343,7 @@
     },
     "10": {
       "file": "signoff/attest/10.json",
-      "content_hash": "sha256:386c446f521ee529454d3cc75b4c7b8cc379a87693c0675e207f8b39ba03b1f3"
+      "content_hash": "sha256:799543bb7e33ca8a4c3d94a263ecfe2d34ca05053f275b41511c4d5edaf2e64a"
     },
     "8.analog": {
       "file": "signoff/characterization-envelope.json"
