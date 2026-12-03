@@ -364,6 +364,9 @@ class IdleLeakageCollision(CollisionSandbox):
             idle.emit_record(str(reqdir), lib_dir)
             idle.check(sb / "records" / f"{rid}.json", lib_dir)
         rec = json.loads((sb / "records" / f"{rid}.json").read_text())
+        md = (sb / "records" / f"{rid}.md").read_text()
+        self.assertEqual(rec["digital"]["instance_counts_by_type"], {"inv_1": 10})
+        self.assertIn("`synth.json` (`trng_digital` at 50 kHz, 10 instances)", md)
         self.assertEqual(rec["klt_sim"]["jobs"],
                          ["j-idle-ff", "j-idle-ss", "j-tt-0", "j-tt-1",
                           "j-leaf-ff", "j-leaf-ss", "j-leaf-tt"])

@@ -297,7 +297,7 @@ def fmt_i(a):
     return f"{a * 1e9:.4g}"
 
 
-def markdown(rid, rows, fl, wst, rec, p_by_view, jobs, backend, rep):
+def markdown(rid, rows, fl, wst, rec, digital, jobs, backend):
     L = [f"# {rid} -- {SLUG}", "", f"**Claim**: {CLAIM}", "", "**Level**: circuit (pre-layout, `.op`)",
          "**Seed**: N/A (deterministic `.op`; every row is one unit of a `klt sim` corners request).",
          "**Supersedes**: (none)", "", "---", "", "## Configuration", "",
@@ -307,8 +307,8 @@ def markdown(rid, rows, fl, wst, rec, p_by_view, jobs, backend, rep):
          "(3 x 2 requests, 27 units each, `analysis.kind = op`, currents as `expr` measurements)",
          f"- Backend: {backend}; fleet jobs: {', '.join(jobs) if jobs else '(none)'}",
          f"- Digital leakage: `sky130_fd_sc_hd` Liberty `cell_leakage_power` summed over `instance_counts_by_type` of "
-         f"`sim/digital-synthesis/runs/20260910-001436-a4c3194/50khz-constrained-synthesize-output.json` (record `{SYNTH_RECORD}`, "
-         f"`trng_digital` at its own 50 kHz period, 2320 instances), via `sim/digital-synthesis/harness/liberty_leakage.py`. "
+         f"`{digital['instance_counts_from']}` "
+         f"(`trng_digital` at 50 kHz, {sum(digital['instance_counts_by_type'].values())} instances), via `sim/digital-synthesis/harness/liberty_leakage.py`. "
          "Liberty leakage is a flat, state-independent per-cell figure: a state-averaged estimate, not a worst-state figure. "
          "(The issue text cites record 20261015-214950-df2fc8b for the counts; that record is the lag-count prototype study and has "
          "no `trng_digital` instance list, so the `trng_digital` synthesis record is used instead.)",
@@ -396,7 +396,8 @@ def emit_record(reqdir, liberty_dir):
     if missing:
         detail = "; ".join(f"{nm}: {why}" for nm, _, why in missing)
         raise SystemExit(f"error: {len(missing)} request(s) have no usable response ({detail}); run the grid first")
-    rows, fl, wst, p_by_view, lib_sha, bad = reduce_all(chunks, liberty_dir, load_counts())
+    counts = load_counts()
+    rows, fl, wst, p_by_view, lib_sha, bad = reduce_all(chunks, liberty_dir, counts)
     fatal = [b for b in bad if not b[1].startswith("('leaf'")]
     if fatal:
         raise SystemExit(f"error: assembled-deck units without a valid result: {fatal}")
@@ -410,14 +411,15 @@ def emit_record(reqdir, liberty_dir):
         backend = "batch" if all((rs["environment"].get("remote")) for _, _, rs in chunks) else "local (single-unit debug probe)"
         rec_val = recommend_idle_target_uw((wst.get("combined_with_hot_extrapolation") or wst["combined"])["value_uw"])
         env = chunks[0][2]["environment"]
-        md = markdown(rid, rows, fl, wst, rec_val, p_by_view, jobs, backend, None)
+        digital = {"source": SYNTH_RECORD, "instance_counts_from": str(SYNTH_OUTPUT.relative_to(REPO)),
+                   "instance_counts_by_type": counts, "leakage_nw_by_view": p_by_view, "liberty_sha256": lib_sha}
+        md = markdown(rid, rows, fl, wst, rec_val, digital, jobs, backend)
         summary = {
             "record_id": rid, "slug": SLUG, "level": "circuit", "claim": CLAIM, "seeds": "N/A (deterministic .op)",
             "supersedes": "(none)", "author": "loom-builder@sky130-trng", "timestamp_utc": now.isoformat(), "repo_sha": sha,
             "pdk": "sky130A", "rows": rows, "flags": fl, "worst": wst, "recommended_idle_target_uw": rec_val,
             "recommendation_rule": f"{RECOMMEND_MARGIN}x the worst combined standby (with the 125 C digital extrapolation), rounded up to the next 1-2-5 value; recommendation only",
-            "digital": {"source": SYNTH_RECORD, "instance_counts_from": str(SYNTH_OUTPUT.relative_to(REPO)),
-                        "leakage_nw_by_view": p_by_view, "liberty_sha256": lib_sha},
+            "digital": digital,
             "mapping_rule": "analysis/idle_leakage.py module docstring; VIEWS table",
             "thresholds": {"leaf_ratio_flag": LEAF_RATIO_FLAG, "clamp_share_flag": CLAMP_SHARE_FLAG, "idle_level_frac": IDLE_LEVEL_FRAC},
             "klt_sim": {"jobs": jobs, "backend": backend, "engine_version": env["engine_version"],

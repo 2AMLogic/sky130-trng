@@ -85,6 +85,13 @@ document.
 | conditioner | CRC-32 LFSR, `K` = 8 (256 raw bits → one 32-bit word) | non-vetted; no full-entropy claim |
 | FIFO depth | 2 words per path | operator selection (#610), DR-0004 §4.4; raw fills in 1.28 ms, conditioned in 10.24 ms at 50 kbit/s |
 
+At 50,000 valid raw bits/s, each FIFO buffers two word periods. Starting
+empty at a word boundary, pop `RAW_DATA` **before 1.92 ms** and sustain at
+least one pop per 0.64 ms. For `DATA` after startup, pop **before 15.36 ms**
+and sustain one pop per 5.12 ms. A third arrival sees the full FIFO even
+when a pop occurs on that edge. These deadlines assume register reads.
+The always-ready streaming transfer defect is tracked in #909.
+
 **Every entropy-dependent number here is provisional and
 simulation-derived.** Nothing in this directory has been measured on
 silicon, and none of it is an SP 800-90B entropy assessment.
@@ -130,18 +137,19 @@ record for cell count, area, ABC's pre-layout `critical_path_ps` estimate
 for both configurations, and `sim/README.md`'s "`level: gate` records"
 section for the convention.
 
-**Cold-start reproduction** (pinned to `sim/pdk.json`'s open_pdks commit;
-`klt --version` at time of record mint is in the record's own `tools`
-block):
+**Reproducing the two-word mapping.** Use open_pdks
+`f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`, klayout-tools 0.4.0,
+Yosys 0.67+post and Icarus 13.0. Set `PDK_ROOT` to the directory that
+contains this build of `sky130A`. The December replay records the RTL
+revision and TT Liberty digest. [Replay and reproduction commands](../sim/digital-synthesis/records/20261203-170822-4eb71307.md).
 
 ```bash
 # either request document, run standalone --
 PDK=sky130A klt synthesize digital/flow/unconstrained/synthesize-trng-digital.json --format json
 PDK=sky130A klt synthesize digital/flow/constrained-50khz/synthesize-trng-digital-50khz.json --format json
 
-# -- or the full harness (both configs + klt equiv + gate-level cosim +
-#    record mint) in one command:
-python3 sim/digital-synthesis/harness/synthesize-and-verify.py --emit-record
+# Both configurations, sequential equivalence and gate co-simulation:
+python3 sim/digital-synthesis/harness/synthesize-and-verify.py
 ```
 
 ## Place and route (issue #166)

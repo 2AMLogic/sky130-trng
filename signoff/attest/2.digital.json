@@ -5,6 +5,7 @@
   "status": "fail",
   "source": "signoff/attest.py",
   "failures": [
+    "GDS sha256 != the content_hash the manifest pins for 3.digital",
     "P&R record input_hashes.rtl != current RTL sha256 (P&R stale vs RTL)"
   ],
   "provenance": {

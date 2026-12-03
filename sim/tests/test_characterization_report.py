@@ -8,6 +8,7 @@ the committed report is current (same as the CI staleness gate).
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import sys
 import tempfile
@@ -214,8 +215,11 @@ class Committed(unittest.TestCase):
         spec = [r["parameter"] for r in cr.parse_spec_table((REPO / "README.md").read_text())]
         self.assertEqual([r["parameter"] for r in rep["rows"]], spec)
         self.assertEqual(cr.main(["--check"]), 0)
-        # area is stated unmet, not relaxed
-        self.assertEqual(verdicts(rep)["Area"], "unmet")
+        area = next(r for r in rep["rows"] if r["parameter"] == "Area")
+        self.assertEqual(area["verdict"], "not measured")
+        self.assertTrue(all(e["record_id"] is None for e in area["evidence"]))
+        self.assertIn("0.126116 mm2", area["evidence"][0]["check"])
+        self.assertIn("#703", area["evidence"][0]["check"])
         # DR-0010 row 3 is open on #221: the failing tt mismatch record keeps it unmet
         self.assertEqual(verdicts(rep)["Raw min-entropy per bit"], "unmet")
         ent = {e["record_id"]: e["verdict"] for e in rep["rows"][2]["evidence"]}
@@ -237,6 +241,32 @@ class Committed(unittest.TestCase):
         routed = next(e for e in row["evidence"] if "functional-verification" in e["record_path"])
         self.assertEqual(routed["verdict"], "not measured")
         self.assertIn("#702", routed["check"])
+
+    def test_interface_uses_corrected_rtl_and_both_mappings(self):
+        entries = cr.EVIDENCE["Interface"]
+        replay = json.loads((REPO / entries[0]["record"]).read_text())
+        rtl_digest = hashlib.sha256((REPO / "digital/rtl/trng_digital.v").read_bytes()).hexdigest()
+        self.assertEqual(replay["rtl_sha256"], rtl_digest)
+        self.assertEqual(entries[1]["record"], entries[0]["record"])
+        self.assertEqual({c["label"] for c in replay["configs"]}, {"unconstrained", "50khz-constrained"})
+        for config in replay["configs"]:
+            self.assertEqual(config["equivalence"], "equivalent")
+            self.assertEqual(config["gate_cosim"]["cycles"], replay["rtl_cosim"]["cycles"])
+        self.assertEqual(replay["rtl_cosim"]["cycles"], 4239)
+
+    def test_interface_requires_raw_access_and_conditioned_suppression(self):
+        entries = [e for e in cr.EVIDENCE["Interface"] if e["field"].startswith("health_trip_reads.")]
+        self.assertEqual(len(entries), 2)
+        self.assertTrue(all(cr.evaluate(REPO, e)["verdict"] == "met" for e in entries))
+        for raw_reads, data in [(0, [0]), (2, [0, 7]), (2, [])]:
+            with self.subTest(raw_reads=raw_reads, data=data), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                record = root / entries[0]["record"]
+                record.parent.mkdir(parents=True)
+                record.write_text(json.dumps({"health_trip_reads": {
+                    "raw_nonzero_responses": raw_reads, "conditioned_responses": data}}))
+                grades = [cr.evaluate(root, e)["verdict"] for e in entries]
+                self.assertEqual(grades.count("unmet"), 1)
 
     def test_power_row_declared_not_measured(self):
         # DR-0018 idle envelope is evidenced (met on the committed record);

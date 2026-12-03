@@ -351,7 +351,14 @@ measure burst tolerance from empty. To avoid the first drop, a pop must
 complete **before** the third arrival at 1.92 ms or 15.36 ms respectively.
 An arrival sees the FIFO before a same-cycle pop. Sustained service must
 then keep pace with the word period. All intervals scale inversely with
-the valid raw-bit rate.
+the valid raw-bit rate. Each path holds two word periods of output. The raw
+FIFO holds 64 bits for short captures. For comparison, OpenTitan's observe
+FIFO holds 1,024 bits at its post-health-test observation point.
+[OpenTitan ENTROPY_SRC programmer's guide](https://opentitan.org/book/hw/ip/entropy_src/doc/programmers_guide.html)
+
+The register-read deadlines above assume completed pops. The always-ready
+streaming receiver can lose the first word enqueued into an empty FIFO on
+both the four-word and two-word RTL. Issue #909 tracks the handshake fix.
 
 The depth change also changes the digital leakage term in DR-0018's idle
 survey. At 50 kHz mapping and TT / 25 °C / 1.80 V, that term falls from

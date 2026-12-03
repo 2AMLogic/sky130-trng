@@ -2,8 +2,8 @@
   "caveat": "Simulation-derived and provisional until measured on silicon. Aggregates committed records only; never upgrades a verdict.",
   "counts": {
     "met": 5,
-    "not measured": 2,
-    "unmet": 3
+    "not measured": 3,
+    "unmet": 2
   },
   "generator": "sim/bin/characterization_report.py",
   "overall": "fail",
@@ -192,13 +192,13 @@
     {
       "evidence": [
         {
-          "check": "raw words stay readable while the conditioned path is gated on an alarm (experiment F, >= 1 raw word read while gated)",
-          "detail": "observed 4",
-          "level": "behavioral",
+          "check": "two-word RTL: at least one RAW_DATA read returns a nonzero word with alarm and gate asserted",
+          "detail": "observed 2",
+          "level": "RTL and mapped gate co-simulation",
           "pvt": [],
-          "record_id": "20260905-192548-2ecb0a3",
-          "record_path": "sim/digital-section-behavioral/records/20260905-192548-2ecb0a3.json",
-          "sha256": "aa792618bbdff957570072739cb1efca6ad917088e95f6e77cfcf1c4569de665",
+          "record_id": "20261203-175028-5587b2ac",
+          "record_path": "sim/digital-synthesis/records/20261203-175028-5587b2ac.json",
+          "sha256": "b51f23502a70e870bcf65f0dccdd2f005ce2f123786ab2c3f52491aea3f9f216",
           "verdict": "met"
         },
         {
@@ -412,31 +412,21 @@
     {
       "evidence": [
         {
-          "check": "target_status == met (target 0.05 mm2)",
-          "detail": "observed 'unchanged: unmet'",
+          "check": "two-word whole-block drawn area < 0.05 mm2, pending the #702 route and #703 composition. The four-word block measured 0.126116 mm2 and missed the target; the four-word compaction records 20261009-214736-760b4d3 and 20261010-105914-824542d also missed it.",
+          "detail": "record file not found",
           "level": null,
           "pvt": [],
-          "record_id": "20261009-214736-760b4d3",
-          "record_path": "sim/digital-floorplan-compaction/records/20261009-214736-760b4d3.json",
-          "sha256": "8c145673c26a2d41833b89dde55178c9d54018c8575292de0cfc7322ecd78c7f",
-          "verdict": "unmet"
-        },
-        {
-          "check": "target_status == met (target 0.05 mm2)",
-          "detail": "observed 'unchanged: unmet'",
-          "level": null,
-          "pvt": [],
-          "record_id": "20261010-105914-824542d",
-          "record_path": "sim/digital-repaired-compaction/records/20261010-105914-824542d.json",
-          "sha256": "eec70ff620edb50130b340d48968bc37975196cb914a8f785a35045343e6a58d",
-          "verdict": "unmet"
+          "record_id": null,
+          "record_path": "sim/post-layout-whole-block/records/<pending-703>.json",
+          "sha256": null,
+          "verdict": "not measured"
         }
       ],
       "parameter": "Area",
       "pvt_coverage": [],
       "stretch": "\u2014",
       "target": "< 0.05 mm\u00b2",
-      "verdict": "unmet"
+      "verdict": "not measured"
     },
     {
       "evidence": [
@@ -531,21 +521,23 @@
         {
           "check": "two-word-FIFO RTL is cycle-for-cycle equivalent to the behavioural model (0 mismatches)",
           "detail": "observed 0",
-          "level": "behavioral (RTL co-simulation)",
+          "level": "RTL and mapped gate co-simulation",
           "pvt": [],
-          "record_id": "20261123-212051-18490379",
-          "record_path": "sim/digital-rtl-equivalence/records/20261123-212051-18490379.json",
-          "sha256": "d5c53c4e253106163f95cdb209988e5dbca60ba4e6faccf126739389d5f18ff0",
+          "record_id": "20261203-175028-5587b2ac",
+          "record_path": "sim/digital-synthesis/records/20261203-175028-5587b2ac.json",
+          "sha256": "b51f23502a70e870bcf65f0dccdd2f005ce2f123786ab2c3f52491aea3f9f216",
           "verdict": "met"
         },
         {
           "check": "two-word-FIFO mapped netlists (unconstrained and 50 kHz) reproduce the directed suite in gate co-simulation (0 mismatches each)",
           "detail": "observed 0",
-          "level": "gate",
-          "pvt": [],
-          "record_id": "20261123-212218-18490379",
-          "record_path": "sim/digital-synthesis/records/20261123-212218-18490379.json",
-          "sha256": "0496f22ecd7736829deb6750a06ceea2832aade5df499afd6be66ec3cb6509d6",
+          "level": "RTL and mapped gate co-simulation",
+          "pvt": [
+            "tt 25C 1.8V"
+          ],
+          "record_id": "20261203-175028-5587b2ac",
+          "record_path": "sim/digital-synthesis/records/20261203-175028-5587b2ac.json",
+          "sha256": "b51f23502a70e870bcf65f0dccdd2f005ce2f123786ab2c3f52491aea3f9f216",
           "verdict": "met"
         },
         {
@@ -559,18 +551,30 @@
           "verdict": "not measured"
         },
         {
-          "check": "raw path never gated: no conditioned data read while gated, gate asserted (experiment F)",
-          "detail": "observed 0",
-          "level": "behavioral",
+          "check": "two-word RTL: at least one RAW_DATA read returns a nonzero word with alarm and gate asserted",
+          "detail": "observed 2",
+          "level": "RTL and mapped gate co-simulation",
           "pvt": [],
-          "record_id": "20260905-192548-2ecb0a3",
-          "record_path": "sim/digital-section-behavioral/records/20260905-192548-2ecb0a3.json",
-          "sha256": "aa792618bbdff957570072739cb1efca6ad917088e95f6e77cfcf1c4569de665",
+          "record_id": "20261203-175028-5587b2ac",
+          "record_path": "sim/digital-synthesis/records/20261203-175028-5587b2ac.json",
+          "sha256": "b51f23502a70e870bcf65f0dccdd2f005ce2f123786ab2c3f52491aea3f9f216",
+          "verdict": "met"
+        },
+        {
+          "check": "two-word RTL: every DATA read during the health trip returns zero",
+          "detail": "observed 0",
+          "level": "RTL and mapped gate co-simulation",
+          "pvt": [],
+          "record_id": "20261203-175028-5587b2ac",
+          "record_path": "sim/digital-synthesis/records/20261203-175028-5587b2ac.json",
+          "sha256": "b51f23502a70e870bcf65f0dccdd2f005ce2f123786ab2c3f52491aea3f9f216",
           "verdict": "met"
         }
       ],
       "parameter": "Interface",
-      "pvt_coverage": [],
+      "pvt_coverage": [
+        "tt 25C 1.8V"
+      ],
       "stretch": "\u2014",
       "target": "streaming, mode-selectable raw / conditioned; raw access always available and never gated",
       "verdict": "not measured"
