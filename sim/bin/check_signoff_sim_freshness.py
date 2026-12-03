@@ -21,6 +21,10 @@ Exit 0: every checkable pin matches, or the item carries no citation (nothing
 to revalidate; a present but malformed citation is still exit 2).  Exit 1: drift / missing / malformed
 (each problem names the path and record).  Exit 2: usage or unreadable input.
 
+With --require the item is a required row (a milestone signoff, 2AMLogic/2am#9146):
+a missing citation is exit 1 naming the row, never the exit-0 recovery path
+above.  The routine check does not pass it, so its behaviour is unchanged.
+
 On drift: mint a NEW verification record (never edit hashes of an old one) and
 update the manifest citation, or remove the citation with a stated reason and
 regenerate signoff/t1-report.json.
@@ -172,13 +176,21 @@ def check_pex_layout(root, citation, report_path):
     return problems
 
 
-def check(root, manifest_path, item=DEFAULT_ITEM):
-    """Returns (problems, notes)."""
+def check(root, manifest_path, item=DEFAULT_ITEM, required=False):
+    """Returns (problems, notes).  required=True: a missing citation for the
+    item is a problem naming the row (a milestone signoff needs that evidence),
+    not the routine pass."""
     root = Path(root)
     problems, notes = [], []
     located = locate(root, manifest_path, item)
     if located is None:
-        notes.append(f"no active evidence cited for {item}; nothing to revalidate")
+        if required:
+            problems.append(f"{item}: no active evidence cited; this row is required for a "
+                            "milestone signoff -- restore the citation or mint and cite a "
+                            "fresh record")
+            notes.append(f"required row {item}: no citation")
+        else:
+            notes.append(f"no active evidence cited for {item}; nothing to revalidate")
         return problems, notes
     citation, report, run_dir, hashes_path, record_path = located
     rid = run_dir.name
@@ -282,10 +294,13 @@ def main(argv=None):
     ap.add_argument("--repo-root", type=Path, default=default_root)
     ap.add_argument("--manifest", type=Path)
     ap.add_argument("--item", default=DEFAULT_ITEM)
+    ap.add_argument("--require", action="store_true",
+                    help="the item is a required row: a missing citation fails (milestone "
+                         "signoff) instead of passing as nothing to revalidate")
     a = ap.parse_args(argv)
     manifest = a.manifest or a.repo_root / "signoff" / "block-manifest.json"
     try:
-        problems, notes = check(a.repo_root, manifest, a.item)
+        problems, notes = check(a.repo_root, manifest, a.item, required=a.require)
     except Usage as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
@@ -294,10 +309,14 @@ def main(argv=None):
     if problems:
         for p in problems:
             print(f"FAIL: {p}", file=sys.stderr)
-        print("The cited simulation record no longer describes the current inputs: mint a new "
-              "verification record and update the manifest citation (or remove the citation "
-              "with a reason and regenerate signoff/t1-report.json). Do not edit old hashes.",
-              file=sys.stderr)
+        if any(n.startswith(f"required row {a.item}: no citation") for n in notes):
+            print(f"A required row has no cited evidence: restore the citation or mint and "
+                  "cite a fresh record before the milestone handoff.", file=sys.stderr)
+        else:
+            print("The cited simulation record no longer describes the current inputs: mint a new "
+                  "verification record and update the manifest citation (or remove the citation "
+                  "with a reason and regenerate signoff/t1-report.json). Do not edit old hashes.",
+                  file=sys.stderr)
         return 1
     if any(n.startswith("no active evidence") for n in notes):
         return 0
