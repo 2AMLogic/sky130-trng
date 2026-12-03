@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Test for signoff/attest.py (issue #320): the artifact-anchored generic
 envelopes cited for T1 items 1, 2, 9, 10, and the generated item-9 layout that
-replaced the committed aggregate (issue #900).  Stdlib only.  Fixture trees hold
-only the inventoried files, so no simulator, PDK or klt is needed."""
+replaced the committed aggregate (issue #900). The artifact replay test uses
+klt and jq. The other tests need only the Python standard library and git."""
 import ast
 import contextlib
 import io
@@ -533,6 +533,52 @@ class AttestTest(unittest.TestCase):
 
     def test_analog_item_1_is_not_self_attested(self):
         self.assertNotIn("1.analog", attest.ROWS)
+
+
+@unittest.skipUnless(shutil.which("klt"), "artifact replay uses the klt grader installed by signoff-check")
+class ArtifactReplay(unittest.TestCase):
+    def test_regrade_after_download_uses_archived_inventory(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            scratch = Path(tmp) / "runner"
+            rc, err = run(REPO, "--render", str(scratch))
+            self.assertEqual(rc, 0, err)
+            rendered = scratch / "signoff"
+            grade = subprocess.run(
+                ["klt", "signoff", "--manifest", str(rendered / "block-manifest.json"),
+                 "--tiers-doc", "signoff/design-evidence-tiers.md", "--format", "json"],
+                cwd=REPO, capture_output=True, check=False,
+            )
+            self.assertIn(grade.returncode, (0, 3), grade.stderr)
+            (rendered / "t1-report.json").write_bytes(grade.stdout)
+            archived = json.loads(grade.stdout)
+
+            # The CI artifact contains the contents of signoff/ at its root.
+            bundle = rendered.rename(Path(tmp) / "downloaded artifact")
+            scratch.rmdir()
+            inventory = bundle / "attest/9.inventory.json"
+            pin = attest.sha256_file(inventory)
+            self.assertEqual(attest.verify_report_item9(archived, pin), [])
+
+            def replay(out):
+                return subprocess.run(
+                    ["bash", "signoff/regrade-artifact.sh", str(bundle), str(out)],
+                    cwd=REPO, capture_output=True, text=True, check=False,
+                )
+
+            out = Path(tmp) / "regraded report"
+            result = replay(out)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            report = json.loads((out / "t1-report.json").read_bytes())
+            self.assertEqual(attest.verify_report_item9(report, pin), [])
+            self.assertEqual(report["t1_met_count"], archived["t1_met_count"])
+            self.assertEqual((bundle / "t1-report.json").read_bytes(), grade.stdout)
+
+            # Changing only the archived bytes must invalidate both citations.
+            inventory.write_bytes(inventory.read_bytes() + b"\n")
+            result = replay(Path(tmp) / "damaged")
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("report item 9 analog", result.stderr)
+            self.assertIn("report item 9 digital", result.stderr)
 
 
 class WorkflowWiring(unittest.TestCase):

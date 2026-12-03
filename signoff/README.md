@@ -152,6 +152,28 @@ checkout: the report and the item-9 JSONs exist only in the scratch
 directory (or, from CI, in the `t1-report-<commit>` artifact), and
 `attest.py --check` fails if a copy of any of them is left in the tree.
 
+### Regrading a downloaded CI artifact
+
+From the checkout root at the SHA in the artifact name, use `jq` and the
+CI grader (`klayout-tools==0.8.0` on `PATH`). Set `run_id` to the GitHub
+Actions run that published the artifact. For a pull request, the artifact
+SHA can refer to GitHub's test merge commit.
+
+```bash
+scratch=$(mktemp -d)
+gh run download "$run_id" --name "t1-report-$(git rev-parse HEAD)" --dir "$scratch/download"
+bash signoff/regrade-artifact.sh "$scratch/download" "$scratch/regraded"
+```
+
+The upload contains the manifest and report as graded on the runner. Their
+item-9 paths refer to that runner's scratch directory. The command creates
+a fresh output directory, checks the archived manifest against the checkout,
+and updates the two paths in working copies of the manifest and envelope.
+It grades the downloaded inventory against the archived pins, then checks
+both item-9 rows against the checkout's inventory digest. Read
+`$scratch/regraded/t1-report.json` for the local verdict and citations.
+Keep both directories to follow those citations.
+
 ### The fleet reader
 
 The fleet roll-up (2AMLogic/2am `scripts/fleet-tier-report.sh`) discovers
