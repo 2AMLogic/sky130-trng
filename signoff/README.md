@@ -360,7 +360,10 @@ them):**
   live in `signoff/characterization-report.md` (item 8), not here.
 - **Freshness**: the signoff CI check compares the current sampler_core GDS with
   the cited PEX input digest and manifest pin even when the report fails.
-  A GDS change in #371/#372 requires a new PEX report and citation.
+  Between milestones a mismatch is a warning (`--advisory`, see "Freshness of
+  the unpinned `7.digital` citation"); the milestone job's `--require` check
+  blocks on it, so a GDS change in #371/#372 needs a new PEX report and
+  citation before the next release or tape-out gate, not before the next merge.
 
 ## Digital-partition citations (issue #211) and what stays omitted
 
@@ -387,9 +390,16 @@ STA report, P&R request, cocotb testbench, timing harness, RTL-cosim oracle,
 each `digital/model/*.py`, the retained baseline SDF and oracle trace).
 Pins for the PDK Verilog and the three fault-injected derived SDFs cannot be
 revalidated without the PDK / the discarded bytes; they are checked for
-presence and digest shape only and printed as `note:` lines. On drift, mint a
-**new** record and update the citation; or drop the citation with a reason
-and regenerate `t1-report.json`. Never edit an old record's hashes.
+presence and digest shape only and printed as `note:` lines. Since the
+cadence rule below, that step runs `--advisory`: a changed pin is a
+`::warning::` naming the input for this repo's one open freshness tracker,
+not a red check. The record and its producer stay until the next release or
+tape-out gate, where `signoff-milestone` re-runs the same check with
+`--require` and blocks on it. Only drift is advisory — a missing record or
+artifact, an unreadable input, a malformed digest or a pin outside the
+contract still fails the routine step. To mint now, mint a **new** record
+and update the citation; or drop the citation with a reason and regenerate
+`t1-report.json`. Never edit an old record's hashes.
 
 **Disclosures that travel with the two new `met` rows (quoted from the
 envelopes, not re-derived):**

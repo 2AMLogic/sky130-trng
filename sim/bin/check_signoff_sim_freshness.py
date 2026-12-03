@@ -27,9 +27,22 @@ unpinned (its envelope carries no input digest) and match the declared baseline
 run and its SDF. The analog summary and per-row delta_pct must agree with the
 delta measurements, and the historical harness exemption requires a successful replay.
 
-On drift: mint a NEW verification record (never edit hashes of an old one) and
-update the manifest citation, or remove the citation with a stated reason and
-regenerate signoff/t1-report.json.
+With --advisory the check is the routine one between milestones (same rule):
+freshness-only drift -- a cited record whose pinned repository input has
+changed while the record itself stays intact -- is reported as a warning (a
+::warning:: annotation under GITHUB_ACTIONS) and the exit stays 0.  Only Drift
+problems are advisory.  A missing record or artifact, an unreadable input, a
+malformed digest, an absent mandatory pin, a pin outside the contract and a
+malformed citation are invalid evidence and still exit 1 or 2.  Mutually
+exclusive with --require, which a milestone signoff uses because it blocks on
+drift.
+
+On drift: between milestones keep the record and its producer, add the drifted
+input to the repo's one open freshness tracker, and re-mint at the next release
+or tape-out gate (dispatch ci.yml on the candidate). To mint now, mint a NEW
+verification record (never edit hashes of an old one) and update the manifest
+citation, or remove the citation with a stated reason and regenerate
+signoff/t1-report.json.
 
 7.digital pin categories (unknown keys are rejected):
   repository file      "<repo-relative path>"          re-hashed
@@ -49,6 +62,7 @@ import argparse
 import gzip
 import json
 import math
+import os
 import re
 import subprocess
 import sys
@@ -126,6 +140,17 @@ class Usage(Exception):
     pass
 
 
+class Drift(str):
+    """A freshness-only problem: a cited record's own pin no longer matches the
+    bytes of a repository input in the working tree, while the record itself is
+    intact and self-consistent (2AMLogic/2am#9146).  A str, so every caller
+    that prints, joins or searches problems is unchanged; --advisory selects
+    exactly this class to warn on.  Every other problem class -- a missing
+    record or artifact, an unreadable input, a malformed digest, an absent
+    mandatory pin, a pin outside the contract -- is invalid evidence, never
+    drift, and still fails the routine check."""
+
+
 sha = partial(sha256_bytes, prefix=True)  # recorded as "sha256:<hex>"
 
 
@@ -183,7 +208,7 @@ def check_pex_layout(root, citation, report, tag):
         problems.append(f"{tag}: cannot read {PEX_LAYOUT}: {exc}")
     else:
         if actual != digest:
-            problems.append(f"{tag}: DRIFT {PEX_LAYOUT}: recorded {digest}, now {actual}")
+            problems.append(Drift(f"{tag}: DRIFT {PEX_LAYOUT}: recorded {digest}, now {actual}"))
     return problems
 
 
@@ -334,8 +359,8 @@ def check_pex_netlists(root, report, tag):
             problems.append(f"{tag}: cannot read {rel}: {exc}")
             continue
         if actual != recorded:
-            problems.append(f"{tag}: {rel} differs from the netlist the PEX report simulated "
-                            f"({digest_field}: recorded {recorded}, file {actual})")
+            problems.append(Drift(f"{tag}: {rel} differs from the netlist the PEX report simulated "
+                                  f"({digest_field}: recorded {recorded}, file {actual})"))
     if _report_field(report, "reference_netlist.path") != PEX_SCHEMATIC:
         problems.append(f"{tag}: expected reference_netlist.path {PEX_SCHEMATIC}")
     for side, source in (("schematic", "schematic_flatten.netlist"), ("extracted", "netlist")):
@@ -551,8 +576,27 @@ def _cmp(problems, tag, key, digest, path, root, gz=False):
         problems.append(f"{tag}: {key}: cannot read {path.relative_to(root)}: {e}")
         return
     if sha(data) != digest:
-        problems.append(f"{tag}: DRIFT {key}: recorded {digest[:19]}…, "
-                        f"now {sha(data)[:19]}… ({path.relative_to(root)})")
+        problems.append(Drift(f"{tag}: DRIFT {key}: recorded {digest[:19]}…, "
+                              f"now {sha(data)[:19]}… ({path.relative_to(root)})"))
+
+
+def _annotation(message):
+    """Escape a workflow-command message body (GitHub Actions reserves %, CR, LF)."""
+    return message.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+
+
+def warn(message):
+    """Report one advisory drift: a plain line, plus a workflow annotation in CI."""
+    print(f"warning: {message}")
+    if os.environ.get("GITHUB_ACTIONS"):
+        print(f"::warning::{_annotation(message)}")
+
+
+ADVISORY_GUIDANCE = (
+    "Freshness drift is advisory between milestones (2AMLogic/2am#9146): keep this record "
+    "and its producer, add the drifted input to this repo's one open freshness tracker, and "
+    "re-mint at the next release or tape-out gate (dispatch ci.yml on the candidate), where "
+    "the strict check blocks on it.")
 
 
 def main(argv=None):
@@ -561,9 +605,13 @@ def main(argv=None):
     ap.add_argument("--repo-root", type=Path, default=default_root)
     ap.add_argument("--manifest", type=Path)
     ap.add_argument("--item", default=DEFAULT_ITEM)
-    ap.add_argument("--require", action="store_true",
-                    help="the item is a required row: a missing citation fails (milestone "
-                         "signoff) instead of passing as nothing to revalidate")
+    mode = ap.add_mutually_exclusive_group()
+    mode.add_argument("--require", action="store_true",
+                      help="the item is a required row: a missing citation fails (milestone "
+                           "signoff) instead of passing as nothing to revalidate")
+    mode.add_argument("--advisory", action="store_true",
+                      help="the routine check between milestones: freshness-only drift is a "
+                           "warning and exit 0; invalid evidence still fails")
     a = ap.parse_args(argv)
     manifest = a.manifest or a.repo_root / "signoff" / "block-manifest.json"
     try:
@@ -573,6 +621,13 @@ def main(argv=None):
         return 2
     for n in notes:
         print(f"note: {n}")
+    drift = [p for p in problems if isinstance(p, Drift)]
+    if a.advisory:
+        for p in drift:
+            warn(p)
+        if drift:
+            print(ADVISORY_GUIDANCE)
+        problems = [p for p in problems if not isinstance(p, Drift)]
     if problems:
         for p in problems:
             print(f"FAIL: {p}", file=sys.stderr)
@@ -586,6 +641,11 @@ def main(argv=None):
                   file=sys.stderr)
         return 1
     if any(n.startswith("no active evidence") for n in notes):
+        return 0
+    if drift:
+        print(f"ok (advisory): {a.item} cited record is stale against this tree -- "
+              f"{len(drift)} drifted input(s) warned above; exit 0 between milestones, and the "
+              "milestone gate (--require) blocks on each")
         return 0
     if a.item == "7.analog":
         print(f"ok: {a.item} PEX layout digest and cited record's pins match the working tree")
