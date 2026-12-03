@@ -29,7 +29,7 @@ delta measurements, and the historical harness exemption requires a successful r
 
 On drift: mint a NEW verification record (never edit hashes of an old one) and
 update the manifest citation, or remove the citation with a stated reason and
-regenerate signoff/t1-report.json.
+re-render the tier report (signoff/README.md, "Rendering the report").
 
 7.digital pin categories (unknown keys are rejected):
   repository file      "<repo-relative path>"          re-hashed
@@ -582,7 +582,7 @@ def main(argv=None):
         else:
             print("The cited simulation record no longer describes the current inputs: mint a new "
                   "verification record and update the manifest citation (or remove the citation "
-                  "with a reason and regenerate signoff/t1-report.json). Do not edit old hashes.",
+                  "with a reason and re-render the tier report, signoff/README.md). Do not edit old hashes.",
                   file=sys.stderr)
         return 1
     if any(n.startswith("no active evidence") for n in notes):

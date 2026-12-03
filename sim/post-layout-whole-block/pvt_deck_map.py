@@ -128,8 +128,9 @@ def deck_corner(deck_file: str) -> tuple[str, float, float]:
 
 
 #: The 12-row mapping. Keys are the matrix points (process, T C, Vdd V); the
-#: values carry the deck, its pinned sha256, the axes the deck is
-#: characterised at relative to the point, and the error directions.
+#: values carry the deck, its pinned sha256 (:data:`DECK_SHA256`, one entry
+#: per deck), the axes the deck is characterised at relative to the point,
+#: and the error directions.
 #:
 #: ``delay_direction``: which way the DECK's delays err against the point
 #: (pessimistic = deck slower than the point's cells would be). Established
@@ -156,50 +157,71 @@ def _key(process: str, temp_c: float, supply_v: float) -> tuple[str, float, floa
     return (process.lower(), round(float(temp_c), 1), round(float(supply_v), 2))
 
 
+#: The pinned sha256 of each of the 8 distinct decks the 12 rows below map to,
+#: stored once per deck (#904): re-pinning a deck that serves several points
+#: is one edit here, and every row naming the deck takes its pin from this
+#: table. Checked against the install by :func:`verify_against_disk`.
+DECK_SHA256: dict[str, str] = {
+    "sky130_fd_sc_hd__tt_025C_1v80.lib":
+        "8e78e14442062dba34d414fca6490b2f6b96038d4510d1438ca44fee31487135",
+    "sky130_fd_sc_hd__tt_100C_1v80.lib":
+        "7c6b9fc62d7e83b8317cdca883d79107d8f2ff1061b04519fda7d3088560015b",
+    "sky130_fd_sc_hd__ss_n40C_1v60.lib":
+        "23cba893b985a950a7951e3f29ae66ae6a639aaef75c1478e2306fb68d4a7ee5",
+    "sky130_fd_sc_hd__ss_n40C_1v76.lib":
+        "f4f16d4f7040623afb60d0480a035e4128c5c1212361ae3bd13c3a52d9692a84",
+    "sky130_fd_sc_hd__ff_n40C_1v65.lib":
+        "dd777cb159bf2fc853773d74a3c3e8269b73869d25aae49d0f80f117df9631ee",
+    "sky130_fd_sc_hd__ff_n40C_1v76.lib":
+        "0f5b7ceef23114c3834870f86c2f90ea24d597622fcd5abd2916b1fb604e8a26",
+    "sky130_fd_sc_hd__ff_n40C_1v95.lib":
+        "fb61d91c55a7f85b1989e8149d040b13ba5e7f5478f5bf0c3c16c5da30720139",
+    "sky130_fd_sc_hd__ff_100C_1v95.lib":
+        "15c9ccefec536ff35d694314af5812e7c03b4e5a356ec8ea28f2e40bbeec04e7",
+}
+
+
 def _populate() -> None:
     """Fill DECK_TABLE from the literal rows (kept here so every field of
-    every row is checked against the table's own invariants at import)."""
-    rows: list[tuple[str, float, float, str, str, bool, str, str, float, str, str]] = [
-        # process, T, Vdd, deck, sha256, exact, delay dir, est %, power dir, note
+    every row is checked against the table's own invariants at import).
+
+    Each row's ``liberty_sha256`` is its deck's :data:`DECK_SHA256` entry, so
+    a shared deck carries one pin, not one per point."""
+    for deck, sha in DECK_SHA256.items():
+        assert re.fullmatch(r"[0-9a-f]{64}", sha), (deck, sha)
+    rows: list[tuple[str, float, float, str, bool, str, str, float, str, str]] = [
+        # process, T, Vdd, deck, exact, delay dir, est %, power dir, note
         ("tt", -40.0, 1.62, "tt_025C_1v80",
-         "8e78e14442062dba34d414fca6490b2f6b96038d4510d1438ca44fee31487135",
          False, "optimistic", -19.8, "pessimistic",
          "both axes make the deck faster than the point (warmer and higher-V "
          "both reduce delay in this library); the only strongly delay-optimistic row"),
         ("tt", 27.0, 1.80, "tt_025C_1v80",
-         "8e78e14442062dba34d414fca6490b2f6b96038d4510d1438ca44fee31487135",
          True, "none", 0.1, "none",
          "the nominal row: the PDK characterises tt at 25 C / 1.80 V, the repo's "
          "nominal point is 27 C (DR-0003); -2 K is ~-0.07 % on the deck pair"),
         ("tt", -40.0, 1.98, "tt_025C_1v80",
-         "8e78e14442062dba34d414fca6490b2f6b96038d4510d1438ca44fee31487135",
          False, "pessimistic", 12.1, "mixed",
          "no tt deck exists below 1.80 V; the voltage term dominates the "
          "temperature term ~7:1. Power mixed: leakage over (deck warmer), "
          "dynamic under (deck V lower)"),
         ("tt", 125.0, 1.98, "tt_100C_1v80",
-         "7c6b9fc62d7e83b8317cdca883d79107d8f2ff1061b04519fda7d3088560015b",
          False, "pessimistic", 17.5, "optimistic",
          "no tt deck exists above 1.80 V; the 100 C deck wins the |dT| "
          "tie-break at equal |dV| (DR-0017 anticipated exactly this). Power "
          "under: both the cooler deck's leakage and the lower deck V's "
          "dynamic term underestimate"),
         ("ss", -40.0, 1.62, "ss_n40C_1v60",
-         "23cba893b985a950a7951e3f29ae66ae6a639aaef75c1478e2306fb68d4a7ee5",
          False, "pessimistic", 3.1, "optimistic",
          "exact temperature, 0.02 V of supply; the smallest mismatch of the 12"),
         ("ss", 27.0, 1.80, "ss_n40C_1v76",
-         "f4f16d4f7040623afb60d0480a035e4128c5c1212361ae3bd13c3a52d9692a84",
          False, "pessimistic", 13.6, "optimistic",
          "no ss deck is characterised above 25 C below 100 C, nor above "
          "1.76 V; 1.76 V is the closest shipped ss voltage to 1.80 V"),
         ("ss", -40.0, 1.98, "ss_n40C_1v76",
-         "f4f16d4f7040623afb60d0480a035e4128c5c1212361ae3bd13c3a52d9692a84",
          False, "pessimistic", 34.0, "optimistic",
          "1.98 V is above EVERY shipped ss deck voltage (max 1.76 V); exact "
          "temperature, the largest single-axis voltage gap the process can express"),
         ("ss", 125.0, 1.98, "ss_n40C_1v76",
-         "f4f16d4f7040623afb60d0480a035e4128c5c1212361ae3bd13c3a52d9692a84",
          False, "pessimistic", 52.3, "optimistic",
          "the worst-served point of the matrix: ss_100C_1v60 loses the "
          "|dV|-first rule (0.38 V vs 0.22 V), so the deck is 165 K cold. "
@@ -208,29 +230,24 @@ def _populate() -> None:
          "A deck between the two temperatures above ~1.9 V would be needed "
          "to serve this point better"),
         ("ff", -40.0, 1.62, "ff_n40C_1v65",
-         "dd777cb159bf2fc853773d74a3c3e8269b73869d25aae49d0f80f117df9631ee",
          False, "optimistic", -2.7, "pessimistic",
          "exact temperature, 0.03 V of supply; the deck's cells are faster "
          "than the point's (higher characterisation voltage)"),
         ("ff", 27.0, 1.80, "ff_n40C_1v76",
-         "0f5b7ceef23114c3834870f86c2f90ea24d597622fcd5abd2916b1fb604e8a26",
          False, "pessimistic", 7.9, "optimistic",
          "no ff deck is characterised above -40 C below 100 C; 1.76 V is the "
          "closest shipped ff voltage to 1.80 V at -40 C"),
         ("ff", -40.0, 1.98, "ff_n40C_1v95",
-         "fb61d91c55a7f85b1989e8149d040b13ba5e7f5478f5bf0c3c16c5da30720139",
          False, "pessimistic", 2.7, "optimistic",
          "exact temperature, 0.03 V of supply"),
         ("ff", 125.0, 1.98, "ff_100C_1v95",
-         "15c9ccefec536ff35d694314af5812e7c03b4e5a356ec8ea28f2e40bbeec04e7",
          False, "pessimistic", 4.3, "optimistic",
          "1.95 V at 100 C is the closest any shipped deck comes to the "
          "125 C / 1.98 V point from any process corner"),
     ]
-    for (proc, t, v, corner, sha, exact, ddir, est, pdir, note) in rows:
+    for (proc, t, v, corner, exact, ddir, est, pdir, note) in rows:
         deck = f"sky130_fd_sc_hd__{corner}.lib"
         assert deck in SHIPPED_DECKS, deck
-        assert re.fullmatch(r"[0-9a-f]{64}", sha), (deck, sha)
         dproc, dtemp, dvdd = deck_corner(deck)
         assert dproc == proc, (deck, proc)
         dt, dv = round(dtemp - t, 1), round(dvdd - v, 2)
@@ -247,7 +264,7 @@ def _populate() -> None:
         DECK_TABLE[_key(proc, t, v)] = {
             "liberty_corner": corner,
             "liberty_deck": deck,
-            "liberty_sha256": sha,
+            "liberty_sha256": DECK_SHA256[deck],
             "exact": exact,
             "dT_K": dt,
             "dV_V": dv,
@@ -256,6 +273,11 @@ def _populate() -> None:
             "power_direction": pdir,
             "note": note,
         }
+    pinned, mapped = set(DECK_SHA256), {row["liberty_deck"] for row in DECK_TABLE.values()}
+    if pinned != mapped:
+        raise DeckMapError(
+            f"DECK_SHA256 must pin exactly the mapped decks: pinned but unmapped "
+            f"{sorted(pinned - mapped)}, mapped but unpinned {sorted(mapped - pinned)}")
 
 
 _populate()
@@ -336,18 +358,27 @@ def verify_against_disk(libs_ref_dir: Path) -> list[dict]:
     Returns the rows checked; raises :class:`DeckMapError` on any missing
     file or hash mismatch -- a PDK version bump must stop generation, not
     silently change which delays every digital result derives from.
+
+    Each of the 8 distinct decks is read and hashed once per call (#904); a
+    deck several points share is measured once and compared against every
+    row's own ``liberty_sha256``. The reuse ends with the call: nothing is
+    remembered between calls, so each one reads the bytes on disk now.
     """
+    measured: dict[str, str] = {}
     checked = []
     for key in matrix_points():
         row = DECK_TABLE[key]
-        p = Path(libs_ref_dir) / LIB_SUBDIR / row["liberty_deck"]
-        if not p.is_file():
-            raise DeckMapError(f"pinned deck {row['liberty_deck']} is absent from "
-                               f"{Path(libs_ref_dir)} (PDK version bump?)")
-        h = sha256_file(p)
+        deck = row["liberty_deck"]
+        if deck not in measured:
+            p = Path(libs_ref_dir) / LIB_SUBDIR / deck
+            if not p.is_file():
+                raise DeckMapError(f"pinned deck {deck} is absent from "
+                                   f"{Path(libs_ref_dir)} (PDK version bump?)")
+            measured[deck] = sha256_file(p)
+        h = measured[deck]
         if h != row["liberty_sha256"]:
             raise DeckMapError(
-                f"{row['liberty_deck']}: on-disk sha256 {h} != pinned "
+                f"{deck}: on-disk sha256 {h} != pinned "
                 f"{row['liberty_sha256']} -- the install is not the PDK the "
                 "table was derived from; re-derive the mapping (issue #595), "
                 "do not ignore the mismatch")
