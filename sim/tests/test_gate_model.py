@@ -460,8 +460,8 @@ class TestFailsClosed(unittest.TestCase):
         self.assert_refuses("rising-edge only", lib=lib)
 
     def test_liberty_threshold_other_than_50_is_refused(self):
-        # the adc_bridge band is centred on the deck's own delay-measurement
-        # threshold; a deck that measures elsewhere needs the band re-derived.
+        # every adc_bridge is a comparator at the deck's own delay-measurement
+        # threshold; a deck that measures elsewhere needs that re-derived.
         with tempfile.TemporaryDirectory() as td:
             tmp = Path(td)
             only_inv = """module trng_digital (clk, raw_bit, raw_valid, rst_n, gated);
@@ -738,10 +738,10 @@ class TestEmittedStructure(unittest.TestCase):
                          ["dn_n1", "dn_clk", "null", "dn_pol0_rst_n", "dn_q1", "null"])
 
     def test_bridges_cover_every_port_once(self):
-        # issue #823: the sampler's raw pins have their own bridge and the
-        # clock / reset keep the banded boundary one; with the testbench
-        # bridge every input port is bridged exactly once, in a netlist order
-        # that does not depend on how the boundary is grouped into cards
+        # issue #823: the sampler's raw pins have their own card; with the
+        # boundary and testbench cards every input port is bridged exactly
+        # once, in a netlist order that does not depend on how the boundary
+        # is grouped into cards (#843: all three name one comparator)
         boundary = next(ln for ln in self.body if ln.startswith("Aadc_boundary "))
         self.assertEqual(re.findall(r"\[(.*?)\]", boundary)[0].split(), ["clk", "rst_n"])
         raw = next(ln for ln in self.body if ln.startswith("Aadc_raw "))
@@ -762,41 +762,41 @@ class TestEmittedStructure(unittest.TestCase):
         self.assertIn("Vvdd vdd 0 dc 1.8", self.body)
         self.assertIn("Vvss vss 0 dc 0", self.body)
 
-    def test_bridge_band_tracks_the_supply(self):
+    def test_bridge_threshold_tracks_the_supply(self):
         _, m2 = build(Path(self._td.name) / "x" if False else Path(self._td.name),
                       supply_v=1.62)
         r = m2.manifest["reductions"]
-        self.assertAlmostEqual(r["adc_bridge_in_low_v"], 1.62 * 0.45)
-        self.assertAlmostEqual(r["adc_bridge_in_high_v"], 1.62 * 0.55)
+        self.assertAlmostEqual(r["adc_bridge_in_low_v"], 1.62 * 0.5)
+        self.assertAlmostEqual(r["adc_bridge_in_high_v"], 1.62 * 0.5)
         self.assertAlmostEqual(r["dac_bridge_out_high_v"], 1.62)
-        self.assertAlmostEqual(r["adc_raw_bridge_in_v"], 1.62 * 0.5)
+        self.assertNotIn("adc_raw_bridge_in_v", r)
 
-    def test_raw_pin_bridge_is_a_zero_width_comparator(self):
+    def test_every_bridge_is_one_comparator(self):
         # records/20261130-141500-823-x-probe.md: the sampler's output crosses
         # the boundary band mid-transition in 7-19 ps, and a solver timepoint
-        # inside it latches UNKNOWN through the whole model. The decision is a
-        # bridge with no band on the raw pins only: in_low == in_high == the
-        # deck's own threshold, so every capture is deterministically 0 or 1.
+        # inside it latches UNKNOWN through the whole model -- so #823 gave the
+        # raw pins a bridge with no band, in_low == in_high == the deck's own
+        # threshold. #843: the same pulse on a TESTBENCH input (its PWL edge
+        # crosses the band at a solver timepoint) left nets stuck at X through
+        # the gate model, and a flop latched one; so every bridge -- boundary,
+        # raw pins, testbench -- is now that one comparator, and no banded
+        # model remains in the deck.
         raw = self.unwrapped("Aadc_raw ")
         self.assertEqual(raw.split()[1:], ["[raw_bit", "raw_valid]",
-                                           "[dn_raw_bit", "dn_raw_valid]", "adc_raw"])
-        self.assertIn(".model adc_raw adc_bridge(in_low=0.9 in_high=0.9)", self.body)
-        self.assertAlmostEqual(self.model.manifest["reductions"]["adc_raw_bridge_in_v"], 0.9)
-        self.assertEqual(self.model.manifest["boundary"]["raw_pins"], ["raw_bit", "raw_valid"])
-        self.assertEqual(self.model.manifest["boundary"]["analog_digital"],
-                         ["clk", "raw_bit", "raw_valid", "rst_n"])
-
-    def test_clock_and_testbench_bridges_keep_their_band(self):
-        # #823: the raw-pin change touches that bridge only -- the clock and
-        # reset keep the Liberty-centred band, and so does every testbench
-        # input; both cards and the model are what the measured model carried
+                                           "[dn_raw_bit", "dn_raw_valid]", "adc_b"])
         self.assertEqual(self.unwrapped("Aadc_boundary "),
                          "Aadc_boundary [clk rst_n] [dn_clk dn_rst_n] adc_b")
         self.assertEqual(self.unwrapped("Aadc_tb "), "Aadc_tb [bus_re] [dn_bus_re] adc_b")
-        self.assertIn(".model adc_b adc_bridge(in_low=0.81 in_high=0.99)", self.body)
+        self.assertEqual([ln for ln in self.body if ln.startswith(".model adc_")],
+                         [".model adc_b adc_bridge(in_low=0.9 in_high=0.9)"])
+        self.assertIn("* bridge threshold: 0.9000 V (50 % of supply, the deck's own): every adc_bridge "
+                      "a comparator with no UNKNOWN state (issues #823, #843)", self.body)
         r = self.model.manifest["reductions"]
-        self.assertAlmostEqual(r["adc_bridge_in_low_v"], 0.81)
-        self.assertAlmostEqual(r["adc_bridge_in_high_v"], 0.99)
+        self.assertAlmostEqual(r["adc_bridge_in_low_v"], 0.9)
+        self.assertAlmostEqual(r["adc_bridge_in_high_v"], 0.9)
+        self.assertEqual(self.model.manifest["boundary"]["raw_pins"], ["raw_bit", "raw_valid"])
+        self.assertEqual(self.model.manifest["boundary"]["analog_digital"],
+                         ["clk", "raw_bit", "raw_valid", "rst_n"])
 
     def unwrapped(self, prefix: str) -> str:
         """A single emitted card with its ``+`` continuations joined back up."""
@@ -1165,14 +1165,17 @@ class TestAgainstRealLiberty(unittest.TestCase):
         # path and compare the library filename, content hash and all model data.
         self.assertEqual(model.manifest["liberty_deck"], str(REAL_LIB))
         self.assertEqual(REAL_LIB.name, Path(committed["liberty_deck"]).name)
-        # since #823 the live manifest also records the raw pins' bandless
-        # bridge: that is the whole of the difference from the measured one
+        # since #823 the live manifest also records the raw pins' own card,
+        # and since #843 the band's two edges are the threshold: that is the
+        # whole of the difference from the measured one
         live = json.loads(json.dumps(model.manifest))
         raw_pins = live["boundary"].pop("raw_pins")
-        raw_in_v = live["reductions"].pop("adc_raw_bridge_in_v")
         self.assertEqual(raw_pins, ["raw_bit", "raw_valid"])
-        self.assertEqual(raw_in_v, committed["reductions"]["supply_v"] * 0.5)
-        self.assertEqual(live, {**committed, "liberty_deck": str(REAL_LIB)},
+        expected = json.loads(json.dumps(committed))
+        expected["liberty_deck"] = str(REAL_LIB)
+        thr = committed["reductions"]["supply_v"] * committed["reductions"]["liberty_threshold_pct"] / 100
+        expected["reductions"]["adc_bridge_in_low_v"] = expected["reductions"]["adc_bridge_in_high_v"] = thr
+        self.assertEqual(live, expected,
                          "the committed manifest is not what the generator now emits")
 
 
@@ -1191,9 +1194,8 @@ class TestPointFlag(unittest.TestCase):
     def test_parse_point(self):
         self.assertEqual(G.parse_point("ss:-40:1.62"), ("ss", -40.0, 1.62))
         self.assertEqual(G.parse_point("tt:27:1.8"), ("tt", 27.0, 1.8))
-        # malformed -> GateModelError; well-formed but unmapped -> a
-        # DeckMapError raised from make-gate-model's own pvt_deck_map
-        # import -- a ValueError under either module identity
+        # malformed -> ValueError; well-formed but unmapped -> DeckMapError
+        # (a ValueError subclass) from pvt_deck_map.parse_point
         for bad in ("ss:-40", "ls:-40:1.62", "ss:-40C:1.62", "", "ss:40:1"):
             with self.assertRaises((GateModelError, ValueError), msg=bad):
                 G.parse_point(bad)
@@ -1267,9 +1269,8 @@ class TestSharedEmitter(unittest.TestCase):
 
     def test_the_cli_re_exports_the_library_emitter(self):
         for name in ("build_gate_model", "load_liberty_cells", "GateModel", "wrap_card", "_eng",
-                     "_ff_pin", "WRAP_COLS", "BRIDGE_BAND_FRAC", "DAC_EDGE_S", "DEFAULT_SLEW_NS",
-                     "DEFAULT_PORT_LOAD_PF", "MIN_DELAY_S", "parse_verilog", "extract_cell_blocks",
-                     "CellModel", "GateModelError"):
+                     "WRAP_COLS", "DEFAULT_SLEW_NS", "DEFAULT_PORT_LOAD_PF", "MIN_DELAY_S",
+                     "parse_verilog", "GateModelError"):
             self.assertIs(getattr(G, name), getattr(GL, name), name)
         # defined once, in the library: no second copy to drift
         self.assertNotRegex(GENERATOR.read_text(), r"^def (build_gate_model|wrap_card|_eng|_ff_pin)\(")
@@ -1332,8 +1333,8 @@ class TestLoadLibertyCells(unittest.TestCase):
                            threshold="40.000000000")
         with self.assertRaisesRegex(GateModelError, "input_threshold_pct is 40.0, not 50.0"):
             self.load(inv_only, {"sky130_fd_sc_hd__inv_1"})
-        # the band is derived FOR a threshold; a caller that derived it for
-        # another one says so, and the deck loads
+        # the bridge threshold is derived FOR a threshold; a caller that
+        # derived it for another one says so, and the deck loads
         cells, thr = self.load(inv_only, {"sky130_fd_sc_hd__inv_1"}, expected=40.0)
         self.assertEqual((thr, set(cells)), (40.0, {"sky130_fd_sc_hd__inv_1"}))
 

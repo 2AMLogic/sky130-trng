@@ -53,14 +53,14 @@ source -- none of them is silently taken):
    rise/fall time every testbench source in this deck family already uses
    (``make-requests.py``'s ``PULSE(... 100p 100p ...)`` cards). It is a fixed
    single-pass operating point, not an STA slew propagation.
-4. **Bridge levels move with the corner supply.** ``adc_bridge``'s band is
-   ``(0.5 -+ BRIDGE_BAND_FRAC) * --supply-v``, centred on the chosen Liberty
-   deck's own ``input_threshold_pct_rise``/``_fall`` (read from the deck and
-   asserted to be 50, not assumed), so the bridged event time coincides with
-   the point at which that deck measures its delays. The sampler's raw pins
-   alone cross through a bridge with no band (``in_low == in_high`` at that
-   same threshold, issue #823): their transitions are 7-19 ps wide and a
-   solver timepoint inside a band read UNKNOWN through the whole model.
+4. **Bridge levels move with the corner supply.** Every ``adc_bridge`` is one
+   comparator, ``in_low == in_high`` at the chosen Liberty deck's own
+   ``input_threshold_pct_rise``/`_fall`` (read from the deck and asserted to
+   be 50, not assumed), so the bridged event time coincides with the point at
+   which that deck measures its delays. There is no UNKNOWN state: the band
+   the first realisation put around that threshold read X for ~20 ps at a
+   solver timepoint inside it, and the gate model's ``d_genlut`` turned such
+   a pulse into nets stuck at X (issues #823, #843).
    ``dac_bridge`` drives ``vss``..``--supply-v``. DR-0017 fixes that
    thresholds move with ``vdd`` rather than sitting in a fixed 1.8 V domain,
    which this honours.
@@ -140,61 +140,35 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(REPO / "layout" / "bin"))
 import program as P  # noqa: E402
 import pvt_deck_map as PVT  # noqa: E402
+from pvt_deck_map import parse_point  # noqa: E402
 from _hashing import sha256_file, sha256_text  # noqa: E402
 from _klt_common import BuildError, libs_ref  # noqa: E402
 
 # issue #776: the stdlib-only Verilog/Liberty/NLDM parsing frontend lives in
 # gate_model_lib.py; since #815 the XSPICE emitter (build_gate_model and its
-# helpers) does too. Every name below is re-exported for the load_module
-# callers (sim/tests/test_gate_model.py, test_make_requests.py,
-# analysis/deck-axis-sensitivity.py).
+# helpers) does too. The names below are the ones this CLI uses itself and the
+# emitter/deck surface its load_module callers read off it (G.build_gate_model,
+# G._eng, G.WRAP_COLS, G.MIN_DELAY_S in sim/tests/test_gate_model.py); the
+# frontend names those callers use they import from gate_model_lib directly.
 from gate_model_lib import (  # noqa: E402
-    BRIDGE_BAND_FRAC,
-    CELL_PREFIX,
-    DAC_EDGE_S,
     DEFAULT_PORT_LOAD_PF,
     DEFAULT_SLEW_NS,
-    DELAY_ARC_TYPES,
     MIN_DELAY_S,
     WRAP_COLS,
-    CellModel,
-    Design,
     GateModelError,
     GateModel,
-    LibGroup,
-    NldmTable,
-    _ASSIGN_RE,
-    _ATTR_RE,
-    _CALL_RE,
-    _COMMENT_RE,
-    _CONN_RE,
-    _FuncParser,
-    _GROUP_RE,
-    _INST_RE,
-    _MODULE_RE,
-    _PORTDIR_RE,
-    _TOK_RE,
     _eng,
-    _ff_pin,
-    _logical_lines,
-    _numbers,
-    _tokenize,
     build_gate_model,
-    compile_function,
-    extract_cell_blocks,
     load_liberty_cells,
-    netname,
-    parse_liberty_group,
     parse_verilog,
-    truth_table,
     wrap_card,
 )
 
-# the whole-block deck constants are program.py's (#804), re-exported here
-# for the load_module callers
+# the whole-block deck constants are program.py's (#804). ROUTED_V is a local
+# alias for program.ROUTED_V, used only as the --verilog argparse default
 ROUTED_V = P.ROUTED_V
 
-#: Liberty threshold the band must be centred on; asserted against the deck.
+#: Liberty threshold every bridge must sit at; asserted against the deck.
 EXPECTED_THRESHOLD_PCT = P.EXPECTED_THRESHOLD_PCT
 #: digital input high level (V); program.VIH states the convention (fixed at
 #: every corner, disclosed in the record, not a published PDK figure)
@@ -218,11 +192,6 @@ NETLIST_SOURCE = "extracted"
 #: drive. It is stimulus, not entropy evidence.
 RAW_BIT_PATTERN = P.RAW_BIT_PATTERN
 
-
-# --------------------------------------------------------------------------
-# Verilog / Liberty / NLDM parsing and the XSPICE emitter: gate_model_lib.py
-# (issues #776, #815)
-# --------------------------------------------------------------------------
 
 # --------------------------------------------------------------------------
 # Stimulus, request and plan
@@ -284,27 +253,6 @@ def ngspice_version() -> str:
         return m.group(0) if m else "unknown"
     except Exception:  # pragma: no cover - environment probe only
         return "unavailable"
-
-
-_POINT_RE = re.compile(r"^(tt|ss|ff):(-?\d+(?:\.\d+)?):(\d+(?:\.\d+)?)$")
-
-
-def parse_point(spec: str) -> tuple[str, float, float]:
-    """``(process, temperature_c, supply_v)`` from a ``--point`` argument.
-
-    ``ss:-40:1.62`` -> ``("ss", -40.0, 1.62)``. Raises :class:`GateModelError`
-    on a malformed spec (the message names the expected shape) and
-    :class:`pvt_deck_map.DeckMapError` (also a ``ValueError``) when the point
-    is outside the 12-point matrix -- issue #595's mapping table is the only
-    deck source; no deck is ever picked ad hoc.
-    """
-    m = _POINT_RE.match(spec.strip())
-    if not m:
-        raise GateModelError(
-            f"--point {spec!r} is not PROC:TEMP_C:VDD (e.g. ss:-40:1.62)")
-    proc, temp, vdd = m.group(1), float(m.group(2)), float(m.group(3))
-    PVT.deck_row(proc, temp, vdd)  # fail closed: unmapped points have no deck
-    return proc, temp, vdd
 
 
 def resolve_liberty(explicit: str | None, corner: str) -> Path:
@@ -388,7 +336,7 @@ def main(argv: list[str] | None = None) -> int:
             ap.error(f"--point and {'/'.join(given)} are mutually exclusive")
         try:
             proc, temp_c, vdd = parse_point(args.point)
-        except ValueError as exc:  # GateModelError | DeckMapError
+        except ValueError as exc:  # malformed spec | DeckMapError
             raise GateModelError(str(exc)) from exc
         pvt_row = PVT.deck_row(proc, temp_c, vdd)
         args.corner = pvt_row["liberty_corner"]

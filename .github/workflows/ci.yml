@@ -298,21 +298,32 @@ name: CI
 #     directory are that function's output. Nothing else about analyse() is
 #     pinned. No klt, no PDK, no ngspice.
 #
-# signoff-check (issue #155) -- the gap-to-T1 tier report staleness gate.
-#     `klt signoff --manifest signoff/block-manifest.json` re-renders this
-#     block's graded T1 item table from the committed evidence envelopes
-#     and the output is byte-diffed against the committed
-#     signoff/t1-report.json. Grading is a pure JSON+markdown transform --
-#     no xschem, no KLayout-adjacent runs, no PDK install, no GDS read --
-#     so it belongs on the PR-blocking path: a manifest citation whose
-#     backing envelope changed (regenerated DRC/LVS, a revised checklist
-#     doc, a manifest edit without regenerating the report) turns THIS
-#     run red the same day instead of rotting until a human re-reads the
+# signoff-check (issue #155) -- the gap-to-T1 tier report gate.
+#     `klt signoff --manifest` renders this block's graded T1 item table
+#     from the evidence envelopes the manifest cites. Grading is a pure
+#     JSON+markdown transform -- no xschem, no KLayout-adjacent runs, no PDK
+#     install, no GDS read -- so it belongs on the PR-blocking path: a
+#     manifest citation whose backing envelope changed (regenerated
+#     DRC/LVS, a revised checklist doc, a manifest edit) shows up in THIS
+#     render the same day instead of rotting until a human re-reads the
 #     tracker by hand -- the exact staleness mode issue #155 filed against.
+#     The report itself is no longer committed (issue #900): its item-9
+#     aggregate moved with every sim/ PR, concurrent PRs conflicted on it,
+#     and the operator ruled out a post-merge bot push to main. The job
+#     therefore grades exactly the tree under review -- a pull request's
+#     merge ref, a merge-queue candidate, or the pushed commit -- with item
+#     9 generated from that tree: `signoff/attest.py --check` rebuilds it
+#     in memory and must pass (and rejects a re-committed aggregate);
+#     `signoff/attest.py --render` publishes it with an effective manifest
+#     in a scratch directory outside the checkout; `klt signoff` grades
+#     that; `--check-report` fails unless item 9 is `met` on both
+#     partitions from this tree's inventory. The report is uploaded as a
+#     run artifact for readers, a final `git status` proves the gate left
+#     the checkout untouched, and the token is `contents: read` only.
 #     Exit code contract: klt signoff's tier mode exits 0 only for a block
 #     at tier T1 and 3 for "ran successfully, at least one item unmet" --
 #     the documented mid-ladder state, not a failure -- so the job treats
-#     0 and 3 as render successes and 1/2 as failures, then byte-compares.
+#     0 and 3 as render successes and 1/2 as failures.
 #     The `klayout-tools==0.8.0` pin (0.7.0 until issue #363, 0.6.0 until issue #164) deliberately DIVERGES from the PDK
 #     nightly's install (0.5.0 from 2026-09-23, issue #160; klayout-tools
 #     source commit 5edb557f91d0 since issue #181): this job is
@@ -323,13 +334,15 @@ name: CI
 #     moves only with a full --check re-verification against the new
 #     build (0.6.0 changed gen-compose's via-drop/tap-role handling,
 #     klayout-tools#2312). The invocation still passes --tiers-doc
-#     pointing at the vendored copy under signoff/ even though the 0.6.0
-#     wheel's bundled copy is currently byte-identical to it: 0.6.0 pins
+#     pointing at the vendored copy under signoff/. The 0.6.0 wheel's
+#     bundled copy was byte-identical to it under that pin; under the
+#     current 0.8.0 pin the two differ (measured 2026-12-01), so the
+#     explicit --tiers-doc is what keeps grading on the copy this repo
+#     reviews and re-vendors deliberately. Since 0.6.0 the grader pins
 #     the governing checklist into the report by content hash
 #     (source_doc_content_hash, klayout-tools#2191), so grading against
-#     the wheel's bundled default would silently follow whatever doc a
-#     future wheel bundles instead of the copy this repo reviews and
-#     re-vendors deliberately. The
+#     the wheel's bundled default would silently follow whatever doc the
+#     installed or a future wheel bundles. The
 #     envelope-vs-artifact staleness axis (GDS changed, envelope NOT
 #     regenerated) is outside this gate and is
 #     covered by the PDK nightly's compose-cell --check reproductions
@@ -387,6 +400,10 @@ on:
   push:
     branches: [main]
   pull_request:
+  # issue #900: a merge queue grades the candidate it is about to land, so
+  # the signoff gate runs on that exact tree too (read-only, like every
+  # other event). No queue is required for this trigger to be harmless.
+  merge_group:
   workflow_dispatch: {}
 
 permissions:
@@ -535,6 +552,12 @@ jobs:
       - name: sim/tests/test_gate_model.py (issue #486 gate-level model generator -- routed-netlist correspondence, Liberty truth tables, NLDM interpolation, fail-closed paths)
         run: python3 sim/tests/test_gate_model.py
 
+      - name: sim/tests/test_fifo_probe_reduce.py (issue #853 analysis/fifo-probe.py reducer -- probe levels never round, census words with an absent bit None, clean vs glitching leaf, the model's counter 1..31 at cycles 5..35 pushed at 36, a double step read with its glitch)
+        run: python3 sim/tests/test_fifo_probe_reduce.py
+
+      - name: sim/tests/test_hold_setup_margins.py (issue #853 analysis/hold-setup-margins.py graph timer -- clock arrivals by transition sense, launch/capture hold+setup by hand, a late capture clock IS a hold race past clk->Q, sampler-pin slack range, three refusals, probe cards past the bridge not timed, CLI)
+        run: python3 sim/tests/test_hold_setup_margins.py
+
       - name: sim/tests/test_corner_run_repo_state.py (issue #717 corner-run repo-state unit test; previously not run by CI)
         run: python3 sim/tests/test_corner_run_repo_state.py
 
@@ -594,7 +617,7 @@ jobs:
         run: python3 sim/bin/check_records_append_only.py "origin/${{ github.base_ref }}"
 
   signoff-check:
-    name: Signoff tier-report staleness gate (klt signoff --manifest)
+    name: Signoff tier-report gate (klt signoff --manifest over generated item-9 evidence)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -605,11 +628,10 @@ jobs:
 
       # Deliberately NOT the same pin as the PDK nightly's install step
       # (0.5.0 there from 2026-09-23 -- issue #160 -- and source commit
-      # 5edb557f91d0 since issue #181; 0.8.0 here): the
-      # committed signoff/t1-report.json is byte-compared against this
-      # build's output, so a klt release that changes grading or report
-      # shape must turn THIS job red until the report is regenerated and
-      # the pin consciously moved -- the same contract layout/pdk.json's
+      # 5edb557f91d0 since issue #181; 0.8.0 here): the uploaded tier
+      # report is this build's render, so a klt release that changes grading
+      # or report shape moves the verdict readers see and must be a
+      # conscious pin move -- the same contract layout/pdk.json's
       # klt_version_pin documents for the nightly's --check runs. The
       # grader is a pure JSON transform, so it follows the grader release
       # (0.6.0: first tagged erc-kind grading build, klayout-tools#2247;
@@ -633,6 +655,13 @@ jobs:
       - name: sim/tests/test_check_signoff_sim_freshness.py (freshness checker test)
         run: python3 sim/tests/test_check_signoff_sim_freshness.py
 
+      # 2AMLogic/2am#9146: the checker's --require mode and the item-7
+      # milestone record (signoff/milestone.py) that the dispatch-only
+      # signoff-milestone job below mints.  The job re-runs this test on the
+      # candidate before gating, so the gate tests its own tooling first.
+      - name: sim/tests/test_signoff_milestone.py (item-7 milestone gate -- strict --require, record minting, job wiring)
+        run: python3 sim/tests/test_signoff_milestone.py
+
       - name: Cited 7.digital SDF record still matches current inputs
         run: python3 sim/bin/check_signoff_sim_freshness.py
 
@@ -646,28 +675,34 @@ jobs:
       # which grade unmet with a stated reason) citations are artifact-anchored
       # generic envelopes minted by signoff/attest.py from committed inventories.
       # --check fails when an inventoried file changed, appeared or vanished, or
-      # when an envelope / manifest pin no longer matches; the re-render below
-      # then cannot be reached with a stale pin. stdlib only.
+      # when an envelope / manifest pin no longer matches; the render below
+      # then cannot be reached with a stale pin. Item 9 is generated (issue
+      # #900): --check rebuilds it from this tree in memory, requires it to
+      # pass, and rejects a re-committed aggregate or manifest pin. stdlib only.
       - name: sim/tests/test_signoff_attest.py (attestation generator + negative controls)
         run: python3 sim/tests/test_signoff_attest.py
 
-      - name: signoff/attest.py --check (inventories + envelopes + manifest pins fresh)
+      - name: signoff/attest.py --check (inventories + envelopes + manifest pins fresh; item 9 computed from this tree)
         run: python3 signoff/attest.py --check
 
-      # Same grading invocation as signoff/README.md's "Regenerating the
-      # report" block -- the report embeds the --tiers-doc label and the
-      # evidence paths relative to the repo root, so any other invocation
-      # produces different bytes and the diff below would be meaningless.
-      # README's copy-pasteable command pins the grader inline with
-      # `uvx --from`; this job installs the same pin
-      # (klayout-tools==0.8.0) out of band in the "Install klt" step.
-      - name: Re-render the committed tier report and byte-diff
+      # Use the grading command in signoff/README.md. Its uvx invocation pins
+      # klayout-tools==0.8.0 inline. CI installs that version above. The report
+      # embeds the --tiers-doc label and the other citations resolve
+      # relative to the repo root, so the render runs from there while the
+      # item-9 evidence and the effective manifest live in a scratch
+      # directory outside the checkout. Exit 3 is the expected mid-ladder
+      # state; what the gate adds is that item 9 grades met on both
+      # partitions from this tree's inventory (--check-report).
+      - name: Grade this tree with generated item-9 evidence and gate the report
+        id: render
         shell: bash
         run: |
+          scratch="$(mktemp -d)"
+          python3 -I signoff/attest.py --render "$scratch"
           set +e
-          klt signoff --manifest signoff/block-manifest.json \
+          klt signoff --manifest "$scratch/signoff/block-manifest.json" \
             --tiers-doc signoff/design-evidence-tiers.md --format json \
-            > /tmp/t1-report-fresh.json
+            > "$scratch/signoff/t1-report.json"
           rc=$?
           set -e
           # klt signoff --manifest exit contract: 0 = tier T1, 3 = tier
@@ -679,13 +714,32 @@ jobs:
             exit 1
           fi
           echo "klt signoff rendered (exit $rc; 3 = tier null, gaps open)"
-          if cmp signoff/t1-report.json /tmp/t1-report-fresh.json; then
-            echo "signoff/t1-report.json matches the freshly graded report"
-          else
-            echo "signoff/t1-report.json is STALE -- it no longer matches a fresh grading of signoff/block-manifest.json against the current evidence." >&2
-            echo "Regenerate it with the command in signoff/README.md and commit the diff." >&2
+          python3 -I signoff/attest.py --check-report "$scratch/signoff/t1-report.json"
+          mkdir -p "$RUNNER_TEMP/t1-report"
+          cp -R "$scratch/signoff/." "$RUNNER_TEMP/t1-report/"
+          echo "dir=$RUNNER_TEMP/t1-report" >> "$GITHUB_OUTPUT"
+
+      # Readers that used to open the committed signoff/t1-report.json download
+      # this instead: the report, the effective manifest and the item-9
+      # inventory + envelope it was graded from, for exactly this commit.
+      - name: Upload the tier report (t1-report-<commit>)
+        uses: actions/upload-artifact@v4
+        with:
+          name: t1-report-${{ github.sha }}
+          path: ${{ steps.render.outputs.dir }}
+          if-no-files-found: error
+
+      # The gate is read-only by construction: nothing above may leave a
+      # generated or stale file in the checkout (issue #900).
+      - name: The check and the render left the checkout untouched
+        run: |
+          status="$(git status --porcelain)"
+          if [ -n "$status" ]; then
+            echo "::error::the signoff gate wrote into the checkout:" >&2
+            printf '%s\n' "$status" >&2
             exit 1
           fi
+          echo "checkout clean: no generated signoff output in the tree"
 
   # characterization-report staleness gate (issue #291): re-render
   # signoff/characterization-report.{md,json} from README.md's spec table and
@@ -710,13 +764,72 @@ jobs:
           cmp signoff/characterization-report.json /tmp/cr/signoff/characterization-report.json
           cmp signoff/characterization-report.md /tmp/cr/signoff/characterization-report.md
 
+  # Milestone signoff gate (2AMLogic/2am#9146) -- dispatch-only.  The release
+  # or tape-out handoff requires the item-7 record this job mints for ONE
+  # candidate commit: it checks out the run's immutable `github.sha` (never
+  # the branch tip, which can move between dispatch and checkout) and
+  # verifies both required item-7 simulation rows against that tree.  The
+  # rows are declared in signoff/milestone.py, never read from the manifest,
+  # so a deleted citation fails the gate instead of passing as "nothing to
+  # revalidate" -- the routine freshness step's documented recovery path,
+  # which signoff-check keeps.  signoff/milestone.py re-runs both strict
+  # checks itself and writes nothing unless they pass, so the record cannot
+  # be produced by step order alone.  An absent record, a skipped job, or a
+  # record naming another commit leaves both item-7 claims unsigned -- see
+  # signoff/README.md "Milestone signoff record".  Deliberately NOT in
+  # ci-result's `needs`: that aggregate is the push/PR verdict, this job is
+  # skipped there by its own `if`, and adding it would give that gate a
+  # second skipped reason; the milestone's verdict is the record itself.
+  signoff-milestone:
+    name: Milestone signoff gate (item-7 record for the dispatched candidate SHA)
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: sim/tests/test_signoff_milestone.py (milestone gate tests)
+        run: python3 sim/tests/test_signoff_milestone.py
+
+      - name: Strict freshness (both required item-7 rows must be cited and match this tree)
+        run: |
+          python3 sim/bin/check_signoff_sim_freshness.py --item 7.digital --require
+          python3 sim/bin/check_signoff_sim_freshness.py --item 7.analog --require
+
+      - name: Mint the item-7 milestone signoff record (only after both strict checks succeed)
+        run: |
+          python3 signoff/milestone.py \
+            --sha "$GITHUB_SHA" \
+            --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            --out signoff-milestone-record.json
+          {
+            echo "## Item-7 milestone signoff record"
+            echo
+            echo '```json'
+            cat signoff-milestone-record.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the record (item-7-signoff-<candidate SHA>)
+        uses: actions/upload-artifact@v4
+        with:
+          name: item-7-signoff-${{ github.sha }}
+          path: signoff-milestone-record.json
+          if-no-files-found: error
+
   # CI Result (issue #542) -- the always-reporting aggregate verdict. The
   # `pull_request` trigger above is now unfiltered, so this workflow starts on
   # every PR and this job always reports, giving main one stable context to
   # require (the fleet's preferred aggregate name, ci-principles.md rule 7).
   # `skipped` is accepted today for exactly one reachable reason:
   # sim-records-append-only carries `if: github.event_name == 'pull_request'`,
-  # so it skips on `push` to main -- an event condition, not a path filter and
+  # so it skips on `push` to main and on `merge_group` candidates (issue
+  # #900) -- an event condition, not a path filter and
   # not an upstream failure. Per .loom/docs/ci-principles.md rules 6 and 7, if
   # a later change ever skips a job for any OTHER reason (a filter, an
   # unmet dependency, a runner shortage), this gate must be tightened in the

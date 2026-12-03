@@ -21,6 +21,7 @@ import sys
 import os
 import unittest
 from pathlib import Path
+from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 _MODULE_PATH = (
@@ -32,6 +33,7 @@ _MODULE_PATH = (
 # hyphenated-filename analysis scripts need if ever imported rather than run.
 sys.path.insert(0, os.path.join(REPO_ROOT, "sim", "bin"))
 from loadmod import load_module  # noqa: E402
+import raw_bit_volume  # noqa: E402
 raw_bit_entropy = load_module("raw_bit_entropy", _MODULE_PATH)
 
 
@@ -171,6 +173,27 @@ class TestCampaignRecordSelection(unittest.TestCase):
             recs = raw_bit_entropy.campaign_records(records_dir)
             self.assertEqual(len(recs), 1)
             self.assertEqual(recs[0]["record_id"], "20260101-000000-abc0000")
+
+
+class TestSharedReaderSeam(unittest.TestCase):
+    def test_record_helpers_are_the_shared_readers(self):
+        self.assertIs(raw_bit_entropy.extract_sequence, raw_bit_volume.extract_sequence)
+        self.assertIs(raw_bit_entropy.BIT_RE, raw_bit_volume.BIT_RE)
+
+    def test_campaign_records_keeps_its_default_and_delegates(self):
+        self.assertEqual(raw_bit_entropy.campaign_records.__defaults__,
+                         (raw_bit_entropy.RECORDS_DIR,))
+        with mock.patch.object(raw_bit_volume, "campaign_records",
+                               side_effect=lambda d: [d]) as shared:
+            self.assertEqual(raw_bit_entropy.campaign_records(Path("/nowhere")), [Path("/nowhere")])
+            self.assertEqual(raw_bit_entropy.campaign_records(), [raw_bit_entropy.RECORDS_DIR])
+        self.assertEqual(shared.call_args_list,
+                         [mock.call(Path("/nowhere")), mock.call(raw_bit_entropy.RECORDS_DIR)])
+
+    def test_campaign_records_matches_the_shared_reader_on_the_committed_records(self):
+        self.assertEqual(raw_bit_entropy.campaign_records(),
+                         raw_bit_volume.campaign_records(raw_bit_entropy.RECORDS_DIR))
+        self.assertTrue(all("testbench" in r for r in raw_bit_entropy.campaign_records()))
 
 
 if __name__ == "__main__":

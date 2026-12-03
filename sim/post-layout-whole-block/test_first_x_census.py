@@ -189,6 +189,31 @@ class TestAnalyseSeam(unittest.TestCase):
         self.assertEqual(out["census_flops_x_at_first_cycle"], [])
         self.assertNotIn("flop outputs X at cycle", self.fx.render(out))
 
+    def test_analyse_without_a_waveform_is_the_census(self) -> None:
+        # #843: a 42-cycle probe that saves its 456 census nodes writes a
+        # 3 GB rawfile, over klt's waveform_max_bytes, and comes home with
+        # artifacts.waveform None and every .meas value. The reduction is
+        # then the census (and t_x_* by name) alone: no waveform-derived
+        # claim is made, and nothing raises.
+        meas = _census({"zeta": {2}, "alpha": set()}, 3)
+        with tempfile.TemporaryDirectory() as td:
+            probe = _write_probe_dir(Path(td) / "probe", meas)
+            report = json.loads((probe / "report.json").read_text())
+            report["corners"][0]["artifacts"]["waveform"] = None
+            (probe / "report.json").write_text(json.dumps(report))
+            out = self.fx.analyse(probe)
+            text = self.fx.render(out)
+        self.assertIs(out["waveform_available"], False)
+        self.assertEqual(out["waveform_points"], 0)
+        self.assertEqual(out["first_unknown_nets"], [])
+        self.assertIsNone(out["first_unknown_net"])
+        self.assertEqual(out["census_first_cycle"], 2)
+        self.assertEqual(out["census_flops_x_at_first_cycle"], ["zeta"])
+        self.assertEqual(out["census_flops_ever_x"], ["zeta"])
+        self.assertEqual([e["k"] for e in out["edges"]], [0, 1, 2])
+        self.assertIn("waveform not captured", text)
+        self.assertNotIn("no saved net reads UNKNOWN", text)
+
 
 if __name__ == "__main__":
     sys.exit(0 if unittest.main(exit=False).result.wasSuccessful() else 1)

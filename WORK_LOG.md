@@ -4,10 +4,64 @@ Chronological record of recently merged pull requests and closed issues.
 
 ## Archives
 
+- [2026-10](work_log/WORK_LOG_2026-10.md)
 - [2026-09](work_log/WORK_LOG_2026-09.md)
+
+## Entries
+
+### 2026-12-03
+
+- **PR #810**: docs: record generate-agents-md.sh pin as permanent, repo-owned
+- **PR #763**: docs: drop rotted no-tagged-release claim about pinned klt commit
+- **Issue #808** (closed): Loom pin for generate-agents-md.sh now describes an unreachable exit condition (retired upstream)
+- **Issue #762** (closed): pdk-nightly.yml's klt install comment still claims no tagged release contains commit 5edb557f91d0 — four releases now do
+
+### 2026-12-02
+
+- **PR #892**: fix: check whole-block netlist freshness against the committed archive
+- **PR #896**: refactor(sim): extract cross_check_lib and defer sibling-CLI loads
+- **PR #893**: refactor(sim): share parse_point from pvt_deck_map across CLIs
+- **Issue #780** (closed): Remove the local netlist override that masks stale whole-block archives in --check
+- **Issue #894** (closed): Split ~430 lines of pure extraction and comparison logic out of cross-check-icarus-sdf.py into cross_check_lib.py and defer its eager sibling-CLI loads
+- **Issue #891** (closed): Consolidate three parse_point copies into pvt_deck_map.py (closing unmapped-point drift in hold-setup-margins.py)
+- **PR #888**: refactor(sim): trim unread re-exports from four campaign CLIs
+- **Issue #884** (closed): Trim identity-only library re-exports in four campaign CLIs (operating-point, array-sizing, behavioral_raw_bit, raw-bit-battery)
+
+### 2026-12-01
+
+- **PR #886**: chore: prune two retired command paths from install-metadata manifest
+- **PR #885**: refactor(layout): import verify_whole_lib's continuation folder from _pex_rewrite
+- **PR #883**: docs(sim): correct ROUTED_V comment in make-gate-model.py and regenerate T1 item-9 attestation
+- **PR #880**: refactor(sim): trim make-gate-model.py's gate_model_lib re-exports to the names callers read
+- **PR #877**: test(sim): pin a dual-output capture flop's FIFO register attribution
+- **PR #876**: docs(ci): replace the 0.6.0 byte-identical tiers-doc claim with the measured 0.8.0 divergence
+- **PR #872**: fix(sim): keep edge-time cards out of the FIFO census and time QN launches and worst-case sampler setup
+- **PR #868**: chore: resync installed Loom surfaces to 0.20.62, adding the docs-only fast-path siblings
+- **Issue #882** (closed): make-gate-model.py's ROUTED_V comment still claims a load_module re-export no caller reads
+- **Issue #881** (closed): Remove verify_whole_lib.join_continuations: fork of _pex_rewrite.join_continuations (#638 consolidation missed it)
+- **Issue #879** (closed): Trim make-gate-model.py's gate_model_lib re-export surface: 23 of 38 names reach no load_module caller, and the comment says they are for those callers
+- **Issue #875** (closed): ci.yml:326-328 still describes the 0.6.0 wheel's bundled tiers doc in the present tense; the job installs 0.8.0
+- **Issue #874** (closed): Pin the dual-output flop's capture-side FIFO register attribution in test_hold_setup_margins.py
+- **Issue #869** (closed): install-metadata.json manifest still over-claims two retired command-surface paths after the 0.20.62 resync
+- **Issue #866** (closed): Fix minor edge-case bugs in analysis/fifo-probe.py and analysis/hold-setup-margins.py
+- **Issue #860** (closed): Installed Loom surfaces missing judge-docs-only-fast-path.md and champion-docs-only-fast-path.md, so the docs-only fast path is unreachable
+- **PR #870**: docs(friction-ledger): mark 36 rows closed upstream and place their fixes against the pins
+- **PR #863**: analysis: establish the ff/-40C/1.98V mechanism -- a lost d_genlut transition in the gate model's realisation, the design race-free
+- **PR #861**: refactor(sim): move raw-bit record and Ts20us stream loaders into sim/bin/raw_bit_volume.py
+- **Issue #864** (closed): friction-ledger: 37 of 38 rows marked "open" are closed upstream, hiding retirable workarounds
+- **Issue #855** (closed): Move raw-bit record and Ts20us stream loaders into sim/bin/raw_bit_volume.py to retire three cross-campaign load_module calls
+- **Issue #853** (closed): ff / -40 C / 1.98 V stays UNMET on the comparator deck: the first raw word is assembled six cycles early -- a timing race at the fastest Liberty deck, mechanism not established
 
 ### 2026-11-30
 
+- **PR #858**: fix: resolve scoped netlist_path envelopes in the synthesis harness
+- **PR #856**: fix: make every adc_bridge a comparator, fix the x probe, and record the twelve-point re-run (11 of 12 MET)
+- **PR #851**: refactor(sim): extract shared RO-array sizing, operating-point and combining math into sim/bin/ro_array_math.py
+- **PR #850**: refactor: consolidate the standalone test harness onto Checker.raises and a shared library-seam check
+- **Issue #852** (closed): Decide the fourth 48-edge xo-frequency copy in ro-array-supply-perturbation/ripple.py: share or document as deliberate
+- **Issue #849** (closed): Extract shared RO-array sizing, operating-point and combining library from three campaign CLIs
+- **Issue #845** (closed): Finish the design/_test_check.py consolidation: retire regrown _check/_raises forks and triplicated *_lib.py seam checks
+- **Issue #843** (closed): Coupled whole-block deck: a residual UNKNOWN on the raw FIFO path keeps tt/-40C, ff/-40C and ff/125C at 1.98 V UNMET after the bandless raw-pin bridge -- fix the x-probe abort and localise it
 - **PR #844**: fix: bridge the sampler's raw pins with no adc_bridge band and record the twelve-point re-run
 - **Issue #823** (closed): Coupled whole-block deck: the digital gate model latches X at tt/-40C/1.98V, ff/-40C/1.98V and ff/125C/1.98V -- localise the first X edge, fix the deck, re-run the three points
 - **PR #841**: fix(first-x): keep the xp_ prefix on first-UNKNOWN net names (name[2:-1] of v(xp_<net>))
@@ -616,11 +670,4 @@ Chronological record of recently merged pull requests and closed issues.
 ### 2026-10-04
 
 - **PR #171**: docs: Challenge #4 proposal scorecard after #166 (Part of #18)
-
-### 2026-10-03
-
-- **PR #169**: refactor: share ro_array_core LVS negative-control logic
-- **PR #167**: Place and route the DR-0004 digital section with physical sign-off evidence
-- **Issue #168** (closed): Deduplicate the remaining LVS negative-control logic across live and PoC scripts
-- **Issue #166** (closed): Place and route the DR-0004 digital section with reproducible physical sign-off evidence
 

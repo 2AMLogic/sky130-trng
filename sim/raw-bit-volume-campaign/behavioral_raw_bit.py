@@ -64,17 +64,12 @@ TRANSISTOR_DIR = SLUG_DIR / "transistor"
 sys.path.insert(0, str(REPO_ROOT / "sim" / "bin"))
 sys.path.insert(0, str(REPO_ROOT / "layout" / "bin"))
 from evidence_record import mint_behavioral_record  # noqa: E402
-from loadmod import load_module  # noqa: E402
 from _hashing import sha256_text  # noqa: E402
 import raw_bit_model  # noqa: E402
 from raw_bit_model import (MASTER_SEED, CORNERS, ENSEMBLE, PERIOD_REL_UNC, PVT_POINTS_BASE,  # noqa: E402
                            PVT_POINTS_HOT, PVT_SETS, TS_DR0003, TS_TRANSISTOR_LEVEL,
-                           VTH_DRIFT_SCHEMA as VTH_DRIFT_SCHEMA, VTH_DRIFT_SLUG as VTH_DRIFT_SLUG,
                            _quantile, hamming_mean, pack_hex, stats, stream, sub_seed)
-
-rbe = load_module(
-    "raw_bit_entropy",
-    REPO_ROOT / "sim" / "raw-bit-min-entropy" / "analysis" / "raw-bit-entropy.py")
+from raw_bit_volume import extract_sequence  # noqa: E402
 
 NBITS = 131072                      # 2**17 >= 1e5 per stream (#188/#197 records; default)
 NBITS_STD = 1 << 20                 # 1048576 >= SP 800-90B conventional 1e6 samples (issue #253)
@@ -131,13 +126,13 @@ def load_transistor_sequences() -> dict:
                 if c["status"] != "pass":
                     continue
                 m = {x["name"]: x["value"] for x in c["measurements"]}
-                bits, _, _ = rbe.extract_sequence(m, 1.8)
+                bits, _, _ = extract_sequence(m, 1.8)
                 if len(bits) >= 23:  # ss: bit 0 is the start-up invalid sample (as in #21)
                     out[c["process"]].append((p.name.split(".")[0], bits))
     old = REPO_ROOT / "sim/raw-bit-min-entropy/records/20260905-231908-6b86c9c.json"
     rec = json.loads(old.read_text())
     for c in rec["corners"]:
-        bits, n_tot, _ = rbe.extract_sequence(c["measurements"], rec["pvt"]["vdd_v"])
+        bits, n_tot, _ = extract_sequence(c["measurements"], rec["pvt"]["vdd_v"])
         if len(bits) >= 23:
             out[c["corner"]].append(("20260905-231908-6b86c9c(seed1)", bits))
     # Window length per corner: if any sequence lost its (start-up) first sample, compare all

@@ -1081,21 +1081,23 @@ def check_sampler_path(deck: str) -> None:
     analog = cards[cards.index(header):
                    next(i for i, c in enumerate(cards) if c.startswith(".ENDS"))]
     # issue #823: the sampler's raw pins cross the boundary through their own
-    # bridge -- no band (in_low == in_high == the deck threshold at this
-    # request's supply), so a solver timepoint mid-transition cannot read X --
-    # while the clock and reset keep the banded boundary bridge. The committed
-    # nominal model the coupled rate sets still carry has them on the boundary
-    # card, so the card is found by what it bridges, not by name.
+    # card. Issue #843: every adc_bridge is one comparator -- in_low ==
+    # in_high == the deck threshold at this request's supply, no UNKNOWN
+    # state, so a solver timepoint mid-transition cannot read X. The committed
+    # nominal model the coupled rate sets still carry has the raw pins on the
+    # banded boundary card, so the card is found by what it bridges, not by
+    # name, and only a deck with the raw pins' own card is held to #843.
     raw = next(c for c in cards if c.startswith("Aadc_")
-               and "raw_bit" in re.findall(r"\[([^\]]+)\]", c)[0].split())
+                and "raw_bit" in re.findall(r"\[([^\]]+)\]", c)[0].split())
     rsrc, rdst = (v.split() for v in re.findall(r"\[([^\]]+)\]", raw))
-    assert f".model {raw.split()[-1]} adc_bridge(" in deck
-    if raw.split()[-1] == "adc_raw":
+    model = raw.split()[-1]
+    assert f".model {model} adc_bridge(" in deck
+    bridge = next(c for c in cards if c.startswith("Aadc_boundary "))
+    if raw is not bridge:
         supply = float(next(c.split()[4] for c in cards if c.startswith("Vvdd ")))
         thr = re.search(r"in_low=([\d.]+) in_high=([\d.]+)",
-                        next(c for c in cards if c.startswith(".model adc_raw "))).groups()
+                        next(c for c in cards if c.startswith(f".model {model} "))).groups()
         assert thr[0] == thr[1] == _eng(0.5 * supply), thr
-    bridge = next(c for c in cards if c.startswith("Aadc_boundary "))
     src, dst = (v.split() for v in re.findall(r"\[([^\]]+)\]", bridge))
     assert "adc_b" == bridge.split()[-1] and ".model adc_b adc_bridge(" in deck
     assert src[:1] == ["clk"] and "rst_n" in src and ("raw_bit" in src) == (raw is bridge)
@@ -1292,6 +1294,91 @@ def test_pvt_deck_map_fails_closed() -> None:
             mr.GRID = real_grid
 
 
+def test_pvt_deck_sha256_is_pinned_once_per_deck() -> None:
+    """#904: the expected digests live in ``DECK_SHA256``, one entry per mapped
+    deck (8 for the 12 points), and every row's ``liberty_sha256`` is its
+    deck's entry -- re-pinning a shared deck is one edit, not one per point."""
+    used = sorted({row["liberty_deck"] for row in PVT.DECK_TABLE.values()})
+    assert len(used) == 8 and sorted(PVT.DECK_SHA256) == used, sorted(PVT.DECK_SHA256)
+    for deck, sha in PVT.DECK_SHA256.items():
+        assert re.fullmatch(r"[0-9a-f]{64}", sha), (deck, sha)
+    for key, row in PVT.DECK_TABLE.items():
+        assert row["liberty_sha256"] == PVT.DECK_SHA256[row["liberty_deck"]], key
+
+
+def test_verify_against_disk_hashes_each_deck_once() -> None:
+    """#904: one ``verify_against_disk`` call reads and hashes each of the 8
+    decks once, however many points map to it, and still compares each of the
+    12 rows' own expected digest; the rows come back in ``matrix_points``
+    order with every point-specific field intact."""
+    real = PVT.sha256_file
+    hashed: list[Path] = []
+
+    def counting(path: Path) -> str:
+        hashed.append(Path(path))
+        return real(path)
+
+    order = PVT.matrix_points()
+    with synthetic_pins():
+        with mock.patch.object(PVT, "sha256_file", side_effect=counting):
+            checked = PVT.verify_against_disk(SYNTH.root)
+        assert len(checked) == 12
+        assert sorted(hashed) == sorted(SYNTH.lib / deck for deck in SYNTH.sha) and len(hashed) == 8, hashed
+        for row, key in zip(checked, order):
+            assert row == {**PVT.DECK_TABLE[key],
+                           "point": {"process": key[0], "temperature_c": key[1], "supply_v": key[2]}}, key
+            assert row["liberty_sha256"] == SYNTH.sha[row["liberty_deck"]], key
+    # the LAST row whose deck an earlier row already named: its own pin is
+    # still compared, from the digest measured once for that deck
+    index = max(i for i, k in enumerate(order)
+                if PVT.DECK_TABLE[k]["liberty_deck"] in {PVT.DECK_TABLE[j]["liberty_deck"] for j in order[:i]})
+    deck = PVT.DECK_TABLE[order[index]]["liberty_deck"]
+    hashed.clear()
+    with synthetic_pins():
+        PVT.DECK_TABLE[order[index]]["liberty_sha256"] = "0" * 64
+        with mock.patch.object(PVT, "sha256_file", side_effect=counting):
+            try:
+                PVT.verify_against_disk(SYNTH.root)
+            except PVT.DeckMapError as e:
+                assert f"{deck}: on-disk sha256" in str(e) and f"!= pinned {'0' * 64}" in str(e), e
+            else:
+                raise AssertionError(f"row {index} ({order[index]}) was not compared against its own pin")
+    assert hashed.count(SYNTH.lib / deck) == 1, hashed
+
+
+def test_verify_against_disk_rereads_current_bytes() -> None:
+    """#904: the digest reuse never outlives one call. A direct verification
+    reads the bytes on disk at call time, so a shared deck that changed since
+    the previous call still stops the next one, and a missing deck refuses."""
+    synth = SyntheticPdk()
+    try:
+        with synthetic_pins():
+            PVT.verify_against_disk(synth.root)
+            # the nominal deck serves three points: change it between calls
+            nominal = PVT.deck_row("tt", 27.0, 1.8)
+            shared = synth.lib / nominal["liberty_deck"]
+            shared.write_bytes(shared.read_bytes() + b"\n/* appended after the first call */\n")
+            with mock.patch.object(PVT, "sha256_file", wraps=PVT.sha256_file) as spy:
+                try:
+                    PVT.verify_against_disk(synth.root)
+                except PVT.DeckMapError as e:
+                    assert f"{nominal['liberty_deck']}: on-disk sha256" in str(e), e
+                else:
+                    raise AssertionError("a changed shared deck passed a later verification call")
+                assert [Path(c.args[0]) for c in spy.call_args_list].count(shared) == 1
+            shared.write_text(synthetic_deck_text(nominal["liberty_corner"]))
+            last = synth.lib / PVT.DECK_TABLE[PVT.matrix_points()[-1]]["liberty_deck"]
+            last.unlink()
+            try:
+                PVT.verify_against_disk(synth.root)
+            except PVT.DeckMapError as e:
+                assert f"pinned deck {last.name} is absent from" in str(e), e
+            else:
+                raise AssertionError(f"the missing deck {last.name} passed verification")
+    finally:
+        synth._tmp.cleanup()
+
+
 _grid_plans: list[dict] | None = None
 
 
@@ -1346,34 +1433,6 @@ def gate_text_of(deck: str) -> str:
     i = deck.index("* gate-level model of trng_digital")
     j = deck.index("\n", deck.index(".model dac_b dac_bridge(")) + 1
     return deck[i:j]
-
-
-def deck_before_raw_pin_bridge(deck: str) -> str:
-    """A coupled deck as it was before #823's raw-pin bridge change: the raw
-    pins back on the boundary card, the ``adc_raw`` card, comment and model
-    dropped, the header line as it was. Byte surgery on the deck itself, so
-    a deck the fleet measured -- of which only the sha256 is committed -- can
-    be shown to be the live one minus exactly that change."""
-    out: list[str] = []
-    lines = deck.split("\n")
-    i = 0
-    while i < len(lines):
-        ln = lines[i]
-        if ln.startswith("* bridge band: ") and "; sampler raw pins " in ln:
-            out.append(ln.split("; sampler raw pins")[0].rstrip())
-        elif ln.startswith("Aadc_boundary [clk rst_n] [dn_clk dn_rst_n] adc_b"):
-            assert lines[i + 1].startswith("* ---- sampler raw pins (adc_bridge"), lines[i + 1]
-            assert lines[i + 2] == ("Aadc_raw [raw_bit raw_valid] "
-                                    "[dn_raw_bit dn_raw_valid] adc_raw"), lines[i + 2]
-            out.append("Aadc_boundary [clk raw_bit raw_valid rst_n] "
-                       "[dn_clk dn_raw_bit dn_raw_valid dn_rst_n] adc_b")
-            i += 2
-        elif ln.startswith(".model adc_raw adc_bridge("):
-            pass
-        else:
-            out.append(ln)
-        i += 1
-    return "\n".join(out)
 
 
 def test_grid_emits_twelve_coupled_requests() -> None:
@@ -1432,15 +1491,21 @@ def test_grid_emits_twelve_coupled_requests() -> None:
             scale = synth_factor(row["liberty_corner"])
             expected_rise = _eng(SYNTH_COMB_DELAY_NS[0] * 1e-9 * scale)
             assert f"rise_delay=[{expected_rise}]" in first_genlut, (name, first_genlut)
-            # -- rails: bridges and the logic supply move with the point
-            assert (f".model adc_b adc_bridge(in_low={_eng(0.45 * supply)} in_high={_eng(0.55 * supply)})"
+            # -- rails: bridges and the logic supply move with the point; #843:
+            #    every adc_bridge is one comparator at the deck threshold -- the
+            #    raw pins' own card (#823) names the same model as the clock,
+            #    reset and testbench cards, and no banded model remains
+            assert (f".model adc_b adc_bridge(in_low={_eng(0.5 * supply)} in_high={_eng(0.5 * supply)})"
                     in gate), name
-            # -- #823: the raw pins' bridge has no band, at the deck threshold
-            assert (f".model adc_raw adc_bridge(in_low={_eng(0.5 * supply)} in_high={_eng(0.5 * supply)})"
-                    in gate), name
-            assert re.search(r"^Aadc_raw \[raw_bit raw_valid\] \[dn_raw_bit dn_raw_valid\] adc_raw$",
+            assert re.findall(r"^\.model (adc_\S+) ", gate, re.M) == ["adc_b"], name
+            assert re.search(r"^Aadc_raw \[raw_bit raw_valid\] \[dn_raw_bit dn_raw_valid\] adc_b$",
                              gate, re.M), name
-            assert plan["reductions"]["adc_raw_bridge_in_v"] == 0.5 * supply, name
+            assert ("* bridge threshold: "
+                    f"{0.5 * supply:.4f} V (50 % of supply, the deck's own): every adc_bridge a "
+                    "comparator with no UNKNOWN state (issues #823, #843)") in gate, name
+            r = plan["reductions"]
+            assert (r["adc_bridge_in_low_v"], r["adc_bridge_in_high_v"]) == (0.5 * supply, 0.5 * supply), name
+            assert "adc_raw_bridge_in_v" not in r, name
             assert (f".model dac_b dac_bridge(out_low=0 out_high={_eng(supply)} out_undef={_eng(supply / 2)}"
                     in gate), name
             assert f"\nVvdd vdd 0 dc {supply}\n" in gate, name
@@ -1489,11 +1554,12 @@ def probe_cards(deck: str) -> list[str]:
 def test_x_probe_request() -> None:
     """#823: ``--set x-probe`` is ONE matrix point's own coupled deck -- the
     gate model, bridges and logic supply ``--set grid`` emits for it, byte
-    for byte -- truncated to ``--cycles`` and instrumented: the boundary, the
-    clock tree and the sampler pins' two-level fan-out read through a
+    for byte -- truncated to ``--cycles`` and instrumented: the boundary's
+    data and reset nets and the sampler pins' two-level fan-out read through a
     dac_bridge whose UNKNOWN level is outside the 0/1 swing and saved as
     waveforms, every flop output censused each cycle, and the boundary's first
-    UNKNOWN asked for by name."""
+    UNKNOWN asked for by name. The clock tree is NOT bridged (#843, see
+    ``test_x_probe_does_not_bridge_the_clock``)."""
     cycles, _ = P.build_program()
     n = 30
     probe_cycles, _ = P.build_program(limit=n)
@@ -1537,7 +1603,8 @@ def test_x_probe_request() -> None:
         check_sampler_path(deck)
         # -- the probe: every digital net of interest through one dac_bridge
         #    whose UNKNOWN sits outside the swing, in cards of at most
-        #    X_PROBE_DAC_WIDTH nodes, waveform nodes saved, census nodes not
+        #    X_PROBE_DAC_WIDTH nodes, waveform AND census nodes saved (#843:
+        #    a .meas reads only saved vectors under save_mode "netlist")
         nets = G.GateModelNets(gate_text_of(deck))
         xp = G.XProbe(nets)
         cards = probe_cards(deck)
@@ -1551,18 +1618,24 @@ def test_x_probe_request() -> None:
         assert f".model {G.X_PROBE_DAC} dac_bridge(out_low=0 out_high=1 out_undef=5 " in deck
         saved = " ".join(ln[len(".save "):] for ln in deck.splitlines() if ln.startswith(".save "))
         assert all(G.X_PROBE_PREFIX + n in saved.split() for n in xp.waveform_nets)
-        assert not any(tok.startswith(G.X_PROBE_Q_PREFIX) for tok in saved.split())
-        # -- what it observes: the boundary, the whole clock tree, the
-        #    sampler pins' cone, every flop output
+        assert all(G.X_PROBE_Q_PREFIX + n in saved.split() for n in xp.census_nets)
+        assert len([tok for tok in saved.split() if tok.startswith(G.X_PROBE_Q_PREFIX)]) == 456
+        assert xp.census_save() == [G.X_PROBE_Q_PREFIX + n for n in xp.census_nets]
+        assert plan["x_probe"]["census_nodes_saved"] is True
+        # -- what it observes: the boundary's data and reset nets, the
+        #    sampler pins' cone, every flop output; the clock tree (75 nets
+        #    read back from the model) is deliberately left out (#843)
         assert set(nets.boundary) == {"dn_clk", "dn_rst_n", "dn_raw_bit", "dn_raw_valid"}
         assert xp.sampler_pins == ["dn_raw_bit", "dn_raw_valid"]
         assert len(nets.clock_tree) == 75 and xp.cone_levels[0] == sorted(
             ["dn__0311_", "dn__1381_", "dn__1395_", "dn__1421_"])
-        assert set(nets.boundary + nets.clock_tree + [x for lv in xp.cone_levels for x in lv]) == set(
-            xp.waveform_nets)
+        assert set(xp.waveform_nets) == set(
+            ["dn_raw_bit", "dn_raw_valid", "dn_rst_n"] + [x for lv in xp.cone_levels for x in lv])
+        assert not any(n == "dn_clk" or n.startswith(G.X_PROBE_CLOCK_PREFIX) for n in xp.waveform_nets)
         assert len(xp.census_nets) == plan["gate_model_counts"]["primitives"]["d_dff"] == 456
         assert plan["x_probe"] == xp.describe()
         assert plan["x_probe"]["levels"].startswith("0 V = 0, 1 V = 1, 5 V = UNKNOWN")
+        assert plan["x_probe"]["clock_tree_bridged"] is False and plan["x_probe"]["clock_tree_nets"] == 75
         # -- the cards: the boundary's first UNKNOWN by name, the census at
         #    every cycle's mid-point, all inside the truncated transient
         meas = request["measurements"]
@@ -1572,7 +1645,14 @@ def test_x_probe_request() -> None:
         assert meas[:len(grid_meas)] == grid_meas          # the clipped matrix set first
         assert [m["spice"] for m in meas if m["name"].startswith("t_x_")] == [
             f".meas tran t_x_{b[3:]} WHEN v(xp_{b})={G._eng(G.X_PROBE_MID_V)} RISE=1"
-            for b in ("dn_clk", "dn_raw_bit", "dn_raw_valid", "dn_rst_n")]
+            for b in ("dn_raw_bit", "dn_raw_valid", "dn_rst_n")]
+        # #843: a boundary net that never reads X is the finding, so each
+        # t_x_* card declares its miss as data (klt measurements[].on_unreached
+        # "null": not_reached, not a corner error); every other card must
+        # resolve, so none of them carries it
+        t_x = [m for m in meas if m["name"].startswith("t_x_")]
+        assert len(t_x) == 3 and all(m.get("on_unreached") == "null" for m in t_x)
+        assert not any(m.get("on_unreached") for m in meas if not m["name"].startswith("t_x_"))
         census = [m for m in meas if m["name"].startswith(G.X_PROBE_Q_PREFIX)]
         assert len(census) == len(xp.census_nets) * n == 13680
         for net in xp.census_nets:
@@ -1610,6 +1690,397 @@ def test_x_probe_fails_closed() -> None:
         assert not out.exists()
 
 
+def test_x_probe_does_not_bridge_the_clock() -> None:
+    """#843: no probe ``dac_bridge`` reads a clock net, and the default cycle
+    count reaches past the residual X's first reading.
+
+    Why (measured on ngspice-47, the fleet's engine, locally at tt / -40 C /
+    1.98 V -- ``records/20261130-141500-823-x-probe.md`` aborts at 1.07095 us
+    on the committed deck): a ``dac_bridge`` posts a permanent breakpoint at
+    every digital event on its input, and the clock's 1 -> X event at each
+    falling edge lands on the solver's own 20 ps grid (the ``adc_bridge``
+    delay after the PULSE's fall-end breakpoint), so ngspice stops there and
+    restarts with a 2 ps step. In the ring-enable-low windows (the enables'
+    1 us pulse ends at 1005 ns; the first such edge is cycle 7's fall) that
+    restart does not converge at any cut -- ``timestep too small``,
+    ``vclk#branch`` -- at the same instant at all three UNMET points. A 100 ps
+    probe edge does not change it; taking ``dn_clk`` (or the whole clock tree)
+    out of the probe's bridges runs past it. The clock tree's reading was
+    settled by the first probe (X at every falling edge, benign, no X at any
+    rising edge) and is not what the census needs, so the probe no longer
+    bridges it; the boundary's data and reset nets and the sampler cone stay.
+    """
+    with tempfile.TemporaryDirectory(prefix="test-x-probe-clock-") as tmp:
+        with synthetic_pins():
+            rc, err = run_grid(Path(tmp) / "r", "--point", "ff:125:1.98", which="x-probe")
+        assert not isinstance(rc, SystemExit) and rc == 0, err
+        base = Path(tmp) / "r" / "x-probe-ff-125C-1.98V"
+        deck = (base / "netlist.cir").read_text()
+        request = json.loads((base / "request.json").read_text())
+        plan = json.loads((base / "plan.json").read_text())
+        cards = probe_cards(deck)
+        bridged = [n.lstrip("[") for c in cards for n in c.split("] [")[0].split()[1:]]
+        assert not any(n == "dn_clk" or n.startswith(G.X_PROBE_CLOCK_PREFIX) for n in bridged), bridged[:8]
+        assert "dn_raw_bit" in bridged and "dn_raw_valid" in bridged and "dn_rst_n" in bridged
+        # every card's node list is what the probe describes, and nothing else
+        assert len(bridged) == len(plan["x_probe"]["waveform_nets"]) + plan["x_probe"]["census_flop_outputs"]
+        # no card, save or measurement names a probe node the bridges do not drive
+        driven = {a.rstrip("]") for c in cards for a in c.split("] [")[1].split()[:-1]}
+        saved = " ".join(ln[len(".save "):] for ln in deck.splitlines() if ln.startswith(".save ")).split()
+        meas_nodes = re.findall(r"v\((x[pq]_\S+)\)", " ".join(m["spice"] for m in request["measurements"]))
+        probed = [n for n in saved + meas_nodes if n.startswith((G.X_PROBE_PREFIX, G.X_PROBE_Q_PREFIX))]
+        assert probed and all(n in driven for n in probed)
+        assert not re.search(r"\bxp_dn_clk\b|v\(xp_dn_clk\)|xp_dn_clknet_", deck + json.dumps(request))
+        # the default cycle count reaches past the first residual X reading
+        # (the cycle-37 RAW_DATA read, records/20261130-165141-e71effa5.md)
+        assert mr.X_PROBE_CYCLES >= 42
+        with synthetic_pins():
+            rc, err = run_grid(Path(tmp) / "d", "--point", "ff:125:1.98", which="x-probe")
+        assert not isinstance(rc, SystemExit) and rc == 0, err
+        assert json.loads((Path(tmp) / "d" / "x-probe-ff-125C-1.98V" / "plan.json").read_text())["program"][
+            "cycles"] == mr.X_PROBE_CYCLES
+
+
+def fifo_cards(deck: str) -> list[str]:
+    """The probe's ``Axdac_fifo_*`` cards of a fifo-probe deck, continuations joined."""
+    lines = deck[deck.index("* ---- raw FIFO census probe"):].splitlines()
+    cards: list[str] = []
+    for ln in lines:
+        if ln.startswith(".model"):
+            break
+        if ln.startswith("+") and cards:
+            cards[-1] += " " + ln[1:].strip()
+        elif ln.startswith("Axdac_"):
+            cards.append(ln)
+    return cards
+
+
+def _split_card(c: str) -> tuple[list[str], list[str]]:
+    """``(digital inputs, analog outputs)`` of one probe dac_bridge card."""
+    digital = [n.lstrip("[") for n in c.split("] [")[0].split()[1:]]
+    analog = [a.rstrip("]") for a in c.split("] [")[1].split()[:-1]]
+    return digital, analog
+
+
+def _saved_tokens(deck: str) -> list[str]:
+    return " ".join(ln[len(".save "):] for ln in deck.splitlines()
+                    if ln.startswith(".save ")).split()
+
+
+def _without_fifo_probe(deck: str) -> str:
+    """A fifo-probe deck with exactly its probe block cut out: from the
+    probe's header comment through the end of the ``x_probe_dac`` model card
+    (its ``+`` continuations included), nothing else."""
+    lines = deck.splitlines(keepends=True)
+    i = next(k for k, ln in enumerate(lines) if ln.startswith("* ---- raw FIFO census probe"))
+    j = next(k for k, ln in enumerate(lines) if ln.startswith(f".model {G.X_PROBE_DAC} "))
+    while j + 1 < len(lines) and lines[j + 1].startswith("+"):
+        j += 1
+    return "".join(lines[:i] + lines[j + 1:])
+
+
+def _non_save_body(deck: str) -> list[str]:
+    """A deck from ``.option`` on, without comment or ``.save`` lines."""
+    lines = deck[deck.index(".option scale=1u"):].splitlines()
+    return [ln for ln in lines if not ln.startswith((".save ", "* "))]
+
+
+def test_fifo_probe_request() -> None:
+    """#853: ``--set fifo-probe`` is ONE matrix point's own GRID deck -- the
+    full 75-cycle program, the grid's own 917 cards, the gate model and
+    every source and instance byte for byte -- with the raw FIFO's registers
+    censused each cycle and one leaf clock watched for extra rising edges.
+    The grid deck at ff / -40 C / 1.98 V counted six cycles ahead of the
+    model on delays ``analysis/hold-setup-margins.py`` shows race-free, and
+    the X probe decks (truncated, every flop bridged) did not reproduce it,
+    so this probe perturbs the grid deck as little as a reading can."""
+    cycles, _ = P.build_program()
+    n = len(cycles)
+    stop = P.t_stop_ns(cycles)
+    proc, temp, supply = "ff", 125.0, 1.98
+    with tempfile.TemporaryDirectory(prefix="test-fifo-probe-") as tmp:
+        with synthetic_pins():
+            rc, err = run_grid(Path(tmp) / "g", "--point", "ff:125:1.98", which="fifo-probe")
+        assert not isinstance(rc, SystemExit) and rc == 0, err
+        name = "fifo-probe-fifo-ff-125C-1.98V"
+        base = Path(tmp) / "g" / name
+        plan = json.loads((base / "plan.json").read_text())
+        request = json.loads((base / "request.json").read_text())
+        deck = (base / "netlist.cir").read_text()
+        assert sorted(p.name for p in (Path(tmp) / "g").iterdir()) == [name]
+        # -- the full program, the grid's own request shape and timeouts
+        assert plan["name"] == name
+        assert plan["program"] == {"t0_ns": P.T0_NS, "ts_ns": P.TS_NS, "cycles": n, "t_stop_ns": stop}
+        assert n == 75 and stop == plan["analysis_stop_ns"] == 7870
+        assert request["corners"] == plan["corners"] == {
+            "process": [proc], "temperature_c": [temp],
+            "supply_v": {f"V{r}": [supply] for r in mr.RAILS}}
+        assert request["backend"] == "batch" and tran_stop_ns(request) == stop
+        assert request["analysis"] == plan["analysis"] == {"kind": "tran", "args": f"{mr.TMAX} {stop:.0f}n"}
+        assert (request["options"]["timeout_s"], request["batch"]["poll_timeout_s"]) == (
+            mr.GRID_TIMEOUT_S, mr.GRID_POLL_TIMEOUT_S) and plan["timeouts"] == mr.grid_timeout_basis()
+        assert plan["gate_model_pvt"]["decks"]["ff"]["liberty_deck"] == plan["liberty_deck"]
+        assert plan["netlist_sha256"] == sha256_text(deck)
+        # -- the grid deck's own options: no waveform homecoming (the census
+        #    comes home as .meas cards), nothing else added
+        assert "waveforms" not in request["options"]
+        assert request["options"]["save_mode"] == "netlist" and request["options"]["keep_artifacts"] is True
+        # -- the grid's own deck for the point, untouched apart from the probe
+        with synthetic_pins():
+            rc, err = run_grid(Path(tmp) / "grid")
+        assert rc == 0, err
+        gbase = Path(tmp) / "grid" / mr.grid_name(proc, temp, supply)
+        grid_deck = (gbase / "netlist.cir").read_text()
+        grid_request = json.loads((gbase / "request.json").read_text())
+        assert gate_text_of(deck) == gate_text_of(grid_deck)
+        grid_meas = P.coupled_matrix_measurements(cycles, supply)[0]
+        assert grid_request["measurements"] == grid_meas and len(grid_meas) == 917
+        assert request["measurements"][:len(grid_meas)] == grid_meas
+        i = deck.index("* ---- raw FIFO census probe")
+        j = deck.index("* ---- enables, reset, clock")
+        assert deck.index(".model dac_b dac_bridge(") < i < j
+        # with the probe block cut out the deck IS the grid deck's, card for
+        # card (its saves are the grid's plus the probe's nodes, asserted below)
+        assert _non_save_body(_without_fifo_probe(deck)) == _non_save_body(grid_deck)
+        check_sampler_path(deck)
+        # -- the probe: the census registers and one leaf through the X probe's
+        #    dac_bridge, nodes saved (#843: a .meas reads only saved vectors)
+        nets = G.GateModelNets(gate_text_of(deck))
+        fp = G.FifoProbe(nets, census="fifo")
+        cards = fifo_cards(deck)
+        assert cards and all(len(_split_card(c)[0]) <= G.X_PROBE_DAC_WIDTH for c in cards)
+        digital = [x for c in cards for x in _split_card(c)[0]]
+        analog = [x for c in cards for x in _split_card(c)[1]]
+        assert digital == fp.bridged and len(digital) == len(set(digital))
+        assert analog == [G.X_PROBE_Q_PREFIX + d for d in digital]
+        assert f".model {G.X_PROBE_DAC} dac_bridge(out_low=0 out_high=1 out_undef=5 " in deck
+        saved = _saved_tokens(deck)
+        assert fp.save() == [G.X_PROBE_Q_PREFIX + n_ for n_ in fp.bridged]
+        assert all(G.X_PROBE_Q_PREFIX + n_ in saved for n_ in fp.bridged)
+        assert set(saved) - set(_saved_tokens(grid_deck)) == set(fp.save())
+        assert set(_saved_tokens(grid_deck)) <= set(saved)
+        # -- what it censuses: exactly the raw FIFO's registers -- the counter,
+        #    the shift register, the level, the overflow flag and ctrl -- and
+        #    nothing of any other register; raw_tap_valid has no flop left
+        regs = {G.register_of(n_) for n_ in fp.census_nets}
+        assert regs == {"raw_count", "raw_sr", "raw_level", "raw_ovf", "ctrl"}
+        assert len(fp.census_nets) == 6 + 32 + 3 + 1 + 3 == 45
+        assert set(fp.census_nets) <= {n_ for outs in nets.flops.values() for n_ in outs}
+        assert not any(G.register_of(x) == "raw_tap_valid" for x in {n_ for outs in nets.flops.values() for n_ in outs})
+        # -- the edge detector reads raw_count[0]'s own leaf, by name
+        assert fp.clock_leaf == "dn_clknet_leaf_52_clk"
+        assert nets.flop_clk[nets.driver["dn_raw_count_0_"]] == fp.clock_leaf
+        assert fp.clock_leaf in nets.clock_tree and fp.clock_node == "xq_dn_clknet_leaf_52_clk"
+        assert plan["fifo_probe"] == fp.describe()
+        assert plan["fifo_probe"]["census"] == "fifo" and plan["fifo_probe"]["credit"].startswith("none")
+        assert plan["fifo_probe"]["clock_tree_nets"] == 75
+        # -- the cards: the grid's 917 first (asserted above), then the census
+        #    at every cycle's mid-point, then the leaf clock's first rise, first
+        #    fall and second rise per cycle, all inside the transient, every one
+        #    of them resolving (nothing declares a miss as data)
+        meas = request["measurements"]
+        names = [m["name"] for m in meas]
+        assert len(names) == len(set(names))
+        census = [m for m in meas if m["name"].startswith(G.X_PROBE_Q_PREFIX)]
+        assert census == fp.census_cards(n, P.t_edge_ns, P.RDATA_NS) and len(census) == 45 * n
+        for net in ("dn_raw_count_5_", "dn_raw_sr_31_", "dn_raw_level_2_", "dn_raw_ovf", "dn_ctrl_0_"):
+            m = next(m for m in census if m["name"] == f"{G.X_PROBE_Q_PREFIX}{net[3:]}_k37")
+            assert m["spice"] == f".meas tran {m['name']} FIND v(xq_{net}) AT={P.t_edge_ns(37) + P.RDATA_NS:.1f}n"
+        assert not any(m["name"] == f"{G.X_PROBE_Q_PREFIX}bus_rdata_r_0__k0" for m in census)
+        clk = [m for m in meas if re.match(r"^clk_(rise1|fall1|rise2)_k\d+$", m["name"])]
+        assert clk == fp.clock_cards(n, P.t_edge_ns, stop)
+        assert [m["name"] for m in clk[:3]] == ["clk_rise1_k0", "clk_fall1_k0", "clk_rise2_k0"]
+        assert [m["spice"] for m in clk[:3]] == [
+            ".meas tran clk_rise1_k0 WHEN v(xq_dn_clknet_leaf_52_clk)=0.5 RISE=1 TD=320.9n",
+            ".meas tran clk_fall1_k0 WHEN v(xq_dn_clknet_leaf_52_clk)=0.5 FALL=1 TD=320.9n",
+            ".meas tran clk_rise2_k0 WHEN v(xq_dn_clknet_leaf_52_clk)=0.5 RISE=2 TD=320.9n"]
+        assert meas[len(grid_meas):] == census + clk
+        # every cycle has its rise; the last cycle keeps its fall (edge 74 +
+        # 51.2 ns) and its second rise (edge 75 + 1.4 ns) inside the 7870 ns stop
+        assert sum(1 for m in clk if m["name"].startswith("clk_rise1_k")) == n
+        assert {"clk_rise1_k74", "clk_fall1_k74", "clk_rise2_k74"} <= set(names)
+        assert not any(m.get("on_unreached") for m in meas)
+        assert not assert_every_bound_visited(name, request)[0]
+        assert "\n".join(P.input_cards(cycles, n, P.VIH, coupled=True)) in deck
+
+
+def test_fifo_probe_modes() -> None:
+    """#853: ``--census count`` reads the counter and the level only, ``--census
+    all`` every flop, and ``--clock-leaf`` names another leaf; the grid deck
+    itself is the same in every mode."""
+    with tempfile.TemporaryDirectory(prefix="test-fifo-probe-modes-") as tmp:
+        decks = {}
+        for census, extra, n_census in (("count", [], 9), ("all", [], 456),
+                                        ("fifo", ["--clock-leaf", "dn_clknet_leaf_5_clk"], 45)):
+            out = Path(tmp) / census
+            with synthetic_pins():
+                rc, err = run_grid(out, "--point", "ff:125:1.98", "--census", census, *extra,
+                                   which="fifo-probe")
+            assert not isinstance(rc, SystemExit) and rc == 0, err
+            name = f"fifo-probe-{census}-ff-125C-1.98V"
+            base = out / name
+            assert base.is_dir() and sorted(p.name for p in out.iterdir()) == [name]
+            request = json.loads((base / "request.json").read_text())
+            plan = json.loads((base / "plan.json").read_text())
+            deck = (base / "netlist.cir").read_text()
+            nets = G.GateModelNets(gate_text_of(deck))
+            fp = G.FifoProbe(nets, census=census, clock_leaf=extra[1] if extra else None)
+            assert len(fp.census_nets) == n_census == plan["fifo_probe"]["census_flop_outputs"].__len__()
+            if census == "count":
+                assert {G.register_of(x) for x in fp.census_nets} == {"raw_count", "raw_level"}
+            elif census == "all":
+                assert fp.census_nets == sorted({x for outs in nets.flops.values() for x in outs})
+            else:
+                assert "dn_raw_sr_0_" in fp.census_nets and "dn_raw_count_0_" in fp.census_nets
+            leaf = "dn_clknet_leaf_5_clk" if extra else "dn_clknet_leaf_52_clk"
+            assert plan["fifo_probe"]["clock_leaf"] == leaf and fp.clock_leaf == leaf
+            digital = [x for c in fifo_cards(deck) for x in _split_card(c)[0]]
+            assert digital == fp.bridged and leaf in digital
+            census_cards = [m for m in request["measurements"] if m["name"].startswith(G.X_PROBE_Q_PREFIX)]
+            assert census_cards == fp.census_cards(75, P.t_edge_ns, P.RDATA_NS)
+            assert len(census_cards) == n_census * 75
+            # the clock cards read the bridged leaf, whatever the census
+            assert request["measurements"][917 + n_census * 75:] == fp.clock_cards(75, P.t_edge_ns, 7870.0)
+            assert f"v(xq_{leaf})" in request["measurements"][917 + n_census * 75]["spice"]
+            decks[census] = _non_save_body(_without_fifo_probe(deck))
+        assert decks["count"] == decks["fifo"] == decks["all"]
+
+
+def test_fifo_probe_waveforms_and_edge_times() -> None:
+    """#853: ``--bridge`` adds digital nets bridged and saved as ``xp_``
+    waveforms only (never ``dn_clk``, the root or an intermediate: #843, a leaf
+    is fine), ``--edge-times`` adds per-cycle rise / fall cards of every
+    censused flop output that declare a quiet bit as ``not_reached``, and
+    ``--waveforms`` sets klt's ``options.waveforms`` so the rawfile comes home
+    -- refused when more nodes are bridged than the runner's cap allows. The
+    grid deck's own cards and sources are unchanged by all three."""
+    with tempfile.TemporaryDirectory(prefix="test-fifo-probe-wave-") as tmp:
+        bridges = ["--bridge", "dn_clknet_leaf_50_clk", "--bridge", "dn__0015__1_",
+                   "--bridge", "dn_raw_valid", "--bridge", "dn_bus_we"]
+        with synthetic_pins():
+            rc, err = run_grid(Path(tmp) / "w", "--point", "ff:125:1.98", "--census", "count",
+                               "--edge-times", "--waveforms", *bridges, which="fifo-probe")
+        assert not isinstance(rc, SystemExit) and rc == 0, err
+        base = Path(tmp) / "w" / "fifo-probe-count-ff-125C-1.98V"
+        deck = (base / "netlist.cir").read_text()
+        request = json.loads((base / "request.json").read_text())
+        plan = json.loads((base / "plan.json").read_text())
+        meas = request["measurements"]
+        nets = G.GateModelNets(gate_text_of(deck))
+        fp = G.FifoProbe(nets, census="count", wave_nets=[b for b in bridges if not b.startswith("--")],
+                         edge_times=True, waveforms=True)
+        assert fp.wave_nets == ["dn_clknet_leaf_50_clk", "dn__0015__1_", "dn_raw_valid", "dn_bus_we"]
+        assert plan["fifo_probe"] == fp.describe() and plan["fifo_probe"]["waveforms"] is True
+        assert plan["fifo_probe"]["edge_times"] is True
+        assert request["options"]["waveforms"] is True            # the rawfile comes home
+        # -- the waveform nets ride their own cards under the xp_ prefix; the
+        #    census and the leaf stay on xq_
+        wave_cards = [c for c in fifo_cards(deck) if c.startswith("Axdac_wave_")]
+        q_cards = [c for c in fifo_cards(deck) if c.startswith("Axdac_fifo_")]
+        assert len(wave_cards) == 1 and len(q_cards) == 1
+        assert _split_card(wave_cards[0]) == (fp.wave_nets, [G.X_PROBE_PREFIX + n for n in fp.wave_nets])
+        digital_q = [x for c in q_cards for x in _split_card(c)[0]]
+        assert digital_q == fp.bridged and not set(digital_q) & set(fp.wave_nets)
+        saved = _saved_tokens(deck)
+        assert all(G.X_PROBE_PREFIX + n in saved for n in fp.wave_nets)
+        assert sum(1 for t in saved if t.startswith(G.X_PROBE_PREFIX)) == 4
+        # -- the cards: grid 917, census 9 x 75, the clock detector, then the
+        #    edge times: rise and fall of each censused bit after each edge,
+        #    every one declaring a quiet bit as data
+        n_census = 9 * 75
+        edge = meas[917 + n_census + len(fp.clock_cards(75, P.t_edge_ns, 7870.0)):]
+        assert edge == fp.edge_cards(75, P.t_edge_ns) and len(edge) == 2 * n_census
+        assert edge[0] == {"name": "xq_raw_count_0__rise_k0",
+                           "spice": ".meas tran xq_raw_count_0__rise_k0 WHEN v(xq_dn_raw_count_0_)=0.5 RISE=1 TD=320.9n",
+                           "on_unreached": "null"}
+        assert edge[1]["name"] == "xq_raw_count_0__fall_k0" and "FALL=1" in edge[1]["spice"]
+        assert all(m.get("on_unreached") == "null" for m in edge)
+        assert not any(m.get("on_unreached") for m in meas[:917 + n_census])
+        names = [m["name"] for m in meas]
+        assert len(names) == len(set(names))
+        # no card reads a waveform node: those are read off the rawfile
+        assert not any(f"v({G.X_PROBE_PREFIX}" in m["spice"] for m in meas)
+        # the deck is still the grid deck plus the probe
+        with synthetic_pins():
+            rc, err = run_grid(Path(tmp) / "grid")
+        assert rc == 0, err
+        grid_deck = (Path(tmp) / "grid" / mr.grid_name("ff", 125.0, 1.98) / "netlist.cir").read_text()
+        assert _non_save_body(_without_fifo_probe(deck)) == _non_save_body(grid_deck)
+        # -- refusals, nothing written: dn_clk, the root buffer's output and an
+        #    intermediate as --bridge, a net that does not exist, and --waveforms
+        #    over the node cap (every flop censused)
+        out = Path(tmp) / "r"
+        for extra in (["--bridge", "dn_clk"], ["--bridge", "dn_clknet_0_clk"],
+                      ["--bridge", "dn_clknet_3_0__leaf_clk"], ["--bridge", "dn_nowhere"],
+                      ["--census", "all", "--waveforms"]):
+            with synthetic_pins():
+                rc, err = run_grid(out, "--point", "ff:125:1.98", *extra, which="fifo-probe")
+            assert isinstance(rc, SystemExit) and rc.code == 2, (extra, rc, err)
+            assert not out.exists(), (extra, err)
+
+
+def test_fifo_probe_fails_closed() -> None:
+    """#853: ``--set fifo-probe`` without ``--point``, with a malformed or an
+    unmapped point, with a ``--clock-leaf`` that is not a clock net or not a
+    leaf, or without a resolvable PDK refuses and writes nothing."""
+    with tempfile.TemporaryDirectory(prefix="test-fifo-probe-refuse-") as tmp:
+        out = Path(tmp) / "r"
+        for extra in ([], ["--point", "ff:125"], ["--point", "ff:125:2.5"], ["--point", "xx:125:1.98"],
+                      # not a clock net; the root; the root buffer's output; an
+                      # intermediate (its name carries __leaf but no flop is on it)
+                      ["--point", "ff:125:1.98", "--clock-leaf", "dn_raw_bit"],
+                      ["--point", "ff:125:1.98", "--clock-leaf", "dn_clk"],
+                      ["--point", "ff:125:1.98", "--clock-leaf", "dn_clknet_0_clk"],
+                      ["--point", "ff:125:1.98", "--clock-leaf", "dn_clknet_3_0__leaf_clk"]):
+            with synthetic_pins():
+                rc, err = run_grid(out, *extra, which="fifo-probe")
+            assert isinstance(rc, SystemExit) and rc.code == 2, (extra, rc, err)
+            assert not out.exists(), (extra, err)
+        with synthetic_pins():
+            rc, err = run_grid(out, "--point", "ff:125:1.98", "--clock-leaf", "dn_clknet_0_clk",
+                               which="fifo-probe")
+        assert isinstance(rc, SystemExit) and "not a leaf" in err and "#843" in err, err
+        assert not out.exists()
+        saved = mr._KLT_LIBS_REF
+        with mock.patch.object(mr, "libs_ref", side_effect=OSError("klt: not found")):
+            mr._KLT_LIBS_REF = mr._UNSET
+            try:
+                rc, err = run_grid(out, "--point", "ff:125:1.98", which="fifo-probe", libs_ref=False)
+            finally:
+                mr._KLT_LIBS_REF = saved
+        assert isinstance(rc, SystemExit) and rc.code == 2 and "Liberty" in err, err
+        assert not out.exists()
+
+
+def test_fifo_probe_does_not_bridge_dn_clk() -> None:
+    """#843 / #853: the probe bridges exactly ONE clock net and it is a leaf.
+    ``dn_clk``, the root buffer's output and the eight intermediates are never
+    bridged: a dac_bridge on any of them posts its breakpoint on the solver's
+    own 20 ps grid and aborts the run (``test_x_probe_does_not_bridge_the_clock``)."""
+    with tempfile.TemporaryDirectory(prefix="test-fifo-probe-clock-") as tmp:
+        for census in ("count", "fifo", "all"):
+            with synthetic_pins():
+                rc, err = run_grid(Path(tmp) / census, "--point", "ff:125:1.98", "--census", census,
+                                   which="fifo-probe")
+            assert not isinstance(rc, SystemExit) and rc == 0, err
+            base = Path(tmp) / census / f"fifo-probe-{census}-ff-125C-1.98V"
+            deck = (base / "netlist.cir").read_text()
+            request = json.loads((base / "request.json").read_text())
+            plan = json.loads((base / "plan.json").read_text())
+            nets = G.GateModelNets(gate_text_of(deck))
+            bridged = [x for c in fifo_cards(deck) for x in _split_card(c)[0]]
+            clock_nets = [x for x in bridged if x in nets.clock_tree or x == "dn_clk"]
+            assert clock_nets == ["dn_clknet_leaf_52_clk"], clock_nets
+            assert not any(x == "dn_clk" or x.startswith(G.X_PROBE_CLOCK_PREFIX) and "leaf_" not in x
+                           for x in bridged)
+            assert plan["fifo_probe"]["clock_tree_bridged"].startswith("one leaf")
+            driven = {x for c in fifo_cards(deck) for x in _split_card(c)[1]}
+            probed = [x for x in _saved_tokens(deck) if x.startswith(G.X_PROBE_Q_PREFIX)]
+            probed += re.findall(r"v\((xq_\S+)\)", " ".join(m["spice"] for m in request["measurements"]))
+            assert probed and all(x in driven for x in probed)
+            assert not re.search(r"v\(xq_dn_clk\)|xq_dn_clknet_0_clk|xq_dn_clknet_3_", deck + json.dumps(request))
+
+
 def test_gate_model_nets_read_the_emitted_model() -> None:
     """#823: ``GateModelNets`` reads an emitted gate model back as its graph --
     the committed nominal model's 456 flops, 1808 genluts, 75 clock-tree nets
@@ -1629,13 +2100,13 @@ def test_gate_model_nets_read_the_emitted_model() -> None:
     assert nets.genlut_inputs["_1460_"] == ["dn_raw_bit"] and nets.genlut_out["_1460_"] == "dn__1421_"
     assert nets.flops["_3297_"] == ["dn_bus_rdata_r_0_"]
     xp = G.XProbe(nets)
-    assert [len(lv) for lv in xp.cone_levels] == [4, 19] and len(xp.waveform_nets) == 102
+    assert [len(lv) for lv in xp.cone_levels] == [4, 19] and len(xp.waveform_nets) == 26
     assert len(xp.census_nets) == 456
     a_cards = [c for c in xp.cards() if c.startswith("Axdac_")]
-    assert [c.split()[0] for c in a_cards] == [f"Axdac_wave_{i}" for i in range(2)] + \
-        [f"Axdac_q_{i}" for i in range(8)]            # 102 / 456 nets in cards of 64
+    assert [c.split()[0] for c in a_cards] == [f"Axdac_wave_{i}" for i in range(1)] + \
+        [f"Axdac_q_{i}" for i in range(8)]            # 26 / 456 nets in cards of 64
     assert xp.cards()[-1].startswith(".model x_probe_dac dac_bridge(")
-    assert xp.first_x_cards()[1]["spice"] == ".meas tran t_x_raw_bit WHEN v(xp_dn_raw_bit)=2.5 RISE=1"
+    assert xp.first_x_cards()[0]["spice"] == ".meas tran t_x_raw_bit WHEN v(xp_dn_raw_bit)=2.5 RISE=1"
 
 
 def test_grid_fails_closed_without_libs_ref() -> None:
@@ -1725,18 +2196,19 @@ class TestAgainstRealPdk(unittest.TestCase):
             plan, deck = self.points[(proc, temp, supply)]
             self.assertEqual(Path(plan["liberty_deck"]).name, deck_file)
             self.assertIn(f".model dac_b dac_bridge(out_low=0 out_high={_eng(supply)}", deck)
-            self.assertIn(f".model adc_b adc_bridge(in_low={_eng(0.45 * supply)} "
-                          f"in_high={_eng(0.55 * supply)})", deck)
-            # #823: the raw pins' bridge carries no band at the point's supply
-            self.assertIn(f".model adc_raw adc_bridge(in_low={_eng(0.5 * supply)} "
+            # #843: every bridge is the comparator at the point's supply
+            self.assertIn(f".model adc_b adc_bridge(in_low={_eng(0.5 * supply)} "
                           f"in_high={_eng(0.5 * supply)})", deck)
+            self.assertNotIn(".model adc_raw ", deck)
+            self.assertIn("Aadc_raw [raw_bit raw_valid] [dn_raw_bit dn_raw_valid] adc_b", deck)
 
-    def test_nominal_point_is_the_measured_model_plus_the_raw_pin_bridge(self):
+    def test_nominal_point_is_the_measured_model_plus_the_comparator_bridges(self):
         # the per-point builder at tt / 27 C / 1.8 V is the generator's emitter
-        # at the committed run's own operating point. Since #823 the live model
-        # differs from the one the fleet measured (records/20261128-coupled-rate.md)
-        # in exactly the raw pins' bridge and nothing else: every other line,
-        # bridge for bridge, is the measured one byte for byte.
+        # at the committed run's own operating point. Since #823 and #843 the
+        # live model differs from the one the fleet measured
+        # (records/20261128-coupled-rate.md) in exactly the bridges: the raw
+        # pins' own card (#823) and the one comparator every card names
+        # (#843). Every other line, cell for cell, is the measured one.
         plan, deck = self.points[("tt", 27.0, 1.8)]
         committed = gzip.decompress((HERE / "runs/20261114-gate-model-full/gate-model.cir.gz").read_bytes())
         manifest = json.loads((HERE / "corners/gate-model-full/gate-model.manifest.json").read_text())
@@ -1753,14 +2225,15 @@ class TestAgainstRealPdk(unittest.TestCase):
         self.assertEqual(removed, [
             "* bridge band: 0.8100 .. 0.9900 V (50 % +- 5 % of supply)",
             "Aadc_boundary [clk raw_bit raw_valid rst_n] [dn_clk dn_raw_bit dn_raw_valid dn_rst_n] adc_b",
+            ".model adc_b adc_bridge(in_low=0.81 in_high=0.99)",
         ])
         self.assertEqual(added, [
-            "* bridge band: 0.8100 .. 0.9900 V (50 % +- 5 % of supply); sampler raw pins "
-            "0.9000 .. 0.9000 V (no band, issue #823)",
+            "* bridge threshold: 0.9000 V (50 % of supply, the deck's own): every adc_bridge a "
+            "comparator with no UNKNOWN state (issues #823, #843)",
             "Aadc_boundary [clk rst_n] [dn_clk dn_rst_n] adc_b",
-            "* ---- sampler raw pins (adc_bridge, no band: a comparator with no UNKNOWN; issue #823) ----",
-            "Aadc_raw [raw_bit raw_valid] [dn_raw_bit dn_raw_valid] adc_raw",
-            ".model adc_raw adc_bridge(in_low=0.9 in_high=0.9)",
+            "* ---- sampler raw pins (their own card since #823; the same comparator as every bridge) ----",
+            "Aadc_raw [raw_bit raw_valid] [dn_raw_bit dn_raw_valid] adc_b",
+            ".model adc_b adc_bridge(in_low=0.9 in_high=0.9)",
         ])
         self.assertEqual(plan["gate_model_sha256"], sha256_text(live))
 
@@ -1782,13 +2255,13 @@ class TestAgainstRealPdk(unittest.TestCase):
             del request["batch"]["poll_timeout_s"]
         self.assertEqual(grid, measured)
         # the deck embeds the Liberty deck's install path: where that path is
-        # the recorded one, the measured deck IS the grid's deck, by sha256 --
-        # since #823, the live deck minus exactly the raw pins' bridge change
+        # the recorded one, the deck the #843 re-run executed at this point IS
+        # the live deck, by sha256 (the measured one above predates both
+        # bridge changes and is no longer reconstructible from the live deck)
         plan, deck = self.points[("ss", -40.0, 1.62)]
         if Path(plan["liberty_deck"]) == Path(measured_plan["liberty_deck"]):
             self.assertNotEqual(plan["netlist_sha256"], measured_plan["netlist_sha256"])
-            self.assertEqual(sha256_text(deck_before_raw_pin_bridge(deck)),
-                             measured_plan["netlist_sha256"])
+            self.assertEqual(sha256_text(deck), SS_M40C_162_DECK_SHA843)
 
     def test_explicit_libs_ref_matches_the_resolved_install(self):
         out = Path(self.tmp.name) / "explicit"
@@ -1798,6 +2271,12 @@ class TestAgainstRealPdk(unittest.TestCase):
         by_name = {plan["name"]: plan for plan, _ in self.points.values()}
         for p in sorted(out.glob("grid-*/plan.json")):
             self.assertEqual(json.loads(p.read_text()), by_name[p.parent.name], p.parent.name)
+
+
+#: the deck the #843 twelve-point re-run executed at ss / -40 C / 1.62 V
+#: (records/20261130-195809-ba5306bb, job klt-sim-16e0ef417e21), pinned so a
+#: later generator edit that moves the deck is seen
+SS_M40C_162_DECK_SHA843 = "97ab3c40aecffaa86fe54fd9e06bb1236ab75e368e983bae3d09de3ff6da3be9"
 
 
 def sha256_file_text(path: Path) -> str:
@@ -1823,12 +2302,21 @@ def main() -> int:
     test_per_card_guard_flags_unvisited_bound()
     test_pvt_deck_table_covers_the_matrix()
     test_pvt_deck_map_fails_closed()
+    test_pvt_deck_sha256_is_pinned_once_per_deck()
+    test_verify_against_disk_hashes_each_deck_once()
+    test_verify_against_disk_rereads_current_bytes()
     test_grid_plans_carry_gate_model_pvt()
     test_grid_emits_twelve_coupled_requests()
     test_grid_fails_closed_without_libs_ref()
     test_gate_model_nets_read_the_emitted_model()
     test_x_probe_request()
     test_x_probe_fails_closed()
+    test_x_probe_does_not_bridge_the_clock()
+    test_fifo_probe_request()
+    test_fifo_probe_modes()
+    test_fifo_probe_waveforms_and_edge_times()
+    test_fifo_probe_fails_closed()
+    test_fifo_probe_does_not_bridge_dn_clk()
     result = unittest.TextTestRunner(verbosity=1).run(
         unittest.defaultTestLoader.loadTestsFromTestCase(TestAgainstRealPdk))
     if not result.wasSuccessful():

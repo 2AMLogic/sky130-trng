@@ -7,6 +7,13 @@ or reads a GDS, so ``layout/test_verify_whole.py`` can exercise it without the
 PDK on the PR-blocking CI path (the klt library import is the one soft
 dependency; the tests skip the groups that need it when it is absent).
 
+The ngspice ``+``-line folder is ``_pex_rewrite.join_continuations`` (issue
+#638's shared home; imported since #881 rather than forked -- this module's
+own copy silently swallowed a deck that opened with an orphan ``+`` line,
+where the shared one refuses with a ``BuildError``). So importing this module
+by name needs ``layout/bin`` on ``sys.path``; every importer
+(``verify-whole.py``, ``test_verify_whole.py``) puts it there first.
+
 Mixed-level comparison boundary (what the generated reference declares)
 ----------------------------------------------------------------------
 
@@ -32,6 +39,8 @@ import re
 from collections import Counter, defaultdict
 from pathlib import Path
 
+from _pex_rewrite import join_continuations
+
 POWER_PINS = {"VPWR": "vdd", "VPB": "vdd", "VGND": "vss"}
 #: Pins a layout-side abstracted stub never carries (the deck's global
 #: substrate net; see the extract report warnings) and the reference
@@ -51,16 +60,6 @@ class VerifyError(RuntimeError):
 
 #: whitespace-split that keeps single-quoted xschem expressions whole
 _TOKEN = re.compile(r"(?:[^\s']|'[^']*')+")
-
-
-def join_continuations(text: str) -> list[str]:
-    out: list[str] = []
-    for line in text.split("\n"):
-        if line.startswith("+") and out:
-            out[-1] += " " + line[1:].strip()
-        else:
-            out.append(line)
-    return out
 
 
 def parse_subckts(text: str) -> dict[str, dict]:

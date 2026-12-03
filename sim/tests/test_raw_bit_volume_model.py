@@ -23,6 +23,7 @@ sys.path.insert(0, str(REPO_ROOT / "sim" / "bin"))
 from loadmod import load_module  # noqa: E402
 import bitstream_stats  # noqa: E402
 import raw_bit_model  # noqa: E402
+import raw_bit_volume  # noqa: E402
 from raw_bit_volume import decode_packed_hex  # noqa: E402
 
 CLI = "sim/raw-bit-volume-campaign/behavioral_raw_bit.py"
@@ -137,10 +138,11 @@ class SharedLibrarySeam(unittest.TestCase):
     the CLI by path for them."""
 
     LIBRARY = "sim/bin/raw_bit_model.py"
-    #: every moved symbol the CLI keeps available to its own callers
+    #: every library symbol the CLI binds for its own use; the other moved symbols
+    #: are not re-exported, since nothing reads them through the CLI (#884)
     MOVED = ("MASTER_SEED", "TS_TRANSISTOR_LEVEL", "TS_DR0003", "CORNERS", "PVT_POINTS_BASE",
-             "PVT_POINTS_HOT", "PVT_SETS", "PERIOD_REL_UNC", "ENSEMBLE", "VTH_DRIFT_SLUG",
-             "VTH_DRIFT_SCHEMA", "sub_seed", "stream", "pack_hex", "stats", "_quantile",
+             "PVT_POINTS_HOT", "PVT_SETS", "PERIOD_REL_UNC", "ENSEMBLE",
+             "sub_seed", "stream", "pack_hex", "stats", "_quantile",
              "hamming_mean")
     #: calibration consumers that used to execute the whole CLI for these symbols
     CALLERS = (
@@ -238,14 +240,13 @@ class SharedLibrarySeam(unittest.TestCase):
                 mock.patch("builtins.open", side_effect=AssertionError(why)):
             return load_module(path.stem + "_import_probe", path)
 
-    def test_cli_reaches_raw_bit_entropy_only_from_the_transistor_loader(self):
-        tree = ast.parse((REPO_ROOT / CLI).read_text())
-        loader = next(n for n in tree.body
-                      if isinstance(n, ast.FunctionDef) and n.name == "load_transistor_sequences")
-        reach = [n.lineno for n in ast.walk(tree)
-                 if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id == "rbe"]
-        self.assertTrue(reach)
-        self.assertTrue(all(loader.lineno <= ln <= loader.end_lineno for ln in reach), reach)
+    def test_cli_imports_the_record_helpers_from_the_shared_reader(self):
+        self.assertIs(m.extract_sequence, raw_bit_volume.extract_sequence)
+        self.assertFalse(hasattr(m, "rbe"))
+        src = (REPO_ROOT / CLI).read_text()
+        for needle in ("load_module", "loadmod", "raw_bit_entropy"):
+            self.assertNotIn(needle, src, needle)
+        self.assertNotRegex(src, r"\brbe\b")
 
     def test_every_migrated_caller_imports_the_library(self):
         for rel in self.CALLERS:
@@ -265,6 +266,59 @@ class SharedLibrarySeam(unittest.TestCase):
                     "load_module('behavioral_raw_bit', REPO / 'x.py')\n",
                     'brb = load_module(\n    "behavioral_raw_bit", _CLI)\n'):
             self.assertIsNotNone(self.BY_PATH.search(src), src)
+
+
+class VolumeReaderSeam(unittest.TestCase):
+    """Issues #790/#855: the packed-stream reader, the transistor raw-bit record
+    helpers and the Ts = 20 us stream join live in `sim/bin/raw_bit_volume.py`.
+    It stays stdlib + `_hashing` only, executes nothing by path, and reads no
+    file at import time."""
+
+    LIBRARY = "sim/bin/raw_bit_volume.py"
+    STREAM_KEYS = {"corner", "temp_c", "vdd_v", "h", "binding", "battery_fails",
+                   "volume_record", "h_record", "bits"}
+
+    def test_library_imports_only_stdlib_and_its_hashing_sibling(self):
+        tree = ast.parse((REPO_ROOT / self.LIBRARY).read_text())
+        modules = set()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                modules.update(alias.name for alias in node.names)
+            elif isinstance(node, ast.ImportFrom):
+                modules.add(node.module)
+        self.assertEqual(modules, {"__future__", "json", "re", "sys", "pathlib", "_hashing"})
+
+    def test_library_executes_nothing_by_path(self):
+        src = (REPO_ROOT / self.LIBRARY).read_text()
+        for needle in ("load_module", "loadmod", "mint_behavioral_record",
+                       "from evidence_record", "import evidence_record"):
+            self.assertNotIn(needle, src, needle)
+
+    def test_library_import_scans_no_records(self):
+        fresh = SharedLibrarySeam._import_with_file_access_poisoned(REPO_ROOT / self.LIBRARY)
+        self.assertEqual(fresh.TS20US_SOURCES, raw_bit_volume.TS20US_SOURCES)
+        self.assertEqual(fresh.REPO_ROOT, REPO_ROOT)
+
+    def test_ts20us_join_loads_the_18_committed_corner_streams(self):
+        streams = raw_bit_volume.load_ts20us_streams()
+        self.assertEqual(len(streams), 18)
+        for s in streams:
+            self.assertEqual(set(s), self.STREAM_KEYS)
+            self.assertEqual(len(s["bits"]), 131072)
+            self.assertRegex(raw_bit_volume.stream_label(s),
+                             r"^\S+ -?\d+(?:\.\d+)? C -?\d+(?:\.\d+)? V$")
+        self.assertEqual(len({s["h_record"] for s in streams}), 2)
+        self.assertEqual(len({(s["corner"], s["temp_c"], s["vdd_v"]) for s in streams}), 18)
+
+    def test_ts20us_join_takes_its_inputs_explicitly(self):
+        with tempfile.TemporaryDirectory() as td:
+            h = Path(td) / "h.json"
+            h.write_text(json.dumps({"source_json": "vol/other.json"}))
+            with self.assertRaises(SystemExit) as cm:
+                raw_bit_volume.load_ts20us_streams(Path(td), [("vol/x.json", "h.json")], "Ts20us")
+        self.assertIn("h.json was not derived from vol/x.json", str(cm.exception))
+        self.assertEqual(raw_bit_volume.load_ts20us_streams.__defaults__,
+                         (REPO_ROOT, raw_bit_volume.TS20US_SOURCES, raw_bit_volume.TS_NAME))
 
 
 class MintedToolsProvenance(unittest.TestCase):
