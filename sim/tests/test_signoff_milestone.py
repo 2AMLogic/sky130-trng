@@ -114,6 +114,21 @@ def restore_row(manifest, item, row):
     manifest.write_text(json.dumps(m))
 
 
+def repin_pex(root, run):
+    """Bind the historical PEX report to the fixture's copies of its live inputs
+    (GDS, reference schematic) the way the PEX producer's own digests do, so a
+    live drift -- advisory between milestones -- leaves this fixture consistent."""
+    fx.repin(root, run)
+    pex_path = Path(run) / "pex-report.json"
+    pex = json.loads((root / pex_path).read_text())
+    pex["provenance"]["input"]["content_hash"] = chk.sha((root / chk.PEX_LAYOUT).read_bytes())
+    pex["reference_netlist_sha256"] = chk.sha((root / chk.PEX_SCHEMATIC).read_bytes())
+    (root / pex_path).write_text(json.dumps(pex))
+    manifest = json.loads((root / MANIFEST).read_text())
+    manifest["evidence"][ANALOG]["content_hash"] = pex["provenance"]["input"]["content_hash"]
+    (root / MANIFEST).write_text(json.dumps(manifest))
+
+
 class RequireFlag(unittest.TestCase):
     """The checker's --require: a required row with no citation fails."""
 
@@ -580,10 +595,7 @@ class MilestoneRecord(unittest.TestCase):
                     "layout/bin/_hashing.py", "layout/bin/_klt_common.py", "layout/bin/_pex_rewrite.py"):
             (self.root / rel).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(REPO / rel, self.root / rel)
-        manifest = self.read_manifest()
-        pex = json.loads((self.root / fx.PEX_EXEMPT_REPORT).read_text())
-        manifest["evidence"][ANALOG]["content_hash"] = pex["provenance"]["input"]["content_hash"]
-        self.manifest.write_text(json.dumps(manifest))
+        repin_pex(self.root, run)
         self.sha = commit_all(self.root, "use the eight native responses and their committed inputs")
         self.mint()
         self.out.unlink()
@@ -702,13 +714,38 @@ class WorkflowWiring(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         text = (REPO / ".github" / "workflows" / "ci.yml").read_text()
-        head, sep, rest = text.partition("\n  signoff-milestone:\n")
+        _, sep, rest = text.partition("\n  signoff-check:\n")
+        assert sep, "ci.yml has no signoff-check job"
+        cls.routine, _, rest = rest.partition("\n  characterization-report-check:\n")
+        _, sep, rest = rest.partition("\n  signoff-milestone:\n")
         assert sep, "ci.yml has no signoff-milestone job"
         cls.job, _, _ = rest.partition("\n  ci-result:\n")
 
     def test_job_is_dispatch_only_and_checks_out_the_immutable_sha(self):
         self.assertIn("if: github.event_name == 'workflow_dispatch'", self.job)
         self.assertIn("ref: ${{ github.sha }}", self.job)
+
+    def test_routine_freshness_steps_are_advisory_only_because_the_gate_is_strict(self):
+        """2am#9146 rollout order, pinned: signoff-check warns on item-7 drift
+        while signoff-milestone exists, requires both rows and blocks on it."""
+
+        def invocations(job):
+            found = set()
+            for line in job.splitlines():
+                line = line.strip()
+                if line.startswith("#") or "sim/bin/check_signoff_sim_freshness.py" not in line:
+                    continue
+                found.add(line.removeprefix("run: "))
+            return found
+
+        self.assertEqual(invocations(self.routine), {
+            "python3 sim/bin/check_signoff_sim_freshness.py --advisory",
+            "python3 sim/bin/check_signoff_sim_freshness.py --item 7.analog --advisory"})
+        self.assertEqual(invocations(self.job), {
+            "python3 sim/bin/check_signoff_sim_freshness.py --item 7.digital --require",
+            "python3 sim/bin/check_signoff_sim_freshness.py --item 7.analog --require"})
+        # never continue-on-error: that would hide invalid evidence with the drift
+        self.assertNotIn("continue-on-error", self.routine)
 
     def test_strict_checks_precede_the_record_and_the_record_precedes_the_upload(self):
         i_require_d = self.job.index(f"--item {DIGITAL} --require")

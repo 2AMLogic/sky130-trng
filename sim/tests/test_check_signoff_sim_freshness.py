@@ -54,8 +54,10 @@ def make_pex_tree(dst, report=PEX_EXEMPT_REPORT, *, harness_digest=HARNESS_EXEMP
     the live repository tree and manifest."""
     run = Path(report).parent
     files = dict(PEX_FIXTURE_FILES)
-    files[f"{run.as_posix()}/pex/schematic-dut.flat.spice"] = b"* synthetic flat schematic\n"
-    files[f"{run.as_posix()}/sampler_core.extracted.spice"] = b"* synthetic extracted netlist\n"
+    flat = f"{run.as_posix()}/pex/schematic-dut.flat.spice"
+    extracted = f"{run.as_posix()}/sampler_core.extracted.spice"
+    files[flat] = b"* synthetic flat schematic\n"
+    files[extracted] = b"* synthetic extracted netlist\n"
     hashes = {"_comment": ["synthetic PEX fixture"]}
     for rel, data in files.items():
         p = dst / rel
@@ -70,6 +72,12 @@ def make_pex_tree(dst, report=PEX_EXEMPT_REPORT, *, harness_digest=HARNESS_EXEMP
         "status": "fail",
         "layout": {"scope": "repo", "path": chk.PEX_LAYOUT},
         "provenance": {"input": {"role": "layout", "content_hash": gds_digest}},
+        "reference_netlist": {"scope": "repo", "path": chk.PEX_SCHEMATIC},
+        "reference_netlist_sha256": hashes[chk.PEX_SCHEMATIC],
+        "netlist": {"scope": "repo", "path": extracted},
+        "extraction": {"netlist_sha256": hashes[extracted].removeprefix("sha256:")},
+        "schematic_flatten": {"netlist": {"scope": "repo", "path": flat},
+                             "netlist_sha256": hashes[flat]},
     }))
     (dst / "signoff").mkdir(exist_ok=True)
     (dst / "signoff/block-manifest.json").write_text(json.dumps(
@@ -92,6 +100,7 @@ def make_tree(dst, src=REPO, rid=None):
     for r in rel:
         (dst / r).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(src / r, dst / r)
+    repin(dst, run)
     (dst / "signoff").mkdir()
     write_manifest(dst, f"{run}/timed-declared.report.json")
 
@@ -99,6 +108,41 @@ def make_tree(dst, src=REPO, rid=None):
 def write_manifest(root, cite):
     (root / "signoff/block-manifest.json").write_text(
         json.dumps({"evidence": {ITEM: {"file": cite}}}))
+
+
+def repin(root, run):
+    """Re-pin a fixture's repository-file pins to the bytes copied into it and
+    sync the record's copy.  A fixture is built from the live tree, which may
+    have drifted since its record was minted -- advisory between milestones
+    (2AMLogic/2am#9146) -- and every case needs the self-consistent tree that
+    record described.  Run metadata, external, derived and record-local pins
+    are not repository files; an exempt pin (its exemption keys on the recorded
+    digest) is left as recorded."""
+    root, run = Path(root), Path(run)
+    hashes_path = root / run / "input-hashes.json"
+    # A fixture helper only: the real run directories are append-only evidence.
+    assert not hashes_path.resolve().is_relative_to(REPO.resolve()), hashes_path
+    hashes = json.loads(hashes_path.read_text())
+    report = f"{run.as_posix()}/pex-report.json"
+    exempt = {pin for (path, pin, digest) in chk.PEX_PIN_EXEMPTIONS
+              if path == report and hashes.get(pin) == digest}
+    for key, digest in hashes.items():
+        if key.startswith(("_", "$")) or key in exempt or Path(key).is_relative_to(run):
+            continue
+        if key.endswith(" (decompressed)"):
+            archived = root / (key[: -len(" (decompressed)")] + ".gz")
+            data = gzip.decompress(archived.read_bytes())
+        elif "(" in key:
+            continue
+        else:
+            data = (root / key).read_bytes()
+        hashes[key] = chk.sha(data)
+    hashes_path.write_text(json.dumps(hashes))
+    record = root / run.parents[1] / "records" / f"{run.name}.json"
+    if record.is_file():
+        rec = json.loads(record.read_text())
+        rec["input_hashes"] = hashes
+        record.write_text(json.dumps(rec))
 
 
 class PexFreshness(unittest.TestCase):
@@ -126,7 +170,8 @@ class PexFreshness(unittest.TestCase):
     def test_real_cited_pex_run_passes(self):
         manifest = REPO / "signoff/block-manifest.json"
         problems, notes = chk.check(REPO, manifest, PEX_ITEM)
-        self.assertEqual(problems, [])
+        # Live drift is advisory between milestones; anything else is invalid.
+        self.assertEqual([p for p in problems if not isinstance(p, chk.Drift)], [], problems)
         located = chk.locate(REPO, manifest, PEX_ITEM)
         if located is None:
             self.assertTrue(any("no active evidence" in n for n in notes))
@@ -163,7 +208,8 @@ class PexFreshness(unittest.TestCase):
                     orig = p.read_bytes()
                     p.write_bytes(orig + b"\n* drift\n")
                     problems, _ = self.run_chk(root)
-                    self.assertTrue(any(f"DRIFT {rel}" in p for p in problems), problems)
+                    kind = "retained artifact mismatch:" if p.is_relative_to(root / run) else "DRIFT"
+                    self.assertTrue(any(f"{kind} {rel}" in msg for msg in problems), problems)
                     p.write_bytes(orig)
             self.assertEqual(self.run_chk(root)[0], [])
 
@@ -334,7 +380,9 @@ class Freshness(unittest.TestCase):
 
     def test_real_cited_record_passes(self):
         problems, notes = chk.check(REPO, REPO / "signoff/block-manifest.json")
-        self.assertEqual(problems, [])
+        # Live drift is advisory between milestones (the routine CI step warns on
+        # it and signoff-milestone blocks); anything else is invalid evidence.
+        self.assertEqual([p for p in problems if not isinstance(p, chk.Drift)], [], problems)
         if live_rid(REPO) is None:
             self.assertTrue(any("no active evidence" in n for n in notes))
         else:
@@ -343,6 +391,18 @@ class Freshness(unittest.TestCase):
 
     def test_fixture_passes(self):
         self.assertEqual(self.run_chk()[0], [])
+
+    def test_fixture_is_self_consistent_when_the_source_tree_has_drifted(self):
+        """The suite must not turn a live drift (advisory) into a red test."""
+        with tempfile.TemporaryDirectory() as t1, tempfile.TemporaryDirectory() as t2:
+            live, drifted = Path(t1), Path(t2)
+            make_tree(live)
+            p = live / "digital/model/params.py"
+            p.write_bytes(p.read_bytes() + b"\n# drift\n")
+            found = chk.check(live, live / "signoff/block-manifest.json")[0]
+            self.assertTrue(any(isinstance(q, chk.Drift) for q in found), found)
+            make_tree(drifted, src=live)
+            self.assertEqual(chk.check(drifted, drifted / "signoff/block-manifest.json")[0], [])
 
     def test_changed_inputs_drift(self):
         for rel in ["layout/trng_digital/trng_digital.routed.v", "digital/model/health.py",
@@ -362,9 +422,9 @@ class Freshness(unittest.TestCase):
         self.assert_fails("DRIFT layout/trng_digital/trng_digital.sdf.gz")
         self.assert_fails("DRIFT layout/trng_digital/trng_digital.sdf (decompressed)")
 
-    def test_record_local_drift(self):
+    def test_record_local_mismatch(self):
         (self.root / SLUG / "runs" / RID / chk.ORACLE_FILE).write_text("tampered")
-        self.assert_fails(f"DRIFT {chk.ORACLE_KEY}")
+        self.assert_fails(f"retained artifact mismatch: {chk.ORACLE_KEY}")
 
     def test_missing_file(self):
         (self.root / "layout/trng_digital/sta.json").unlink()
@@ -478,6 +538,193 @@ class Freshness(unittest.TestCase):
         write_manifest(self.root, "somewhere/else/report.json")
         with self.assertRaises(chk.Usage):
             self.run_chk()
+
+
+class AdvisoryDrift(unittest.TestCase):
+    """--advisory (2AMLogic/2am#9146): between milestones a stale record is a
+    warning, while invalid evidence still fails the routine check."""
+
+    PARAMS = "digital/model/params.py"
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        make_tree(self.root)
+        self.env = {k: v for k, v in os.environ.items() if k != "GITHUB_ACTIONS"}
+
+    def cli(self, *args):
+        return subprocess.run([sys.executable, chk.__file__, "--repo-root", str(self.root), *args],
+                              capture_output=True, text=True, env=self.env)
+
+    def drift(self, rel=PARAMS):
+        p = self.root / rel
+        p.write_bytes(p.read_bytes() + b"\n# behaviour-preserving edit\n")
+
+    def test_a_changed_pinned_input_is_classified_as_drift(self):
+        self.drift()
+        problems, _ = chk.check(self.root, self.root / "signoff/block-manifest.json")
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIsInstance(problems[0], chk.Drift)
+        self.assertIn(f"DRIFT {self.PARAMS}", problems[0])
+
+    def test_default_and_require_still_fail_on_drift(self):
+        self.drift()
+        self.assertEqual(self.cli().returncode, 1)
+        self.assertEqual(self.cli("--require").returncode, 1)
+
+    def test_advisory_drift_exits_0_and_warns_naming_the_input(self):
+        self.drift()
+        r = self.cli("--advisory")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn(f"warning: record {RID}: DRIFT {self.PARAMS}", r.stdout)
+        self.assertIn("freshness tracker", r.stdout)
+        self.assertIn("ok (advisory):", r.stdout)
+        self.assertNotIn("FAIL:", r.stderr)
+        self.assertNotIn("::warning::", r.stdout)
+
+    def test_advisory_drift_is_a_workflow_annotation_under_github_actions(self):
+        self.drift()
+        self.env["GITHUB_ACTIONS"] = "true"
+        r = self.cli("--advisory")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        [annotation] = [line for line in r.stdout.splitlines() if line.startswith("::warning::")]
+        self.assertIn(f"DRIFT {self.PARAMS}", annotation)
+        self.assertNotIn("::error::", r.stdout)
+
+    def test_advisory_clean_tree_is_ok_with_no_warning(self):
+        r = self.cli("--advisory")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("ok:", r.stdout)
+        self.assertNotIn("warning", r.stdout)
+        self.assertNotIn("advisory", r.stdout)
+
+    def test_advisory_keeps_invalid_evidence_visible(self):
+        """Only drift is advisory: every other failure class still exits 1 or 2."""
+        cases = [
+            ("missing cited artifact",
+             lambda: (self.run_dir() / "timed-declared.report.json").unlink(), "is missing", 2),
+            ("missing pinned input",
+             lambda: (self.root / "layout/trng_digital/sta.json").unlink(), "cannot read", 1),
+            ("missing record", lambda: self.record().unlink(), "no matching record", 1),
+            ("malformed digest", lambda: self._edit_hashes(
+                lambda h: h.update({"layout/trng_digital/sta.json": "sha256:abc"})),
+             "malformed digest", 1),
+            ("absent mandatory pin", lambda: self._edit_hashes(
+                lambda h: h.pop(self.PARAMS)), f"mandatory pin missing: {self.PARAMS}", 1),
+            ("pin outside the contract", lambda: self._edit_hashes(
+                lambda h: h.update({"surprise (thing)": "sha256:" + "0" * 64})),
+             "outside the declared input contract", 1),
+        ]
+        for label, break_it, needle, code in cases:
+            with self.subTest(label):
+                self.setUp()
+                break_it()
+                r = self.cli("--advisory")
+                self.assertEqual(r.returncode, code, r.stdout + r.stderr)
+                self.assertIn(needle, r.stderr)
+                self.assertNotIn("::warning::", r.stdout)
+                self.assertNotIn("ok", r.stdout)
+
+    def run_dir(self):
+        return self.root / SLUG / "runs" / RID
+
+    def record(self):
+        return self.root / SLUG / "records" / f"{RID}.json"
+
+    def _edit_hashes(self, fn):
+        p = self.run_dir() / "input-hashes.json"
+        h = json.loads(p.read_text())
+        fn(h)
+        p.write_text(json.dumps(h))
+        rp = self.record()
+        r = json.loads(rp.read_text())
+        r["input_hashes"] = h
+        rp.write_text(json.dumps(r))
+
+    def assert_invalid(self, item, needle):
+        result = self.cli("--item", item, "--advisory")
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn(needle, result.stderr)
+        self.assertNotIn("warning:", result.stdout)
+
+    def assert_changed_artifact_rejected(self, item, path, replacement):
+        original = path.read_bytes()
+        try:
+            path.write_bytes(replacement)
+            self.assert_invalid(item, str(path.relative_to(self.root)))
+        finally:
+            path.write_bytes(original)
+
+    def test_advisory_rejects_changed_digital_run_artifacts(self):
+        for name, data in ((chk.BASELINE_SDF + ".gz", gzip.compress(b"changed SDF")),
+                           (chk.ORACLE_FILE, b"changed trace")):
+            with self.subTest(name=name):
+                self.assert_changed_artifact_rejected(ITEM, self.run_dir() / name, data)
+
+    def test_advisory_rejects_changed_pex_run_artifacts(self):
+        run = make_pex_tree(self.root)
+        for name in ("pex/schematic-dut.flat.spice", "sampler_core.extracted.spice"):
+            with self.subTest(name=name):
+                self.assert_changed_artifact_rejected(PEX_ITEM, self.root / run / name, b"* changed")
+
+    def test_advisory_rejects_inconsistent_pex_inventory(self):
+        run = make_pex_tree(self.root)
+        inventory = self.root / run / "input-hashes.json"
+        pins = json.loads(inventory.read_text())
+        for key in (chk.PEX_LAYOUT, chk.PEX_SCHEMATIC,
+                    f"{run}/pex/schematic-dut.flat.spice", f"{run}/sampler_core.extracted.spice"):
+            with self.subTest(key=key):
+                inventory.write_text(json.dumps({**pins, key: "sha256:" + "0" * 64}))
+                self.assert_invalid(PEX_ITEM, f"inventory pin for {key}")
+
+    def test_advisory_rejects_wrong_decompressed_pin_for_matching_archive(self):
+        [key] = chk.REQUIRED_DECOMPRESSED
+        self._edit_hashes(lambda h: h.update({key: "sha256:" + "0" * 64}))
+        self.assert_invalid(ITEM, key)
+
+    def test_advisory_warns_when_live_sdf_changes(self):
+        archive = self.root / "layout/trng_digital/trng_digital.sdf.gz"
+        archive.write_bytes(gzip.compress(b"(DELAYFILE changed)"))
+        result = self.cli("--advisory")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        for key in (str(archive.relative_to(self.root)), *chk.REQUIRED_DECOMPRESSED):
+            self.assertIn(f"warning: record {RID}: DRIFT {key}", result.stdout)
+
+    def test_advisory_does_not_hide_a_hard_failure_beside_drift(self):
+        self.drift()
+        (self.root / "layout/trng_digital/sta.json").unlink()
+        r = self.cli("--advisory")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn(f"warning: record {RID}: DRIFT {self.PARAMS}", r.stdout)
+        self.assertIn("cannot read", r.stderr)
+        self.assertNotIn("ok", r.stdout)
+
+    def test_advisory_and_require_are_mutually_exclusive(self):
+        r = self.cli("--advisory", "--require")
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertNotIn("ok", r.stdout)
+
+    def test_advisory_uncited_row_still_passes_as_nothing_to_revalidate(self):
+        (self.root / "signoff/block-manifest.json").write_text(json.dumps({"evidence": {}}))
+        r = self.cli("--advisory")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("no active evidence cited", r.stdout)
+        self.assertNotIn("warning", r.stdout)
+
+    def test_advisory_pex_live_input_drift_warns_and_exits_0(self):
+        make_pex_tree(self.root)
+        for key in (chk.PEX_LAYOUT, chk.PEX_SCHEMATIC):
+            with self.subTest(key=key):
+                path = self.root / key
+                original = path.read_bytes()
+                self.drift(key)
+                result = self.cli("--item", PEX_ITEM, "--advisory")
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertIn(f"warning: record {PEX_EXEMPT_RID}: DRIFT {key}", result.stdout)
+                self.assertIn("ok (advisory):", result.stdout)
+                self.assertEqual(self.cli("--item", PEX_ITEM).returncode, 1)
+                path.write_bytes(original)
 
 
 if __name__ == "__main__":

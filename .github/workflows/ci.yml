@@ -637,7 +637,16 @@ jobs:
       # cannot see the DUT/SDF/testbench/oracle change after the simulation
       # ran. Compare the cited record's input-hashes.json with the working
       # tree (stdlib only, no simulator/PDK; external PDK pins are reported
-      # as not revalidated). On drift: mint a new record + update the citation.
+      # as not revalidated).  Since 2AMLogic/2am#9146 these two steps are
+      # --advisory: freshness-only drift (a pinned repository input changed,
+      # the record itself intact) is a ::warning:: for the repo's one open
+      # freshness tracker, not a red check and not a re-mint; the record and
+      # its producer stay until the next release or tape-out gate, where the
+      # dispatch-only signoff-milestone job below re-runs both rows with
+      # --require and blocks on the same drift.  Only drift is advisory: a
+      # missing record or artifact, an unreadable input, a malformed digest or
+      # a pin outside the contract still fails here.  The gate was exercised
+      # before this switch (signoff/README.md "Rollout order").
       - name: sim/tests/test_check_signoff_sim_freshness.py (freshness checker test)
         run: python3 sim/tests/test_check_signoff_sim_freshness.py
 
@@ -645,14 +654,16 @@ jobs:
       # milestone record (signoff/milestone.py) that the dispatch-only
       # signoff-milestone job below mints.  The job re-runs this test on the
       # candidate before gating, so the gate tests its own tooling first.
+      # It also pins the wiring above: the routine steps are --advisory only
+      # because this job is --require.
       - name: sim/tests/test_signoff_milestone.py (item-7 milestone gate -- strict --require, record minting, job wiring)
         run: python3 sim/tests/test_signoff_milestone.py
 
-      - name: Cited 7.digital SDF record still matches current inputs
-        run: python3 sim/bin/check_signoff_sim_freshness.py
+      - name: Cited 7.digital SDF record matches current inputs (drift is advisory here; the milestone job blocks on it)
+        run: python3 sim/bin/check_signoff_sim_freshness.py --advisory
 
-      - name: Cited 7.analog PEX report still matches the sampler_core GDS
-        run: python3 sim/bin/check_signoff_sim_freshness.py --item 7.analog
+      - name: Cited 7.analog PEX report matches the sampler_core GDS (drift is advisory here; the milestone job blocks on it)
+        run: python3 sim/bin/check_signoff_sim_freshness.py --item 7.analog --advisory
 
       - name: Replay sampler_core PEX measurements and check rejection cases
         run: python3 sim/tests/test_pex_sampler_core.py
@@ -730,7 +741,10 @@ jobs:
   # rows are declared in signoff/milestone.py, never read from the manifest,
   # so a deleted citation fails the gate instead of passing as "nothing to
   # revalidate" -- the routine freshness step's documented recovery path,
-  # which signoff-check keeps.  signoff/milestone.py re-runs both strict
+  # which signoff-check keeps.  It is also where STALE evidence blocks: the
+  # routine freshness steps in signoff-check run --advisory and only warn on
+  # drift (2AMLogic/2am#9146), so this job is the required check the cadence
+  # rule keeps at the milestone.  signoff/milestone.py re-runs both strict
   # checks itself and writes nothing unless they pass, so the record cannot
   # be produced by step order alone.  An absent record, a skipped job, or a
   # record naming another commit leaves both item-7 claims unsigned -- see

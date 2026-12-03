@@ -7,8 +7,8 @@ re-render alone cannot notice that the DUT, SDF, testbench or oracle changed
 after the simulation ran.  The record's input-hashes.json does pin them; this
 checker compares those pins with the bytes in the working tree. For 7.analog,
 the pinned grader can return check_failed before checking the layout pin, so
-the working sampler_core GDS is compared with the cited PEX envelope directly,
-and the run's input-hashes.json pins go through the same shared per-pin loop
+the checker binds the GDS and netlist pins in input-hashes.json to the PEX
+envelope before comparing those pins with the files in the shared per-pin loop
 (the one measurement-harness pin is exempted narrowly; see PEX_PIN_EXEMPTIONS).
 
 Read-only, no simulator and no PDK; stdlib plus the repo's shared digest helper
@@ -27,9 +27,22 @@ unpinned (its envelope carries no input digest) and match the declared baseline
 run and its SDF. The analog summary and per-row delta_pct must agree with the
 delta measurements, and the historical harness exemption requires a successful replay.
 
-On drift: mint a NEW verification record (never edit hashes of an old one) and
-update the manifest citation, or remove the citation with a stated reason and
-regenerate signoff/t1-report.json.
+With --advisory the check is the routine one between milestones (same rule):
+freshness-only drift -- a cited record whose pinned repository input has
+changed while the record itself stays intact -- is reported as a warning (a
+::warning:: annotation under GITHUB_ACTIONS) and the exit stays 0.  Only Drift
+problems are advisory.  A missing record or artifact, an unreadable input, a
+changed run artifact, inconsistent pins, a malformed digest, an absent mandatory
+pin, a pin outside the contract and a malformed citation still exit 1 or 2.  Mutually
+exclusive with --require, which a milestone signoff uses because it blocks on
+drift.
+
+On drift: between milestones keep the record and its producer, add the drifted
+input to the repo's one open freshness tracker, and re-mint at the next release
+or tape-out gate (dispatch ci.yml on the candidate). To mint now, mint a NEW
+verification record (never edit hashes of an old one) and update the manifest
+citation, or remove the citation with a stated reason and regenerate
+signoff/t1-report.json.
 
 7.digital pin categories (unknown keys are rejected):
   repository file      "<repo-relative path>"          re-hashed
@@ -49,14 +62,16 @@ import argparse
 import gzip
 import json
 import math
+import os
 import re
 import subprocess
 import sys
+import zlib
 from functools import partial
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "layout" / "bin"))
-from _hashing import sha256_bytes, sha256_file  # noqa: E402
+from _hashing import sha256_bytes  # noqa: E402
 
 DEFAULT_ITEM = "7.digital"
 PEX_LAYOUT = "layout/sampler_core/sampler_core.gds"
@@ -126,6 +141,17 @@ class Usage(Exception):
     pass
 
 
+class Drift(str):
+    """A freshness-only problem: a cited record's own pin no longer matches the
+    bytes of a repository input in the working tree, while the record itself is
+    intact and self-consistent (2AMLogic/2am#9146).  A str, so every caller
+    that prints, joins or searches problems is unchanged; --advisory selects
+    exactly this class to warn on.  Every other problem class -- a missing
+    record or artifact, an unreadable input, a malformed digest, an absent
+    mandatory pin, a pin outside the contract -- is invalid evidence, never
+    drift, and still fails the routine check."""
+
+
 sha = partial(sha256_bytes, prefix=True)  # recorded as "sha256:<hex>"
 
 
@@ -163,7 +189,7 @@ def locate(root, manifest_path, item):
     return ev, report, run_dir, run_dir / "input-hashes.json", record
 
 
-def check_pex_layout(root, citation, report, tag):
+def check_pex_layout(citation, report, tag):
     try:
         layout = report["layout"]
         if layout["scope"] != "repo" or layout["path"] != PEX_LAYOUT:
@@ -174,17 +200,9 @@ def check_pex_layout(root, citation, report, tag):
         raise Usage(f"{tag}: invalid PEX layout or input provenance: {exc}") from exc
     if role != "layout" or not isinstance(digest, str) or not DIGEST.fullmatch(digest):
         return [f"{tag}: missing or malformed PEX layout input digest"]
-    problems = []
     if not isinstance(citation, dict) or citation.get("content_hash") != digest:
-        problems.append(f"{tag}: manifest pin differs from PEX input digest {digest}")
-    try:
-        actual = sha256_file(root / PEX_LAYOUT, prefix=True)
-    except OSError as exc:
-        problems.append(f"{tag}: cannot read {PEX_LAYOUT}: {exc}")
-    else:
-        if actual != digest:
-            problems.append(f"{tag}: DRIFT {PEX_LAYOUT}: recorded {digest}, now {actual}")
-    return problems
+        return [f"{tag}: manifest pin differs from PEX input digest {digest}"]
+    return []
 
 
 def _is_finite_number(value):
@@ -306,14 +324,15 @@ PEX_NETLIST_BINDINGS = (
 )
 
 
-def check_pex_netlists(root, report, tag):
-    """Bind each repo-local netlist the report names to the digest the PEX producer
-    recorded for it, so the measured legs cannot come from different bytes."""
+def check_pex_inventory(pins, report, tag):
+    """Require the inventory to agree with the producer before using it to check files."""
     problems = []
-    root = Path(root)
+    if pins.get(PEX_LAYOUT) != _report_field(report, "provenance.input.content_hash"):
+        problems.append(f"{tag}: inventory pin for {PEX_LAYOUT} differs from PEX input digest")
     for path_field, digest_field in PEX_NETLIST_BINDINGS:
         rel, recorded = _report_field(report, path_field), _report_field(report, digest_field)
-        if not isinstance(rel, str) or not rel or ".." in Path(rel).parts or Path(rel).is_absolute():
+        if (not isinstance(rel, str) or not rel or rel.startswith("$") or "(" in rel
+                or ".." in Path(rel).parts or Path(rel).is_absolute()):
             problems.append(f"{tag}: missing or unsafe {path_field} in PEX report")
             continue
         scope = _report_field(report, path_field.rsplit(".", 1)[0] + ".scope")
@@ -328,16 +347,16 @@ def check_pex_netlists(root, report, tag):
         if not DIGEST.fullmatch(recorded):
             problems.append(f"{tag}: malformed {digest_field} in PEX report")
             continue
-        try:
-            actual = sha256_file(root / rel, prefix=True)
-        except OSError as exc:
-            problems.append(f"{tag}: cannot read {rel}: {exc}")
-            continue
-        if actual != recorded:
-            problems.append(f"{tag}: {rel} differs from the netlist the PEX report simulated "
-                            f"({digest_field}: recorded {recorded}, file {actual})")
+        if pins.get(rel) != recorded:
+            problems.append(f"{tag}: inventory pin for {rel} disagrees with {digest_field} "
+                            f"in PEX report (expected {recorded})")
     if _report_field(report, "reference_netlist.path") != PEX_SCHEMATIC:
         problems.append(f"{tag}: expected reference_netlist.path {PEX_SCHEMATIC}")
+    return problems
+
+
+def check_pex_measurement_sides(report, tag):
+    problems = []
     for side, source in (("schematic", "schematic_flatten.netlist"), ("extracted", "netlist")):
         measured = f"measurement.sides.{side}.netlist"
         expected_path = _report_field(report, f"{source}.path")
@@ -449,10 +468,10 @@ def check(root, manifest_path, item=DEFAULT_ITEM, required=False):
     if item == "7.analog":
         pex = load_json(report)
         report_tag = f"{item} {report.relative_to(root)}"
-        problems = check_pex_layout(root, citation, pex, report_tag)
+        problems = check_pex_layout(citation, pex, report_tag)
         if required:
             problems += check_pex_results(pex, report_tag)
-            problems += check_pex_netlists(root, pex, report_tag)
+            problems += check_pex_measurement_sides(pex, report_tag)
         if not hashes_path.is_file():
             raise Usage(f"{tag}: {hashes_path.relative_to(root)} is missing")
         hashes = load_json(hashes_path)
@@ -464,6 +483,9 @@ def check(root, manifest_path, item=DEFAULT_ITEM, required=False):
         for key in PEX_REQUIRED_FILES:
             if key not in pins:
                 problems.append(f"{tag}: mandatory pin missing: {key}")
+        inconsistent = check_pex_inventory(pins, pex, report_tag)
+        if inconsistent:
+            return problems + inconsistent, notes
         report_path = report.relative_to(root).as_posix()
         exemptions = {
             (pin, expected): reason
@@ -518,6 +540,7 @@ def _check_pins(problems, notes, tag, hashes, root, run_dir, exemptions=None):
     hashes with the working tree per its category.  exemptions maps (pin key,
     recorded digest) to a stated reason (its substitute gate); exempt pins are
     printed as notes instead of being re-hashed."""
+    compare = partial(_cmp, problems, tag, root, run_dir)
     for key, digest in hashes.items():
         if not isinstance(digest, str) or not DIGEST.fullmatch(digest):
             problems.append(f"{tag}: malformed digest for {key}: {digest!r}")
@@ -527,32 +550,57 @@ def _check_pins(problems, notes, tag, hashes, root, run_dir, exemptions=None):
         elif key.startswith("$"):
             notes.append(f"external, not revalidated (no PDK here): {key}")
         elif key in RECORD_LOCAL_SDF:
-            _cmp(problems, tag, key, digest, run_dir / RECORD_LOCAL_SDF[key], root, gz=True)
+            compare(key, digest, run_dir / RECORD_LOCAL_SDF[key], gz=True)
         elif key == ORACLE_KEY:
-            _cmp(problems, tag, key, digest, run_dir / ORACLE_FILE, root)
+            compare(key, digest, run_dir / ORACLE_FILE)
         elif key.startswith("derived SDF: ") and key.endswith(" (uncompressed)"):
             notes.append(f"derived artifact bytes not retained, not revalidated: {key}")
         elif (key.endswith(" (decompressed)") and not Path(key).is_absolute()
               and ".." not in Path(key).parts):
-            _cmp(problems, tag, key, digest, root / (key[: -len(" (decompressed)")] + ".gz"),
-                 root, gz=True)
+            archive = key.removesuffix(" (decompressed)") + ".gz"
+            compare(key, digest, root / archive, gz=True, archive_digest=hashes.get(archive))
         elif "(" not in key and not key.startswith("/") and ".." not in Path(key).parts:
-            _cmp(problems, tag, key, digest, root / key, root)
+            compare(key, digest, root / key)
         else:
             problems.append(f"{tag}: pin {key!r} is outside the declared input contract")
 
 
-def _cmp(problems, tag, key, digest, path, root, gz=False):
+def _cmp(problems, tag, root, run_dir, key, digest, path, gz=False, archive_digest=None):
+    rel = path.relative_to(root)
     try:
         data = path.read_bytes()
-        if gz:
-            data = gzip.decompress(data)
-    except (OSError, EOFError, gzip.BadGzipFile) as e:
-        problems.append(f"{tag}: {key}: cannot read {path.relative_to(root)}: {e}")
+        actual = sha(gzip.decompress(data) if gz else data)
+    except (OSError, EOFError, zlib.error) as e:
+        problems.append(f"{tag}: {key}: cannot read {rel}: {e}")
         return
-    if sha(data) != digest:
-        problems.append(f"{tag}: DRIFT {key}: recorded {digest[:19]}…, "
-                        f"now {sha(data)[:19]}… ({path.relative_to(root)})")
+    if actual == digest:
+        return
+    detail = f"{key}: recorded {digest[:19]}…, now {actual[:19]}… ({rel})"
+    if path.is_relative_to(run_dir):
+        problems.append(f"{tag}: retained artifact mismatch: {detail}")
+    elif archive_digest is not None and sha(data) == archive_digest:
+        problems.append(f"{tag}: inconsistent decompressed pin for the recorded archive: {detail}")
+    else:
+        problems.append(Drift(f"{tag}: DRIFT {detail}"))
+
+
+def _annotation(message):
+    """Escape a workflow-command message body (GitHub Actions reserves %, CR, LF)."""
+    return message.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+
+
+def warn(message):
+    """Report one advisory drift: a plain line, plus a workflow annotation in CI."""
+    print(f"warning: {message}")
+    if os.environ.get("GITHUB_ACTIONS"):
+        print(f"::warning::{_annotation(message)}")
+
+
+ADVISORY_GUIDANCE = (
+    "Freshness drift is advisory between milestones (2AMLogic/2am#9146): keep this record "
+    "and its producer, add the drifted input to this repo's one open freshness tracker, and "
+    "re-mint at the next release or tape-out gate (dispatch ci.yml on the candidate), where "
+    "the strict check blocks on it.")
 
 
 def main(argv=None):
@@ -561,9 +609,13 @@ def main(argv=None):
     ap.add_argument("--repo-root", type=Path, default=default_root)
     ap.add_argument("--manifest", type=Path)
     ap.add_argument("--item", default=DEFAULT_ITEM)
-    ap.add_argument("--require", action="store_true",
-                    help="the item is a required row: a missing citation fails (milestone "
-                         "signoff) instead of passing as nothing to revalidate")
+    mode = ap.add_mutually_exclusive_group()
+    mode.add_argument("--require", action="store_true",
+                      help="the item is a required row: a missing citation fails (milestone "
+                           "signoff) instead of passing as nothing to revalidate")
+    mode.add_argument("--advisory", action="store_true",
+                      help="the routine check between milestones: freshness-only drift is a "
+                           "warning and exit 0; invalid evidence still fails")
     a = ap.parse_args(argv)
     manifest = a.manifest or a.repo_root / "signoff" / "block-manifest.json"
     try:
@@ -573,6 +625,13 @@ def main(argv=None):
         return 2
     for n in notes:
         print(f"note: {n}")
+    drift = [p for p in problems if isinstance(p, Drift)]
+    if a.advisory:
+        for p in drift:
+            warn(p)
+        if drift:
+            print(ADVISORY_GUIDANCE)
+        problems = [p for p in problems if not isinstance(p, Drift)]
     if problems:
         for p in problems:
             print(f"FAIL: {p}", file=sys.stderr)
@@ -586,6 +645,11 @@ def main(argv=None):
                   file=sys.stderr)
         return 1
     if any(n.startswith("no active evidence") for n in notes):
+        return 0
+    if drift:
+        print(f"ok (advisory): {a.item} cited record is stale against this tree -- "
+              f"{len(drift)} drifted input(s) warned above; exit 0 between milestones, and the "
+              "milestone gate (--require) blocks on each")
         return 0
     if a.item == "7.analog":
         print(f"ok: {a.item} PEX layout digest and cited record's pins match the working tree")
