@@ -1294,6 +1294,91 @@ def test_pvt_deck_map_fails_closed() -> None:
             mr.GRID = real_grid
 
 
+def test_pvt_deck_sha256_is_pinned_once_per_deck() -> None:
+    """#904: the expected digests live in ``DECK_SHA256``, one entry per mapped
+    deck (8 for the 12 points), and every row's ``liberty_sha256`` is its
+    deck's entry -- re-pinning a shared deck is one edit, not one per point."""
+    used = sorted({row["liberty_deck"] for row in PVT.DECK_TABLE.values()})
+    assert len(used) == 8 and sorted(PVT.DECK_SHA256) == used, sorted(PVT.DECK_SHA256)
+    for deck, sha in PVT.DECK_SHA256.items():
+        assert re.fullmatch(r"[0-9a-f]{64}", sha), (deck, sha)
+    for key, row in PVT.DECK_TABLE.items():
+        assert row["liberty_sha256"] == PVT.DECK_SHA256[row["liberty_deck"]], key
+
+
+def test_verify_against_disk_hashes_each_deck_once() -> None:
+    """#904: one ``verify_against_disk`` call reads and hashes each of the 8
+    decks once, however many points map to it, and still compares each of the
+    12 rows' own expected digest; the rows come back in ``matrix_points``
+    order with every point-specific field intact."""
+    real = PVT.sha256_file
+    hashed: list[Path] = []
+
+    def counting(path: Path) -> str:
+        hashed.append(Path(path))
+        return real(path)
+
+    order = PVT.matrix_points()
+    with synthetic_pins():
+        with mock.patch.object(PVT, "sha256_file", side_effect=counting):
+            checked = PVT.verify_against_disk(SYNTH.root)
+        assert len(checked) == 12
+        assert sorted(hashed) == sorted(SYNTH.lib / deck for deck in SYNTH.sha) and len(hashed) == 8, hashed
+        for row, key in zip(checked, order):
+            assert row == {**PVT.DECK_TABLE[key],
+                           "point": {"process": key[0], "temperature_c": key[1], "supply_v": key[2]}}, key
+            assert row["liberty_sha256"] == SYNTH.sha[row["liberty_deck"]], key
+    # the LAST row whose deck an earlier row already named: its own pin is
+    # still compared, from the digest measured once for that deck
+    index = max(i for i, k in enumerate(order)
+                if PVT.DECK_TABLE[k]["liberty_deck"] in {PVT.DECK_TABLE[j]["liberty_deck"] for j in order[:i]})
+    deck = PVT.DECK_TABLE[order[index]]["liberty_deck"]
+    hashed.clear()
+    with synthetic_pins():
+        PVT.DECK_TABLE[order[index]]["liberty_sha256"] = "0" * 64
+        with mock.patch.object(PVT, "sha256_file", side_effect=counting):
+            try:
+                PVT.verify_against_disk(SYNTH.root)
+            except PVT.DeckMapError as e:
+                assert f"{deck}: on-disk sha256" in str(e) and f"!= pinned {'0' * 64}" in str(e), e
+            else:
+                raise AssertionError(f"row {index} ({order[index]}) was not compared against its own pin")
+    assert hashed.count(SYNTH.lib / deck) == 1, hashed
+
+
+def test_verify_against_disk_rereads_current_bytes() -> None:
+    """#904: the digest reuse never outlives one call. A direct verification
+    reads the bytes on disk at call time, so a shared deck that changed since
+    the previous call still stops the next one, and a missing deck refuses."""
+    synth = SyntheticPdk()
+    try:
+        with synthetic_pins():
+            PVT.verify_against_disk(synth.root)
+            # the nominal deck serves three points: change it between calls
+            nominal = PVT.deck_row("tt", 27.0, 1.8)
+            shared = synth.lib / nominal["liberty_deck"]
+            shared.write_bytes(shared.read_bytes() + b"\n/* appended after the first call */\n")
+            with mock.patch.object(PVT, "sha256_file", wraps=PVT.sha256_file) as spy:
+                try:
+                    PVT.verify_against_disk(synth.root)
+                except PVT.DeckMapError as e:
+                    assert f"{nominal['liberty_deck']}: on-disk sha256" in str(e), e
+                else:
+                    raise AssertionError("a changed shared deck passed a later verification call")
+                assert [Path(c.args[0]) for c in spy.call_args_list].count(shared) == 1
+            shared.write_text(synthetic_deck_text(nominal["liberty_corner"]))
+            last = synth.lib / PVT.DECK_TABLE[PVT.matrix_points()[-1]]["liberty_deck"]
+            last.unlink()
+            try:
+                PVT.verify_against_disk(synth.root)
+            except PVT.DeckMapError as e:
+                assert f"pinned deck {last.name} is absent from" in str(e), e
+            else:
+                raise AssertionError(f"the missing deck {last.name} passed verification")
+    finally:
+        synth._tmp.cleanup()
+
+
 _grid_plans: list[dict] | None = None
 
 
@@ -2217,6 +2302,9 @@ def main() -> int:
     test_per_card_guard_flags_unvisited_bound()
     test_pvt_deck_table_covers_the_matrix()
     test_pvt_deck_map_fails_closed()
+    test_pvt_deck_sha256_is_pinned_once_per_deck()
+    test_verify_against_disk_hashes_each_deck_once()
+    test_verify_against_disk_rereads_current_bytes()
     test_grid_plans_carry_gate_model_pvt()
     test_grid_emits_twelve_coupled_requests()
     test_grid_fails_closed_without_libs_ref()
