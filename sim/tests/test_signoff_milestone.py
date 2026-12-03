@@ -354,7 +354,7 @@ class MilestoneRecord(unittest.TestCase):
         # Semantics still match. The archived bytes (including whitespace) must match too.
         request.write_bytes(request.read_bytes() + b"\n")
         self.sha = commit_all(self.root, "change only the public request encoding")
-        self.assert_blocked(DIGITAL, "DRIFT", request.name)
+        self.assert_blocked(f"record {fx.RID}: DRIFT {chk.DECLARED_REQUEST}")
 
     def test_legacy_run_requires_its_own_listed_request(self):
         report = self.root / self.read_manifest()["evidence"][DIGITAL]["file"]
