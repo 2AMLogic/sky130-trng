@@ -331,13 +331,13 @@ def build(dest: Path, ports_dest: Path) -> dict:
 
 
 def check() -> int:
-    if DEFAULT_OUT.exists():
-        committed = DEFAULT_OUT.read_text()
-    elif COMMITTED_GZ.exists():
+    try:
         committed = gzip.decompress(COMMITTED_GZ.read_bytes()).decode()
-    else:
-        print(f"error: neither {DEFAULT_OUT.relative_to(REPO)} nor its .gz exists",
-              file=sys.stderr)
+    except FileNotFoundError:
+        print(
+            f"error: committed netlist archive {COMMITTED_GZ.relative_to(REPO)} is missing",
+            file=sys.stderr,
+        )
         return 1
     with tempfile.TemporaryDirectory() as td:
         raw = Path(td) / "raw.spice"
@@ -346,7 +346,7 @@ def check() -> int:
     if text != committed:
         ran = _klt_version_or_unknown()
         print(f"error: re-derived netlist differs from the committed "
-              f"{DEFAULT_OUT.relative_to(REPO)}.\n"
+              f"{COMMITTED_GZ.relative_to(REPO)}.\n"
               f"  this run used klt:                 {ran}\n"
               f"  committed netlist produced by klt: "
               f"{PRODUCING_KLT_VERSION}\n"

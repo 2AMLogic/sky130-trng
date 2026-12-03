@@ -68,7 +68,6 @@ from _hashing import sha256_text  # noqa: E402
 import raw_bit_model  # noqa: E402
 from raw_bit_model import (MASTER_SEED, CORNERS, ENSEMBLE, PERIOD_REL_UNC, PVT_POINTS_BASE,  # noqa: E402
                            PVT_POINTS_HOT, PVT_SETS, TS_DR0003, TS_TRANSISTOR_LEVEL,
-                           VTH_DRIFT_SCHEMA as VTH_DRIFT_SCHEMA, VTH_DRIFT_SLUG as VTH_DRIFT_SLUG,
                            _quantile, hamming_mean, pack_hex, stats, stream, sub_seed)
 from raw_bit_volume import extract_sequence  # noqa: E402
 

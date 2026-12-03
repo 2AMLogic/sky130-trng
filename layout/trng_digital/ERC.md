@@ -44,9 +44,14 @@ open(p, 'w').write(json.dumps(d, indent=2) + '\n')
 "
 # 3. negative controls (6 x ~7 s)
 uv run --no-project --with klayout==0.30.12 python -I layout/trng_digital/erc-negative-controls.py
-# 4. tier report
-klt signoff --manifest signoff/block-manifest.json \
-    --tiers-doc signoff/design-evidence-tiers.md --format json > signoff/t1-report.json
+# 4. tier report (item-9 evidence is generated into scratch since issue #900;
+#    see signoff/README.md "Rendering the report")
+scratch=$(mktemp -d)
+python3 -I signoff/attest.py --render "$scratch" && {
+  klt signoff --manifest "$scratch/signoff/block-manifest.json" \
+    --tiers-doc signoff/design-evidence-tiers.md --format json \
+    > "$scratch/signoff/t1-report.json" || test "$?" -eq 3
+}
 ```
 
 ## What the report says
@@ -168,8 +173,8 @@ once the grading pin moves to ≥ 0.9.2 the unedited-stdout artifact can be
 restored: re-run step 2 and commit `erc.json.gz` instead of pruning.
 
 Grading neutrality, verified: with the prune, `klt signoff` (0.8.0)
-re-renders `signoff/t1-report.json` byte-identically to the committed
-report; item 11.digital stays `met` with `check_status: "not_checked"`,
+re-rendered the tier report byte-identically to the then-committed
+`signoff/t1-report.json`; item 11.digital stays `met` with `check_status: "not_checked"`,
 `input_verified: true`, `exit_status: 0`, and the manifest's input-GDS pin
 (`sha256:c65e1581...`, the GDS, not the report bytes) is unchanged.
 `erc_coverage` — the supply-island and tie evidence — is untouched, and

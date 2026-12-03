@@ -30,6 +30,12 @@
     "                    backs it, so `3.analog` does not paint a `met` on",
     "                    the digital partition: `3.digital`/`4.digital` cite the",
     "                    separate layout/trng_digital/ envelopes (issue #211).",
+    "  generated_evidence item id -> producer, for a row derived from the tree",
+    "                    instead of pinned (issue #900). The fleet roll-up and",
+    "                    `python3 signoff/attest.py --render` run the producer",
+    "                    against the checkout being graded and add the entry to",
+    "                    a temporary copy of this file; the tracked copy never",
+    "                    carries evidence[\"9\"].",
     "",
     "Cited for the digital partition (issue #211, 2026-10-09; the P&R macro",
     "layout/trng_digital/ delivered by #166):",
@@ -80,6 +86,12 @@
     "                    freshness needs xschem) is minted by `klt signoff",
     "                    --attest 1` in pdk-nightly netlist-check and renders",
     "                    met (issue #360).",
+    "                    Item 9 differs in form (issue #900): its inventory",
+    "                    covers most of sim/, so its hash moved with every sim/",
+    "                    PR and concurrent PRs conflicted on the committed chain.",
+    "                    It is generated from the tree being graded",
+    "                    (`generated_evidence`, above) and this file pins it by",
+    "                    that declaration alone, never by a content_hash.",
     "                    See signoff/README.md \"Items 1, 2, 9, 10 attestation\".",
     "                    Switch to `klt signoff --attest` once a release has it.",
     "  5.analog           no `klt sim` envelope exists -- sim/ campaigns are",
@@ -258,12 +270,13 @@
     "netlist link is extract.json's own provenance.input.content_hash",
     "(the GDS pin above).",
     "",
-    "Regenerate the committed report (signoff/t1-report.json) with the",
-    "exact command in signoff/README.md -- the report embeds the",
-    "--tiers-doc label verbatim, so the invocation must match byte for",
-    "byte. CI re-runs the same command and diffs, so this file cannot",
-    "cite a changed artifact without going red (issue #155, `CI re-runs",
-    "it`)."
+    "The tier report (signoff/t1-report.json) is rendered on demand and",
+    "never committed (issue #900): `python3 signoff/attest.py --render`",
+    "builds the item-9 evidence from the tree being graded into a scratch",
+    "directory and `klt signoff --manifest` grades the resulting effective",
+    "manifest -- the recipe is in signoff/README.md. CI renders it on every",
+    "pull request, merge-queue candidate and push, fails unless item 9 is",
+    "met on both partitions, and uploads the report as a run artifact."
   ],
   "block": "sky130-trng",
   "kind": "mixed-signal",
@@ -321,19 +334,15 @@
     },
     "2.analog": {
       "file": "signoff/attest/2.analog.json",
-      "content_hash": "sha256:147e999c3d0bbd21e2b186c117431dac8ae9853a982f58f8b17c670a24d07285"
+      "content_hash": "sha256:3064384c46603857e96a9060d33bff743e153561343178c67978ba0022aebe35"
     },
     "2.digital": {
       "file": "signoff/attest/2.digital.json",
       "content_hash": "sha256:67f3502031f7fdb03c31fdfbab2e4edf3343e2ebc4dd5e83df8fda59e7d7be45"
     },
-    "9": {
-      "file": "signoff/attest/9.json",
-      "content_hash": "sha256:1849e3ace20284f260c3bdf1109396a158356bbb2995dc00a9d3ddd096cf6c1d"
-    },
     "10": {
       "file": "signoff/attest/10.json",
-      "content_hash": "sha256:ee1408699efeefb9c33c30ee8eb86427b55bbd55f2d0fb721a4de8fa9b57dc64"
+      "content_hash": "sha256:72e5cb1e467aa1fab1bf7595bd69f1539cb83799d2e01410e0f1a24c557d62bb"
     },
     "8.analog": {
       "file": "signoff/characterization-envelope.json"
@@ -376,5 +385,10 @@
         "ratified": false
       }
     ]
+  },
+  "generated_evidence": {
+    "9": {
+      "producer": "signoff/attest.py"
+    }
   }
 }

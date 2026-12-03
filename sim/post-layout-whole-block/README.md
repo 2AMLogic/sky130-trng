@@ -5,17 +5,20 @@ Append-only slug for the composed `layout/trng_whole/trng_whole.gds`
 top `trng_whole`, 123 ports). Part of #170; contributes to #18 AC3.
 Provisional, simulation-derived, not foundry sign-off, **not silicon**.
 
-**Status of this slug: the 12-point coupled matrix is INCOMPLETE -- 9 of 12
-points MET, 3 UNMET -- and #18 AC3 is NOT claimed.** The dated record under
-`records/` (`20261130-083727-8fee7093`) states, per point, why. In one line:
-every point of the DR-0017 option (b) coupled deck ran the whole program on
-the klt batch fleet on 2026-11-30; at nine the digital responses equal the
-normative model's; at tt / -40 C / 1.98 V, ff / -40 C / 1.98 V and ff / 125 C /
-1.98 V the gate model's outputs read the XSPICE UNKNOWN level from some cycle
-on and the point stays UNMET until a corrected deck has run. The transistor-level
-flat-deck matrix those points were first attempted with remains infeasible
-(`records/20261106b-rate-probe-repinned-timeout.md`). Nothing in this slug was
-computed by a hand-launched ngspice grid.
+**Status of this slug: the 12-point coupled matrix is INCOMPLETE -- 11 of 12
+points MET, 1 UNMET -- and #18 AC3 is NOT claimed.** The dated record under
+`records/` (`20261130-195809-ba5306bb`) states, per point, why, and
+`records/20261130-223000-697d5750` establishes the one UNMET point's
+mechanism. In one line: every point of the DR-0017 option (b) coupled deck
+ran the whole program on the klt batch fleet on 2026-11-30; at eleven the
+digital responses equal the normative model's; at ff / -40 C / 1.98 V the
+digital half assembles its first raw word early and different from the
+replay -- a lost `d_genlut` transition in the gate model's timed-delay
+realisation under the coupled solver, on delays the hold / setup table shows
+race-free -- and the point stays UNMET until the realisation changes (#862).
+The transistor-level flat-deck matrix those points were first attempted with
+remains infeasible (`records/20261106b-rate-probe-repinned-timeout.md`).
+Nothing in this slug was computed by a hand-launched ngspice grid.
 
 How the whole-block work is to be reduced (analog at transistor level, digital at gate level; digital-current, IR and `Ts` rows stay UNMET): `spec/decision-records/DR-0017-whole-block-reduced-work-pvt.md` (Accepted 2026-11-05, #404).
 
@@ -39,6 +42,9 @@ How the whole-block work is to be reduced (analog at transistor level, digital a
 | `pvt_deck_map.py` | the single source of truth for #595's two choices: the boundary-load option (2, Liberty input-pin capacitance of the receiving cells at the mapped deck) and the 12-row matrix-to-deck mapping -- each row a named deck, its pinned sha256, dT/dV, and the delay/power error directions under the declared nearest-deck rule (min \|dV\| first, tie-break \|dT\|). `deck_row`/`plan_entry` fail closed on unmapped points and on a PDK whose decks hash differently. Record: `records/20261121-pvt-deck-and-boundary-load.md`. |
 | `analysis/first-x.py` | reduces one `--set x-probe` directory (plan, report, waveform JSON when captured) to the first cycle any flop output reads UNKNOWN and the flop outputs X at it, every probe net's first UNKNOWN in time order when the waveform came home, and per edge: the clock's threshold crossing, the leaf-clock window, each sampler pin's threshold crossing and each raw pin's X (#823; `records/20261130-141500-823-x-probe.md`). `--set x-probe` is `make-requests.py`'s localisation deck: one matrix point's own coupled deck truncated to `--cycles` (42), probe `dac_bridge`es with `out_undef` outside the 0/1 swing (at most 64 nodes per card: ngspice-47's dac_bridge corrupts its heap above ~144), waveforms of the boundary's data and reset nets and the sampler-pin cone (the clock tree is not bridged: its breakpoints restarted the solver into a non-converging 2 ps step in the ring-enable-low window, #843), a census of every flop output per cycle with its nodes saved, the `t_x_*` cards declaring a miss as `not_reached`; no credit. Pure reading, no simulator. |
 | `test_first_x_census.py` | the klt-free unit tests of `analysis/first-x.py`'s census reduction (`census_from_measurements`, #836), run on every pull request (`.github/workflows/ci.yml`): the `xq_<flop>_k<k>` cards reduce to an `int` first X cycle and the exact sorted flop list X at it -- the control for PR #835's first two heads, where `for k in census` made the first cycle a flop name and the list unconditionally empty -- plus the empty census, a flop first X only later, resolved and `None` values ignored, the at-or-above-`X_LEVEL_V` threshold, no file access, and that `analyse()`'s three `census_*` keys are that function's output. No klt, no PDK, no ngspice. |
+| `analysis/hold-setup-margins.py` | the hold / setup table of one matrix point's gate model from the model's own delays (#853): reads the emitted XSPICE netlist back as a timing graph (every delay from the `.model` cards), computes the clock tree's leaf arrivals by transition sense, every register-to-register hold and setup margin in the STA sign, and every sampler-pin-to-flop slack over the measured `raw_bit` offset range widened by the crossing quantum. `--point PROC:TEMP:VDD [--libs-ref DIR]` builds the point's model through the generator; `--model FILE` times a deck that ran. Pure reading, no simulator. Finding at ff_n40C_1v95: 66 flop clocks within 6.7 ps, smallest clk->Q 208 ps, 22 321 register pairs with minimum hold slack 287 ps and none negative; the sky130_fd_sc_hd decks carry no setup/hold constraint arcs, so both thresholds are 0 ps. Tested by `sim/tests/test_hold_setup_margins.py` (the timer on a hand-computed synthetic model: clock sense, a capture clock 100 ps late is not a hold race at 200 ps clk->Q and one 250 ps late is, the sampler slack range, three refusals, the section boundary, the CLI). No klt, no PDK (with `--model`), no ngspice. |
+| `make-requests.py --set fifo-probe` | the raw FIFO census probe (#853): ONE matrix point's own GRID deck untouched -- the full program, the grid's own 917 cards, the netlist byte for byte -- with the raw FIFO's registers censused every cycle through the X probe's `dac_bridge` (`--census count\|fifo\|all`), one leaf clock watched for extra rising edges (`--clock-leaf`, default `raw_count[0]`'s; `dn_clk`, the root and the intermediates are refused, #843), optionally `--bridge NET` waveform-only nets, `--edge-times` (each censused bit's first rise and fall after every edge) and `--waveforms` (klt `options.waveforms`, refused over the runner's node cap). `gate_model_lib.FifoProbe`. Tested in `test_make_requests.py` (the deck is the grid deck plus exactly its probe block; the census modes; the leaf detector's cards; the refusals). |
+| `analysis/fifo-probe.py` | reduces a `--set fifo-probe` unit to what the counter did: the census beside the normative model's own registers after every edge (a snapshot replay asserted equal to `program.model_replay` row for row), the per-edge steps, the leaf clock's edges and glitch flag, each bit's transition times, and the grid oracle scored as the 12-point reducer scores it. Tested by `sim/tests/test_fifo_probe_reduce.py` (the probe's levels never round, an absent census bit reads `None`, the clean vs glitching leaf, the model's counter 1 .. 31 at cycles 5 .. 35 pushed at 36, a double step read with its glitch). |
 | `analysis/deck-axis-sensitivity.py` | the #595 direction evidence, pure Liberty parsing over the cell types the routed netlist uses: per-axis delay and `cell_leakage_power` ratios between deck pairs that isolate temperature (fixed V) and supply (fixed T). Finding: both sensitivities have the same sign (faster warm AND faster at high V -- temperature inversion), so every mapped row's net delay direction is established. Run on request (needs the PDK), not a CI test. |
 | `sim/tests/test_gate_model.py` | the klt-free unit tests of the generator, run on every pull request: the committed manifest is checked against a fresh parse of the routed netlist (every instance accounted for, histogram, port list, DR-0017 boundary, and since #843 every `adc_bridge` one comparator at the deck's threshold -- the live manifest is the committed one plus the raw pins' card, with the band's two edges collapsed onto it), the Liberty-function to truth-table mapping and the NLDM bilinear interpolation are checked on hand-computed values, and six refusal paths are checked to exit non-zero leaving no output; (#595) `--point` parsing/refusal paths are klt-free, and against the PDK all 12 pinned deck hashes match disk and a `--point` run carries the mapping in its plan and request. No klt, no PDK, no ngspice (the PDK-gated class skips without it). |
 
@@ -117,6 +123,10 @@ This is a **partial, assumption-loaded** result, not whole-block IR:
 python3 sim/post-layout-whole-block/test_make_netlist.py # generator + committed-pair contract, no klt
 python3 sim/tests/test_whole_block_reduction.py          # reducer contract, no simulator
 python3 sim/tests/test_gate_model.py                     # gate-model generator, no klt/PDK/ngspice
+python3 sim/tests/test_hold_setup_margins.py            # the gate model's hold/setup timer on a synthetic model
+python3 sim/tests/test_fifo_probe_reduce.py             # the raw FIFO census probe's reducer
+python3 sim/post-layout-whole-block/analysis/hold-setup-margins.py --point ff:-40:1.98 --libs-ref <libs.ref> --out /tmp/margins.json --md /tmp/margins.md
+                                                          # the hold / setup table of one point, from the PDK
 python3 sim/post-layout-whole-block/make-gate-model.py /tmp/gm --cycles 0   # the gate-level deck
 python3 sim/post-layout-whole-block/make-requests.py /tmp/wb --set controls   # needs the gz netlist only
 python3 sim/post-layout-whole-block/make-requests.py /tmp/wb-grid --set grid  # 12 coupled requests; needs the PDK's decks
@@ -314,22 +324,39 @@ false; O5d / O7 / O8 and #18 AC3 unchanged. Record:
 for all twelve rows; bytes in the artifact store,
 `sim/post-layout-whole-block/artifacts/20261130-195809-ba5306bb.md`).
 
+**Measured: the mechanism of the one UNMET point (issue #853, 2026-11-30).**
+The hold / setup table of the ff / -40 C / 1.98 V gate model
+(`analysis/hold-setup-margins.py`, from the model's own delays) is race-free:
+66 flop clocks within 6.7 ps, smallest clk->Q 208 ps, 22 321 register pairs
+with minimum hold slack 287 ps and none negative, every `raw_bit` -> `raw_sr[i]`
+path clearing its capture clock by >= 144 ps; the standalone gate-model deck
+at this point reproduces the normative model's word exactly. The new
+`--set fifo-probe` read the grid deck's raw FIFO at every edge on the fleet
+(five units; the untouched grid deck re-ran to the record's own result) and
+found **a lost `d_genlut` transition in the timed-delay realisation**: at 3
+of 75 edges the `a21oi` of `raw_count[1]`'s carry, whose two inputs move 10.8
+ps apart, emits its response to the first input and never to the second, so
+the counter steps back by one (2 -> 1 at cycle 7) and the bits land in the
+wrong `raw_sr` positions; the leaf clock never rings twice; which edges fail
+depends on the solver's timepoints, which is why the #843 probe decks
+assembled the word exactly and every probe perturbation here (10, 46, 457,
+28 bridges) moved the failure. It needs the analog partition: the isolated
+cells, an isolated slice of the counter and the standalone deck handle every
+such pair correctly. **Decision: no layout / synthesis change, no threshold
+relaxed; the point stays UNMET with this recorded reason until the gate
+model's realisation changes (#862; the engine defect is klayout-tools#8340).**
+Record: `records/20261130-223000-697d5750` (bytes in the artifact store,
+`sim/post-layout-whole-block/artifacts/20261130-223000-697d5750.md`).
+
 **Open**
 
 * The 12-point matrix (#307): **one UNMET point**, ff / -40 C / 1.98 V, on a
-  timing race with no UNKNOWN anywhere (`records/20261130-195809-ba5306bb`,
-  tracked as #853).
-  Its grid deck assembles the first raw word six cycles early and the oracle
-  differs from the replay on 9 of 461 checks; the same point's x-probe decks
-  assemble it exactly, so the outcome depends on the solver's timepoints --
-  when the sampler's output crosses the comparator relative to each flop's
-  leaf clock at the fastest Liberty deck. Open: the mechanism (a
-  sampler-to-register setup race, or a register-to-register hold race inside
-  the gate model) and whether it is the design or the model's scalar delays;
-  the instruments are a hold / setup analysis of the gate model at
-  `ff_n40C_1v95` and a probe that bridges the raw FIFO's counter cones from
-  the grid deck's own timestep pattern. The eleven MET points, their currents
-  and all three records stand.
+  lost `d_genlut` transition in the gate model's timed-delay realisation
+  under the coupled solver, with no UNKNOWN anywhere and the design race-free
+  (`records/20261130-195809-ba5306bb`, `records/20261130-223000-697d5750`,
+  mechanism #853, fix #862, engine klayout-tools#8340). The eleven MET
+  points, their currents and all four records stand; the latent fault is in
+  every coupled point and those eleven landed on clean edges.
 
 * Full-block 100 ns rate probe on the re-pinned **flat** netlist (`965f1e6c...`): one batch job was
   interrupted by spot reclamation at 3279 s, no verdict (the retry below settled it). See

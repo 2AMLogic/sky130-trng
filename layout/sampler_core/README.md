@@ -154,8 +154,9 @@ the PDK nightly (0.6.0 changed gen-compose's via-drop/tap-role handling,
 klayout-tools#2312, so that bump needs its own full `--check`
 re-verification first), while nothing in CI re-runs `klt erc` itself;
 this report's committed-verdict gate is `ci.yml`'s `signoff-check`, which
-re-renders `signoff/t1-report.json` from the committed envelope on the
-grader pin.
+re-renders the tier report from the committed envelope on the grader pin
+(item 9 generated from the tree since issue #900) and uploads it as a run
+artifact.
 
 **CI note.** Nothing in the existing `pdk-nightly` `layout-check` job
 re-runs this report (it re-derives `cell.json` evidence only), so this
@@ -168,7 +169,7 @@ mechanical `11.analog` citation deliberately withheld (the 0.5.0 grader
 had no `erc` envelope kind; the no-`ties[]` workaround graded
 `supply_spec_incomplete` — filed as klayout-tools#2247). The citation is
 now in place: `signoff/block-manifest.json` carries `11.analog` as the
-compound `[erc.json, lvs.json]` entry, and `signoff/t1-report.json`
+compound `[erc.json, lvs.json]` entry, and the tier report
 renders the row from the clean 0.6.0-graded ERC half. The row reads
 `unmet` / `lvs_supply_unproven` for a reason that lives entirely in the
 LVS half's supply-pairing rule (it requires a correspondence row whose
