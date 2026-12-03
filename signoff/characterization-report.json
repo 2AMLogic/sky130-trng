@@ -2,8 +2,8 @@
   "caveat": "Simulation-derived and provisional until measured on silicon. Aggregates committed records only; never upgrades a verdict.",
   "counts": {
     "met": 5,
-    "not measured": 3,
-    "unmet": 2
+    "not measured": 2,
+    "unmet": 3
   },
   "generator": "sim/bin/characterization_report.py",
   "overall": "fail",
@@ -551,6 +551,26 @@
           "verdict": "not measured"
         },
         {
+          "check": "always-ready raw receiver takes all three words in order from empty (#909)",
+          "detail": "observed 0/3 transfers, sequence did not match",
+          "level": "functional RTL, ideal clock",
+          "pvt": [],
+          "record_id": "20261203-200734-f094ae68",
+          "record_path": "sim/digital-rtl-equivalence/records/20261203-200734-f094ae68.json",
+          "sha256": "1b908309a42d42c46a710db18e5dde88d5031622176143dceb99f01f6a1995bb",
+          "verdict": "unmet"
+        },
+        {
+          "check": "always-ready conditioned receiver takes all three words in order after startup (#909)",
+          "detail": "observed 0/3 transfers, sequence did not match",
+          "level": "functional RTL, ideal clock",
+          "pvt": [],
+          "record_id": "20261203-200734-f094ae68",
+          "record_path": "sim/digital-rtl-equivalence/records/20261203-200734-f094ae68.json",
+          "sha256": "1b908309a42d42c46a710db18e5dde88d5031622176143dceb99f01f6a1995bb",
+          "verdict": "unmet"
+        },
+        {
           "check": "two-word RTL: at least one RAW_DATA read returns a nonzero word with alarm and gate asserted",
           "detail": "observed 2",
           "level": "RTL and mapped gate co-simulation",
@@ -577,7 +597,7 @@
       ],
       "stretch": "\u2014",
       "target": "streaming, mode-selectable raw / conditioned; raw access always available and never gated",
-      "verdict": "not measured"
+      "verdict": "unmet"
     }
   ],
   "schema": "sky130-trng/characterization-report/1",

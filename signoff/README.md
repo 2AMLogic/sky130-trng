@@ -28,17 +28,16 @@ target is unmet (`incomplete` while any is unmeasured, `pass` only if all are
 met). A row rests on every committed source that bears on it, so one failing
 source makes it unmet (e.g. Raw min-entropy per bit is unmet on the `tt`
 local-mismatch Monte Carlo record, consistent with DR-0010 row 3 holding it
-open on #221). Four spec rows were unmapped when the report landed (Entropy source,
-Quality, Operating envelope, Interface); issue #321 mapped each to committed
-records, so only Power is `not measured` now (it waits on whole-block
-characterization, #174, and idle/leakage across PVT, #201). The new
-mappings compare what the records contain and no more: Operating envelope
-passes on the combining deck's `overall == PASS` at the six supply/temperature
-points run (the -40 … +125 °C span is the union of those PVT labels, not a
-scalar any record asserts), and Quality compares raw-access and RCT/APT-trip
-behaviour only (the entropy-source model and any validation stay deferred to
-silicon). The report's `overall` is `fail`: Raw rate, Raw min-entropy per bit
-and Area are `unmet`, Power is `not measured`.
+open on #221).
+
+The two-word design meets five of the ten characterization targets. Raw rate,
+Raw min-entropy per bit and Interface are unmet. An always-ready receiver
+transferred 0 of 3 expected words on each path (#909). Area awaits two-word
+routing and composition (#702/#703). Power awaits whole-block active power
+(#308), although the estimated standby draw meets DR-0018. Operating envelope
+covers the six combining-deck supply/temperature points. Quality covers raw
+access and RCT/APT trips. Entropy validation still requires silicon.
+[Generated characterization report](characterization-report.md)
 
 **Item 8 is cited** (issue #321): `8.analog` and `8.digital` both cite
 `characterization-envelope.json`, a `generic` envelope that the report
@@ -427,9 +426,11 @@ artifacts only):
 | `pnr.json` | not a citation | No T1 row grades a `place-and-route` envelope by itself; it is the PDN provenance for 11.digital and the layout provenance for item 2. |
 | `1, 2, 6, 8, 9, 10` | unchanged | No klt verb / no aggregated artifact, as before. |
 
-**Freshness of the unpinned `7.digital` citation (issue #285).** CI's
-`signoff-check` job runs `python3 sim/bin/check_signoff_sim_freshness.py`,
-which follows the manifest citation to its run directory, requires the
+**Freshness of digital item 7 (#285).** The four-word SDF citation was
+retired at depth two. Ordinary CI reports no active digital item 7 evidence.
+Milestone signoff needs a two-word routed record from #702. When a citation
+is active, `sim/bin/check_signoff_sim_freshness.py` follows it to the run
+directory, requires the
 matching `sim/<slug>/records/<id>.json`, and re-hashes the local inputs in the
 run's `input-hashes.json` (routed netlist, SDF and its decompressed form,
 STA report, P&R request, cocotb testbench, timing harness, shared simulator runner,
@@ -439,18 +440,15 @@ the four public run files authorized in #771. The private archive contains the
 remaining evidence, including the DUT trace, control diagnostics and SDF
 diffs. At a milestone, `--require` reads the retained public request matching
 the archive member's SHA-256 and validates the DUT, testbench, sources and SDF.
-The oracle includes PR #772's RTL harness at `336dbfde`. A further edit to
-that file requires checking the citation against the new digest. The private manifest and public
+The four-word oracle included PR #772's RTL harness at `336dbfde`. The private manifest and public
 record share the run ID. [DR-0016](../spec/decision-records/DR-0016-evidence-bytes-in-artifact-store.md#public-evidence-for-digital-item-7)
 
 Pins for the PDK Verilog and the three fault-injected derived SDFs cannot be
 revalidated from the public checkout; they are checked for
-presence and digest shape only and printed as `note:` lines. On drift, mint a
-**new** record and update the citation; or drop the citation with a reason
-and re-render the report ("Rendering the report"). Never edit an old record's hashes.
+presence and digest shape only and printed as `note:` lines. Ordinary CI reports input drift. At a milestone, a required row needs
+a current citation. Records retain the hashes of their original inputs.
 
-**Disclosures that travel with the two new `met` rows (quoted from the
-envelopes, not re-derived):**
+**Coverage of the retired four-word DRC and LVS citations**
 
 - *Item 3 digital.* Curated deck, not the foundry DRC: it transcribes
   `cap2m, capm, ct, difftap, li, licon, m1, m2, m3, m4, m5, nwell, poly,

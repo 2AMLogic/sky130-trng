@@ -314,16 +314,15 @@ Behaviour is otherwise unchanged: STATUS field positions and widths
 that drops the *incoming* word and keeps both queued words, bus-over-stream
 pop priority, start-up gating, and flush/reset semantics.
 
-Measured effect (`sim/digital-synthesis/records/20261123-212218-18490379`,
+Historical November mapping comparison (`sim/digital-synthesis/records/20261123-212218-18490379`,
 klt 0.4.0, yosys 0.67, `sky130_fd_sc_hd` tt_025C_1v80): unconstrained
 2320 -> 1748 cells and 22203.80 -> 16264.35 um2 (-26.75%); 50 kHz-constrained
 22099.95 -> 16179.27 um2 (-26.79%), against record `20260910-001436-a4c3194`.
-The 27.35% figure from the #612 study is a reference measurement only. Both
-mapped netlists are sequentially equivalent to the new RTL (`klt equiv
-yosys-sequential`) and reproduce the behavioural model over all 4,239 cycles
-of the directed program (`sim/digital-rtl-equivalence/records/20261123-212051-18490379`).
-Synthesis-level evidence only: no place-and-route, timing signoff or
-silicon claim.
+The 27.35% figure from the #612 study is a reference measurement only. The
+December replay on the reset-corrected two-word RTL proved both netlists
+sequentially equivalent and matched the RTL and both gate traces to the model
+over all 4,239 cycles. Two-word routed timing and SDF remain pending in #702.
+[Corrected RTL, proof and trace digests](../../sim/digital-synthesis/records/20261203-175028-5587b2ac.md)
 
 The four-word baseline used Yosys 0.69+post with open_pdks `c6d73a35`.
 The original two-word run used Yosys 0.67+post with open_pdks `f6eeac7d`.
@@ -350,15 +349,22 @@ Depth two is the smallest depth that can hold another word behind it
 measure burst tolerance from empty. To avoid the first drop, a pop must
 complete **before** the third arrival at 1.92 ms or 15.36 ms respectively.
 An arrival sees the FIFO before a same-cycle pop. Sustained service must
-then keep pace with the word period. All intervals scale inversely with
-the valid raw-bit rate. Each path holds two word periods of output. The raw
-FIFO holds 64 bits for short captures. For comparison, OpenTitan's observe
-FIFO holds 1,024 bits at its post-health-test observation point.
-[OpenTitan ENTROPY_SRC programmer's guide](https://opentitan.org/book/hw/ip/entropy_src/doc/programmers_guide.html)
+then average at least one pop per 0.64 ms raw or 5.12 ms conditioned.
+All intervals scale inversely with the valid raw-bit rate.
 
-The register-read deadlines above assume completed pops. The always-ready
-streaming receiver can lose the first word enqueued into an empty FIFO on
-both the four-word and two-word RTL. Issue #909 tracks the handshake fix.
+Each FIFO holds 64 bits. OpenTitan's post-health-test observe FIFO buffers
+1,024 bits. Once full it discards further arrivals until firmware drains the
+FIFO. Here reads free individual slots and a full queue drops incoming words
+and latches overflow. TI's CC2652R exposes one 64-bit result across OUT0/OUT1
+with a ready flag and a refill mechanism. Its register width establishes no
+loss-free raw-capture deadline. The operator selected the shorter service
+windows in #610 on the measured mapped-area tradeoff.
+[OpenTitan ENTROPY_SRC programming guide](https://opentitan.org/book/hw/ip/entropy_src/doc/programmers_guide.html) · [TI CC13x2/CC26x2 TRNG registers](https://software-dl.ti.com/simplelink/esd/simplelink_cc13xx_cc26xx_sdk/7.10.02.23/exports/docs/driverlib_cc13xx_cc26xx/cc13x2_cc26x2/register_descriptions/CPU_MMAP/TRNG.html)
+
+The deadlines above assume completed register pops. With an empty FIFO and
+an always-ready streaming receiver, the two-word RTL delivered 0 of 3 raw and
+0 of 3 conditioned words. Issue #909 tracks the handshake repair on both paths.
+[Receiver measurement](../../sim/digital-rtl-equivalence/records/20261203-200734-f094ae68.md)
 
 The depth change also changes the digital leakage term in DR-0018's idle
 survey. At 50 kHz mapping and TT / 25 °C / 1.80 V, that term falls from

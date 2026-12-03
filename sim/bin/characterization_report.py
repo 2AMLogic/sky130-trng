@@ -57,6 +57,7 @@ SPEC_HEADING = "## Target specification"
 
 MET, UNMET, NOT_MEASURED = "met", "unmet", "not measured"
 
+STREAM_RECEIVER = "sim/digital-rtl-equivalence/records/20261203-200734-f094ae68.json"
 FIFO_REPLAY = "sim/digital-synthesis/records/20261203-175028-5587b2ac.json"
 RAW_ACCESS = {
     "record": FIFO_REPLAY,
@@ -279,6 +280,16 @@ EVIDENCE: dict[str, list[dict]] = {
                      "#702 must re-route at depth two and land a record. Re-point this entry then.",
             "field": "verdict.routed_gate_baseline", "op": "eq", "value": True, "pvt": None,
         },
+        {
+            "record": STREAM_RECEIVER,
+            "check": "always-ready raw receiver takes all three words in order from empty (#909)",
+            "field": "paths.raw", "op": "word_transfers", "value": 3, "pvt": None,
+        },
+        {
+            "record": STREAM_RECEIVER,
+            "check": "always-ready conditioned receiver takes all three words in order after startup (#909)",
+            "field": "paths.conditioned", "op": "word_transfers", "value": 3, "pvt": None,
+        },
         RAW_ACCESS,
         {
             "record": FIFO_REPLAY,
@@ -369,6 +380,16 @@ def compare(values: list, op: str, want, missing: int = 0) -> tuple[bool, str]:
     if not values:
         return False, "field absent from record"
     try:
+        if op == "word_transfers":
+            if len(values) != 1:
+                return False, "expected one receiver trace"
+            path = values[0]
+            expected, received = path["expected_words"], path["received_words"]
+            if not isinstance(expected, list) or not isinstance(received, list):
+                return False, "word lists missing from receiver record"
+            ok = len(expected) == want and received == expected
+            order = "matched" if ok else "did not match"
+            return ok, f"observed {len(received)}/{want} transfers, sequence {order}"
         if op == "all_detected":
             # each value is {"detected": int, "runs": int}; met only if detected == runs > 0
             pairs = [(v["detected"], v["runs"]) for v in values]

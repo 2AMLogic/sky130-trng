@@ -8,7 +8,6 @@ the committed report is current (same as the CI staleness gate).
 """
 from __future__ import annotations
 
-import hashlib
 import json
 import sys
 import tempfile
@@ -204,6 +203,12 @@ class Compare(unittest.TestCase):
         self.assertFalse(cr.compare([], "lt", 500)[0])
         self.assertFalse(cr.compare([1.0], "lt", 500, missing=1)[0])
 
+    def test_word_transfers_require_the_entire_sequence(self):
+        words = ["00000001", "00000002", "00000003"]
+        for received in ([], words[:2], words[::-1], [words[0]] * 3, words):
+            record = {"expected_words": words, "received_words": received}
+            self.assertEqual(cr.compare([record], "word_transfers", 3)[0], received == words)
+
     def test_unknown_op_still_raises(self):
         with self.assertRaises(SystemExit):
             cr.compare([1.0], "lte", 0.5)
@@ -234,7 +239,16 @@ class Committed(unittest.TestCase):
         # two-word model (#701), so the routed check stays pending #702.
         rep = cr.build_report(REPO)
         row = next(r for r in rep["rows"] if r["parameter"] == "Interface")
-        self.assertNotEqual(row["verdict"], "met")
+        self.assertEqual(row["verdict"], "unmet")
+        receiver = [e for e in row["evidence"] if e["record_path"] == cr.STREAM_RECEIVER]
+        self.assertEqual([e["verdict"] for e in receiver], ["unmet", "unmet"])
+        paths_measured = json.loads((REPO / cr.STREAM_RECEIVER).read_text())["paths"]
+        for path in ("raw", "conditioned"):
+            measured = paths_measured[path]
+            self.assertEqual(len(measured["expected_words"]), 3)
+            self.assertEqual(measured["transfer_count"], len(measured["received_words"]))
+            self.assertEqual(measured["delivered_in_order"],
+                             measured["received_words"] == measured["expected_words"])
         paths = [e["record_path"] for e in row["evidence"]]
         self.assertNotIn(
             "sim/digital-functional-verification/records/20261009-120511-d9f51a4.json", paths)
@@ -245,8 +259,11 @@ class Committed(unittest.TestCase):
     def test_interface_uses_corrected_rtl_and_both_mappings(self):
         entries = cr.EVIDENCE["Interface"]
         replay = json.loads((REPO / entries[0]["record"]).read_text())
-        rtl_digest = hashlib.sha256((REPO / "digital/rtl/trng_digital.v").read_bytes()).hexdigest()
-        self.assertEqual(replay["rtl_sha256"], rtl_digest)
+        # SHA-256 of digital/rtl/trng_digital.v at the recorded revision
+        # (git show 5587b2ac:digital/rtl/trng_digital.v | sha256sum).
+        # Keep this check usable in CI's shallow checkout.
+        self.assertEqual((replay.get("repo_sha"), replay.get("rtl_sha256")), (
+            "5587b2ac", "eb37fb2dd5540f28467812ebb089d9a5640ff6afe79c36b6269c4fd18d59a66e"))
         self.assertEqual(entries[1]["record"], entries[0]["record"])
         self.assertEqual({c["label"] for c in replay["configs"]}, {"unconstrained", "50khz-constrained"})
         for config in replay["configs"]:

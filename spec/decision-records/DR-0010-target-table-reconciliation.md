@@ -64,9 +64,9 @@ Everything sky130-derived is simulation-derived and provisional until silicon.
 | 5 | Conditioning | non-vetted CRC-32 LFSR compression, `K` = 8 (256 raw bits : one 32-bit word) (stretch: vetted conditioner if area budget allows) | Implemented as specified: generator `0x04C11DB7`, register seeded `0xFFFFFFFF`, re-seeded per 256-bit block (DR-0004 §3.1; `sim/digital-conditioner-equivalence/`). The conditioner is part of the digital section. At two-word depth that section maps to 1,748 cells, 16,264.35 µm² unconstrained and 16,179.27 µm² at 50 kHz ([two-word synthesis](../../sim/digital-synthesis/records/20261123-212218-18490379.md)). The historical four-word section occupied 22,099.95 µm² at 50 kHz. The stretch is gated on "area budget allows", and the last drawn block (four-word FIFOs) missed the area target in row 7. | **keep.** Stretch: **defer to the area decision** (row 7); it cannot be evaluated until the operator chooses the area option. |
 | 6 | Health tests | continuous RCT + APT on raw stream; cutoffs re-derived from sky130 corners, not copied | `C_RCT` = 81, `C_APT` = 824 at `H` = 0.5, α = 2⁻⁴⁰, `W` = 1024; exact APT degeneracy floor `H` = 0.0390625; table over an `H` grid so a measured `H` moves the cutoff by lookup (DR-0004 §2; `sim/digital-health-test-parameters/`). Values coincide with gf180-trng's because the formulas and parameters coincide; recomputed, not copied. **Conditional on row 3.** | **keep** (derived and implemented). Cutoff values **defer to #221** insofar as a changed `H` floor changes them. |
 | 7 | Area | `< 0.05 mm²` | The two-word footprint awaits the routed macro (#702) and whole-block composition (#703). **Four-word whole block, drawn: 0.126116 mm² (378.16 × 333.5 µm), 2.522× target** — `layout/trng_whole/report.json` `area`. Macros: `trng_digital` 0.06005 mm² (die 60049.5 µm², core 54877.6 µm², 42.6334 % utilisation — `layout/trng_digital/pnr.json`), `sampler_core` 0.019297 mm². Digital macro alone exceeds the target. Compaction study (#226, `sim/digital-floorplan-compaction/records/20261009-214736-760b4d3.md`): digital P&R at 40/55/65 % requested utilisation gives die 0.060050 / 0.044291 / 0.037787 mm²; best re-stacked estimate (not composed) 0.093609 mm² (1.87× target) at 65 %, removing 42.7 % of the gap; floors — analog bbox alone 38.6 % of target, routed std-cell area 0.023052 mm² (46.1 %), cells + analog at 100 % utilisation with zero overhead 0.042349 mm². The 55/65 % points raise unrepaired library max-slew/cap violations and are not promoted. Earlier array-only *device-count estimate* 0.0026–0.0088 mm² (DR-0003 §7) is not a layout measurement and excludes sampler and digital. | **Operator decides; no recommendation made here.** See "Operator options: area" below. |
-| 8 | Power | `< 500 µW` active; idle target set after a sky130 leakage survey | Array only (rings + buffers + XOR): worst 431.6 µW at `ff`/−40 °C/1.98 V, best 81.0 µW at `ss`/−40 °C/1.62 V over DR-0003's grid (DR-0003 §5/§7; `sim/ro-array-core-combining/`). See re-verification note R3: the 125 °C records give a higher array-only figure. Four-word digital static leakage ≈ 9.98 nW unconstrained / ≈ 9.90 nW at 50 kHz, `tt_025C_1v80`, leakage only (`sim/digital-synthesis/`). **Unmeasured:** sampler power, digital dynamic power, whole-block power, idle/gated-off leakage across PVT. | **Pending #174 (whole-block post-layout characterization, dynamic power) and #201 (idle/leakage across PVT incl. +125 °C).** No conclusion drawn. See "Operator options: power" below. |
+| 8 | Power | `< 500 µW` active, `≤ 200 µW` standby (DR-0018) | Array-only active power spans 81.0 µW (`ss`/−40 °C/1.62 V) to 473.9 µW (`ff`/125 °C/1.98 V, R3). The two-word pre-layout standby estimate combines the 27-point analog survey with mapped digital leakage. Its worst case is 84.87 µW at `ff`/125 °C/1.98 V, including digital leakage extrapolated to 125 °C. [Standby replay](../../sim/ro-array-idle-leakage/records/20261203-170822-4eb71307.md) | Standby meets the accepted DR-0018 limit in simulation. Whole-block active power, including the switching digital section, still awaits #308. |
 | 9 | Operating envelope | −40 … +125 °C; supply per device flavor (1.8 V core, 3.3 V I/O available) — confirm before ratification | Entropy source and sampler are built from the 1.8 V core pair, because sky130 ships no matched 3.3 V core N/P pair (DR-0001); PVT grids use 1.62 / 1.8 / 1.98 V (±10 %) and −40 / 27 / 125 °C (`sim/ro-array-core-combining/records/` incl. `20261008-1353{55,56,57}-847b454`; `sim/raw-bit-volume-campaign/records/20261008-135454-847b454.md`). | **keep** the temperature range. The supply wording "confirm before ratification" is discharged only by ratifying **DR-0001** (1.8 V ±10 % core); that is a clarification of the row, not a relaxation. |
-| 10 | Interface | streaming, mode-selectable raw / conditioned; raw access always available and never gated | Two-path register/streaming interface, raw path never gated, latch-and-gate failure policy on the conditioned path (DR-0004 §4, §2.5 failure policy; verified in `sim/digital-section-behavioral/`, `sim/digital-functional-verification/`, `sim/digital-rtl-equivalence/`). Time-to-first-valid derived: 0.64 ms first raw word, 25.60 ms first conditioned word (DR-0004 §6). | **keep.** |
+| 10 | Interface | streaming, mode-selectable raw / conditioned; raw access always available and never gated | Two-path register/streaming interface, raw path never gated, latch-and-gate failure policy on the conditioned path (DR-0004 §4, §2.5 failure policy; verified in `sim/digital-section-behavioral/`, `sim/digital-functional-verification/`, `sim/digital-rtl-equivalence/`). The first words are produced after 0.64 ms raw and 25.60 ms conditioned (DR-0004 §6). The always-ready receiver took 0 of 3 expected words on each port (#909). | **keep.** |
 
 ## Re-verification notes
 
@@ -83,10 +83,7 @@ Everything sky130-derived is simulation-derived and provisional until silicon.
   later 125 °C records (`sim/ro-array-core-combining/records/20261008-135357-847b454.md`,
   issue #197) report `i_array_total` = 239.36 µA at `ff`/125 °C/1.98 V. Taking
   supply × current as DR-0003 does, that is **≈ 473.9 µW (derived here, not
-  stated in the record), 94.8 % of 500 µW**, array only. The Chipalooza
-  document's 431.6 µW figure and "86.3 % of the budget" therefore understate
-  the array-only worst case across the full README envelope. This record does
-  not edit those documents.
+  stated in the record), 94.8 % of 500 µW**, array only. The smaller 431.6 µW value covered the original DR-0003 grid.
 - **R4 — min-entropy.** The `0.1898 / 0.3053` figures are taken from the
   `20260906-003407-6b86c9c` record (24 bits per corner, `T_s` = 100 ns). The
   behavioral and mismatch figures were added from records committed after the
@@ -143,17 +140,15 @@ justification must be stronger than "the design does not meet it".
 Not decidable now. The array-only worst case (R3, ≈ 473.9 µW) already sits
 within 6 % of the `< 500 µW` target before the sampler, digital dynamic power
 and any layout parasitics are added; whether the whole block closes is exactly
-what #174 will measure. Idle/gated-off figures and the "idle target set after a
-leakage survey" half of the row belong to #201. When both land the operator can
-choose between holding the target (and naming duty-cycle, `N` or bias work
-needed) and amending it with justification, as for area. This record takes no
-position.
+what #308 will measure under #174. DR-0018 settled the standby target after
+the #201 survey. An operator decision on active power awaits the whole-block
+measurement.
 
 ## Consequences if ratified as proposed
 
 - Rows 1, 4–6, 9, 10 stay as written (row 9's supply wording is clarified via
   DR-0001); the rate row is amended to 50 kbps; rows 3, 6 (cutoff values),
-  7 and 8 remain open against #221, the area options, and #174/#201.
+  7 and 8 remain open against #221, the area options, and the active-power measurement (#308).
 - The Challenge #4 scorecard can then grade the rate row against 50 kbps
   without a relaxation having been made by an agent.
 - `spec/porting-plan.md` §5 question 3 can be marked answered.
@@ -164,7 +159,5 @@ position.
    "Raw rate" row to 50 kbps (ceiling ~78 kbps noted; stretch row reworded
    per the ratified cost), and update `docs/chipalooza/challenge-4-proposal.md`
    §4 row B verdict accordingly.
-2. Operator choice on area (A-1 or A-2) and, once #174/#201 land, on power.
+2. Operator choice on area (A-1 or A-2) and, once #308 lands, on active power.
 3. Disposition of row 3 and the row 6 cutoffs from #221.
-4. Optionally correct the array-only power figure in
-   `docs/chipalooza/challenge-4-proposal.md` row D to reflect R3.
