@@ -225,6 +225,19 @@ class Committed(unittest.TestCase):
         self.assertEqual(len(health["evidence"]), 3)
         self.assertTrue(all("#221" in e["check"] for e in health["evidence"][:2]))
 
+    def test_interface_row_does_not_grade_historical_route_as_current(self):
+        # The committed routed record is the four-word route; it mismatches the
+        # two-word model (#701), so the routed check stays pending #702.
+        rep = cr.build_report(REPO)
+        row = next(r for r in rep["rows"] if r["parameter"] == "Interface")
+        self.assertNotEqual(row["verdict"], "met")
+        paths = [e["record_path"] for e in row["evidence"]]
+        self.assertNotIn(
+            "sim/digital-functional-verification/records/20261009-120511-d9f51a4.json", paths)
+        routed = next(e for e in row["evidence"] if "functional-verification" in e["record_path"])
+        self.assertEqual(routed["verdict"], "not measured")
+        self.assertIn("#702", routed["check"])
+
     def test_power_row_declared_not_measured(self):
         # DR-0018 idle envelope is evidenced (met on the committed record);
         # whole-block active power has no record yet (#308), so the row

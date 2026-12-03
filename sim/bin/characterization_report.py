@@ -263,13 +263,23 @@ EVIDENCE: dict[str, list[dict]] = {
     # time-to-first-valid is derived in DR-0004 section 6, not recorded.
     "Interface": [
         {
-            "record": "sim/digital-rtl-equivalence/records/20260905-192519-2ecb0a3.json",
-            "check": "RTL is cycle-for-cycle equivalent to the behavioural model (0 mismatches)",
+            "record": "sim/digital-rtl-equivalence/records/20261123-212051-18490379.json",
+            "check": "two-word-FIFO RTL is cycle-for-cycle equivalent to the behavioural model "
+                     "(0 mismatches)",
             "field": "mismatches", "op": "le", "value": 0, "pvt": None,
         },
         {
-            "record": "sim/digital-functional-verification/records/20261009-120511-d9f51a4.json",
-            "check": "routed gate-level netlist passes the directed suite (functional/unit-delay)",
+            "record": "sim/digital-synthesis/records/20261123-212218-18490379.json",
+            "check": "two-word-FIFO mapped netlists (unconstrained and 50 kHz) reproduce the "
+                     "directed suite in gate co-simulation (0 mismatches each)",
+            "field": "configs[].gate_cosim.mismatches", "op": "le", "value": 0, "pvt": None,
+        },
+        {
+            "record": "sim/digital-functional-verification/records/<pending-702>.json",
+            "check": "routed gate-level netlist passes the directed suite -- NOT MEASURED at FIFO "
+                     "depth two. The committed routed record (20261009-120511-d9f51a4) is the "
+                     "four-word route and mismatches the two-word model (1,108 of 4,239 cycles); "
+                     "#702 must re-route at depth two and land a record. Re-point this entry then.",
             "field": "verdict.routed_gate_baseline", "op": "eq", "value": True, "pvt": None,
         },
         {

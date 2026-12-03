@@ -177,8 +177,10 @@ route-DRC and 0 antenna violations; `klt drc --deck sky130` is clean on the
 routed GDS; cell-level LVS matches the as-built netlist; `klt sta` on the
 routed DEF plus extracted SPEF meets setup and hold at all 16 shipped
 `sky130_fd_sc_hd` Liberty corners at 20000 ns; the routed netlist
-reproduces the normative model over the existing directed program (gate
-co-sim); and four negative controls (LVS pin swap, LVS deleted instance, a
+reproduces the four-word normative model over the existing directed program
+(gate co-sim; the committed route is the pre-#701 four-word design and does
+**not** match the two-word model, 1,108 of 4,239 cycles differ, so depth-two
+routed verification is pending #702); and four negative controls (LVS pin swap, LVS deleted instance, a
 1 ns clock, an xor-to-and mutant in co-sim) are detected.
 
 What it does **not** establish: the DRC deck is klt's curated `sky130` deck,
