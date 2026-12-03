@@ -11,6 +11,9 @@ SIM = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SIM / "bin"))
 from loadmod import load_module
 
+sys.path.insert(0, str(SIM.parent / "layout/bin"))
+from _hashing import sha256_file
+
 SLUG = SIM / "pex-sampler-core"
 RUN = SLUG / "runs/20261121-001303-7330672"
 harness = load_module("pex_measure", SLUG / "harness/pex-measure.py")
@@ -54,6 +57,23 @@ class SamplerCorePEX(unittest.TestCase):
         self.request = json.loads((point / "req-27c-1.8v.json").read_text())
         self.corners = self.report["corners"]
 
+    def assert_native_netlist(self, tb, request, report):
+        """Bind this point's native response to the deck and included DUT it used."""
+        self.assertEqual(request["netlist"], tb.name)
+        reference = {"scope": "repo", "path": tb.relative_to(SIM.parent).as_posix()}
+        self.assertEqual(report["netlist"], reference)
+        digest = sha256_file(tb)
+        provenance = report["provenance"]["input"]
+        self.assertEqual(provenance["role"], "netlist")
+        self.assertEqual(provenance["content_hash"], f"sha256:{digest}")
+        environment = report["environment"]
+        self.assertEqual(environment["netlist_sha256"], digest)
+        dut = tb.with_name("dut.spice")
+        self.assertCountEqual(environment["netlist_closure"], [
+            dict(reference, sha256=digest),
+            {"scope": "repo", "path": dut.relative_to(SIM.parent).as_posix(), "sha256": sha256_file(dut)},
+        ])
+
     def test_recorded_legs_match_every_delta(self):
         delta = json.loads((RUN / "pex-report.json").read_text())["delta"]
         for side in ("schematic", "extracted"):
@@ -62,9 +82,11 @@ class SamplerCorePEX(unittest.TestCase):
             actual = {}
             point = RUN / "pex/measure" / side
             for temp, vdd in harness.DEFAULT_POINTS:
-                stem = f"{temp:g}c-{vdd:g}v.json"
-                request = json.loads((point / f"req-{stem}").read_text())
-                report = json.loads((point / f"resp-{stem}").read_text())
+                stem = f"{temp:g}c-{vdd:g}v"
+                request = json.loads((point / f"req-{stem}.json").read_text())
+                report = json.loads((point / f"resp-{stem}.json").read_text())
+                with self.subTest(side=side, point=stem):
+                    self.assert_native_netlist(point / f"tb-{stem}.spice", request, report)
                 for corner in harness.response_corners(report, request, vdd):
                     for m in corner["measurements"]:
                         key = (corner["corner_id"], m["name"])

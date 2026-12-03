@@ -55,9 +55,7 @@ from bitstream_stats import (  # noqa: E402
     MIN_SEGMENTS,
     SOURCE_NOTE,
     TUPLE_CAP,
-    _LONGEST as _LONGEST,
     _failed,
-    _serial as _serial,
     analyse_stream as _analyse_stream,
     entropy_estimates,
     format_binding,
@@ -68,18 +66,16 @@ from bitstream_stats import (  # noqa: E402
     t_runs as t_runs,
 )
 from evidence_record import mint_record, new_record_id  # noqa: E402
-from loadmod import load_module  # noqa: E402
 from raw_bit_volume import (  # noqa: E402
     VOLUME_SLUG as VOLUME_SLUG,
     VolumeInputError,
+    campaign_records,
     decode_packed_hex as decode_packed_hex,
+    extract_sequence,
     load_stream as load_stream,
     load_volume_source,
 )
 from replay_equal import replay_equal  # noqa: E402  (issue #519/#659: one shared replay equality)
-
-raw_bit_entropy = load_module(
-    "raw_bit_entropy", Path(__file__).with_name("raw-bit-entropy.py"))
 
 SEGMENT_LEN = 8192  # volume adapter: non-overlapping segments of 8192 bits;
 # the segment count is derived per stream as n // SEGMENT_LEN (16 at 2^17,
@@ -96,7 +92,7 @@ def analyse_record(rec: dict) -> tuple[str, dict]:
              "|---|---|---|---|---|---|"]
     out = []
     for corner in rec["corners"]:
-        bits, n_total, n_excl = raw_bit_entropy.extract_sequence(
+        bits, n_total, n_excl = extract_sequence(
             corner.get("measurements", {}), rec["pvt"]["vdd_v"])
         if not bits:
             lines.append(f"| `{corner['corner']}` | 0 | SKIP | SKIP | - | - |")
@@ -440,7 +436,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.volume_record:
         return main_volume(args)
 
-    records = raw_bit_entropy.campaign_records(RECORDS_DIR)
+    records = campaign_records(RECORDS_DIR)
     if not records:
         print("error: no campaign records found", file=sys.stderr)
         return 1
