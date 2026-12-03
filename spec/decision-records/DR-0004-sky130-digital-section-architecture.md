@@ -293,8 +293,9 @@ CDC to a host bus clock; that synchroniser is explicitly out of scope here
 
 Two 32-bit words per path, selected by the operator in #610 and adopted in
 the model (`digital/model/params.py` `FIFO_DEPTH = 2`) and the RTL (both
-memories two entries; #701). The earlier four-word choice (32 bit-times of
-consumer slack per path) was deliberately small because gf180-trng's own
+memories two entries; #701). From empty at a word boundary, the earlier
+four-word FIFO filled after 128 valid raw bits on the raw path or 1,024
+valid raw bits on the conditioned path after startup. It was small because gf180-trng's own
 area row (DR-0019/DR-0020, a 2.7x miss against its ratified budget) is
 explicitly tied to FIFO depth and `spec/porting-plan.md` §2.6 warns against
 inheriting that unresolved tension in either direction; the measured area
@@ -324,26 +325,39 @@ of the directed program (`sim/digital-rtl-equivalence/records/20261123-212051-18
 Synthesis-level evidence only: no place-and-route, timing signoff or
 silicon claim.
 
-*Comparability caveat.* The two synthesis records were not minted on the
-same toolchain: the baseline `20260910-001436-a4c3194` used yosys 0.69+post
-with open_pdks `c6d73a35…`, the new record yosys 0.67+post with open_pdks
-`f6eeac7d…` (klt 0.4.0 in both). The raw cell/area subtraction therefore
-mixes a toolchain delta with the FIFO-depth delta and is reported as a
-measured difference, not as a pure depth effect. What does hold
-independently of the toolchain is the sequential term: removing
-2 paths x 2 words x 32 bits = 128 reset-type flops from the baseline's
-296 `dfrtp_1` + 32 `dfstp_1` composition predicts exactly the new record's
-`sequential_area_um2` (8247.9104 um2), so the dominant saving is
-structural. The combinational remainder (-2736.37 um2, 21.38 um2 per removed
-storage bit) is the part that could carry toolchain drift; a same-toolchain
-re-synthesis of the depth-4 RTL would isolate it and has not been run.
+The four-word baseline used Yosys 0.69+post with open_pdks `c6d73a35`.
+The original two-word run used Yosys 0.67+post with open_pdks `f6eeac7d`.
+Both used klt 0.4.0 and the same TT Liberty file. Across those records the
+sequential area fell from 11,450.9824 to 8,247.9104 µm². Removing two
+32-bit entries on each of two paths removes 128 reset flops. The baseline
+had 424 `dfrtp_1` and 32 `dfstp_1`. The two-word replay has 296 `dfrtp_1`
+and 32 `dfstp_2`. Each set-flop variant occupies 26.2752 µm² in the shared
+Liberty file. The sequential saving is exactly 128 × 25.024 = 3,203.072
+µm². The remaining measured saving is 2,736.3744 µm² unconstrained and
+2,717.6064 µm² at 50 kHz.
 
-Why two words and not one: the register read and the streaming port draw
-from the *same* per-path queue (both take word 0), so at depth 1 there is
-no elasticity behind the word in flight; depth 2 is the smallest depth that
-leaves one word of consumer slack (the gf180-trng DR-0020 reasoning). The
-1.28 ms / 10.24 ms read deadlines above hold at the block's present
-50 kbit/s raw rate and scale inversely with it.
+A repeat on Yosys 0.67+post and open_pdks `f6eeac7d` mapped both RTL
+revisions. It reproduced the two-word areas above and gave four-word areas
+of 22,202.5440 µm² unconstrained and 22,099.9456 µm² at 50 kHz. The
+same-toolchain combinational savings are therefore 2,735.1232 and
+2,717.6064 µm² respectively. Both corrected two-word netlists passed
+sequential equivalence and the 4,239-cycle model comparison.
+[Mapping and reproduction](../../sim/digital-synthesis/records/20261203-170822-4eb71307.md)
+
+The register and streaming ports both consume word 0 of the selected queue.
+Depth two is the smallest depth that can hold another word behind it
+(gf180-trng DR-0020). The two-word fill times of 1.28 ms and 10.24 ms
+measure burst tolerance from empty. To avoid the first drop, a pop must
+complete **before** the third arrival at 1.92 ms or 15.36 ms respectively.
+An arrival sees the FIFO before a same-cycle pop. Sustained service must
+then keep pace with the word period. All intervals scale inversely with
+the valid raw-bit rate.
+
+The depth change also changes the digital leakage term in DR-0018's idle
+survey. At 50 kHz mapping and TT / 25 °C / 1.80 V, that term falls from
+9.9023 to 6.7978 nW. Re-summing the two-word cell inventory at each Liberty
+view gives a worst combined standby estimate of 84.87 µW including the
+125 °C extrapolation. [Idle survey replay](../../sim/ro-array-idle-leakage/records/20261203-170822-4eb71307.md)
 
 ### 5. The model is normative; the RTL is an implementation
 

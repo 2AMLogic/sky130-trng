@@ -158,7 +158,8 @@
 - [`decision-records/DR-0018-idle-power-target.md`](decision-records/DR-0018-idle-power-target.md)
   — **Accepted**. Issue #446: idle power of `sampler_core` <= 200 uW as a
   worst-corner envelope, 125 C digital term counted as the labelled
-  extrapolation (114.9 uW); the 1.5x margin is a stated choice. Simulation-
+  extrapolation (114.9 uW in the original four-word survey, 84.87 uW
+  with two-word FIFOs). The original 1.5x margin was an operator choice. Simulation-
   derived, provisional until silicon.
 
 - [`decision-records/DR-0017-whole-block-reduced-work-pvt.md`](decision-records/DR-0017-whole-block-reduced-work-pvt.md)

@@ -327,9 +327,9 @@
     {
       "evidence": [
         {
-          "check": "idle: worst-corner combined standby 114.87 uW (analog .op + digital Liberty leakage) <= 200 uW envelope (DR-0018); the 125 C digital term is a LABELLED EXTRAPOLATION from the ff_100C_1v95 view, not a 125 C library corner (38.04 uW without it). Pre-layout sampler_core; provisional until silicon.",
-          "detail": "observed 114.86867791175779",
-          "level": "circuit",
+          "check": "idle: two-word FIFO worst-corner standby 84.87 uW (analog .op + digital Liberty leakage) <= 200 uW envelope (DR-0018); the 125 C digital term is a LABELLED EXTRAPOLATION from the ff_100C_1v95 view, not a 125 C library corner (30.40 uW with the hottest Liberty view). Pre-layout sampler_core; provisional until silicon.",
+          "detail": "observed 84.8695306090469",
+          "level": "pre-layout (analog .op plus mapped digital Liberty leakage)",
           "pvt": [
             "ff -40C 1.62V",
             "ff -40C 1.8V",
@@ -359,9 +359,9 @@
             "tt 27C 1.8V",
             "tt 27C 1.98V"
           ],
-          "record_id": "20261106-185750-8deaf42",
-          "record_path": "sim/ro-array-idle-leakage/records/20261106-185750-8deaf42.json",
-          "sha256": "68940b0f31094454c5ba45a419116ddb0fa55a6354ebab01c7a827d9d9f8c3cf",
+          "record_id": "20261203-170822-4eb71307",
+          "record_path": "sim/ro-array-idle-leakage/records/20261203-170822-4eb71307.json",
+          "sha256": "7b306706543d5b9f34611f190f2fae6866f730de1c53fd6e4fab69616969797a",
           "verdict": "met"
         },
         {

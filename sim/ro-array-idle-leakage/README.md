@@ -5,13 +5,13 @@ Issue #201. **Idle / leakage survey** of the committed pre-layout `design/sample
 sampler idle: `.op` supply current at tt/ss/ff x -40/27/125 C x 1.62/1.8/1.98 V, combined with the library's digital
 leakage at a mapped Liberty view. Everything here is **simulation-derived and provisional until silicon**.
 
-This is a *survey*. It measures and reports a standby figure per corner and **recommends** an idle-target value; it
-ratifies nothing. `README.md` says the idle target is unset pending this survey, so no claim is made that any README
-target "holds" for idle, and the 500 uW *active* figure is context only. Adopting the recommendation, or any violation
-of an existing budget, goes to a separate decision-record issue; no spec / README edit is made here.
-
-Record: `records/20261106-185750-8deaf42.{md,json}` (27 assembled-deck units valid; replay with
-`python3 sim/ro-array-idle-leakage/analysis/idle_leakage.py --check records/20261106-185750-8deaf42.json`).
+The [original four-word survey](records/20261106-185750-8deaf42.md) supplied
+the 27 analog operating points and the estimate behind the 200 µW idle target
+adopted in [DR-0018](../../spec/decision-records/DR-0018-idle-power-target.md).
+The two-word FIFO replay combines those analog responses with the new 1,748-cell
+digital mapping. It gives 84.87 µW at the worst corner including the 125 °C
+digital extrapolation. The record includes the inventory check and replay command.
+[Two-word standby record](records/20261203-170822-4eb71307.md)
 
 | File | Role |
 |---|---|
@@ -23,13 +23,13 @@ Record: `records/20261106-185750-8deaf42.{md,json}` (27 assembled-deck units val
 | `corners/<id>/` | exactly what was submitted and the raw `klt sim` responses |
 | `../tests/test_idle_leakage.py` | unit tests: all 27 grid points map to a named view, 125 C points flagged extrapolated, tt -40 C fallback, aggregation, flags, invalid-unit rejection |
 
-Reproduce: `python3 sim/ro-array-idle-leakage/make-requests.py REQDIR`, then submit the grid as `klt sim --batch-set
+Reproduce the original four-word survey with `python3 sim/ro-array-idle-leakage/make-requests.py REQDIR`, then submit the grid as `klt sim --batch-set
 REQDIR/*/request.json` (fleet backend; never hand `ngspice` loops), save each request's report as `REQDIR/<name>/resp.json`,
 then `python3 sim/ro-array-idle-leakage/analysis/idle_leakage.py --emit-record REQDIR`.
 
 ## Method notes that a reader needs
 
-- **Digital term.** `cell_leakage_power` summed over the mapped `trng_digital` instance counts of
+- **Original four-word digital term.** `cell_leakage_power` summed over the mapped `trng_digital` instance counts of
   `sim/digital-synthesis/runs/20260910-001436-a4c3194/50khz-constrained-synthesize-output.json` (2320 cells). The issue
   text cites record `20261015-214950-df2fc8b` for the counts; that record is the lag-count prototype study and has no
   `trng_digital` instance list, so the `trng_digital` synthesis record is used. Liberty leakage is a flat, state-averaged

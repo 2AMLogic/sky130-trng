@@ -24,7 +24,7 @@ The survey has landed (PR #444, record
 `sim/ro-array-idle-leakage/records/20261106-185750-8deaf42.md`): standby
 (rings gated off, sampler idle) power of the pre-layout `sampler_core` across
 tt/ss/ff x -40/27/125 C x 1.62/1.8/1.98 V, with `trng_digital` leakage taken
-from Liberty `cell_leakage_power`.
+from Liberty `cell_leakage_power` over the four-word FIFO mapping (2,320 cells).
 
 | Quantity | Value |
 |---|---|
@@ -35,6 +35,13 @@ from Liberty `cell_leakage_power`.
 The cell library has no view above 100 C, so the 125 C digital figure is a
 lower bound; 114.9 uW is a separate, labelled exponential-in-temperature
 extrapolation. The figures are simulation-derived and pre-layout.
+
+After #701, the 50 kHz mapping has 1,748 cells. Reusing the 27 analog
+operating points and summing the two-word cell inventory at each Liberty
+view gives **30.40 µW** at ff / 125 °C / 1.98 V with the hottest available
+view, or **84.87 µW** with the digital term extrapolated to 125 °C. The
+four-word figures above document the basis of the operator's 200 µW target.
+[Two-word standby record](../../sim/ro-array-idle-leakage/records/20261203-170822-4eb71307.md)
 
 ## Decision
 

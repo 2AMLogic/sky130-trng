@@ -278,8 +278,8 @@ def load_counts():
     return json.load(open(SYNTH_OUTPUT))["instance_counts_by_type"]
 
 
-def reduce_all(chunks, liberty_dir):
-    p_by_view, lib_sha = digital_leakage_by_view(liberty_dir, load_counts())
+def reduce_all(chunks, liberty_dir, counts):
+    p_by_view, lib_sha = digital_leakage_by_view(liberty_dir, counts)
     units, bad = collect_units(chunks)
     rows = build_rows(units, p_by_view)
     return rows, flags(rows), worst(rows), p_by_view, lib_sha, bad
@@ -396,7 +396,7 @@ def emit_record(reqdir, liberty_dir):
     if missing:
         detail = "; ".join(f"{nm}: {why}" for nm, _, why in missing)
         raise SystemExit(f"error: {len(missing)} request(s) have no usable response ({detail}); run the grid first")
-    rows, fl, wst, p_by_view, lib_sha, bad = reduce_all(chunks, liberty_dir)
+    rows, fl, wst, p_by_view, lib_sha, bad = reduce_all(chunks, liberty_dir, load_counts())
     fatal = [b for b in bad if not b[1].startswith("('leaf'")]
     if fatal:
         raise SystemExit(f"error: assembled-deck units without a valid result: {fatal}")
@@ -438,10 +438,18 @@ def emit_record(reqdir, liberty_dir):
 
 def check(record_json, liberty_dir):
     rec = json.load(open(record_json))
-    rows, fl, wst, *_ = reduce_all(read_stored(rec["corners_dir"]), liberty_dir)
-    if not replay_equal(json.loads(json.dumps(rows)), rec["rows"]):
-        raise SystemExit("MISMATCH: recomputed rows differ from the record")
-    print("OK: recomputed rows match", record_json)
+    # The original survey references the committed four-word synthesis output.
+    # Later digital remaps record the cell inventory used with the same analog corners.
+    digital = rec["digital"]
+    counts = digital.get("instance_counts_by_type")
+    if counts is None:
+        counts = load_counts()
+    rows, _, wst, _, lib_sha, _ = reduce_all(read_stored(rec["corners_dir"]), liberty_dir, counts)
+    if lib_sha != digital["liberty_sha256"]:
+        raise SystemExit("MISMATCH: Liberty files differ from the record")
+    if not replay_equal(json.loads(json.dumps(rows)), rec["rows"]) or not replay_equal(wst, rec["worst"]):
+        raise SystemExit("MISMATCH: recomputed rows or worst corner differ from the record")
+    print("OK: recomputed rows and worst corner match", record_json)
 
 
 def main():

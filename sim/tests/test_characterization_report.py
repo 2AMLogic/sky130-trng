@@ -235,7 +235,7 @@ class Committed(unittest.TestCase):
         self.assertEqual(len(power["evidence"]), 2)
         idle, active = power["evidence"]
         self.assertEqual(idle["verdict"], "met")
-        self.assertEqual(idle["record_id"], "20261106-185750-8deaf42")
+        self.assertEqual(idle["record_id"], "20261203-170822-4eb71307")
         self.assertEqual(active["verdict"], "not measured")
         self.assertIsNone(active["record_id"])
         self.assertIn("#308", active["check"])

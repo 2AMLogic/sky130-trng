@@ -189,11 +189,11 @@ EVIDENCE: dict[str, list[dict]] = {
     # misreport "not yet measured" as "target failed".
     "Power": [
         {
-            "record": "sim/ro-array-idle-leakage/records/20261106-185750-8deaf42.json",
-            "check": "idle: worst-corner combined standby 114.87 uW (analog .op + digital Liberty "
+            "record": "sim/ro-array-idle-leakage/records/20261203-170822-4eb71307.json",
+            "check": "idle: two-word FIFO worst-corner standby 84.87 uW (analog .op + digital Liberty "
                      "leakage) <= 200 uW envelope (DR-0018); the 125 C digital term is a LABELLED "
                      "EXTRAPOLATION from the ff_100C_1v95 view, not a 125 C library corner "
-                     "(38.04 uW without it). Pre-layout sampler_core; provisional until silicon.",
+                     "(30.40 uW with the hottest Liberty view). Pre-layout sampler_core; provisional until silicon.",
             "field": "worst.combined_with_hot_extrapolation.value_uw", "op": "le", "value": 200,
             "pvt": "rows[]",
         },
