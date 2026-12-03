@@ -678,14 +678,12 @@ in `t1-report.json`.
 | A cited RTL, layout, stimulus or oracle change that affects a claim, or a changed grading verdict | Name the claim and the input. Fresh evidence is required before the claim is used for the changed design, and a failed check is surfaced immediately. |
 | Release or tape-out gate | Dispatch on the candidate. Reuse valid evidence and refresh what is due; missing, corrupt or stale required evidence blocks the signoff. |
 
-**Rollout order.** The strict gate lands first and is exercised on two test
-refs with otherwise matching inputs: one with `evidence["7.digital"]`
-deleted from the manifest and its artifact left on disk, which must fail
-naming the row and mint nothing, and one with the citation restored, which
-must pass and name the restored commit. Routine freshness drift becomes
-advisory only after that gate is operational on `main`; until then
-`signoff-check` keeps failing on it. The dispatched pair, on the gate as it
-landed:
+**Rollout order.** The strict gate landed first ([PR #897](https://github.com/2AMLogic/sky130-trng/pull/897))
+and was exercised on two test refs with otherwise matching inputs, before any
+routine check was relaxed: one with `evidence["7.digital"]` deleted from the
+manifest and its artifact left on disk, which failed naming the row and minted
+nothing, and one with the citation restored, which passed and named the
+restored commit. The dispatched pair, on the gate as it landed:
 
 - Negative control: [run 47009020255](https://github.com/2AMLogic/sky130-trng/actions/runs/47009020255)
   on commit `73596e3c` checked out that commit, passed its self-test, and
@@ -697,6 +695,42 @@ landed:
   `item-7-signoff-817992dd10de4ab5d9e5b382dedc7c1a5a6e9f57`, whose
   `candidate_sha` is `817992dd`. That record authorizes `817992dd` and no
   other commit, so it does not sign `73596e3c`.
+
+**Routine drift is advisory** since that gate is operational on `main`
+(adopted 2026-12-03). The two item-7 freshness steps in `signoff-check` run
+`sim/bin/check_signoff_sim_freshness.py --advisory`: a **drift** (a pinned
+repository input changed while the record itself is intact) is a
+`::warning::` naming the input and the step stays green, so a
+behaviour-preserving change owes no re-mint. Only drift is advisory. A
+missing record or artifact, an unreadable input, a malformed digest, an
+absent mandatory pin or a pin outside the contract still fails the step, and
+`continue-on-error` is deliberately not used so a hard failure can never hide
+behind a drift. The checker's own test suites follow the same contract: their
+live-tree cases fail only on problems that are not drift, and their fixtures
+re-pin the files they copy, so a drifted `main` does not turn them red
+either. `sim/tests/test_signoff_milestone.py` pins the pairing — the routine
+steps carry `--advisory` exactly while the milestone job carries `--require`
+on both rows — since the advisory switch is legitimate only while that gate
+exists. One candidate shows both faces of the rule ([run 47094292955](https://github.com/2AMLogic/sky130-trng/actions/runs/47094292955),
+on `731b2cd2`: a comment-only edit to `digital/model/params.py`, a pinned
+oracle input no attestation inventory lists):
+
+- `signoff-check` passed. Its `7.digital` step printed `warning: record
+  20261009-172301-8cbd26a: DRIFT digital/model/params.py`, the annotation was
+  raised, and it exited 0; the rest of the job, including `attest.py --check`
+  and the report byte-diff, was green.
+- `signoff-milestone` on the same commit failed the strict check on the same
+  line (`FAIL: record 20261009-172301-8cbd26a: DRIFT
+  digital/model/params.py`), skipped mint and upload, and left no record
+  artifact. A release or tape-out dispatch on this tree would be blocked
+  until the record is re-minted.
+
+**Scope of the pilot.** The rule here covers the two item-7 rows, which are
+the rows the milestone gate verifies. The `attest.py --check` inventories
+behind items 1, 2, 9 and 10 have no milestone gate, so a changed inventoried
+byte still requires a regeneration there (this change itself re-attested
+items 9 and 10 for its `ci.yml` and checker edits); making those rows
+milestone-gated is follow-up work.
 
 ## CI
 
