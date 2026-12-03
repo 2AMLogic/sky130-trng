@@ -18,6 +18,18 @@ Writes ``<reqdir>/<name>/{netlist.cir,request.json,plan.json}`` for the selected
     One nominal batch unit with the transistor sampler driving the archived
     timed gate model. The 100 ns probe gates the full 7,870 ns run (#596).
 
+``--set x-probe --point PROC:TEMP:VDD [--cycles N]``
+    One matrix point's coupled deck truncated to N cycles with every flop
+    censused and the sampler's cone bridged: the UNKNOWN localisation deck
+    of #823 / #843 (``gate_model_lib.XProbe``).
+
+``--set fifo-probe --point PROC:TEMP:VDD [--census count|fifo|all] [--clock-leaf NET]``
+    The same point's GRID deck untouched -- the full program, the grid's own
+    917 cards -- with the raw FIFO's registers censused every cycle and one
+    leaf clock watched for extra rising edges (#853,
+    ``gate_model_lib.FifoProbe``): the reading at the edges where the ff /
+    -40 C / 1.98 V grid deck counted ahead.
+
 ``--set grid``
     One coupled request per point of the 12-point matrix (issue #815):
     ``tt``/``ss``/``ff`` x (-40 C, 1.62 V), (27 C, 1.8 V), (-40 C, 1.98 V),
@@ -75,11 +87,13 @@ from _klt_common import libs_ref  # noqa: E402
 sys.path.insert(0, str(HERE))
 import program as P  # noqa: E402
 import pvt_deck_map as PVT  # noqa: E402
+from pvt_deck_map import parse_point  # noqa: E402
 # the gate model the coupled decks drive is the generator's emitter, imported
 # (never the sibling CLI executed, #804): one model per matrix point (#815)
 from gate_model_lib import (  # noqa: E402
     DEFAULT_PORT_LOAD_PF,
     DEFAULT_SLEW_NS,
+    FifoProbe,
     GateModelError,
     GateModelNets,
     XProbe,
@@ -94,7 +108,6 @@ from program import (  # noqa: E402
     ROUTED_V,
     VIH,
     W1,
-    coupled_measurements,
     whole_block_measurement_cards as measurement_cards,
 )
 
@@ -516,19 +529,20 @@ def coupled_analog() -> tuple[str, list[str]]:
 
 def deck_body(cycles: list[dict], header: list[str], rate_probe_stop: float | None = None,
               analog_only: bool = False, gate: CoupledDeck | None = None,
-              probe: XProbe | None = None):
+              probe: XProbe | None = None, fifo: FifoProbe | None = None):
     ports = list(_subckt_ports())
     if gate is not None:
         analog, outputs = coupled_analog()
         ports.extend(outputs)
     else:
         analog = analog_netlist_text() if analog_only else _netlist_text()
-    if gate is not None and probe is not None:
-        # issue #823: the probe's dac_bridges sit at the end of the gate model,
-        # after the deck's own observed-output bridge
+    # issues #823 / #853: a probe's dac_bridges sit at the end of the gate
+    # model, after the deck's own observed-output bridge
+    extra = ([] if probe is None else probe.cards()) + ([] if fifo is None else fifo.cards())
+    if gate is not None and extra:
         lines = gate.text.splitlines()
         at = next(i for i, ln in enumerate(lines) if ln.startswith(".model dac_b "))
-        lines[at + 1:at + 1] = probe.cards()
+        lines[at + 1:at + 1] = extra
         gate_text = "\n".join(lines)
     else:
         gate_text = gate.text if gate is not None else ""
@@ -570,6 +584,14 @@ def deck_body(cycles: list[dict], header: list[str], rate_probe_stop: float | No
         meas = [*meas, *probe.first_x_cards(),
                 *probe.census(len(cycles), P.t_edge_ns, P.RDATA_NS)]
         save = sorted([*save, *probe.waveform_save(), *probe.census_save()])
+    if fifo is not None:
+        # issue #853: the same instant for the raw FIFO's registers, plus the
+        # leaf clock's edge detector; nodes saved for the same reason
+        meas = [*meas, *fifo.census_cards(len(cycles), P.t_edge_ns, P.RDATA_NS),
+                *fifo.clock_cards(len(cycles), P.t_edge_ns, P.t_stop_ns(cycles))]
+        if fifo.edge_times:
+            meas = [*meas, *fifo.edge_cards(len(cycles), P.t_edge_ns)]
+        save = sorted([*save, *fifo.save()])
     body.append("* ---- saved trace set (memory: only measured nets) ----")
     for i in range(0, len(save), 8):
         body.append(".save " + " ".join(save[i:i + 8]))
@@ -605,7 +627,7 @@ def make_request(name: str, outdir: Path, *, processes: list[str], temp_c: float
                  rate_probe_stop: float | None = None,
                  analog_only: bool = False, gate: CoupledDeck | None = None,
                  gate_model_pvt: dict | None = None, timeouts: dict | None = None,
-                  probe: bool = False) -> None:
+                  probe: bool = False, fifo: FifoProbe | None = None, waveforms: bool = False) -> None:
     if cycles is None:
         cycles, _ = P.build_program()
     if gate is not None:
@@ -615,8 +637,10 @@ def make_request(name: str, outdir: Path, *, processes: list[str], temp_c: float
                                    "w2_ns": [P.t_edge_ns(2), P.t_stop_ns(cycles) - P.TS_NS]}}
     if probe and gate is None:
         raise ValueError("an X probe is a coupled deck: pass gate=")
+    if fifo is not None and gate is None:
+        raise ValueError("the raw FIFO census probe is a coupled deck: pass gate=")
     x_probe = XProbe(GateModelNets(gate.text)) if probe else None
-    body, meas = deck_body(cycles, header, rate_probe_stop, analog_only, gate, x_probe)
+    body, meas = deck_body(cycles, header, rate_probe_stop, analog_only, gate, x_probe, fifo)
     outdir.mkdir(parents=True, exist_ok=True)
     (outdir / "netlist.cir").write_text(body)
     request = {
@@ -635,7 +659,7 @@ def make_request(name: str, outdir: Path, *, processes: list[str], temp_c: float
         "options": {"timeout_s": timeout_s, "keep_artifacts": True,
                     "save_mode": "netlist"},
     }
-    if probe:
+    if probe or waveforms:
         # the probe's evidence is its waveforms: klt brings the rawfile home
         # from the batch only with both options set
         request["options"]["waveforms"] = True
@@ -666,6 +690,9 @@ def make_request(name: str, outdir: Path, *, processes: list[str], temp_c: float
     if x_probe is not None:
         # issue #823: what the probe observes and how its levels read
         plan["x_probe"] = x_probe.describe()
+    if fifo is not None:
+        # issue #853: what the census covers and which leaf is watched
+        plan["fifo_probe"] = fifo.describe()
     (outdir / "plan.json").write_text(json.dumps(
         plan, indent=2, sort_keys=True) + "\n")
 
@@ -688,20 +715,6 @@ def _partition_plan() -> dict:
         "partition_check": {k: v for k, v in pc.items() if not k.endswith("_sha256")}}
 
 
-_POINT_RE = re.compile(r"^(tt|ss|ff):(-?\d+(?:\.\d+)?):(\d+(?:\.\d+)?)$")
-
-
-def parse_point(spec: str) -> tuple[str, float, float]:
-    """``ff:125:1.98`` -> ``("ff", 125.0, 1.98)``; a malformed spec raises
-    ``ValueError`` naming the shape, an unmapped one ``PVT.DeckMapError``."""
-    m = _POINT_RE.match(spec.strip())
-    if not m:
-        raise ValueError(f"--point {spec!r} is not PROC:TEMP_C:VDD (e.g. ff:125:1.98)")
-    proc, temp, vdd = m.group(1), float(m.group(2)), float(m.group(3))
-    PVT.deck_row(proc, temp, vdd)  # fail closed: unmapped points have no deck
-    return proc, temp, vdd
-
-
 #: cycles of the program the X probe runs (#843): the three UNMET points'
 #: residual X is first READ at the cycle-2 / 36 / 37 reads
 #: (records/20261130-165141-e71effa5.md), so the default reaches cycle 37 with
@@ -714,9 +727,26 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("reqdir", type=Path, help="output directory (usually corners/<id>)")
     ap.add_argument("--set", dest="which", required=True, choices=(
         "controls", "grid", "rate-probe", "analog-probe", "coupled-probe", "coupled-full",
-        "x-probe"))
+        "x-probe", "fifo-probe"))
     ap.add_argument("--point", default=None, metavar="PROC:TEMP_C:VDD",
-                    help="--set x-probe: the one matrix point to probe (e.g. ff:125:1.98)")
+                    help="--set x-probe / fifo-probe: the one matrix point to probe (e.g. ff:125:1.98)")
+    ap.add_argument("--census", default="fifo", choices=("count", "fifo", "all"),
+                    help="--set fifo-probe: which registers to census (default fifo: the raw "
+                         "FIFO's counter, shift register, level, flags and ctrl; count: the "
+                         "counter and level only; all: every flop)")
+    ap.add_argument("--clock-leaf", default=None, metavar="NET",
+                    help="--set fifo-probe: the leaf clock the edge detector reads (default: "
+                         "the one clocking raw_count[0])")
+    ap.add_argument("--bridge", default=[], action="append", metavar="NET",
+                    help="--set fifo-probe: a digital net to bridge and save as a waveform only "
+                         "(a data cone, another leaf); repeatable. dn_clk and the root / "
+                         "intermediate clock nets are refused (#843)")
+    ap.add_argument("--edge-times", action="store_true",
+                    help="--set fifo-probe: also read every censused flop output's first rise and "
+                         "fall after each edge (when each bit moved)")
+    ap.add_argument("--waveforms", action="store_true",
+                    help="--set fifo-probe: bring the rawfile home (klt options.waveforms); "
+                         "refused with more bridged nodes than the runner's cap allows")
     ap.add_argument("--cycles", type=int, default=X_PROBE_CYCLES,
                     help=f"--set x-probe: program cycles to run (default {X_PROBE_CYCLES})")
     ap.add_argument("--libs-ref", default=None, metavar="DIR",
@@ -790,6 +820,56 @@ def main(argv: list[str] | None = None) -> int:
                      analysis_args=f"{t_stop:.0f}n", header=hdr, cycles=cycles,
                      timeout_s=3480, poll_timeout_s=3700)
         print(f"wrote {reqdir/'startup-probe-batch'}")
+        return 0
+
+    if args.which == "fifo-probe":
+        # issue #853: ONE matrix point's own GRID deck -- the full program, the
+        # grid's own 917 cards, the netlist byte for byte -- with the raw
+        # FIFO's registers censused every cycle and one leaf clock watched for
+        # extra rising edges, because the grid deck at ff / -40 C / 1.98 V
+        # assembled its first word six cycles early on delays the hold / setup
+        # table shows race-free, and the X probe decks (truncated, every flop
+        # bridged) did not reproduce it. One single-process batch unit.
+        if args.point is None:
+            ap.error("--set fifo-probe needs --point PROC:TEMP_C:VDD (e.g. ff:-40:1.98)")
+        try:
+            proc, temp, supply = parse_point(args.point)
+            libs_ref_dir = resolve_libs_ref(args.libs_ref)
+        except ValueError as exc:
+            ap.error(str(exc))
+        if libs_ref_dir is None:
+            ap.error("--set fifo-probe builds the point's gate model and needs the PDK's Liberty "
+                     "decks: pass --libs-ref <sky130A libs.ref dir> or run where "
+                     "`klt pdk find --pdk sky130A` resolves")
+        cycles, _ = P.build_program()
+        stop = P.t_stop_ns(cycles)
+        try:
+            deck = point_gate_model(libs_ref_dir, proc, temp, supply)
+            gate_model_pvt = PVT.plan_entry([proc], temp, supply, libs_ref_dir=libs_ref_dir)
+            fifo = FifoProbe(GateModelNets(deck.text), census=args.census,
+                             clock_leaf=args.clock_leaf, wave_nets=args.bridge,
+                             edge_times=args.edge_times, waveforms=args.waveforms)
+        except PVT.DeckMapError as exc:
+            ap.error(str(exc))
+        except GateModelError as exc:
+            ap.error(f"gate model: {exc}")
+        timeout_s, poll_timeout_s = grid_timeouts()
+        name = f"fifo-probe-{args.census}-{grid_name(proc, temp, supply)[len('grid-'):]}"
+        hdr = [
+            f"post-layout-whole-block raw FIFO census probe: {proc} / {temp:.0f} C / {supply:.2f} V "
+            "(issue #853)",
+            "the matrix point's own grid deck (DR-0017 option (b), as --set grid emits it), the "
+            "full program and the grid's measurement set, with the raw FIFO's registers censused "
+            "each cycle and one leaf clock watched for extra rising edges",
+            "probe levels: 0 V = 0, 1 V = 1, 5 V = UNKNOWN; a probe is a localisation deck, "
+            "not a matrix point, and carries no credit",
+        ]
+        make_request(name, reqdir / name, processes=[proc], temp_c=temp, supply=supply,
+                     backend="batch", timeout_s=timeout_s, poll_timeout_s=poll_timeout_s,
+                     analysis_args=f"{stop:.0f}n", header=hdr, cycles=cycles, gate=deck,
+                     gate_model_pvt=gate_model_pvt, timeouts=grid_timeout_basis(), fifo=fifo,
+                     waveforms=args.waveforms)
+        print(f"wrote {reqdir/name}")
         return 0
 
     if args.which == "x-probe":

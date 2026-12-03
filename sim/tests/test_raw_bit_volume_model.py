@@ -138,10 +138,11 @@ class SharedLibrarySeam(unittest.TestCase):
     the CLI by path for them."""
 
     LIBRARY = "sim/bin/raw_bit_model.py"
-    #: every moved symbol the CLI keeps available to its own callers
+    #: every library symbol the CLI binds for its own use; the other moved symbols
+    #: are not re-exported, since nothing reads them through the CLI (#884)
     MOVED = ("MASTER_SEED", "TS_TRANSISTOR_LEVEL", "TS_DR0003", "CORNERS", "PVT_POINTS_BASE",
-             "PVT_POINTS_HOT", "PVT_SETS", "PERIOD_REL_UNC", "ENSEMBLE", "VTH_DRIFT_SLUG",
-             "VTH_DRIFT_SCHEMA", "sub_seed", "stream", "pack_hex", "stats", "_quantile",
+             "PVT_POINTS_HOT", "PVT_SETS", "PERIOD_REL_UNC", "ENSEMBLE",
+             "sub_seed", "stream", "pack_hex", "stats", "_quantile",
              "hamming_mean")
     #: calibration consumers that used to execute the whole CLI for these symbols
     CALLERS = (

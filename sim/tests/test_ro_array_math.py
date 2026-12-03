@@ -264,12 +264,13 @@ class SharedLibrarySeam(unittest.TestCase):
     them and no campaign executes those CLIs by path for them."""
 
     LIBRARY = "sim/bin/ro_array_math.py"
-    #: every moved symbol array-sizing.py keeps available to its own callers
-    SIZING_MOVED = ("T_S_TARGET", "H0_TARGET", "MARGIN_M", "BAUDET_A", "BAUDET_B",
+    #: every library symbol array-sizing.py binds for its own use; the other
+    #: moved symbols are not re-exported, since nothing reads them through the CLI (#884)
+    SIZING_MOVED = ("T_S_TARGET", "H0_TARGET", "MARGIN_M",
                     "h_from_q", "q_for_h", "q_ring", "deflate", "sized_n", "load_convergence")
-    #: every moved symbol operating-point.py keeps available to its own callers
-    OP_MOVED = ("WIDTHS_DESC", "SWING_KEY", "W90_BAR", "interpolate_w90",
-                "load_xor_points", "load_ring5_points", "load_sizing")
+    #: every library symbol operating-point.py binds for its own use; the other
+    #: moved symbols are not re-exported, since nothing reads them through the CLI (#884)
+    OP_MOVED = ("load_xor_points", "load_ring5_points", "load_sizing")
     #: the reductions that used to execute the CLIs by path for these symbols
     CALLERS = (
         "sim/ro-vth-drift-sensitivity/analysis/sensitivity.py",
