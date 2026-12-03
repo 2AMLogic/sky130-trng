@@ -91,12 +91,14 @@ PEX_PIN_EXEMPTIONS = {
 # netlist, compressed SDF, STA report, P&R request, cocotb testbench, the
 # timing harness itself, the RTL-cosim oracle).  digital/model/*.py is
 # mandatory per file as it exists today, except STUDY_ONLY_MODELS.
+ROUTED_NETLIST = "layout/trng_digital/trng_digital.routed.v"
+COCOTB_TESTBENCH = "digital/tb/cocotb/test_trng_digital_fv.py"
 REQUIRED_FILES = [
-    "layout/trng_digital/trng_digital.routed.v",
+    ROUTED_NETLIST,
     "layout/trng_digital/trng_digital.sdf.gz",
     "layout/trng_digital/sta.json",
     "digital/flow/place-and-route/pnr-trng-digital-50khz.json",
-    "digital/tb/cocotb/test_trng_digital_fv.py",
+    COCOTB_TESTBENCH,
     "sim/digital-rtl-equivalence/harness/rtl-cosim.py",
     "sim/digital-sdf-timed-verification/harness/fv-sdf-cosim.py",
 ]
@@ -381,13 +383,29 @@ def check_sdf_report(root, report_path, record, citation=None):
         return [f"{tag}: {exc}"]
     for field, request_field, expected in (
         ("hdl_toplevel", "hdl_toplevel", "trng_digital"),
-        ("testbench", "testbench.module", "test_trng_digital_fv"),
+        ("testbench", "testbench.module", Path(COCOTB_TESTBENCH).stem),
     ):
         if _report_field(request, request_field) != expected:
             return [f"{tag}: expected {request_field} {expected!r} in {request_path.name}"]
         if report.get(field) != expected:
             return [f"{tag}: {field} differs from the baseline request (expected {expected!r})"]
-    if (sdf.get("file") != f"<work>/sdf/{BASELINE_SDF}"
+    # The producer sanitizes local source paths to ./<repo path> and records
+    # PDK sources under $PDK_LIBS_REF. Compare the selected files to the same
+    # paths the input inventory requires, including the cocotb search path.
+    sources = request.get("sources")
+    if (not isinstance(sources, list) or not all(isinstance(s, str) for s in sources)
+            or [Path(s).as_posix() for s in sources] != [*REQUIRED_EXTERNAL, ROUTED_NETLIST]):
+        return [f"{tag}: {request_path.name} sources must be the pinned cell models and routed netlist"]
+    search_path = _report_field(request, "testbench.search_path")
+    if not isinstance(search_path, str) or Path(search_path) != Path(COCOTB_TESTBENCH).parent:
+        return [f"{tag}: {request_path.name} must load the pinned testbench {COCOTB_TESTBENCH}"]
+    expected_sdf = {"file": f"<work>/sdf/{BASELINE_SDF}", "corner": "typ", "entries": "all"}
+    requested_sdf = _report_field(request, "options.sdf")
+    # klt defaults an omitted corner to typ and an omitted entry selection to all.
+    if (not isinstance(requested_sdf, dict)
+            or {"corner": "typ", "entries": "all", **requested_sdf} != expected_sdf):
+        return [f"{tag}: {request_path.name} must request the baseline SDF at typ with all entries"]
+    if (any(sdf.get(k) != v for k, v in expected_sdf.items())
             or not isinstance(baseline, dict) or sdf != baseline.get("sdf")):
         return [f"{tag}: SDF annotation differs from the recorded baseline SDF"]
     counts = {"passed": 0, "failed": 0, "skipped": 0}

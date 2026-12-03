@@ -328,6 +328,42 @@ class MilestoneRecord(unittest.TestCase):
         self.sha = commit_all(self.root, "drop the baseline request")
         self.assert_blocked(DIGITAL, request.name)
 
+    def test_digital_request_must_select_the_baseline_sdf_and_corner(self):
+        run = Path(self.read_manifest()["evidence"][DIGITAL]["file"]).parent
+        request = self.root / run / "timed-declared.request.json"
+        for control in ("ctl-sdf-removed", "ctl-delay-shift"):
+            with self.subTest(control=control):
+                shutil.copy(REPO / fx.SLUG / "runs" / fx.FALLBACK_RID / f"{control}.request.json",
+                            request)
+                self.sha = commit_all(self.root, control)
+                self.assert_blocked(DIGITAL, "SDF", request.name)
+
+        for field, value in (("corner", "max"), ("entries", "interconnect")):
+            with self.subTest(field=field):
+                inputs = json.loads((REPO / run / request.name).read_text())
+                inputs["options"]["sdf"][field] = value
+                request.write_text(json.dumps(inputs))
+                self.sha = commit_all(self.root, f"request different SDF {field}")
+                self.assert_blocked(DIGITAL, "SDF", request.name)
+
+    def test_digital_request_must_use_the_pinned_sources_and_testbench_directory(self):
+        report = self.root / self.read_manifest()["evidence"][DIGITAL]["file"]
+        request = report.with_name("timed-declared.request.json")
+        original = json.loads(request.read_text())
+        models = original["sources"][:2]
+        routed = original["sources"][2]
+        for sources in (models + ["./digital/rtl/trng_digital.v"], [routed],
+                        [models[0], models[0], routed], original["sources"] + ["other.v"]):
+            with self.subTest(sources=sources):
+                request.write_text(json.dumps(dict(original, sources=sources)))
+                self.sha = commit_all(self.root, "substitute the baseline Verilog sources")
+                self.assert_blocked(DIGITAL, "sources", request.name)
+
+        original["testbench"]["search_path"] = "./other"
+        request.write_text(json.dumps(original))
+        self.sha = commit_all(self.root, "load the named testbench from another directory")
+        self.assert_blocked(DIGITAL, "testbench", request.name)
+
     def test_digital_unverifiable_content_hash_pin_is_blocked(self):
         # The supported unpinned citation still mints cleanly.
         self.mint()
@@ -531,11 +567,60 @@ class MilestoneRecord(unittest.TestCase):
         hashes.write_text(json.dumps(pins))
         # The fixture has valid pins but no replay measurements or harness
         # capable of reproducing them. The real replay must block the record.
-        for path in ("sim/tests/test_pex_sampler_core.py", "sim/bin/loadmod.py"):
+        for path in (chk.PEX_REPLAY_SCRIPT, "sim/bin/loadmod.py", "layout/bin/_hashing.py"):
             (self.root / path).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(REPO / path, self.root / path)
         self.sha = commit_all(self.root, "cite the historical harness without replay data")
-        self.assert_blocked(ANALOG, "replay")
+        self.assert_blocked(ANALOG, "replay", "resp-27c-1.8v.json")
+
+    def test_historical_replay_verifies_the_netlist_for_each_native_response(self):
+        run = Path(fx.PEX_EXEMPT_REPORT).parent
+        shutil.copytree(REPO / run, self.root / run, dirs_exist_ok=True)
+        for rel in (*chk.PEX_REQUIRED_FILES, chk.PEX_REPLAY_SCRIPT, "sim/bin/loadmod.py",
+                    "layout/bin/_hashing.py", "layout/bin/_klt_common.py", "layout/bin/_pex_rewrite.py"):
+            (self.root / rel).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(REPO / rel, self.root / rel)
+        manifest = self.read_manifest()
+        pex = json.loads((self.root / fx.PEX_EXEMPT_REPORT).read_text())
+        manifest["evidence"][ANALOG]["content_hash"] = pex["provenance"]["input"]["content_hash"]
+        self.manifest.write_text(json.dumps(manifest))
+        self.sha = commit_all(self.root, "use the eight native responses and their committed inputs")
+        self.mint()
+        self.out.unlink()
+
+        legs = self.root / run / "pex/measure"
+        tb = "tb-27c-1.8v.spice"
+        schematic = legs / "schematic"
+        extracted = legs / "extracted"
+        request = schematic / "req-27c-1.8v.json"
+        response = extracted / "resp-27c-1.8v.json"
+        wrong_request = json.loads(request.read_text())
+        wrong_request["netlist"] = "tb-125c-1.98v.spice"
+        wrong_path = json.loads(response.read_text())
+        wrong_path["netlist"]["path"] = (schematic / tb).relative_to(self.root).as_posix()
+        wrong_hash = json.loads(response.read_text())
+        wrong_hash["provenance"]["input"]["content_hash"] = "sha256:" + "0" * 64
+        cases = [
+            ("missing extracted testbench", extracted / tb, None),
+            ("wrong schematic testbench", schematic / tb, (schematic / "tb-125c-1.98v.spice").read_bytes()),
+            ("wrong request netlist", request, json.dumps(wrong_request).encode()),
+            ("wrong response path", response, json.dumps(wrong_path).encode()),
+            ("wrong response digest", response, json.dumps(wrong_hash).encode()),
+            ("substituted included DUT", extracted / "dut.spice", (schematic / "dut.spice").read_bytes()),
+        ]
+        for label, path, replacement in cases:
+            with self.subTest(label=label):
+                original = path.read_bytes()
+                if replacement is None:
+                    path.unlink()
+                else:
+                    path.write_bytes(replacement)
+                try:
+                    self.sha = commit_all(self.root, label)
+                    self.assert_blocked(ANALOG, "replay", path.parent.name)
+                finally:
+                    path.write_bytes(original)
+                    self.out.unlink(missing_ok=True)
 
     def test_record_names_the_restored_commit_and_cannot_authorize_the_first(self):
         """Commit A drops the citation; commit B restores it.  Only B gets a record."""

@@ -598,13 +598,18 @@ tape-out candidate ref. Its dispatch-only `signoff-milestone` job:
    The digital check verifies that the citation, results and annotated SDF
    match the recorded `timed-declared` baseline. Both the request and the
    report must name `trng_digital` and its `test_trng_digital_fv` testbench.
+   The request must select the pinned cell models, routed netlist and
+   testbench directory, and request the baseline SDF at the `typ` corner
+   with all entries.
    The analog check verifies the `design/sampler_core.spice` reference,
    matches each measurement side to its digest-checked netlist, and
    reconciles the PEX totals and verdict with the measurement rows. The
    current report passes this freshness check with 130 passes and two
-   disclosed power failures. When the analog check uses the historical harness exemption,
-   it also replays the recorded schematic and extracted measurements against
-   every reported delta. A failed check blocks the record and upload.
+   disclosed power failures. For the historical harness exemption, the replay
+   verifies each request and response against the testbench for that side,
+   temperature and voltage. It rehashes the testbench and its included DUT
+   before comparing the measurements with every reported delta. A failed
+   check blocks the record and upload.
 
 ```bash
 gh workflow run ci.yml --ref <release-or-tape-out-candidate>

@@ -92,7 +92,7 @@
     },
     {
       "path": "sim/bin/check_signoff_sim_freshness.py",
-      "sha256": "sha256:9366b5fe892264a43e89a210a623b83c6002833bc0dc5c4561d2c24b656533fb"
+      "sha256": "sha256:6e778b71188508b8feec24a0cd8c225e9bdfda57373486ea17109d6f48d472a0"
     },
     {
       "path": "sim/bin/corner-run.py",
