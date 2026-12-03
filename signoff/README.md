@@ -632,8 +632,19 @@ deleted from the manifest and its artifact left on disk, which must fail
 naming the row and mint nothing, and one with the citation restored, which
 must pass and name the restored commit. Routine freshness drift becomes
 advisory only after that gate is operational on `main`; until then
-`signoff-check` keeps failing on it. The dispatched runs are linked from
-the pull request that lands this job.
+`signoff-check` keeps failing on it. The dispatched pair, on the gate as it
+landed:
+
+- Negative control: [run 47009020255](https://github.com/2AMLogic/sky130-trng/actions/runs/47009020255)
+  on commit `73596e3c` checked out that commit, passed its self-test, and
+  failed the strict check with `FAIL: 7.digital: no active evidence cited;
+  this row is required for a milestone signoff`. The mint and upload steps
+  were skipped and the run has no record artifact.
+- Restored candidate: [run 47009031419](https://github.com/2AMLogic/sky130-trng/actions/runs/47009031419)
+  on commit `817992dd` passed both item-7 checks and uploaded
+  `item-7-signoff-817992dd10de4ab5d9e5b382dedc7c1a5a6e9f57`, whose
+  `candidate_sha` is `817992dd`. That record authorizes `817992dd` and no
+  other commit, so it does not sign `73596e3c`.
 
 ## CI
 
