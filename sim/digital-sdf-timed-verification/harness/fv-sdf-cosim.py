@@ -18,8 +18,7 @@ Runs (every one is a native `klt functional-verification` run, sequential):
                       an object with `annotated: true`, traces byte-identical
                       to the oracle, and a non-zero SDF-shaped output-latency
                       probe. This is the baseline the controls are judged on.
-  timed-at-speed      SDF, 8 ns period (inputs launched / outputs sampled at
-                      half period): MUST pass -- a stress point, not an fmax.
+  timed-at-speed      SDF, 8 ns period (4 ns from rising-edge capture to sampling): MUST pass -- a stress point, not an fmax.
   Controls (each MUST be detected, i.e. NOT be accepted as timed coverage):
   ctl-sdf-removed     same models, no `options.sdf`: passes functionally but
                       `environment.sdf` is null and every probed latency is 0.
@@ -65,7 +64,7 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO_ROOT / "digital"))
 sys.path.insert(0, str(REPO_ROOT / "sim" / "bin"))
 
-from check_signoff_sim_freshness import STUDY_ONLY_MODELS  # noqa: E402
+from check_signoff_sim_freshness import DECLARED_REQUEST, FV_RUNNER, STUDY_ONLY_MODELS  # noqa: E402
 from evidence_record import mint_behavioral_record  # noqa: E402
 
 
@@ -76,8 +75,7 @@ def _load(path: Path, name: str):
     return mod
 
 
-FV = _load(REPO_ROOT / "sim" / "digital-functional-verification" / "harness"
-           / "fv-cosim.py", "fv_cosim_222")
+FV = _load(REPO_ROOT / FV_RUNNER, "fv_cosim_222")
 rtl_cosim = _load(REPO_ROOT / "sim" / "digital-rtl-equivalence" / "harness"
                   / "rtl-cosim.py", "rtl_cosim")
 sha256, rel, run_fv = FV.sha256, FV.rel, FV.run_fv
@@ -228,6 +226,7 @@ def main(argv=None) -> int:
     ap.add_argument("--klt", default=os.environ.get("KLT", "klt"))
     ap.add_argument("--pdk", default="sky130A")
     ap.add_argument("--seed", type=int, default=DEFAULT_SEED)
+    ap.add_argument("--supersedes", help="previous record ID for this measurement")
     ap.add_argument("--emit-record", action="store_true")
     args = ap.parse_args(argv)
 
@@ -430,7 +429,7 @@ def main(argv=None) -> int:
     f5 = go("ctl-clock-5ns", "baseline", CLK_FAIL_NS)
     f5n = go("ctl-clock-5ns-unannotated", None, CLK_FAIL_NS)
     record("clock-5ns",
-           f"SDF baseline at {CLK_FAIL_NS} ns period (half period shorter than the annotated output paths)",
+           f"Compare annotated and unannotated runs at {CLK_FAIL_NS} ns; the failing path is unlocalized",
            f5, f5["run"]["rc"] == 3 and f5["summary"]["failed"] > 0
            and (f5["sdf"] or {}).get("annotated") is True
            and f5n["run"]["rc"] == 0 and f5n["summary"]["status"] == "pass"
@@ -466,7 +465,7 @@ def main(argv=None) -> int:
     model_files = [p for p in FV.MODEL_FILES if p.name not in STUDY_ONLY_MODELS]
     input_hashes = {rel(p): sha256(p) for p in
                     [ROUTED, SDF_GZ, STA_JSON, PNR_REQ, TB_DIR / f"{TB_MODULE}.py",
-                     FV.RTL_COSIM, Path(__file__).resolve(), *model_files]}
+                     FV.RTL_COSIM, REPO_ROOT / FV_RUNNER, Path(__file__).resolve(), *model_files]}
     input_hashes["layout/trng_digital/trng_digital.sdf (decompressed)"] = sdf_plain_hash
     for k, p in sdf_paths.items():
         input_hashes[f"derived SDF: {k} (uncompressed)"] = sha256(p)
@@ -476,9 +475,10 @@ def main(argv=None) -> int:
         sha256(declared["traces"] / "model-observations.txt")
 
     iverilog_v = rtl_cosim.iverilog_version()
-    repro = ("uv venv .venv && uv pip install --python .venv/bin/python "
+    repro = ('test -n "$KLT_ARTIFACT_BROKER" && klt artifact put --help >/dev/null && '
+             "uv venv .venv && uv pip install --python .venv/bin/python "
              "\"klayout-tools==0.7.0\" \"cocotb==2.0.1\" && "
-             "python3 sim/digital-sdf-timed-verification/harness/fv-sdf-cosim.py "
+             "stdbuf -oL -eL python3 sim/digital-sdf-timed-verification/harness/fv-sdf-cosim.py "
              '--klt "$PWD/.venv/bin/klt" --emit-record')
     all_ok = not problems
     verdict = {"timed_declared_baseline": timed_ok(declared),
@@ -504,12 +504,11 @@ def main(argv=None) -> int:
       "(drive + phases + exact length). Clock period is parameterised by "
       "`TRNG_FV_CLK_NS` in `digital/tb/cocotb/test_trng_digital_fv.py` (default 10 -> the "
       "#222 records are unaffected).")
-    a("- declared timing: clock period 20000 ns (the 50 kHz period of "
-      "`pnr-trng-digital-50khz.json`); inputs are launched at the falling edge "
-      "(period/2 after the capturing edge) and outputs are sampled the next falling edge "
-      "(period/2 after launch); reset asserted before the first rising edge and released "
-      "at the first falling edge. The P&R SDC's 4000 ns input/output delays are inside "
-      "that window (10000 ns).")
+    a("- Declared period: 20000 ns (50 kHz). Inputs are driven on a falling edge, captured "
+      "at the rising edge 10000 ns later, and observed at the next falling edge, one full "
+      "period after drive. The P&R SDC budgets 4000 ns each for input and output delay.")
+    a("- To mint, configure `KLT_ARTIFACT_BROKER` on a fleet worker and put an "
+      "artifact-capable `klt` on PATH. The record pins the writer separately from simulation klt.")
     a(f"- reproduction: `{repro}`")
     a("")
     a("## SDF provenance and annotation coverage")
@@ -538,9 +537,11 @@ def main(argv=None) -> int:
     a(f"- tool-reported (`timed-declared`, `environment.sdf`): annotated={sdf_env.get('annotated')}, "
       f"partial={sdf_env.get('partial')}, corner={sdf_env.get('corner')}, entries={sdf_env.get('entries')}, "
       f"dropped classes {item7['dropped_classes']}. **`partial: true`** because Icarus 13.0 does not "
-      "implement SDF `TIMINGCHECK` (all 455 sections dropped: setup/hold/recovery/removal limits are NOT "
-      "checked in simulation) and 33 zero-delay `INTERCONNECT` entries onto assign-aliased output "
-      "ports are dropped. No `SDF WARNING`/`ERROR` remained actionable in any accepted run.")
+      f"implement SDF `TIMINGCHECK` ({item7['dropped_classes'].get('timingcheck', 0)} sections dropped "
+      f"of {census['sdf_timingcheck_sections']} counted in the source, so setup/hold/recovery/removal "
+      f"are unchecked). It also drops {item7['dropped_classes'].get('zero_delay_alias_port_interconnect', 0)} "
+      "zero-delay `INTERCONNECT` entries onto assign-aliased output "
+      "ports. No `SDF WARNING`/`ERROR` remained actionable in any accepted run.")
     a("")
     a("## Timed baselines (must pass; byte-compared to the oracle)")
     a("")
@@ -626,9 +627,16 @@ def main(argv=None) -> int:
     stage_text("sdf-baseline-dropped-entries.diff.txt",
                unified(sdf_src, sdf_base, "trng_digital.baseline.sdf"))
     stage_text("sdf-census.json", json.dumps(census, indent=2) + "\n")
+    # Pin the submitted request after the same path sanitization as the archive.
+    # A different request needs a new public reference before it can be cited.
+    request_digest = sha256(stage / "timed-declared.request.json")
+    if request_digest != sha256(REPO_ROOT / DECLARED_REQUEST):
+        raise ValueError(f"timed-declared.request.json differs from {DECLARED_REQUEST}")
+    input_hashes[DECLARED_REQUEST] = request_digest
     stage_text("input-hashes.json", json.dumps(input_hashes, indent=2) + "\n")
 
     archive, public = partition_artifacts(stage)
+    writer_version = subprocess.check_output(["klt", "--version"], text=True).strip()
     summary = {
         "verdict": verdict,
         "native_report": "klt functional-verification --format json; reports and the mistargeted control stderr preserved (paths sanitised)",
@@ -643,7 +651,8 @@ def main(argv=None) -> int:
         "sdf_derivation": {"dropped_zero_delay_port_source_interconnects": len(dropped)},
         "item7_review": item7,
         "input_hashes": input_hashes,
-        "pins": {**PINS, "klt_version_reported": klt_version,
+        "public_run_files": list(PUBLIC_RUN_FILES),
+        "pins": {**PINS, "klt_version_reported": klt_version, "artifact_writer": writer_version,
                  "pdk": {"variant": pdk_info.get("variant"), "version": pdk_info.get("version")}},
         "program": {"seed": args.seed, "cycles": n_cycles,
                     "phases": [{"name": n_, "start": s_, "end": e_} for n_, s_, e_ in phases]},
@@ -660,7 +669,7 @@ def main(argv=None) -> int:
                "controls. Not a PVT sweep; simulation-derived and provisional; DR-0004 remains Proposed."
                ).format(n_cycles, n_phases, SHIFT_PS, SHIFT_FAIL_NS),
         body_md=body, summary=summary,
-        level="gate (post-route as-built netlist, SDF-annotated, single corner)",
+        level="gate-simulation", supersedes=args.supersedes,
         seeds={"cosim_stimulus_seed": args.seed, "cocotb_random_seed": 1},
         tools={"klt": klt_version, "cocotb": PINS["cocotb"], "iverilog": iverilog_v},
         artifacts=[archive], public_artifacts=public)
@@ -688,13 +697,11 @@ COVERAGE = [
     "**Setup/hold are not simulated.** Icarus 13.0 does not implement SDF TIMINGCHECK (all sections "
     "dropped; reported by the tool as `partial: true`). Metastability/violations of the characterised "
     "limits are therefore invisible here; only the delay arcs (IOPATH) are exercised. The 8 ns pass and "
-    "5 ns fail points are functional stress points under half-period launch/sample, not an fmax.",
+    "5 ns fail points exercise successive falling-edge drive and observation with rising-edge capture.",
     "The SDF carries zero INTERCONNECT (wire) delay at the committed corner: only cell arcs are timed. "
-    "39 zero-delay bit-selected-input-source INTERCONNECT entries were removed (Icarus limitation, "
-    "disclosed above) and the tool drops 33 more zero-delay alias-port entries itself.",
-    "Same directed, non-exhaustive program as #222; the declared 20000 ns period leaves ~10 us of margin "
-    "against ~2 ns of annotated path delay, so the declared run proves annotation and function at the "
-    "constrained clock, while the 8 ns / 5 ns pair brackets where the annotated delays start to matter.",
+    "The independent census and the tool report above account for the removed zero-delay entries.",
+    "The directed program passes with annotation at 20000 ns and 8 ns. At 5 ns the annotated run "
+    "fails and its unannotated counterpart passes. The probes do not identify the failing path.",
     "Functional / unit-delay records (#222) are untouched and remain the functional baseline.",
     "Simulation-derived; provisional until silicon. DR-0004 (digital section) is still Proposed, so no "
     "ratification-dependent claim (item 5) is made. No entropy claim.",

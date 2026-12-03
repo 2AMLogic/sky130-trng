@@ -93,7 +93,13 @@ PEX_PIN_EXEMPTIONS = {
 # mandatory per file as it exists today, except STUDY_ONLY_MODELS.
 ROUTED_NETLIST = "layout/trng_digital/trng_digital.routed.v"
 COCOTB_TESTBENCH = "digital/tb/cocotb/test_trng_digital_fv.py"
+FV_RUNNER = "sim/digital-functional-verification/harness/fv-cosim.py"
+# New runs store their actual sanitized request in the private archive. Its
+# measured hash binds it to these already-public bytes for broker-free signoff.
+DECLARED_REQUEST = ("sim/digital-sdf-timed-verification/runs/"
+                    "20261009-172301-8cbd26a/timed-declared.request.json")
 REQUIRED_FILES = [
+    FV_RUNNER,
     ROUTED_NETLIST,
     "layout/trng_digital/trng_digital.sdf.gz",
     "layout/trng_digital/sta.json",
@@ -375,7 +381,13 @@ def check_sdf_report(root, report_path, record, citation=None):
             or environment.get("results_xml") != baseline_xml):
         return [f"{tag}: expected the recorded timed-declared baseline report"]
     request_path = report_path.with_name("timed-declared.request.json")
-    if request_path.relative_to(root).as_posix() not in artifacts:
+    if record.get("artifact_manifest"):
+        # _check_pins rehashes this file and checks agreement with the record.
+        pins = record.get("input_hashes")
+        if not isinstance(pins, dict) or DECLARED_REQUEST not in pins:
+            return [f"{tag}: missing archived {request_path.name} digest"]
+        request_path = root / DECLARED_REQUEST
+    elif request_path.relative_to(root).as_posix() not in artifacts:
         return [f"{tag}: record does not list {request_path.name}"]
     try:
         request = load_json(request_path)

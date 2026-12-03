@@ -349,7 +349,7 @@ class Freshness(unittest.TestCase):
     def test_changed_inputs_drift(self):
         for rel in ["layout/trng_digital/trng_digital.routed.v", "digital/model/health.py",
                     "digital/tb/cocotb/test_trng_digital_fv.py",
-                    "sim/digital-rtl-equivalence/harness/rtl-cosim.py"]:
+                    chk.FV_RUNNER, "sim/digital-rtl-equivalence/harness/rtl-cosim.py"]:
             with self.subTest(rel):
                 p = self.root / rel
                 orig = p.read_bytes()
@@ -393,7 +393,7 @@ class Freshness(unittest.TestCase):
         self.assert_fails("mandatory pin missing: digital/model/lagcount_v2.py")
 
     def test_removed_mandatory_pin(self):
-        for key in ["layout/trng_digital/trng_digital.sdf.gz", "digital/model/params.py",
+        for key in [chk.FV_RUNNER, "layout/trng_digital/trng_digital.sdf.gz", "digital/model/params.py",
                     "$PDK_LIBS_REF/sky130_fd_sc_hd/verilog/primitives.v", chk.ORACLE_KEY]:
             with self.subTest(key):
                 self.setUp()
