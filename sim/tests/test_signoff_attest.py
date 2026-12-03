@@ -213,6 +213,22 @@ class AttestTest(unittest.TestCase):
                     self.assertIn("cannot build", err)
             self.assertFalse((Path(scratch) / "signoff/block-manifest.json").exists())
 
+    def test_unreadable_unselected_directories_allow_check_and_render(self):
+        for rel in (".loom/logs/private", "layout/bin/private", "sim/tests/private"):
+            d = self.tmp / rel
+            d.mkdir(parents=True)
+            d.chmod(0)
+            self.addCleanup(d.chmod, 0o755)
+            if os.access(d, os.R_OK):
+                self.skipTest("permissions are not enforced for this user")
+        with tempfile.TemporaryDirectory() as scratch:
+            for args in (("--check",), ("--render", scratch)):
+                with self.subTest(mode=args[0]):
+                    rc, err = run(self.tmp, *args)
+                    self.assertEqual(rc, 0, err)
+            self.assertEqual((Path(scratch) / attest.ITEM9_INVENTORY).read_bytes(),
+                             (self.tmp / attest.ITEM9_INVENTORY).read_bytes())
+
     def test_item9_rejects_inconsistent_generated_chain(self):
         files = attest.build(self.tmp, "9")
         entry = attest.manifest_entry(files, "9")

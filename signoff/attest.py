@@ -129,11 +129,28 @@ def _raise_scan_error(exc):
     raise exc
 
 
-def walk(root):
-    # An unreadable directory must fail the build: os.walk would silently skip
-    # it, and the inventory would shrink while every count and hash still agree.
+def walk(root, selectors):
+    include = [s for s in selectors if not s.startswith("!")]
+    exclude_dirs = [s[1:-2] for s in selectors if s.startswith("!") and s.endswith("/*")]
+    # fnmatch wildcards span slashes, so a directory below a glob's literal
+    # prefix can still contain a match even when it is several levels deeper.
+    glob_prefixes = tuple(
+        selector[:wildcard.start()] for selector in include
+        if (wildcard := re.search(r"[*?\[]", selector))
+    )
+
+    def needed(directory):
+        if any(fnmatch.fnmatchcase(directory, pat) for pat in exclude_dirs):
+            return False
+        prefix = directory + "/"
+        return prefix.startswith(glob_prefixes) or any(s.startswith(prefix) for s in include)
+
+    # Propagate scan errors inside the selected trees to avoid incomplete inventories.
     for dirpath, dirnames, filenames in os.walk(root, onerror=_raise_scan_error):
-        dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS)
+        parent = Path(dirpath).relative_to(root)
+        dirnames[:] = sorted(
+            d for d in dirnames if d not in SKIP_DIRS and needed((parent / d).as_posix())
+        )
         for name in sorted(filenames):
             if name.endswith(SKIP_SUFFIXES):
                 continue
@@ -143,7 +160,7 @@ def walk(root):
 def resolve(root, selectors):
     """Sorted repo-relative files matched by any selector; also the selectors
     that matched nothing (a vanished input is drift, not a silent shrink)."""
-    files = sorted(walk(root))
+    files = sorted(walk(root, selectors))
     chosen, unmatched = set(), []
     for sel in (s for s in selectors if not s.startswith("!")):
         hit = [f for f in files if fnmatch.fnmatchcase(f, sel)]
