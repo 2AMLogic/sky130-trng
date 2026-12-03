@@ -6,10 +6,11 @@ import ast
 import contextlib
 import io
 import json
-import shutil
-import tempfile
-import sys
 import os
+import shutil
+import subprocess
+import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -106,6 +107,221 @@ class AttestTest(unittest.TestCase):
     def test_fixture_tree_checks_clean(self):
         rc, err = run(self.tmp, "--check")
         self.assertEqual(rc, 0, err)
+
+    def test_render_from_outside_checkout(self):
+        # The fleet installs the producer and its helper separately. Exercise its
+        # CLI against a checkout with only the new base manifest and source data.
+        base_path = self.tmp / "signoff/block-manifest.json"
+        base = json.loads(base_path.read_text())
+        pin = base["evidence"].pop("9")["content_hash"]
+        base["generated_evidence"] = {"9": {"producer": "signoff/attest.py"}}
+        base_path.write_text(json.dumps(base))
+        for name in ("9.json", "9.inventory.json"):
+            (self.tmp / "signoff/attest" / name).unlink()
+        (self.tmp / "signoff/attest.py").write_text("raise RuntimeError('checkout producer')\n")
+
+        with tempfile.TemporaryDirectory() as scratch:
+
+            def render(name):
+                out = Path(scratch) / name
+                proc = subprocess.run(
+                    [
+                        sys.executable,
+                        "-I",
+                        str(REPO / "signoff/attest.py"),
+                        "--repo-root",
+                        str(self.tmp),
+                        "--render",
+                        str(out),
+                    ],
+                    cwd=scratch,
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                effective = json.loads((out / "signoff/block-manifest.json").read_text())
+                entry = effective["evidence"].pop("9")
+                self.assertEqual(effective, base)
+                env_path = Path(entry["file"])
+                self.assertEqual(env_path, out / "signoff/attest/9.json")
+                env = json.loads(env_path.read_text())
+                self.assertEqual(env["status"], "pass")
+                prov = env["provenance"]["input"]
+                inv_path = Path(prov["path"])
+                self.assertEqual(inv_path, out / "signoff/attest/9.inventory.json")
+                self.assertEqual(prov["content_hash"], attest.sha256_file(inv_path))
+                self.assertEqual(entry["content_hash"], prov["content_hash"])
+                return entry["content_hash"], json.loads(inv_path.read_text())["members"]
+
+            clean_pin, _ = render("clean")
+            self.assertEqual(clean_pin, pin)
+            edits = {
+                "layout/bin/_hashing.py": "raise RuntimeError('checkout helper')\n",
+                "sim/bin/item9_fixture.py": "# second independent input\n",
+            }
+            for rel, content in edits.items():
+                (self.tmp / rel).write_text(content)
+            edited_pin, members = render("edited")
+            self.assertNotEqual(edited_pin, clean_pin)
+            for rel in edits:
+                self.assertIn({"path": rel, "sha256": attest.sha256_file(self.tmp / rel)}, members)
+        self.assertEqual(json.loads(base_path.read_text()), base)
+        self.assertFalse((self.tmp / "signoff/attest/9.json").exists())
+
+    def test_disagreeing_pdk_pins_fail_even_after_refreshing_the_evidence(self):
+        p = self.tmp / "sim/pdk.json"
+        pins = json.loads(p.read_text())
+        pins["open_pdks_commit"] = "0" * 40
+        p.write_text(json.dumps(pins))
+        self.assertEqual(run(self.tmp, "--write", "9")[0], 0)
+        with tempfile.TemporaryDirectory() as scratch:
+            for args in (("--check",), ("--render", scratch)):
+                with self.subTest(mode=args[0]):
+                    rc, err = run(self.tmp, *args)
+                    self.assertEqual(rc, 1, err)
+                    self.assertIn("open_pdks_commit disagrees", err)
+            self.assertFalse((Path(scratch) / "signoff/block-manifest.json").exists())
+
+    def test_empty_or_malformed_pdk_pins_fail_check_and_render(self):
+        for bad in ("", "c6d73a3"):
+            for rel in ("design/pdk.json", "sim/pdk.json", "layout/pdk.json"):
+                p = self.tmp / rel
+                pins = json.loads(p.read_text())
+                pins["open_pdks_commit"] = bad
+                p.write_text(json.dumps(pins))
+            with self.subTest(pin=bad), tempfile.TemporaryDirectory() as scratch:
+                self.assertEqual(run(self.tmp, "--write", "9")[0], 0)
+                for args in (("--check",), ("--render", scratch)):
+                    rc, err = run(self.tmp, *args)
+                    self.assertEqual(rc, 1, err)
+                    self.assertIn("not a full commit identifier", err)
+                self.assertFalse((Path(scratch) / "signoff/block-manifest.json").exists())
+
+    def test_unreadable_input_directory_fails_instead_of_shrinking(self):
+        d = self.tmp / "sim/bin"
+        self.assertTrue(d.is_dir())
+        d.chmod(0)
+        self.addCleanup(d.chmod, 0o755)
+        if os.access(d, os.R_OK):
+            self.skipTest("permissions are not enforced for this user")
+        with tempfile.TemporaryDirectory() as scratch:
+            for args in (("--check",), ("--render", scratch)):
+                with self.subTest(mode=args[0]):
+                    rc, err = run(self.tmp, *args)
+                    self.assertEqual(rc, 1, err)
+                    self.assertIn("cannot build", err)
+            self.assertFalse((Path(scratch) / "signoff/block-manifest.json").exists())
+
+    def test_unreadable_unselected_directories_allow_check_and_render(self):
+        for rel in (".loom/logs/private", "layout/bin/private", "sim/tests/private"):
+            d = self.tmp / rel
+            d.mkdir(parents=True)
+            d.chmod(0)
+            self.addCleanup(d.chmod, 0o755)
+            if os.access(d, os.R_OK):
+                self.skipTest("permissions are not enforced for this user")
+        with tempfile.TemporaryDirectory() as scratch:
+            for args in (("--check",), ("--render", scratch)):
+                with self.subTest(mode=args[0]):
+                    rc, err = run(self.tmp, *args)
+                    self.assertEqual(rc, 0, err)
+            self.assertEqual((Path(scratch) / attest.ITEM9_INVENTORY).read_bytes(),
+                             (self.tmp / attest.ITEM9_INVENTORY).read_bytes())
+
+    def test_item9_rejects_inconsistent_generated_chain(self):
+        files = attest.build(self.tmp, "9")
+        entry = attest.manifest_entry(files, "9")
+        inv = json.loads(files[attest.ITEM9_INVENTORY])
+        for field, value, message in (
+            ("member_count", 0, "member_count"),
+            ("members", [inv["members"][0]] * len(inv["members"]), "duplicate"),
+            ("claim", "changed after binding", "envelope does not bind"),
+        ):
+            with self.subTest(field=field):
+                changed = files.copy()
+                changed[attest.ITEM9_INVENTORY] = attest.dump(dict(inv, **{field: value}))
+                with self.assertRaisesRegex(ValueError, message):
+                    attest.verify_item9(changed, entry)
+        with self.assertRaisesRegex(ValueError, "manifest citation"):
+            attest.verify_item9(files, dict(entry, file="wrong.json"))
+
+    def test_saved_outputs_do_not_cover_record_bearing_family(self):
+        family = self.tmp / "sim/post-layout-whole-block"
+        for path in family.iterdir():
+            if path.name not in {"records", "runs", "corners"}:
+                if path.is_dir():
+                    shutil.rmtree(path)
+                else:
+                    path.unlink()
+        self.assertTrue(any((family / "runs").rglob("*.py")))
+        for dirname in ("records", "corners"):
+            (family / dirname).mkdir(exist_ok=True)
+            (family / dirname / "saved.py").touch()
+
+        self.assertEqual(run(self.tmp, "--write", "9")[0], 0)
+        with tempfile.TemporaryDirectory() as scratch:
+            for args in (("--check", "9"), ("--render", scratch)):
+                with self.subTest(mode=args[0]):
+                    rc, err = run(self.tmp, *args)
+                    self.assertEqual(rc, 1, err)
+                    self.assertIn("sim/post-layout-whole-block has records but no committed testbench", err)
+            self.assertFalse((Path(scratch) / "signoff/block-manifest.json").exists())
+
+            (family / "bench.py").symlink_to(next((family / "runs").rglob("*.py")))
+            rc, err = run(self.tmp, "--render", scratch)
+            self.assertEqual(rc, 1, err)
+            self.assertIn("sim/post-layout-whole-block has records but no committed testbench", err)
+            self.assertFalse((Path(scratch) / "signoff/block-manifest.json").exists())
+
+    def test_item9_inputs_must_resolve_inside_checkout(self):
+        for rel in ("layout/bin/_hashing.py", "design/pdk.json", "REPRODUCE.md",
+                    "sim/pex-sampler-core/testbench", "signoff/block-manifest.json",
+                    "sim/tests/records"):
+            with self.subTest(path=rel), tempfile.TemporaryDirectory() as scratch:
+                path = self.tmp / rel
+                if rel == "sim/tests/records":
+                    # Only the records check visits this excluded inventory subtree.
+                    path.mkdir(parents=True)
+                target = Path(scratch) / "input"
+                path.rename(target)
+                try:
+                    path.symlink_to(target)
+                    out = Path(scratch) / "out"
+                    for args in (("--check", "9"), ("--render", str(out))):
+                        rc, err = run(self.tmp, *args)
+                        self.assertEqual(rc, 1, err)
+                        self.assertIn("outside the checkout", err)
+                        self.assertIn(rel, err)
+                    self.assertFalse((out / "signoff/block-manifest.json").exists())
+                finally:
+                    path.unlink()
+                    target.rename(path)
+
+    def test_item9_rejects_linked_testbench_directory(self):
+        rel = "sim/pex-sampler-core/testbench"
+        bench = self.tmp / rel
+        shared = bench.rename(self.tmp / "shared-testbench")
+        bench.symlink_to(shared, target_is_directory=True)
+        self.assertTrue((bench / "tb_sampler_core_body.spice").is_file())
+
+        with tempfile.TemporaryDirectory() as scratch:
+            for args in (("--render", scratch), ("--check", "9")):
+                with self.subTest(mode=args[0]):
+                    rc, err = run(self.tmp, *args)
+                    self.assertEqual(rc, 1, err)
+                    self.assertIn(f"selected directory is a symlink: {rel}", err)
+            self.assertFalse((Path(scratch) / "signoff/block-manifest.json").exists())
+
+    def test_item9_accepts_file_link_to_checkout_data(self):
+        path = self.tmp / "REPRODUCE.md"
+        target = path.rename(self.tmp / "instructions.md")
+        path.symlink_to(target.name)
+        with tempfile.TemporaryDirectory() as scratch:
+            rc, err = run(self.tmp, "--render", scratch)
+            self.assertEqual(rc, 0, err)
+            self.assertEqual((Path(scratch) / attest.ITEM9_INVENTORY).read_bytes(),
+                             (self.tmp / attest.ITEM9_INVENTORY).read_bytes())
 
     def test_each_inventory_pins_the_helper_import_closure_of_its_members(self):
         for key in attest.ROWS:

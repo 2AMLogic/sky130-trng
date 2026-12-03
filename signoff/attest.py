@@ -17,7 +17,9 @@ repo files, each with a sha256.  This script
   * `--check`  (default, read-only, CI) fails when a committed inventory no
                longer matches the tree (a file changed, appeared or vanished),
                when a check outcome differs from the committed envelope, or when
-               an envelope no longer pins its inventory.
+               an envelope no longer pins its inventory. Item 9 must pass.
+  * `--render DIR` builds item 9 from source and writes its inventory, envelope
+               and a full effective manifest in a fresh scratch directory.
 
 Stdlib only; no simulator, no PDK, no xschem.  The checks are PRESENCE and
 CONSISTENCY checks over committed files (see signoff/README.md "Items 1, 2, 9,
@@ -25,7 +27,7 @@ CONSISTENCY checks over committed files (see signoff/README.md "Items 1, 2, 9,
 made honestly is emitted with `status: "fail"` and the reason in `failures`,
 so the grader renders it unmet instead of going green.
 
-    attest.py [--repo-root DIR] [--write | --check] [KEY ...]
+    attest.py [--repo-root DIR] {--render DIR | [--write | --check] [KEY ...]}
 
 Exit 0: consistent (check) / written (write).  Exit 1: drift.  Exit 2: usage.
 """
@@ -33,7 +35,9 @@ import argparse
 import fnmatch
 import json
 import os
+import re
 import sys
+import tempfile
 from functools import partial
 from pathlib import Path
 
@@ -43,6 +47,8 @@ from _hashing import sha256_file as _sha256_file, sha256_text as _sha256_text  #
 
 SCHEMA_VERSION = 1
 ATTEST_DIR = "signoff/attest"
+ITEM9_INVENTORY = f"{ATTEST_DIR}/9.inventory.json"
+ITEM9_ENVELOPE = f"{ATTEST_DIR}/9.json"
 SKIP_DIRS = {"__pycache__", ".git"}
 SKIP_SUFFIXES = (".pyc",)
 
@@ -116,9 +122,49 @@ sha256_file = partial(_sha256_file, prefix=True)  # recorded as "sha256:<hex>"
 digest = partial(_sha256_text, prefix=True)      # recorded as "sha256:<hex>"
 
 
-def walk(root):
-    for dirpath, dirnames, filenames in os.walk(root):
-        dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS)
+COMMIT_ID = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})")
+
+
+def _raise_scan_error(exc):
+    raise exc
+
+
+def checkout_path(root, rel):
+    """Use the resolved path for I/O while keeping the inventory name checkout-relative."""
+    path = (root / rel).resolve()
+    if not path.is_relative_to(root):
+        raise ValueError(f"{rel} resolves outside the checkout")
+    return path
+
+
+def walk(root, selectors):
+    include = [s for s in selectors if not s.startswith("!")]
+    exclude_dirs = [s[1:-2] for s in selectors if s.startswith("!") and s.endswith("/*")]
+    # fnmatch wildcards span slashes, so a directory below a glob's literal
+    # prefix can still contain a match even when it is several levels deeper.
+    glob_prefixes = tuple(
+        selector[:wildcard.start()] for selector in include
+        if (wildcard := re.search(r"[*?\[]", selector))
+    )
+
+    def needed(directory):
+        if any(fnmatch.fnmatchcase(directory, pat) for pat in exclude_dirs):
+            return False
+        prefix = directory + "/"
+        return prefix.startswith(glob_prefixes) or any(s.startswith(prefix) for s in include)
+
+    # Propagate scan errors inside the selected trees to avoid incomplete inventories.
+    for dirpath, dirnames, filenames in os.walk(root, onerror=_raise_scan_error):
+        parent = Path(dirpath).relative_to(root)
+        dirnames[:] = sorted(
+            d for d in dirnames if d not in SKIP_DIRS and needed((parent / d).as_posix())
+        )
+        # os.walk skips directory symlinks, even when their targets are in the checkout.
+        for dirname in dirnames:
+            if (Path(dirpath) / dirname).is_symlink():
+                rel = parent / dirname
+                checkout_path(root, rel)
+                raise ValueError(f"selected directory is a symlink: {rel}")
         for name in sorted(filenames):
             if name.endswith(SKIP_SUFFIXES):
                 continue
@@ -128,7 +174,7 @@ def walk(root):
 def resolve(root, selectors):
     """Sorted repo-relative files matched by any selector; also the selectors
     that matched nothing (a vanished input is drift, not a silent shrink)."""
-    files = sorted(walk(root))
+    files = sorted(walk(root, selectors))
     chosen, unmatched = set(), []
     for sel in (s for s in selectors if not s.startswith("!")):
         hit = [f for f in files if fnmatch.fnmatchcase(f, sel)]
@@ -141,7 +187,7 @@ def resolve(root, selectors):
 
 
 def load_json(root, rel):
-    return json.loads((root / rel).read_text())
+    return json.loads(checkout_path(root, rel).read_text())
 
 
 # ---------------------------------------------------------------- row checks
@@ -149,7 +195,7 @@ def load_json(root, rel):
 
 def check_1_digital(root, members):
     fails = []
-    rtl = sha256_file(root / "digital/rtl/trng_digital.v")
+    rtl = sha256_file(checkout_path(root, "digital/rtl/trng_digital.v"))
     run = "sim/digital-synthesis/runs/20260910-001436-a4c3194/"
     for out in ("unconstrained-synthesize-output.json", "50khz-constrained-synthesize-output.json"):
         got = load_json(root, run + out).get("provenance", {}).get("input", {}).get("content_hash")
@@ -158,7 +204,7 @@ def check_1_digital(root, members):
     pins = load_json(root, "digital/flow/place-and-route/tool-pins.json")
     if pins.get("input_netlist_klt_content_hash") != rtl:
         fails.append("tool-pins.json input_netlist_klt_content_hash != current RTL sha256")
-    netlist = sha256_file(root / (run + "50khz-constrained-trng_digital_synth.v"))
+    netlist = sha256_file(checkout_path(root, run + "50khz-constrained-trng_digital_synth.v"))
     if pins.get("input_netlist_sha256") != netlist:
         fails.append("tool-pins.json input_netlist_sha256 != committed 50 kHz synthesized netlist sha256")
     return fails
@@ -171,10 +217,10 @@ def _manifest_pin(root, key):
 
 def check_2_analog(root, members):
     fails = []
-    gds = sha256_file(root / "layout/sampler_core/sampler_core.gds")
+    gds = sha256_file(checkout_path(root, "layout/sampler_core/sampler_core.gds"))
     if _manifest_pin(root, "3.analog") != gds:
         fails.append("GDS sha256 != the content_hash the manifest pins for 3.analog (DRC ran on a different GDS)")
-    readme = (root / "layout/sampler_core/README.md").read_text().lower()
+    readme = checkout_path(root, "layout/sampler_core/README.md").read_text().lower()
     if "compose" not in readme:
         fails.append("layout/sampler_core/README.md documents no compose provenance")
     return fails
@@ -182,11 +228,11 @@ def check_2_analog(root, members):
 
 def check_2_digital(root, members):
     fails = []
-    gds = sha256_file(root / "layout/trng_digital/trng_digital.gds")
+    gds = sha256_file(checkout_path(root, "layout/trng_digital/trng_digital.gds"))
     if _manifest_pin(root, "3.digital") != gds:
         fails.append("GDS sha256 != the content_hash the manifest pins for 3.digital")
     pins = load_json(root, "digital/flow/place-and-route/tool-pins.json")
-    rtl = sha256_file(root / "digital/rtl/trng_digital.v")
+    rtl = sha256_file(checkout_path(root, "digital/rtl/trng_digital.v"))
     rec = load_json(root, "sim/digital-pnr/records/20261003-212010-fa76b17.json").get("input_hashes", {})
     if rec.get("rtl") != rtl:
         fails.append("P&R record input_hashes.rtl != current RTL sha256 (P&R stale vs RTL)")
@@ -195,30 +241,44 @@ def check_2_digital(root, members):
     return fails
 
 
+def saved_sim_output(path):
+    parts = path.parts
+    return len(parts) >= 3 and parts[0] == "sim" and parts[2] in {"records", "runs", "corners"}
+
+
 def check_9(root, members):
     fails = []
-    covered = {m["path"].split("/")[1] for m in members if m["path"].startswith("sim/") and m["path"].count("/") >= 2}
-    for fam in sorted(p.name for p in (root / "sim").iterdir() if (p / "records").is_dir()):
-        if fam not in covered:
-            fails.append(f"sim/{fam} has records but no committed testbench/harness/analysis/script outside records/, runs/ and corners/")
+    covered = set()
+    for member in members:
+        path = Path(member["path"])
+        if len(path.parts) < 3 or path.parts[0] != "sim" or saved_sim_output(path):
+            continue
+        if not saved_sim_output(checkout_path(root, path).relative_to(root)):
+            covered.add(path.parts[1])
+    for family in sorted(checkout_path(root, "sim").iterdir()):
+        records = checkout_path(root, Path("sim") / family.name / "records")
+        if records.is_dir() and family.name not in covered:
+            fails.append(f"sim/{family.name} has records but no committed testbench/harness/analysis/script outside records/, runs/ and corners/")
     pins = {f: load_json(root, f).get("open_pdks_commit") for f in ("design/pdk.json", "sim/pdk.json", "layout/pdk.json")}
     if len(set(pins.values())) != 1 or None in pins.values():
         fails.append(f"open_pdks_commit disagrees across pdk.json files: {pins}")
-    elif pins["sim/pdk.json"] not in (root / "REPRODUCE.md").read_text():
+    elif not (isinstance(pins["sim/pdk.json"], str) and COMMIT_ID.fullmatch(pins["sim/pdk.json"])):
+        fails.append(f"open_pdks_commit is not a full commit identifier: {pins['sim/pdk.json']!r}")
+    elif pins["sim/pdk.json"] not in checkout_path(root, "REPRODUCE.md").read_text():
         fails.append("REPRODUCE.md does not state the pinned open_pdks_commit")
     return fails
 
 
 def check_10(root, members):
     fails = []
-    readme = (root / "README.md").read_text()
+    readme = checkout_path(root, "README.md").read_text()
     if "REPRODUCE.md" not in readme:
         fails.append("README.md does not point to REPRODUCE.md (how to reproduce every result)")
     if "Target specification" not in readme:
         fails.append("README.md has no spec table section")
-    if "Apache License" not in (root / "LICENSE").read_text()[:400]:
+    if "Apache License" not in checkout_path(root, "LICENSE").read_text()[:400]:
         fails.append("LICENSE is not recognisably Apache-2.0")
-    ci = (root / ".github/workflows/ci.yml").read_text()
+    ci = checkout_path(root, ".github/workflows/ci.yml").read_text()
     for needle in ("tools/check_reproduce.py", "signoff-check", "check_records_append_only"):
         if needle not in ci:
             fails.append(f".github/workflows/ci.yml does not run {needle}")
@@ -234,9 +294,10 @@ CHECKS = {
 
 # ------------------------------------------------------------------ builders
 def build(root, key):
+    root = root.resolve()
     item, partition, claim = ROWS[key]
     files, unmatched = resolve(root, SELECTORS[key])
-    members = [{"path": f, "sha256": sha256_file(root / f)} for f in files]
+    members = [{"path": f, "sha256": sha256_file(checkout_path(root, f))} for f in files]
     fails = [f"selector matched no file: {s}" for s in unmatched]
     if not fails:
         fails = CHECKS[key](root, members)
@@ -276,41 +337,104 @@ def dump(obj):
     return json.dumps(obj, indent=2, sort_keys=False) + "\n"
 
 
+def verify_item9(files, entry):
+    """Check the fresh inventory -> envelope -> citation before grading it."""
+    inventory = json.loads(files[ITEM9_INVENTORY])
+    members = inventory["members"]
+    paths = [m["path"] for m in members]
+    if not paths or inventory["member_count"] != len(paths):
+        raise ValueError("incorrect item-9 inventory member_count or empty inventory")
+    if len(set(paths)) != len(paths):
+        raise ValueError("duplicate item-9 inventory member path")
+    if any(
+        not isinstance(m["path"], str) or not re.fullmatch(r"sha256:[0-9a-f]{64}", m["sha256"])
+        for m in members
+    ):
+        raise ValueError("invalid item-9 inventory member")
+
+    env = json.loads(files[ITEM9_ENVELOPE])
+    if env["kind"] != "generic" or env["t1_item"] != 9:
+        raise ValueError("unexpected item-9 envelope kind or t1_item")
+    if env["status"] != "pass":
+        raise ValueError(f"item-9 envelope failed: {env['failures']}")
+    pin = digest(files[ITEM9_INVENTORY])
+    if env["provenance"]["input"] != {"path": ITEM9_INVENTORY, "content_hash": pin}:
+        raise ValueError("item-9 envelope does not bind the generated inventory")
+    if entry != {"file": ITEM9_ENVELOPE, "content_hash": pin}:
+        raise ValueError("item-9 manifest citation does not bind the generated inventory")
+
+
+def render_item9(output, manifest, files, entry):
+    """Keep existing citations checkout-relative and locate generated files in scratch."""
+    if manifest is None:
+        raise ValueError("missing signoff/block-manifest.json")
+    env = json.loads(files[ITEM9_ENVELOPE])
+    env["provenance"]["input"]["path"] = str(output / ITEM9_INVENTORY)
+    manifest["evidence"]["9"] = dict(entry, file=str(output / ITEM9_ENVELOPE))
+
+    # Publish all three files together so readers always see a complete chain.
+    output.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=output) as tmp:
+        stage = Path(tmp)
+        (stage / ATTEST_DIR).mkdir(parents=True)
+        (stage / ITEM9_INVENTORY).write_bytes(files[ITEM9_INVENTORY].encode("utf-8"))
+        (stage / ITEM9_ENVELOPE).write_text(dump(env), encoding="utf-8")
+        (stage / "signoff/block-manifest.json").write_text(dump(manifest), encoding="utf-8")
+        (stage / "signoff").rename(output / "signoff")
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--repo-root", default=str(Path(__file__).resolve().parents[1]))
     mode = ap.add_mutually_exclusive_group()
     mode.add_argument("--write", action="store_true")
     mode.add_argument("--check", action="store_true")
+    mode.add_argument("--render", type=Path, metavar="DIR",
+                      help="write the effective manifest and item-9 evidence under DIR/signoff")
     ap.add_argument("keys", nargs="*")
     args = ap.parse_args(argv)
-    root = Path(args.repo_root)
-    keys = args.keys or list(ROWS)
+    if args.render and args.keys:
+        ap.error("--render takes a directory and no row keys")
+    keys = ["9"] if args.render else args.keys or list(ROWS)
     bad = [k for k in keys if k not in ROWS]
     if bad:
         print(f"unknown key(s): {bad}; known: {list(ROWS)}", file=sys.stderr)
         return 2
     rc = 0
-    mpath = root / "signoff/block-manifest.json"
-    manifest = json.loads(mpath.read_text()) if mpath.is_file() else None
+    try:
+        root = Path(args.repo_root).resolve()
+        mpath = checkout_path(root, "signoff/block-manifest.json")
+        manifest = json.loads(mpath.read_text()) if mpath.is_file() else None
+    except (OSError, ValueError, RuntimeError) as exc:
+        print(f"cannot read signoff/block-manifest.json: {exc}", file=sys.stderr)
+        return 1
     manifest_dirty = False
     for key in keys:
         try:
             files = build(root, key)
-        except (OSError, ValueError, KeyError) as exc:
+            want = manifest_entry(files, key)
+            if key == "9" and not args.write:
+                verify_item9(files, want)
+            if args.render:
+                output = args.render.resolve()
+                if output.is_relative_to(root):
+                    raise ValueError("--render requires a scratch directory outside the input tree")
+                render_item9(output, manifest, files, want)
+                return 0
+            paths = {rel: checkout_path(root, rel) for rel in files}
+        except (OSError, ValueError, KeyError, TypeError, RuntimeError) as exc:
             print(f"{key}: cannot build: {type(exc).__name__}: {exc}", file=sys.stderr)
             rc = 1
             continue
         status = json.loads(files[f"{ATTEST_DIR}/{key}.json"])["status"]
         for rel, text in files.items():
-            path = root / rel
+            path = paths[rel]
             if args.write:
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(text)
             elif not path.is_file() or path.read_text() != text:
                 print(f"{key}: STALE {rel} (run `python3 signoff/attest.py --write {key}` and regenerate signoff/t1-report.json)", file=sys.stderr)
                 rc = 1
-        want = manifest_entry(files, key)
         have = manifest["evidence"].get(key) if manifest else None
         if have != want:
             if args.write and manifest is not None:

@@ -124,6 +124,32 @@ committed report in one step — on this tree it prints `status: match`
 (exit 0); CI keeps the explicit render-and-`cmp` form above so the job's
 failure mode stays a plain byte diff.
 
+### Grading with freshly generated item-9 evidence
+
+From the checkout root, render into a fresh directory outside the checkout.
+The effective manifest includes every evidence entry. Its item-9 citation and
+the envelope's inventory path are absolute. Other citations resolve against
+the checkout as usual. Keep the scratch directory while reading the report.
+
+```bash
+scratch=$(mktemp -d)
+python3 -I signoff/attest.py --render "$scratch" && {
+  klt signoff --manifest "$scratch/signoff/block-manifest.json" \
+    --tiers-doc signoff/design-evidence-tiers.md --format json \
+    > "$scratch/signoff/t1-report.json" || test "$?" -eq 3
+}
+```
+
+The fleet reader can install a reviewed copy of `signoff/attest.py` and
+`layout/bin/_hashing.py` at those relative paths under its own installation.
+From outside the graded checkout, run
+`python3 -I "$installation/signoff/attest.py" --repo-root "$checkout" --render "$scratch"`.
+The producer reads the selected tree as data. If an input resolves outside
+the checkout, a directory selected for traversal is a symlink, or the item-9
+chain fails validation, render exits nonzero before publishing the effective
+manifest. Existing consumers can use the tracked manifest and report during
+the migration. [Fleet reader change](https://github.com/2AMLogic/2am/issues/9209)
+
 ## Why the tiers doc is vendored
 
 The grade target is an upstream document that moves independently of this
