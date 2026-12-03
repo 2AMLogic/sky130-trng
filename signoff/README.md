@@ -592,8 +592,14 @@ tape-out candidate ref. Its dispatch-only `signoff-milestone` job:
    uncited row as "nothing to revalidate"; that recovery path is unchanged
    between milestones;
 3. mints the **item-7 signoff record** (`signoff/milestone.py`) only after
-   both strict checks pass. The script re-runs them itself, confirms the
-   checked-out `HEAD` is the candidate, and writes nothing on any failure.
+   both strict checks pass. The script confirms the candidate SHA and runs
+   both checks on a private checkout of that commit. It reads the committed
+   manifest and accepts a `--manifest` override only if its bytes match.
+   The digital check opens the cited functional-verification report and
+   verifies its SDF annotation. When the analog check uses the historical
+   harness exemption, it replays the recorded schematic and extracted
+   measurements against every reported delta. A failed check blocks the
+   record and upload.
 
 ```bash
 gh workflow run ci.yml --ref <release-or-tape-out-candidate>

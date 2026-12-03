@@ -22,8 +22,9 @@ to revalidate; a present but malformed citation is still exit 2).  Exit 1: drift
 (each problem names the path and record).  Exit 2: usage or unreadable input.
 
 With --require the item is a required row (a milestone signoff, 2AMLogic/2am#9146):
-a missing citation is exit 1 naming the row, never the exit-0 recovery path
-above.  The routine check does not pass it, so its behaviour is unchanged.
+a missing citation is exit 1 naming the row. The digital citation must contain
+an SDF-annotated functional-verification report, and use of the historical
+analog harness exemption requires its measurement replay to pass.
 
 On drift: mint a NEW verification record (never edit hashes of an old one) and
 update the manifest citation, or remove the citation with a stated reason and
@@ -47,6 +48,7 @@ import argparse
 import gzip
 import json
 import re
+import subprocess
 import sys
 from functools import partial
 from pathlib import Path
@@ -72,12 +74,14 @@ DIGEST = re.compile(r"^sha256:[0-9a-f]{64}$")
 # specific run through the current harness; any later PEX run, any different
 # recorded digest, and every other drifted pin still fail, and widening this
 # map is an explicit, reviewed edit.
+PEX_REPLAY_SCRIPT = "sim/tests/test_pex_sampler_core.py"
+PEX_REPLAY_METHOD = "test_recorded_legs_match_every_delta"
 PEX_PIN_EXEMPTIONS = {
     (
         "sim/pex-sampler-core/runs/20261121-001303-7330672/pex-report.json",
         "sim/pex-sampler-core/harness/pex-measure.py",
         "sha256:ee46948b819ac1a7e50395d02bdf4523677dd5ae4c150fd11d0ac33748e119ca",
-    ): "sim/tests/test_pex_sampler_core.py::test_recorded_legs_match_every_delta",
+    ): f"{PEX_REPLAY_SCRIPT}::{PEX_REPLAY_METHOD}",
 }
 
 # Mandatory repository-file pins: the inputs fv-sdf-cosim.py hashes (routed
@@ -130,7 +134,10 @@ def locate(root, manifest_path, item):
     """Citation and paths (report, run dir, hashes, record) for the cited item, or
     None when the manifest carries no citation for it (the documented recovery
     path: citation removed, nothing active to revalidate)."""
-    evidence = load_json(manifest_path).get("evidence", {})
+    manifest = load_json(manifest_path)
+    if not isinstance(manifest, dict):
+        raise Usage(f"{manifest_path}: manifest is not an object")
+    evidence = manifest.get("evidence", {})
     if not isinstance(evidence, dict):
         raise Usage(f"{manifest_path}: evidence is not an object")
     if item not in evidence:
@@ -144,7 +151,7 @@ def locate(root, manifest_path, item):
     report = root / cite
     run_dir = report.parent
     parts = Path(cite).parts
-    if len(parts) < 4 or parts[0] != "sim" or parts[2] != "runs":
+    if len(parts) < 5 or parts[0] != "sim" or parts[2] != "runs" or ".." in parts:
         raise Usage(f"{item} citation {cite} is not under sim/<slug>/runs/<record-id>/")
     record = root / "sim" / parts[1] / "records" / f"{parts[3]}.json"
     return ev, report, run_dir, run_dir / "input-hashes.json", record
@@ -176,10 +183,40 @@ def check_pex_layout(root, citation, report_path):
     return problems
 
 
+def check_sdf_report(report_path):
+    """Check the SDF annotation and the native report's per-test results and totals."""
+    tag = f"{DEFAULT_ITEM} {report_path.name}"
+    try:
+        report = load_json(report_path)
+    except Usage as exc:
+        return [f"{tag}: {exc}"]
+    if not isinstance(report, dict):
+        return [f"{tag}: expected a functional-verification report"]
+    tests = report.get("tests")
+    if not isinstance(tests, list) or not tests:
+        return [f"{tag}: expected functional-verification test results"]
+    environment = report.get("environment")
+    sdf = environment.get("sdf") if isinstance(environment, dict) else None
+    if not isinstance(sdf, dict) or sdf.get("annotated") is not True:
+        return [f"{tag}: missing SDF annotation"]
+    counts = {"passed": 0, "failed": 0, "skipped": 0}
+    for test in tests:
+        status = test.get("status") if isinstance(test, dict) else None
+        if not isinstance(status, str) or status not in counts:
+            return [f"{tag}: invalid functional-verification test result"]
+        counts[status] += 1
+    totals = {f"{status}_count": count for status, count in counts.items()}
+    totals["test_count"] = len(tests)
+    if any(type(report.get(key)) is not int or report[key] != n for key, n in totals.items()):
+        return [f"{tag}: functional-verification counts disagree with test results"]
+    if report.get("status") != ("fail" if counts["failed"] else "pass"):
+        return [f"{tag}: functional-verification status disagrees with test results"]
+    return []
+
+
 def check(root, manifest_path, item=DEFAULT_ITEM, required=False):
-    """Returns (problems, notes).  required=True: a missing citation for the
-    item is a problem naming the row (a milestone signoff needs that evidence),
-    not the routine pass."""
+    """Return (problems, notes). Strict mode requires a citation, validates
+    the digital report, and runs the replay for an exempt analog harness."""
     root = Path(root)
     problems, notes = [], []
     located = locate(root, manifest_path, item)
@@ -215,10 +252,18 @@ def check(root, manifest_path, item=DEFAULT_ITEM, required=False):
             if exempt_report == report_path
         }
         _check_pins(problems, notes, tag, pins, root, run_dir, exemptions)
+        if required and not problems and any(pins.get(pin) == digest for pin, digest in exemptions):
+            replay = subprocess.run(
+                [sys.executable, "-I", PEX_REPLAY_SCRIPT, f"SamplerCorePEX.{PEX_REPLAY_METHOD}"],
+                cwd=root, capture_output=True, text=True)
+            if replay.returncode:
+                problems.append(f"{item}: historical PEX measurement replay failed: {replay.stderr.strip()}")
         return problems, notes
     for p in (report, hashes_path):
         if not p.is_file():
             raise Usage(f"{tag}: {p.relative_to(root)} is missing")
+    if required and item == DEFAULT_ITEM:
+        problems += check_sdf_report(report)
     hashes = load_json(hashes_path)
     if not isinstance(hashes, dict):
         raise Usage(f"{tag}: input-hashes.json is not an object")
@@ -266,7 +311,8 @@ def _check_pins(problems, notes, tag, hashes, root, run_dir, exemptions=None):
             _cmp(problems, tag, key, digest, run_dir / ORACLE_FILE, root)
         elif key.startswith("derived SDF: ") and key.endswith(" (uncompressed)"):
             notes.append(f"derived artifact bytes not retained, not revalidated: {key}")
-        elif key.endswith(" (decompressed)"):
+        elif (key.endswith(" (decompressed)") and not Path(key).is_absolute()
+              and ".." not in Path(key).parts):
             _cmp(problems, tag, key, digest, root / (key[: -len(" (decompressed)")] + ".gz"),
                  root, gz=True)
         elif "(" not in key and not key.startswith("/") and ".." not in Path(key).parts:

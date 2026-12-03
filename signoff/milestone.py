@@ -10,8 +10,8 @@ exact tree before writing anything.
 The required rows are declared here (MILESTONE_ITEMS), never read from the
 manifest, so deleting a citation cannot turn the gate green.  Each row must
 be cited AND pass sim/bin/check_signoff_sim_freshness.py in its strict
-(--require) mode: the cited record's pins must match the working tree.  The
-routine freshness check is unchanged; this is the milestone gate itself.
+(--require) mode against a private checkout of the candidate's committed
+files. An optional --manifest must match its committed block manifest.
 
     milestone.py --sha <candidate commit> --run-url <workflow run URL> --out RECORD.json
                  [--repo-root DIR] [--manifest PATH]
@@ -26,9 +26,11 @@ It is a run artifact the job uploads, never a committed file.
 """
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
+import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -57,16 +59,36 @@ class Usage(Exception):
     pass
 
 
-def head_sha(root):
-    """HEAD of the git checkout at root, or None when root is not one."""
+class Blocked(Exception):
+    pass
+
+
+def checkout_candidate(root, sha, scratch):
+    """Materialize the named tree with a private index, including replay inputs."""
     r = subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"],
                        capture_output=True, text=True)
-    return r.stdout.strip() if r.returncode == 0 else None
+    if r.returncode:
+        raise Blocked(f"{root} is not a git checkout with a candidate commit")
+    head = r.stdout.strip()
+    if head != sha:
+        raise Blocked(f"checked tree HEAD {head} is not the candidate {sha}")
+    tree = scratch / "tree"
+    tree.mkdir()
+    # Check out the object identified above, independently of staged, untracked,
+    # ignored or modified files. Materialize symlinks as their committed text
+    # so an evidence path cannot follow a link outside the candidate.
+    checkout = subprocess.run(
+        ["git", "-C", str(root), f"--work-tree={tree}", "-c", "core.symlinks=false",
+         "-c", "core.sparseCheckout=false", "read-tree", "--reset", "-u", sha],
+        env=dict(os.environ, GIT_INDEX_FILE=str(scratch / "index")),
+        capture_output=True, text=True)
+    if checkout.returncode:
+        raise Blocked(f"cannot check out candidate {sha}: {checkout.stderr.strip()}")
+    return tree
 
 
-def verify(root, manifest_path, sha):
-    """(items, problems, notes): strict-check every required row against root,
-    then confirm root's HEAD is the candidate."""
+def verify(root, manifest_path):
+    """Strict-check every required row in the private candidate tree."""
     root = Path(root)
     items, problems, notes = {}, [], []
     for item in MILESTONE_ITEMS:
@@ -86,11 +108,6 @@ def verify(root, manifest_path, sha):
         if isinstance(citation, dict) and "content_hash" in citation:
             row["content_hash"] = citation["content_hash"]
         items[item] = row
-    head = head_sha(root)
-    if head is None:
-        problems.append(f"{root} is not a git checkout; the candidate {sha} cannot be confirmed")
-    elif head != sha:
-        problems.append(f"checked tree HEAD {head} is not the candidate {sha}")
     return items, problems, notes
 
 
@@ -119,7 +136,6 @@ def main(argv=None):
     ap.add_argument("--run-url", required=True, help="URL of the workflow run minting the record")
     ap.add_argument("--out", type=Path, required=True, help="where to write the record")
     a = ap.parse_args(argv)
-    manifest = a.manifest or a.repo_root / "signoff" / "block-manifest.json"
     try:
         if not COMMIT.fullmatch(a.sha):
             raise Usage(f"--sha must be a full 40-hex commit id, got {a.sha!r}")
@@ -127,16 +143,17 @@ def main(argv=None):
             raise Usage("--run-url must be a workflow run URL "
                         "(https://<host>/<owner>/<repo>/actions/runs/<id>), "
                         f"got {a.run_url!r}")
-        items, problems, notes = verify(a.repo_root, manifest, a.sha)
-        for n in notes:
-            print(f"note: {n}")
-        if problems:
-            for p in problems:
-                print(f"FAIL: {p}", file=sys.stderr)
-            print(f"Milestone signoff record NOT written: no item-7 signoff for candidate "
-                  f"{a.sha}", file=sys.stderr)
-            return 1
-        record = build_record(manifest, a.sha, a.run_url, items)
+        with tempfile.TemporaryDirectory() as tmp:
+            tree = checkout_candidate(a.repo_root, a.sha, Path(tmp))
+            manifest = tree / "signoff" / "block-manifest.json"
+            if a.manifest is not None and a.manifest.read_bytes() != manifest.read_bytes():
+                raise Blocked("--manifest differs from the candidate's signoff/block-manifest.json")
+            items, problems, notes = verify(tree, manifest)
+            for n in notes:
+                print(f"note: {n}")
+            if problems:
+                raise Blocked("\n".join(problems))
+            record = build_record(manifest, a.sha, a.run_url, items)
         a.out.parent.mkdir(parents=True, exist_ok=True)
         scratch = a.out.with_name(a.out.name + ".tmp")
         scratch.write_text(json.dumps(record, indent=2) + "\n")
@@ -144,6 +161,10 @@ def main(argv=None):
     except Usage as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
+    except (Blocked, OSError) as e:
+        print(f"FAIL: {e}", file=sys.stderr)
+        print(f"Milestone signoff record NOT written for candidate {a.sha}", file=sys.stderr)
+        return 1
     print(f"ok: item-7 milestone signoff record for {a.sha} written to {a.out}")
     for item in MILESTONE_ITEMS:
         print(f"  {item}: pass (record {items[item]['record_id']})")

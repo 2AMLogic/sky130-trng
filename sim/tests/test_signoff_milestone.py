@@ -48,7 +48,7 @@ def make_fixture(dst):
     analog = Path(tempfile.mkdtemp())
     try:
         fx.make_tree(dst)
-        fx.make_pex_tree(analog)
+        fx.make_pex_tree(analog, harness_digest=None)
         for p in sorted(analog.rglob("*")):
             rel = p.relative_to(analog).as_posix()
             if p.is_file() and rel != MANIFEST:
@@ -216,11 +216,40 @@ class MilestoneRecord(unittest.TestCase):
     def test_mismatched_cited_input_is_blocked(self):
         p = self.root / "layout/trng_digital/sta.json"
         p.write_bytes(p.read_bytes() + b"\n// substituted input\n")
+        self.sha = commit_all(self.root, "change cited input")
         self.assert_blocked("DRIFT layout/trng_digital/sta.json")
 
     def test_missing_cited_artifact_is_blocked(self):
         (self.root / fx.SLUG / "runs" / fx.RID / "timed-declared.report.json").unlink()
+        self.sha = commit_all(self.root, "delete cited report")
         self.assert_blocked(DIGITAL)
+
+    def test_corrupt_or_wrong_kind_of_digital_report_is_blocked(self):
+        report = self.root / self.read_manifest()["evidence"][DIGITAL]["file"]
+        original = json.loads(report.read_text())
+        for label, contents in [
+            ("truncated", '{"tests":'),
+            ("other kind", '{"status":"pass","layout":{}}'),
+            ("unannotated", json.dumps(dict(original, environment={"sdf": None}))),
+            ("wrong count", json.dumps(dict(original, test_count=0))),
+        ]:
+            with self.subTest(label=label):
+                report.write_text(contents)
+                self.sha = commit_all(self.root, label)
+                self.assert_blocked(DIGITAL, report.name)
+
+    def test_historical_analog_pin_requires_a_successful_replay(self):
+        hashes = self.root / Path(fx.PEX_EXEMPT_REPORT).parent / "input-hashes.json"
+        pins = json.loads(hashes.read_text())
+        pins[fx.HARNESS_PIN] = fx.HARNESS_EXEMPT_DIGEST
+        hashes.write_text(json.dumps(pins))
+        # The fixture has valid pins but no replay measurements or harness
+        # capable of reproducing them. The real replay must block the record.
+        for path in ("sim/tests/test_pex_sampler_core.py", "sim/bin/loadmod.py"):
+            (self.root / path).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(REPO / path, self.root / path)
+        self.sha = commit_all(self.root, "cite the historical harness without replay data")
+        self.assert_blocked(ANALOG, "replay")
 
     def test_record_names_the_restored_commit_and_cannot_authorize_the_first(self):
         """Commit A drops the citation; commit B restores it.  Only B gets a record."""
@@ -246,6 +275,26 @@ class MilestoneRecord(unittest.TestCase):
         r = self.mint(sha="0" * 40, expect=1)
         self.assertIn("0" * 40, r.stderr)
         self.assertFalse(self.out.exists())
+
+    def test_working_or_alternate_manifest_cannot_restore_a_committed_omission(self):
+        good = self.manifest.read_bytes()
+        drop_row(self.manifest, DIGITAL)
+        alternate = self.root / "restored.json"
+        alternate.write_bytes(good)
+        self.sha = commit_all(self.root, "omit digital from the candidate manifest")
+        self.manifest.write_bytes(good)
+        self.assert_blocked(DIGITAL)
+        r = self.mint(None, "--manifest", str(alternate), expect=1)
+        self.assertIn("manifest", r.stderr)
+        self.assertFalse(self.out.exists())
+
+    def test_untracked_copy_cannot_supply_a_report_missing_from_the_commit(self):
+        report = self.root / self.read_manifest()["evidence"][DIGITAL]["file"]
+        good = report.read_bytes()
+        report.unlink()
+        self.sha = commit_all(self.root, "omit digital report")
+        report.write_bytes(good)
+        self.assert_blocked(DIGITAL, report.name)
 
     def test_tree_that_is_not_a_git_checkout_refuses(self):
         shutil.rmtree(self.root / ".git")
