@@ -140,10 +140,22 @@ class Models(unittest.TestCase):
         self.assertEqual(n - 1, 8)
 
     def test_draw_sensitivity_shape(self):
-        # A +50% sigma draw must not reach 1 Mbps at the ring+buffer power cap.
+        # The ring+buffer power cap stays below 1 Mbps at 1x and 1.5x sigma_1 and
+        # crosses it at 2x (the upper end of DR-0002 Sec 6's 1.5-2x range).
+        q = RD.load_op_record()["entropy"]["q_required"]
         k3 = 300.0
-        rate = RD.rate_ceiling_at_n(5, k3 * 1.5 * 1.5, RD.load_op_record()["entropy"]["q_required"])
-        self.assertLess(rate, 1e6)
+        rates = {s: RD.rate_ceiling_at_n(5, k3 * s * s, q) for s in (1.0, 1.5, 2.0)}
+        self.assertLess(rates[1.5], 1e6)
+        self.assertGreater(rates[2.0], rates[1.5])
+
+    def test_swing_summaries_counted_from_points(self):
+        pts = [dict(corner="tt", vdd_v=1.8, temp_c=-40.0, swing_frac_buf_det=0.99, swing_frac_ring_det=0.5),
+               dict(corner="tt", vdd_v=1.8, temp_c=27.0, swing_frac_buf_det=0.947, swing_frac_ring_det=0.4),
+               dict(corner="tt", vdd_v=1.8, temp_c=125.0, swing_frac_buf_det=0.6, swing_frac_ring_det=0.2)]
+        cold = RD.swing_buf_cold_summary(pts)
+        self.assertEqual((cold["n_points"], cold["n_at_or_above"]), (2, 1))
+        hot = RD.swing_hot_summary(pts)
+        self.assertEqual((hot["n_points"], hot["ring_min"]), (1, 0.2))
 
 
 class Requests(unittest.TestCase):
@@ -241,6 +253,16 @@ class CommittedRecordReplay(unittest.TestCase):
         for record in records:
             with self.subTest(record=record.name):
                 self.assertEqual(RD.check_record(record), 0)
+
+    def test_saved_sensitivity_and_swing_counts(self):
+        red = json.loads(self.record.read_text())["reduction"]
+        self.assertEqual([round(v["ring_power_bound_kbps"]) for v in red["draw_sensitivity"].values()],
+                         [127, 260, 585, 1040])
+        self.assertEqual([v["n_1mbps"] for k, v in red["draw_sensitivity"].items()
+                          if k in ("sigma_x1", "sigma_x1.5", "sigma_x2")], [20, 9, 5])
+        cold = red["ring3"]["swing_buf_cold"]
+        self.assertEqual((cold["n_at_or_above"], cold["n_points"]), (8, 9))
+        self.assertEqual(cold["below"][0]["vdd_v"], 1.8)
 
     def test_altered_rate_fails_replay(self):
         rec = json.loads(self.record.read_text())

@@ -69,9 +69,11 @@ Proposed DR-0012. The study assumes no particular regulator or filter.
   (tbar to 1e-3); `ctrl5`'s `tbar` to +-(0.02)% with `sigma_1` inside the
   statistical gates.
 - Lever J: **4.0x** ring5's per-ring `Q` at the entropy-binding corner (law
-  says 2.8x), `N_min_entropy(1 Mbps)` = 20; but ring-node swing is below
-  DR-0002's 0.80 bar at **every** point (worst 0.165 at ff/125 C/1.98 V, where
-  the buffered output no longer squares up either), and `N_max_combine`
+  says 2.8x), `N_min_entropy(1 Mbps)` = 20; but the minimum ring-node swing
+  is 0.165 x Vdd at ff/125 C/1.98 V (DR-0002 §2 reports 0.809 x Vdd for ring5
+  and sets no bar; none is applied). The buffered output is at or above
+  0.95 x Vdd at 8 of the 9 -40 C / 27 C points (exception ff/27 C/1.80 V,
+  0.947235) and falls to 0.51-0.85 at 125 C. `N_max_combine`
   drops to 2 -- the J-only ceiling is 104 kbps.
 - Lever S removes the combining cap. The entropy model requires N = 78
   (ring5) or 20 (ring3) at 1 Mbps. Rings and buffers alone draw 3.4–10.3×
@@ -79,8 +81,12 @@ Proposed DR-0012. The study assumes no particular regulator or filter.
   the **per-ring active supply current at ff/125 C/1.98 V against the
   < 500 uW row**, with lock proximity structural above N ~ 8.
 - **Negative result.** Giving all 500 µW to rings and buffers limits S+J to
-  five rings and a conditional upper bound of 260 kbps (585 kbps for a 50%
-  larger `sigma_1`). Five rings, buffers and DFFs occupy an estimated
+  five rings and a conditional upper bound of 260 kbps (585 kbps for a 1.5x
+  and 1040 kbps for a 2x larger `sigma_1`, the upper end of DR-0002 §6's
+  1.5-2x range; 20, 9 and 5 rings are needed at 1 Mbps). The power shortfall
+  is established for the measured draw; at the 2x endpoint the
+  rings-and-buffers model crosses 1 Mbps, while whole-block power, swing and
+  usable rate still need evidence. Five rings, buffers and DFFs occupy an estimated
   0.013888 mm². The committed digital macro alone occupies 0.06005 mm²
   against the 0.05 mm² whole-block target. Whole-block feasibility remains
   unestablished given the missing floorplan, unmeasured block overhead and

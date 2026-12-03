@@ -177,6 +177,27 @@
       "swing_ring_min_vdd": 1.98,
       "swing_ring_min_corner": "ff",
       "swing_buf_min": 0.5114863636363636,
+      "swing_buf_cold": {
+        "threshold": 0.95,
+        "n_points": 9,
+        "n_at_or_above": 8,
+        "min": 0.9472349999999999,
+        "below": [
+          {
+            "corner": "ff",
+            "temp_c": 27.0,
+            "vdd_v": 1.8,
+            "swing_buf": 0.9472349999999999
+          }
+        ]
+      },
+      "swing_hot": {
+        "n_points": 3,
+        "ring_min": 0.16483181818181816,
+        "ring_max": 0.3277025252525253,
+        "buf_min": 0.5114863636363636,
+        "buf_max": 0.8463803030303031
+      },
       "points": [
         {
           "temp_c": -40.0,
@@ -454,6 +475,10 @@
       "sigma_x1.5": {
         "n_1mbps": 9,
         "ring_power_bound_kbps": 585.051244991881
+      },
+      "sigma_x2": {
+        "n_1mbps": 5,
+        "ring_power_bound_kbps": 1040.0911022077887
       }
     },
     "ring_power_bound": {

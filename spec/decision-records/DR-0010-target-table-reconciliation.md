@@ -128,13 +128,19 @@ estimated area with one DFF per ring is 5.2× the area target at macro
 density, with lock proximity structural above N ~ 8 inside the characterized
 `wstv` span. The 3-inversion ring (fastest odd stage count this cell set
 supports) measures 4.0x ring5's per-ring Q at the entropy-binding corner
-(`N` at 1 Mbps drops to 20) but its ring-node swing is below DR-0002's 0.80
-bar at every point (worst 0.165 x Vdd at ff / 125 C / 1.98 V, where the
-buffered output no longer squares up either) and it lowers `N_max_combine`
+(`N` at 1 Mbps drops to 20) but its minimum measured ring-node swing is
+0.165 x Vdd at ff / 125 C / 1.98 V (DR-0002 §2 reports 0.809 x Vdd for the
+five-stage ring and sets no pass/fail bar; none is applied here). The buffered
+output is at or above 0.95 x Vdd at 8 of the 9 -40 C / 27 C points (exception
+ff / 27 C / 1.80 V, 0.947235 x Vdd) and 0.51-0.85 x Vdd at 125 C. The ring3 lowers `N_max_combine`
 to 2, for a J-only ceiling of 104 kbps. At 1 Mbps the combined option needs
 1.69 mW for the rings and buffers alone. Allocating all 500 µW to them
 permits five rings, giving a conditional upper bound of ~260 kbps for the
-measured jitter draw (~585 kbps for a 50% larger draw). The five-ring analog
+measured jitter draw (~585 kbps for a 1.5x and ~1040 kbps for a 2x larger `sigma_1`, the upper end
+of DR-0002 §6's 1.5-2x range, needing 20, 9 and 5 rings at 1 Mbps). The power
+shortfall is established for the measured draw; at the 2x endpoint the
+rings-and-buffers model crosses 1 Mbps, while whole-block power, swing and
+usable rate still need evidence. The five-ring analog
 area estimate is 0.013888 mm², while the committed digital macro alone
 occupies 0.06005 mm² against the 0.05 mm² target. The missing combined
 floorplan and the measured swing leave whole-block feasibility unestablished.

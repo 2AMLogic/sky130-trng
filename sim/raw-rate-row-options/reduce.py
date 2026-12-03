@@ -126,7 +126,9 @@ RATE_1MBPS = 1.0e6
 ROW_ACTIVE_UW = 500.0        # "< 500 uW active"
 ROW_AREA_UM2 = 0.05 * 1e6    # "< 0.05 mm2" in um2
 ROW_IDLE_UW = 200.0          # DR-0018 provisional idle envelope
-SWING_BAR = 0.80             # DR-0002 Sec 2's ring-node swing bar (x Vdd)
+SWING_BUF_RAIL = 0.95        # buffered-output swing counted as rail-to-rail (x Vdd); a reporting threshold, not a spec criterion
+COLD_TEMPS_C = (-40.0, 27.0)
+HOT_TEMP_C = 125.0
 
 # area anchors
 DEVICES_RING5 = 22           # ro_nand2 (6) + 4 x ro_stage (4)  -- DR-0003 Sec 7
@@ -603,6 +605,31 @@ def control_gate_sc(sc_rows, committed_loaded) -> dict:
 # ---------------------------------------------------------------------------
 # the full reduction
 # ---------------------------------------------------------------------------
+def swing_buf_cold_summary(points):
+    """Buffered-output swing at the -40 C / 27 C points, counted from the points."""
+    cold = [r for r in points if r["temp_c"] in COLD_TEMPS_C]
+    below = [r for r in cold if r["swing_frac_buf_det"] < SWING_BUF_RAIL]
+    return {
+        "threshold": SWING_BUF_RAIL, "n_points": len(cold),
+        "n_at_or_above": len(cold) - len(below),
+        "min": min(r["swing_frac_buf_det"] for r in cold),
+        "below": [dict(corner=r["corner"], temp_c=r["temp_c"], vdd_v=r["vdd_v"],
+                       swing_buf=r["swing_frac_buf_det"]) for r in below],
+    }
+
+
+def swing_hot_summary(points):
+    """Ring-node and buffered swing ranges at the 125 C points."""
+    hot = [r for r in points if r["temp_c"] == HOT_TEMP_C]
+    return {
+        "n_points": len(hot),
+        "ring_min": min(r["swing_frac_ring_det"] for r in hot),
+        "ring_max": max(r["swing_frac_ring_det"] for r in hot),
+        "buf_min": min(r["swing_frac_buf_det"] for r in hot),
+        "buf_max": max(r["swing_frac_buf_det"] for r in hot),
+    }
+
+
 def full_reduction(rows: list[dict]) -> dict:
     op = load_op_record()
     targets = load_control_targets()
@@ -719,7 +746,7 @@ def full_reduction(rows: list[dict]) -> dict:
     # draw sensitivity: sigma_1 is a single ~16 %-1sigma estimator draw; show
     # the rate bound at the same ring+buffer power cap for each draw
     draw_sens = {}
-    for scale in (0.7, 1.0, 1.5):
+    for scale in (0.7, 1.0, 1.5, 2.0):
         k3s = k3 * scale * scale
         draw_sens[f"sigma_x{scale:g}"] = {
             "n_1mbps": entropy_n(k3s, q_req, RATE_1MBPS),
@@ -746,6 +773,8 @@ def full_reduction(rows: list[dict]) -> dict:
                 "temp_c"], "swing_ring_min_vdd": min(r3, key=lambda r: r["swing_frac_ring_det"])["vdd_v"],
             "swing_ring_min_corner": min(r3, key=lambda r: r["swing_frac_ring_det"])["corner"],
             "swing_buf_min": min(r["swing_frac_buf_det"] for r in r3),
+            "swing_buf_cold": swing_buf_cold_summary(r3),
+            "swing_hot": swing_hot_summary(r3),
             "points": [dict(temp_c=r["temp_c"], vdd_v=r["vdd_v"], corner=r["corner"],
                             tbar_unloaded_s=r["tbar"], t0_loaded_s=r["t0_loaded_meas_s"],
                             sigma_1_raw_s=r["sigma_1"], sigma_1_corrected_s=r["sigma_1_corrected"],
@@ -898,20 +927,27 @@ def render_body(rows, red, ctrl_j, ctrl_sc) -> str:
       f"{e['committed']['n_min_entropy_1mbps_ring5']} to "
       f"**{e['ring3']['n_min_entropy_1mbps']}**.")
     sw = e["ring3"]
-    A(f"- **Swing is the cost**: worst deterministic ring-node swing "
-      f"**{sw['swing_ring_min']:.3f} x Vdd** at {sw['swing_ring_min_corner']} / "
-      f"{sw['swing_ring_min_at']:g} C / {sw['swing_ring_min_vdd']:g} V, and below "
-      f"DR-0002 Sec 2's 0.80 bar at **every** point measured (binding corner "
-      f"included). The buffer squares the ring node back to rail-to-rail "
-      f"(swing_buf >= 0.95) at the nine -40 C / 27 C points -- so the "
-      "oscillation is real and usable there -- but at 125 C / 1.98 V the ring "
-      f"is marginal: ring-node swing 0.165-0.328 and the BUFFERED output only "
-      f"{sw['swing_buf_min']:.2f}-0.85, i.e. `ro_buf` no longer squares it up, "
-      "and that is at nominal devices -- mismatch and supply noise eat "
-      "directly into what little margin is left. DR-0002's swing caveat for "
-      "sub-five-stage counts is therefore answered **negatively**: the "
-      "entropy gain is real, the swing bar is not met, and the hot/high-"
-      "supply corner is close to non-oscillation.")
+    cold, hot = sw["swing_buf_cold"], sw["swing_hot"]
+    cold_txt = (f"{cold['n_at_or_above']} of {cold['n_points']} -40 C / 27 C points have a "
+                f"buffered output at or above {cold['threshold']:.2f} x Vdd")
+    if cold["below"]:
+        cold_txt += " (exception: " + "; ".join(
+            f"{b['corner']} / {b['temp_c']:g} C / {b['vdd_v']:g} V at {b['swing_buf']:.6f} x Vdd"
+            for b in cold["below"]) + ")"
+    A(f"- **Swing is the cost**: the minimum measured deterministic ring-node swing "
+      f"is **{sw['swing_ring_min']:.3f} x Vdd** at {sw['swing_ring_min_corner']} / "
+      f"{sw['swing_ring_min_at']:g} C / {sw['swing_ring_min_vdd']:g} V. DR-0002 Sec 2 "
+      f"reports 0.809 x Vdd as the five-stage ring's measured minimum and asks for the "
+      f"swing to be re-measured at a new stage count; it sets no pass/fail bar, so none "
+      f"is applied here. The buffered output's minimum is {sw['swing_buf_min']:.2f} x Vdd. "
+      f"Counted from the saved points, {cold_txt}. At the {hot['n_points']} 125 C points ring-node "
+      f"swing is {hot['ring_min']:.3f}-{hot['ring_max']:.3f} x Vdd and the buffered "
+      f"output {hot['buf_min']:.2f}-{hot['buf_max']:.2f} x Vdd, so `ro_buf` no longer "
+      "squares it up, and that is at nominal devices -- mismatch and supply noise eat "
+      "directly into what little margin is left. DR-0002's question about "
+      "sub-five-stage counts is answered with these measurements; whether they "
+      "suffice is not decided here. The hot/high-supply corner is close to "
+      "non-oscillation.")
     A(f"- **Combining still binds J alone**: `N_max_combine(ring3)` = "
       f"{e['ring3']['n_max_combine']} (worst {e['ring3']['n_max_combine_worst']['corner']} / "
       f"{e['ring3']['n_max_combine_worst']['temp_c']:g} C / "
@@ -1053,16 +1089,24 @@ def render_body(rows, red, ctrl_j, ctrl_sc) -> str:
           f"mm² analog estimate at N = {n}, plus digital and routing | "
           f"{rate:.0f} kbps at N = {n_power} (ring + buffer power limit) |")
     A("")
+    ds = e["draw_sensitivity"]
     A(f"**Negative result.** At 1 Mbps the S+J entropy model requires "
       f"{e['ring3']['n_min_entropy_1mbps']} rings. At ff / 125 C / 1.98 V their "
       f"rings and buffers alone draw {power['SJ_uw']/1e3:.2f} mW, exceeding the "
       "500 uW block budget. Allocating that entire budget to the measured "
       f"per-ring current permits {power['n_power_row_ring3']} rings. At that count "
       f"the conditional upper bound is **{bound['rate_kbps_ring3']:.0f} kbps** for "
-      f"this jitter draw, or {e['draw_sensitivity']['sigma_x1.5']['ring_power_bound_kbps']:.0f} "
-      "kbps for a 50% larger `sigma_1`. Whole-block rate feasibility remains "
-      "unestablished. There is no S+J floorplan, and ring3 misses DR-0002's "
-      f"0.80 swing criterion at every measured point (minimum {sw['swing_ring_min']:.3f} × Vdd).")
+      f"this jitter draw, {ds['sigma_x1.5']['ring_power_bound_kbps']:.0f} kbps for a "
+      f"1.5x `sigma_1` ({ds['sigma_x1.5']['n_1mbps']} rings needed at 1 Mbps) and "
+      f"{ds['sigma_x2']['ring_power_bound_kbps']:.0f} kbps for a 2x `sigma_1` "
+      f"({ds['sigma_x2']['n_1mbps']} rings needed), the upper end of DR-0002 Sec 6's "
+      "1.5-2x uncertainty. The power shortfall is established for the measured draw; "
+      "at the 2x endpoint the rings-and-buffers model crosses 1 Mbps, while "
+      "whole-block power, swing and usable rate still need evidence. "
+      "Whole-block rate feasibility remains "
+      "unestablished. There is no S+J floorplan. Measured ring3 swing is "
+      f"{sw['swing_ring_min']:.3f} x Vdd at minimum (ring node) and "
+      f"{sw['swing_buf_min']:.2f} x Vdd (buffered output).")
     A("")
     A("Every entropy figure here is simulation-derived and provisional until "
       "silicon; every `sigma_1` is a single ~16 %-1sigma draw on top of DR-0002 "
