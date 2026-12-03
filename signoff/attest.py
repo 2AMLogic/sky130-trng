@@ -244,7 +244,10 @@ def check_2_analog(root, members):
 def check_2_digital(root, members):
     fails = []
     gds = sha256_file(checkout_path(root, "layout/trng_digital/trng_digital.gds"))
-    if _manifest_pin(root, "3.digital") != gds:
+    pin = _manifest_pin(root, "3.digital")
+    if pin is None:
+        fails.append("manifest has no 3.digital GDS content_hash pin")
+    elif pin != gds:
         fails.append("GDS sha256 != the content_hash the manifest pins for 3.digital")
     pins = load_json(root, "digital/flow/place-and-route/tool-pins.json")
     rtl = sha256_file(checkout_path(root, "digital/rtl/trng_digital.v"))

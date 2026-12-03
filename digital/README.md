@@ -67,10 +67,11 @@ Word-addressed; software byte offset is `4 × word`.
 | 0xA | 0x28 | `ID` | RO | `0x54524E47` ("TRNG") |
 
 A stream transfer accepts the selected head when ready and valid are both
-high before the rising edge. If a register read takes the same FIFO on that
-edge, both ports see the same head and the register pop advances it once.
-Use one consumer per FIFO when software needs disjoint words. This preserves
-register-read priority and the word already presented to a ready receiver.
+high before the rising edge. An ordinary simultaneous read of that FIFO
+returns the same head and advances the FIFO once. If a health test trips on
+that edge, the receiver still accepts the conditioned head it saw before the
+edge. The trip flushes the conditioned FIFO before the `DATA` read, so the
+registered readback is zero. Use one consumer per FIFO for disjoint words.
 The proposed integration decision is in [DR-0004 §4.5](../spec/decision-records/DR-0004-sky130-digital-section-architecture.md#45-consumer-ownership-of-each-fifo-proposed).
 
 The four `HT_*` registers exist because the cutoffs are **provisional**: they

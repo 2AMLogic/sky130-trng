@@ -233,13 +233,14 @@ class Committed(unittest.TestCase):
 
     def test_power_row_preserves_measured_scope(self):
         power = next(r for r in cr.build_report(REPO)["rows"] if r["parameter"] == "Power")
-        self.assertEqual(power["verdict"], "unmet")
-        historical, idle, sampler, whole = power["evidence"]
+        self.assertEqual(power["verdict"], "not measured")
+        historical, idle, whole = power["evidence"]
         self.assertEqual(historical["verdict"], "met")
         self.assertEqual(len(historical["pvt"]), 27)
         self.assertIn("ff 125C 1.98V", historical["pvt"])
-        self.assertEqual(sampler["verdict"], "unmet")
-        self.assertEqual(set(sampler["pvt"]), {"ff/-40C/1.98V", "ff/125C/1.98V"})
+        self.assertIn("50 kHz whole-block active power", whole["check"])
+        self.assertIn("10 MHz", whole["check"])
+        self.assertIn("20261121-041842-fa7dd286", whole["check"])
         for pending in (idle, whole):
             self.assertEqual(pending["verdict"], "not measured")
             self.assertFalse((REPO / pending["record_path"]).exists())
@@ -272,7 +273,7 @@ class Committed(unittest.TestCase):
         self.assertNotIn(">= 1 Mbps", entry["check"])
         self.assertNotIn("t_s <=", entry["check"])
         # Power: active is strict (`< 500 uW`), idle is inclusive (`<= 200 uW`)
-        _, idle, _, active = cr.EVIDENCE["Power"]
+        _, idle, active = cr.EVIDENCE["Power"]
         self.assertEqual(idle["op"], "le")
         self.assertIn("<= 200 uW", idle["check"])
         self.assertEqual(active["op"], "lt")

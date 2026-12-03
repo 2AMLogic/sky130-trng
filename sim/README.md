@@ -100,7 +100,7 @@ Each record must be tied to the `trng_whole.gds` hash and to the extracted
 netlist's hash. Reproduction of what exists today:
 
 ```bash
-python3 sim/tests/test_digital_section.py                       # 42 unit tests
+python3 sim/tests/test_digital_section.py                       # 43 unit tests
 python3 sim/digital-pnr/harness/pnr-and-verify.py --emit-record # full P&R + verify (pinned tools)
 klt drc layout/trng_digital/trng_digital.gds --deck sky130      # DRC re-check of the committed GDS
 python3 layout/test_compose_whole.py                            # whole-block composition contract (no klt)

@@ -526,6 +526,17 @@ class AttestTest(unittest.TestCase):
         self.assertEqual(env["status"], "fail")
         self.assertTrue(any("matched no file" in f for f in env["failures"]))
 
+    def test_digital_gds_missing_pin_and_mismatched_pin(self):
+        manifest = self.read_manifest()
+        manifest["evidence"].pop("3.digital", None)
+        self.write_manifest(manifest)
+        self.assertIn("manifest has no 3.digital GDS content_hash pin",
+                      attest.check_2_digital(self.tmp, []))
+        manifest["evidence"]["3.digital"] = {"content_hash": "sha256:" + "0" * 64}
+        self.write_manifest(manifest)
+        self.assertIn("GDS sha256 != the content_hash the manifest pins for 3.digital",
+                      attest.check_2_digital(self.tmp, []))
+
     def test_manifest_pin_drift_is_stale(self):
         m = self.read_manifest()
         m["evidence"]["10"]["content_hash"] = "sha256:" + "0" * 64

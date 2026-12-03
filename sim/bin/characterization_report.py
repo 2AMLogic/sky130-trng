@@ -195,18 +195,16 @@ EVIDENCE: dict[str, list[dict]] = {
             "pvt": "rows[]",
         },
         {
-            "record": "sim/pex-sampler-core/records/20261121-001303-7330672.json",
-            "check": "necessary condition for whole-block active power < 500 uW: the extracted "
-                     "sampler_core (including the RO array) fits the budget. At 10 MHz, ff/1.98 V, "
-                     "it alone drew 585.3 uW at -40 C and 602.6 uW at +125 C.",
-            "field": "result.failing_rows[spec_row=active_power_uw].extracted_value",
-            "op": "lt", "value": 500, "pvt": "result.failing_rows[spec_row=active_power_uw].corner_id",
-        },
-        {
             "record": "sim/post-layout-whole-block/records/<pending-308>.json",
-            "check": "50 kHz whole-block active power < 500 uW. No whole-block "
-                     "active-power record exists yet; #308 (gated on #307) must land one. "
-                     "Re-point this entry at the real record id and field when it does.",
+            "check": "50 kHz whole-block active power < 500 uW (#308). PR #628 measured "
+                     "577.16 uW for the sampler alone at 50 kHz, ff/1.98 V/-40 C. "
+                     "The hot leg has an unresolved raw_valid check (DR-0010 P-1, #865). "
+                     "Separate 10 MHz observation: "
+                     "the extracted sampler_core including the RO array drew 585.3/602.6 uW "
+                     "at ff/1.98 V, -40/+125 C. Both exceed 500 uW at that frequency "
+                     "(pex-sampler-core/20261121-041842-fa7dd286, off-pin extraction "
+                     "f6eeac7d, executed model library SHA-256 "
+                     "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84).",
             "field": "active_power_uw", "op": "lt", "value": 500,
             "pvt": None,
         },

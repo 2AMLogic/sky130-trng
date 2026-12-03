@@ -299,21 +299,26 @@ area figure, which does not exist yet.
 
 Assign one consumer to each FIFO when applications require disjoint random
 words. The streaming receiver accepts the selected head when it sees
-`out_valid` and `out_ready` before the rising edge. A simultaneous register
-read of that FIFO returns the same head. The register read has priority
-and the FIFO advances once. Independent consumers would both receive the
-same word. RCT and APT operate upstream and cannot detect that reuse.
+`out_valid` and `out_ready` before the rising edge. When the FIFO retains
+that head through the register read, both consumers receive it. The
+register read has priority and the FIFO advances once. On a health-trip
+edge, the streaming receiver still accepts the pre-edge conditioned word.
+The health monitor flushes the conditioned FIFO before the `DATA` read,
+so the registered readback is zero. The raw FIFO stays readable.
 
 The gf180 implementation suppresses streaming valid during a register
 read of the selected FIFO. Adopting that rule on sky130 would change the
-port observed by existing streaming receivers and require a new model,
-RTL and verification pass. This proposal documents the behavior exercised
-by the sky130 compatibility tests. Hardware arbitration remains an operator option
-for integrations that need independent readers on one FIFO.
+port observed by existing streaming receivers. RCT and APT run upstream
+and cannot detect reuse when two independent consumers receive the same
+word. An integration that cannot enforce single ownership needs arbitration
+before it can promise disjoint delivery. Adopting the gf180 rule would
+require a corresponding model, RTL and verification change.
 [gf180-trng DR-0013 §3](https://github.com/2AMLogic/gf180-trng/blob/1bea5f46/spec/decision-records/DR-0013-interface-register-map-and-streaming-semantics.md)
 
 `TestStreamPopQualification.test_register_read_of_the_same_fifo_wins_over_the_stream_pop`
-checks both observed words and the FIFO level. The simultaneous-pop phase
+checks both observed words and the FIFO level.
+`test_conditioned_data_read_on_the_health_trip_edge` checks the pre-edge
+transfer and registered zero in the model and RTL. The simultaneous-pop phase
 in RTL/model record `20261203-191600-28faf8ef` exercises register priority
 on the corrected RTL. The receiver regressions in
 `sim/tests/test_digital_section.py` verify the three successive transfers

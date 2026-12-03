@@ -451,6 +451,30 @@ class TestAlwaysReadyStreamingReceiver(unittest.TestCase):
         # before the edge, raised after it
         self.assertEqual((trace[gate].split()[3], trace[gate + 1].split()[3]), ("0", "1"))
 
+    def test_conditioned_data_read_on_the_health_trip_edge(self):
+        cycles, phases = rtl_cosim.build_program(rtl_cosim.DEFAULT_SEED)
+        start, end = next((s, e) for name, s, e in phases
+                          if name == "stream transfer in the same cycle as a gate flush (#909)")
+        (trip,) = (i for i in range(start, end) if cycles[i][6])
+        # Prime registered readback with ID so zero cannot be a stale bus value.
+        cycles = cycles[:trip] + [(0, 0, rm.ID, 0, 1, 0, 0),
+                                  (1, 1, rm.DATA, 0, 1, 0, 1),
+                                  (0, 0, 0, 0, 0, 0, 0)]
+        for implementation in ("model", "RTL"):
+            with self.subTest(implementation=implementation):
+                if implementation == "model":
+                    trace = rtl_cosim.model_trace(cycles)
+                else:
+                    if not (shutil.which("iverilog") and shutil.which("vvp")):
+                        self.skipTest("iverilog/vvp required for the RTL trace")
+                    with tempfile.TemporaryDirectory() as td:
+                        trace, _ = rtl_cosim.rtl_trace(cycles, Path(td))
+                before, after = (line.split() for line in trace[-2:])
+                # bus_rdata, out_valid, out_data, alarm, gated
+                self.assertEqual(before[:5], ["54524e47", "1", "3516476e", "0", "0"])
+                self.assertEqual(after[:2], ["00000000", "0"])
+                self.assertEqual(after[3:5], ["1", "1"])
+
 
 class TestStreamPopQualification(unittest.TestCase):
     """The stream pop is qualified by the port as the receiver saw it before
@@ -482,13 +506,15 @@ class TestStreamPopQualification(unittest.TestCase):
 
     def test_register_read_of_the_same_fifo_wins_over_the_stream_pop(self):
         dut = self.enabled_dut()
-        self.feed(dut, healthy(params.WORD_BITS + 5))
-        self.assertEqual(self.levels(dut), (1, 0))
-        word = dut.observe()["out_data"]
+        bits = healthy(2 * params.WORD_BITS)
+        self.feed(dut, bits)
+        self.assertEqual(self.levels(dut), (2, 0))
+        first = dut.observe()["out_data"]
         dut.cycle(addr=rm.RAW_DATA, re=1, out_ready=1)      # both consumers take the head
-        self.assertEqual(self.levels(dut), (0, 0))          # ... and it pops exactly once
-        self.assertEqual(dut.observe()["bus_rdata"], word)
-        self.assertEqual(dut.observe()["out_valid"], 0)
+        self.assertEqual(dut.observe()["bus_rdata"], first)
+        self.assertEqual(self.levels(dut), (1, 0))
+        second = sum(bit << i for i, bit in enumerate(bits[params.WORD_BITS:]))
+        self.assertEqual(dut.observe()["out_data"], second)
 
     def test_register_read_of_the_other_path_does_not_block_the_stream_pop(self):
         dut = self.enabled_dut(conditioned=True)
