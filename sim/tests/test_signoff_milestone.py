@@ -14,6 +14,12 @@ Fixture trees carry BOTH item-7 citations: the real cited 7.digital record
 (copied by the freshness test's make_tree) plus the synthetic 7.analog PEX
 record (its make_pex_tree), merged into one manifest, under a throwaway git
 repository so the candidate-SHA check has a HEAD to compare.  Stdlib only.
+
+Every case reads a fixture, never the live manifest: this suite runs on
+the PR path, where withdrawing a citation with a reason is legitimate, and
+in the milestone job before its strict step, which is the candidate's own
+check.  The first dispatched negative control failed here instead of at
+that step for reading the live manifest.
 """
 import json
 import os
@@ -130,12 +136,6 @@ class RequireFlag(unittest.TestCase):
                 self.manifest.write_text(json.dumps({"evidence": {chk.DEFAULT_ITEM: bad}}))
                 with self.assertRaises(chk.Usage):
                     chk.check(self.root, self.manifest, required=True)
-
-    def test_real_tree_passes_required_for_both_item_seven_rows(self):
-        for item in milestone.MILESTONE_ITEMS:
-            with self.subTest(item=item):
-                problems, _ = chk.check(REPO, REPO / MANIFEST, item, required=True)
-                self.assertEqual(problems, [])
 
 
 class MilestoneRecord(unittest.TestCase):
