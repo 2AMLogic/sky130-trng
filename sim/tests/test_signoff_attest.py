@@ -122,6 +122,7 @@ class AttestTest(unittest.TestCase):
                          ("layout/bin/_klt_common.py", "9"),
                          ("layout/bin/_pex_rewrite.py", "9"),
                          ("design/_pdk_search.py", "9"),
+                         ("design/_test_check.py", "9"),
                          ("layout/bin/_klt_common.py", "2.analog"),
                          ("layout/bin/compose_cell_lib.py", "2.analog"),
                          ("layout/bin/_hashing.py", "2.digital"),

@@ -18,7 +18,7 @@
     },
     {
       "path": ".github/workflows/pdk-nightly.yml",
-      "sha256": "sha256:e014bd1c2d15a646058c4de5b9260777b4a4087773aedf5f9e758fe47193e533"
+      "sha256": "sha256:993db38b9125ce3f441e84bc5bc578c1107939dbed9bde9399b9bd65d9d1ce54"
     },
     {
       "path": "LICENSE",

@@ -32,17 +32,24 @@ hand and whose margins are worked out in this file:
 """
 from __future__ import annotations
 
+import io
 import json
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stderr
 from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
 
 REPO = Path(__file__).resolve().parents[2]
+BLOCK = REPO / "sim" / "post-layout-whole-block"
 sys.path.insert(0, str(REPO / "sim" / "bin"))
+sys.path.insert(0, str(BLOCK))
 from loadmod import load_module  # noqa: E402
+import pvt_deck_map as PVT  # noqa: E402
 
-SCRIPT = REPO / "sim" / "post-layout-whole-block" / "analysis" / "hold-setup-margins.py"
+SCRIPT = BLOCK / "analysis" / "hold-setup-margins.py"
 HSM = load_module("hold_setup_margins", SCRIPT)
 
 #: the synthetic model's delays (ps), named so the expected margins below
@@ -317,6 +324,20 @@ class TestRegToReg(unittest.TestCase):
             self.assertEqual(row["min_hold_margin_ps"],
                              min(p["hold_margin_ps"] for p in by_launch.values()))
 
+    def test_dual_output_capture_flop_counts_under_its_fifo_register_either_name(self):
+        # The capture side of the flop above: F2 captures F1's Q through inv1,
+        # driving Q and QN. Whichever output carries the FIFO name, the path's
+        # capture_register -- what fifo_registers.<r>.reg_to_reg also selects
+        # on -- is the flop's register, never the first output's net name
+        for q_name, qn_name in (("dn_raw_sr_0_", "qn2"), ("q2", "dn_raw_sr_0_")):
+            res = _time(_model().replace("dn_pol0_rst_n q2 null mF2",
+                                         f"dn_pol0_rst_n {q_name} {qn_name} mF2"))
+            p = {(x["launch"], x["capture"]): x for x in res["reg_to_reg"]["paths"]}[("F1", "F2")]
+            self.assertEqual(p["capture_register"], "raw_sr", (q_name, qn_name))
+            row = res["fifo_registers"]["raw_sr"]["reg_to_reg"]
+            self.assertEqual(row["paths"], 1, (q_name, qn_name))
+            self.assertEqual(row["min_hold_margin_ps"], p["hold_margin_ps"])
+
 
 class TestBoundary(unittest.TestCase):
     def test_sampler_capture_is_racy_by_lot_at_the_default_range(self):
@@ -352,6 +373,23 @@ class TestBoundary(unittest.TestCase):
         p = res["boundary"]["sampler_paths"][0]
         self.assertEqual(p["slack_max_ps"], 151.0 - (50.0 + 300.0))     # -199 < 0
         self.assertEqual(res["boundary"]["sampler_summary"]["safe"], 1)
+
+    def test_sampler_capturing_flop_counts_under_its_fifo_register_either_name(self):
+        # F3 captures the sampler pin; give it Q and QN with the FIFO name on
+        # one of them alone. capture_register -- what fifo_registers.<r>.from_sampler
+        # and the sampler_summary labels are built from -- is the flop's
+        # register either way, never the first output's net name
+        for q_name, qn_name in (("q3", "dn_raw_count_0_"), ("dn_raw_count_0_", "qn3")):
+            res = _time(_model().replace("dn_pol0_rst_n q3 null mF3",
+                                         f"dn_pol0_rst_n {q_name} {qn_name} mF3"))
+            p = res["boundary"]["sampler_paths"][0]
+            self.assertEqual((p["source"], p["capture"]), ("dn_raw_bit", "F3"))
+            self.assertEqual(p["capture_register"], "raw_count", (q_name, qn_name))
+            self.assertEqual([x["capture"] for x in res["fifo_registers"]["raw_count"]["from_sampler"]],
+                             ["F3"], (q_name, qn_name))
+            # the label is built from the same field: the register, not the net
+            self.assertEqual(res["boundary"]["sampler_summary"]["same_edge_by_lot"],
+                             ["raw_count:F3"], (q_name, qn_name))
 
     def test_testbench_input_setup_against_the_skew(self):
         res = _time(_model())
@@ -416,9 +454,61 @@ class TestSectionAndCli(unittest.TestCase):
             self.assertFalse(out.exists())
 
     def test_point_argument_shape(self):
-        self.assertEqual(HSM._parse_point("ff:-40:1.98"), ("ff", -40.0, 1.98))
+        self.assertEqual(HSM.parse_point("ff:-40:1.98"), ("ff", -40.0, 1.98))
+        self.assertEqual(HSM.parse_point("tt:27:1.8"), ("tt", 27.0, 1.8))
         with self.assertRaises(ValueError):
-            HSM._parse_point("ff:-40")
+            HSM.parse_point("ff:-40")
+        with self.assertRaises(PVT.DeckMapError):
+            HSM.parse_point("tt:25:1.8")
+
+    def test_cli_unmapped_point_refuses_before_pdk(self):
+        with tempfile.TemporaryDirectory() as td:
+            out = Path(td) / "t.json"
+            for extra in ([], ["--libs-ref", td]):
+                err = io.StringIO()
+                with mock.patch.object(HSM, "load_module",
+                                       side_effect=AssertionError("should not load make-requests")):
+                    with redirect_stderr(err), self.assertRaises(SystemExit) as cm:
+                        HSM.main(["--point", "tt:25:1.8", *extra, "--out", str(out)])
+                self.assertEqual(cm.exception.code, 2, extra)
+                self.assertIn("no Liberty deck mapping", err.getvalue())
+                self.assertFalse(out.exists())
+
+    def test_parse_point_single_definition(self):
+        G = load_module("test_hsm_make_gate_model", BLOCK / "make-gate-model.py")
+        mr = load_module("test_hsm_make_requests", BLOCK / "make-requests.py")
+        self.assertIs(G.parse_point, PVT.parse_point)
+        self.assertIs(mr.parse_point, PVT.parse_point)
+        self.assertIs(HSM.parse_point, PVT.parse_point)
+
+    def test_point_without_libs_ref_loads_make_requests_once(self):
+        calls = []
+        fake_deck = SimpleNamespace(
+            text=_model(),
+            fields={
+                "liberty_deck": "/x/sky130_fd_sc_hd__ff_n40C_1v95.lib",
+                "liberty_sha256": "abc123",
+                "gate_model_sha256": "def456",
+                "routed_netlist_sha256": "789abc",
+            },
+        )
+        fake_mr = SimpleNamespace(
+            resolve_libs_ref=lambda arg: Path("/fake/libs.ref"),
+            point_gate_model=lambda libs_ref, proc, temp, supply: fake_deck,
+        )
+
+        def fake_load(name, path, register=False):
+            calls.append((name, Path(path)))
+            return fake_mr
+
+        with tempfile.TemporaryDirectory() as td:
+            out = Path(td) / "t.json"
+            with mock.patch.object(HSM, "load_module", side_effect=fake_load):
+                rc = HSM.main(["--point", "ff:-40:1.98", "--out", str(out)])
+            self.assertEqual(rc, 0)
+            self.assertEqual(len(calls), 1)
+            self.assertEqual(calls[0][0], "make_requests")
+            self.assertTrue(out.exists())
 
 
 if __name__ == "__main__":

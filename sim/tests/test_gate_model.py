@@ -1194,9 +1194,8 @@ class TestPointFlag(unittest.TestCase):
     def test_parse_point(self):
         self.assertEqual(G.parse_point("ss:-40:1.62"), ("ss", -40.0, 1.62))
         self.assertEqual(G.parse_point("tt:27:1.8"), ("tt", 27.0, 1.8))
-        # malformed -> GateModelError; well-formed but unmapped -> a
-        # DeckMapError raised from make-gate-model's own pvt_deck_map
-        # import -- a ValueError under either module identity
+        # malformed -> ValueError; well-formed but unmapped -> DeckMapError
+        # (a ValueError subclass) from pvt_deck_map.parse_point
         for bad in ("ss:-40", "ls:-40:1.62", "ss:-40C:1.62", "", "ss:40:1"):
             with self.assertRaises((GateModelError, ValueError), msg=bad):
                 G.parse_point(bad)
@@ -1270,9 +1269,8 @@ class TestSharedEmitter(unittest.TestCase):
 
     def test_the_cli_re_exports_the_library_emitter(self):
         for name in ("build_gate_model", "load_liberty_cells", "GateModel", "wrap_card", "_eng",
-                     "_ff_pin", "WRAP_COLS", "DAC_EDGE_S", "DEFAULT_SLEW_NS",
-                     "DEFAULT_PORT_LOAD_PF", "MIN_DELAY_S", "parse_verilog", "extract_cell_blocks",
-                     "CellModel", "GateModelError"):
+                     "WRAP_COLS", "DEFAULT_SLEW_NS", "DEFAULT_PORT_LOAD_PF", "MIN_DELAY_S",
+                     "parse_verilog", "GateModelError"):
             self.assertIs(getattr(G, name), getattr(GL, name), name)
         # defined once, in the library: no second copy to drift
         self.assertNotRegex(GENERATOR.read_text(), r"^def (build_gate_model|wrap_card|_eng|_ff_pin)\(")

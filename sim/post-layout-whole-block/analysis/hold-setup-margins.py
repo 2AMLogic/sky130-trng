@@ -93,6 +93,7 @@ sys.path.insert(0, str(BLOCK))
 from loadmod import load_module  # noqa: E402
 import program as P  # noqa: E402
 from gate_model_lib import register_of  # noqa: E402  (gate_model_lib)
+from pvt_deck_map import parse_point  # noqa: E402
 
 PS = 1e-12
 #: the clock period of every whole-block deck (ns); ``program.TS_NS``
@@ -131,7 +132,6 @@ _A_DFF_RE = re.compile(r"^A(\S+) (\S+) (\S+) (\S+) (\S+) (\S+) (\S+) m(\S+)$")
 _A_LUT_RE = re.compile(r"^A(\S+) \[([^\]]*)\] \[(\S+)\] m(\S+)$")
 _A_INV_RE = re.compile(r"^A(\S+) (\S+) (\S+) (\S+)$")
 _A_BRIDGE_RE = re.compile(r"^A(\S+) \[([^\]]*)\] \[([^\]]*)\] (\S+)$")
-_MODEL_RE = re.compile(r"^\.model (\S+) (d_genlut|d_dff|d_inverter)\((.*)$")
 _TABLE_RE = re.compile(r'\btable_values="([^"]*)"')
 _NUM_RE = r"[-+]?\d*\.?\d+(?:[eE][-+]?\d+)?"
 
@@ -526,10 +526,12 @@ def time_design(g: TimingGraph, *, sampler_offset_ps: tuple[float, float],
 # Building / reading the model, rendering, CLI
 # --------------------------------------------------------------------------
 
-def build_point_model(libs_ref: Path, proc: str, temp: float, supply: float) -> tuple[str, dict]:
+def build_point_model(libs_ref: Path, proc: str, temp: float, supply: float,
+                      mr=None) -> tuple[str, dict]:
     """The point's gate model through the generator's own emitter
     (``make-requests.point_gate_model``): ``(text, plan fields)``."""
-    mr = load_module("make_requests", BLOCK / "make-requests.py")
+    if mr is None:
+        mr = load_module("make_requests", BLOCK / "make-requests.py")
     deck = mr.point_gate_model(Path(libs_ref), proc, temp, supply)
     return deck.text, deck.fields
 
@@ -604,13 +606,6 @@ def render_md(res: dict, title: str) -> str:
     return "\n".join(out) + "\n"
 
 
-def _parse_point(spec: str) -> tuple[str, float, float]:
-    m = re.match(r"^(tt|ss|ff):(-?\d+(?:\.\d+)?):(\d+(?:\.\d+)?)$", spec.strip())
-    if not m:
-        raise ValueError(f"--point {spec!r} is not PROC:TEMP_C:VDD (e.g. ff:-40:1.98)")
-    return m.group(1), float(m.group(2)), float(m.group(3))
-
-
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0],
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -640,9 +635,10 @@ def main(argv: list[str] | None = None) -> int:
         title = f"Hold / setup margins -- {args.model.name}"
     else:
         try:
-            proc, temp, supply = _parse_point(args.point)
+            proc, temp, supply = parse_point(args.point)
         except ValueError as exc:
             ap.error(str(exc))
+        mr = None
         if args.libs_ref is not None:
             libs_ref = Path(args.libs_ref).expanduser().resolve()
         else:
@@ -650,7 +646,7 @@ def main(argv: list[str] | None = None) -> int:
             libs_ref = mr.resolve_libs_ref(None)
             if libs_ref is None:
                 ap.error("--point needs the PDK's Liberty decks: pass --libs-ref or run where `klt pdk find` resolves")
-        text, fields = build_point_model(libs_ref, proc, temp, supply)
+        text, fields = build_point_model(libs_ref, proc, temp, supply, mr=mr)
         g = parse_model(text)
         ident = {"source": "built by make-requests.point_gate_model", "point": args.point,
                  "liberty_deck": fields["liberty_deck"], "liberty_sha256": fields["liberty_sha256"],

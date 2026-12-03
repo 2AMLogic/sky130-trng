@@ -17,13 +17,14 @@
     "REPRODUCE.md",
     "design/pdk.json",
     "design/_pdk_search.py",
+    "design/_test_check.py",
     "sim/pdk.json",
     "layout/pdk.json",
     "layout/bin/_hashing.py",
     "layout/bin/_klt_common.py",
     "layout/bin/_pex_rewrite.py"
   ],
-  "member_count": 158,
+  "member_count": 160,
   "members": [
     {
       "path": "REPRODUCE.md",
@@ -32,6 +33,10 @@
     {
       "path": "design/_pdk_search.py",
       "sha256": "sha256:5977ef72e074d53c17e35029ce1a8424104465c8b3476125e4d25ab9771ffea5"
+    },
+    {
+      "path": "design/_test_check.py",
+      "sha256": "sha256:081f4c3a20882b0d8897959f70b34e31c629cbcc716d97956b3266395fe83e0b"
     },
     {
       "path": "design/pdk.json",
@@ -383,7 +388,11 @@
     },
     {
       "path": "sim/post-layout-whole-block/analysis/cross-check-icarus-sdf.py",
-      "sha256": "sha256:003e0f963d33343d57e474699193ea990b47b8ca41c3266be9bdd33039289464"
+      "sha256": "sha256:696084d1192d1e3ecab6c2909b784e26dc6ee38f71dd6374528a9fbfe6266484"
+    },
+    {
+      "path": "sim/post-layout-whole-block/analysis/cross_check_lib.py",
+      "sha256": "sha256:6efe0de549d38a1924fc286e2a5ccef246f8ac91d526cc7bd041c88884d300dc"
     },
     {
       "path": "sim/post-layout-whole-block/analysis/deck-axis-sensitivity.py",
@@ -399,7 +408,7 @@
     },
     {
       "path": "sim/post-layout-whole-block/analysis/hold-setup-margins.py",
-      "sha256": "sha256:376987749fb8f7d47c98a342993f67d89b11f032a5b5e024dcfbd738245d3916"
+      "sha256": "sha256:1e011df322f7a3745f5434a62bb13779711f6932a95b386a4b1a30155b932f5d"
     },
     {
       "path": "sim/post-layout-whole-block/analysis/reduce-whole-block.py",
@@ -415,7 +424,7 @@
     },
     {
       "path": "sim/post-layout-whole-block/gate_model_lib.py",
-      "sha256": "sha256:a6e1f60c8ca86fd5b07a2cb66271c4e4bfef30b5af6afb13f68350d6eadea63d"
+      "sha256": "sha256:19466eaf16006285b2acaae7dea0028ed26cd910c23325993b445aa8a3f07ae6"
     },
     {
       "path": "sim/post-layout-whole-block/ir/run-ir.py",
@@ -423,15 +432,15 @@
     },
     {
       "path": "sim/post-layout-whole-block/make-gate-model.py",
-      "sha256": "sha256:e342eb2bd5ff9a534523a291119481c4a147e92ee8f041ec3b1e5ba407b3d0bf"
+      "sha256": "sha256:21ad201ebd504c64d34daf38d8f42e0a13d85dfe1cf49ac67ff00481990cc57e"
     },
     {
       "path": "sim/post-layout-whole-block/make-netlist.py",
-      "sha256": "sha256:e7d05ded734517c55fe54e42613c3557368667a1d210dbf7cff7c06d15c9acea"
+      "sha256": "sha256:a6613af08df3098c6d1fefc1cf7275c73e5faa2e52af70d48f04e5588fc73e7f"
     },
     {
       "path": "sim/post-layout-whole-block/make-requests.py",
-      "sha256": "sha256:4ba1649740c3ebf536e549036a5ac08aa1decec90500de2fc5664463cd6c572c"
+      "sha256": "sha256:b879999564abb9f7460cddcfb1b8816c9bd11187c49201ea78c2514358db54f3"
     },
     {
       "path": "sim/post-layout-whole-block/program.py",
@@ -439,7 +448,7 @@
     },
     {
       "path": "sim/post-layout-whole-block/pvt_deck_map.py",
-      "sha256": "sha256:317ae382d518ffb03dd4248027e33babb67df879923a69792e981f4075e32c91"
+      "sha256": "sha256:bd95f65fadd4aea223e66f92ab44b612249fb35ed1deb2c04dee3b430f4e3072"
     },
     {
       "path": "sim/post-layout-whole-block/runs/20261121-coupled-probe/requests/coupled-probe/plan.json",
@@ -483,7 +492,7 @@
     },
     {
       "path": "sim/post-layout-whole-block/test_cross_check_icarus_sdf.py",
-      "sha256": "sha256:a366faadc1756e9d323869336dbc39f2fe145765c167ee716f360ed1c3c6cb47"
+      "sha256": "sha256:3bc5d2d1c4f5022fed36d95b4085dd18c4f8bf94d7ffccfce281464e0543bb5f"
     },
     {
       "path": "sim/post-layout-whole-block/test_first_x.py",
@@ -495,7 +504,7 @@
     },
     {
       "path": "sim/post-layout-whole-block/test_make_netlist.py",
-      "sha256": "sha256:d09a0e5f1f404f342e69ef959d87d9238649e5577cee98375cce6e53687d0de8"
+      "sha256": "sha256:72587afd55d17a64f3736422ee892778b4dc5002a573b3f8800b2222591b3772"
     },
     {
       "path": "sim/post-layout-whole-block/test_make_requests.py",
@@ -503,7 +512,7 @@
     },
     {
       "path": "sim/raw-bit-min-entropy/analysis/raw-bit-battery.py",
-      "sha256": "sha256:cea4562b13b143860e3cde39ed888ce11c343c035e20888b0c29c8a735909a9d"
+      "sha256": "sha256:59104213c80e44e55ebe54e0c121132253a81fcc0c6b4d3af89682e6cce07f55"
     },
     {
       "path": "sim/raw-bit-min-entropy/analysis/raw-bit-entropy.py",
@@ -515,7 +524,7 @@
     },
     {
       "path": "sim/raw-bit-volume-campaign/behavioral_raw_bit.py",
-      "sha256": "sha256:73447ebcd5d353e696c190e558fb3cdba323397649c6cfcb29d04a058c1c2bc1"
+      "sha256": "sha256:79d434ac9945cfc06eafbbdaf80943349c9bd04b4a360e0cb67b72fb5b951147"
     },
     {
       "path": "sim/raw-bit-volume-campaign/derive-combining.py",
@@ -551,11 +560,11 @@
     },
     {
       "path": "sim/ro-array-operating-point/analysis/operating-point.py",
-      "sha256": "sha256:d1fdec5ec8346e4c338bb0b27b77b3008c1f8ca4bad8775455454c4c2445e76b"
+      "sha256": "sha256:1a3e3a39bba324fffe057eb0b11d2e14d8bba9c908ccb581aa9e27c82e7ae8bf"
     },
     {
       "path": "sim/ro-array-sizing/analysis/array-sizing.py",
-      "sha256": "sha256:1ed813f1e7d7e1672031969a2b0e73fc2db9cad3f9ca49eebae1c83ef37d7043"
+      "sha256": "sha256:3253516f7563c08beddff73c177a8cd3e42fe8fae1a7e3790fa78d92f8fcd908"
     },
     {
       "path": "sim/ro-array-supply-perturbation/make-requests.py",
