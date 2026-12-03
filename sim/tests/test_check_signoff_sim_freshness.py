@@ -54,8 +54,10 @@ def make_pex_tree(dst, report=PEX_EXEMPT_REPORT, *, harness_digest=HARNESS_EXEMP
     the live repository tree and manifest."""
     run = Path(report).parent
     files = dict(PEX_FIXTURE_FILES)
-    files[f"{run.as_posix()}/pex/schematic-dut.flat.spice"] = b"* synthetic flat schematic\n"
-    files[f"{run.as_posix()}/sampler_core.extracted.spice"] = b"* synthetic extracted netlist\n"
+    flat = f"{run.as_posix()}/pex/schematic-dut.flat.spice"
+    extracted = f"{run.as_posix()}/sampler_core.extracted.spice"
+    files[flat] = b"* synthetic flat schematic\n"
+    files[extracted] = b"* synthetic extracted netlist\n"
     hashes = {"_comment": ["synthetic PEX fixture"]}
     for rel, data in files.items():
         p = dst / rel
@@ -70,6 +72,12 @@ def make_pex_tree(dst, report=PEX_EXEMPT_REPORT, *, harness_digest=HARNESS_EXEMP
         "status": "fail",
         "layout": {"scope": "repo", "path": chk.PEX_LAYOUT},
         "provenance": {"input": {"role": "layout", "content_hash": gds_digest}},
+        "reference_netlist": {"scope": "repo", "path": chk.PEX_SCHEMATIC},
+        "reference_netlist_sha256": hashes[chk.PEX_SCHEMATIC],
+        "netlist": {"scope": "repo", "path": extracted},
+        "extraction": {"netlist_sha256": hashes[extracted].removeprefix("sha256:")},
+        "schematic_flatten": {"netlist": {"scope": "repo", "path": flat},
+                             "netlist_sha256": hashes[flat]},
     }))
     (dst / "signoff").mkdir(exist_ok=True)
     (dst / "signoff/block-manifest.json").write_text(json.dumps(
@@ -119,7 +127,7 @@ def repin(root, run):
     exempt = {pin for (path, pin, digest) in chk.PEX_PIN_EXEMPTIONS
               if path == report and hashes.get(pin) == digest}
     for key, digest in hashes.items():
-        if key.startswith(("_", "$")) or key in exempt:
+        if key.startswith(("_", "$")) or key in exempt or Path(key).is_relative_to(run):
             continue
         if key.endswith(" (decompressed)"):
             archived = root / (key[: -len(" (decompressed)")] + ".gz")
@@ -200,7 +208,8 @@ class PexFreshness(unittest.TestCase):
                     orig = p.read_bytes()
                     p.write_bytes(orig + b"\n* drift\n")
                     problems, _ = self.run_chk(root)
-                    self.assertTrue(any(f"DRIFT {rel}" in p for p in problems), problems)
+                    kind = "retained artifact mismatch:" if p.is_relative_to(root / run) else "DRIFT"
+                    self.assertTrue(any(f"{kind} {rel}" in msg for msg in problems), problems)
                     p.write_bytes(orig)
             self.assertEqual(self.run_chk(root)[0], [])
 
@@ -413,9 +422,9 @@ class Freshness(unittest.TestCase):
         self.assert_fails("DRIFT layout/trng_digital/trng_digital.sdf.gz")
         self.assert_fails("DRIFT layout/trng_digital/trng_digital.sdf (decompressed)")
 
-    def test_record_local_drift(self):
+    def test_record_local_mismatch(self):
         (self.root / SLUG / "runs" / RID / chk.ORACLE_FILE).write_text("tampered")
-        self.assert_fails(f"DRIFT {chk.ORACLE_KEY}")
+        self.assert_fails(f"retained artifact mismatch: {chk.ORACLE_KEY}")
 
     def test_missing_file(self):
         (self.root / "layout/trng_digital/sta.json").unlink()
@@ -633,6 +642,55 @@ class AdvisoryDrift(unittest.TestCase):
         r["input_hashes"] = h
         rp.write_text(json.dumps(r))
 
+    def assert_invalid(self, item, needle):
+        result = self.cli("--item", item, "--advisory")
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn(needle, result.stderr)
+        self.assertNotIn("warning:", result.stdout)
+
+    def assert_changed_artifact_rejected(self, item, path, replacement):
+        original = path.read_bytes()
+        try:
+            path.write_bytes(replacement)
+            self.assert_invalid(item, str(path.relative_to(self.root)))
+        finally:
+            path.write_bytes(original)
+
+    def test_advisory_rejects_changed_digital_run_artifacts(self):
+        for name, data in ((chk.BASELINE_SDF + ".gz", gzip.compress(b"changed SDF")),
+                           (chk.ORACLE_FILE, b"changed trace")):
+            with self.subTest(name=name):
+                self.assert_changed_artifact_rejected(ITEM, self.run_dir() / name, data)
+
+    def test_advisory_rejects_changed_pex_run_artifacts(self):
+        run = make_pex_tree(self.root)
+        for name in ("pex/schematic-dut.flat.spice", "sampler_core.extracted.spice"):
+            with self.subTest(name=name):
+                self.assert_changed_artifact_rejected(PEX_ITEM, self.root / run / name, b"* changed")
+
+    def test_advisory_rejects_inconsistent_pex_inventory(self):
+        run = make_pex_tree(self.root)
+        inventory = self.root / run / "input-hashes.json"
+        pins = json.loads(inventory.read_text())
+        for key in (chk.PEX_LAYOUT, chk.PEX_SCHEMATIC,
+                    f"{run}/pex/schematic-dut.flat.spice", f"{run}/sampler_core.extracted.spice"):
+            with self.subTest(key=key):
+                inventory.write_text(json.dumps({**pins, key: "sha256:" + "0" * 64}))
+                self.assert_invalid(PEX_ITEM, f"inventory pin for {key}")
+
+    def test_advisory_rejects_wrong_decompressed_pin_for_matching_archive(self):
+        [key] = chk.REQUIRED_DECOMPRESSED
+        self._edit_hashes(lambda h: h.update({key: "sha256:" + "0" * 64}))
+        self.assert_invalid(ITEM, key)
+
+    def test_advisory_warns_when_live_sdf_changes(self):
+        archive = self.root / "layout/trng_digital/trng_digital.sdf.gz"
+        archive.write_bytes(gzip.compress(b"(DELAYFILE changed)"))
+        result = self.cli("--advisory")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        for key in (str(archive.relative_to(self.root)), *chk.REQUIRED_DECOMPRESSED):
+            self.assertIn(f"warning: record {RID}: DRIFT {key}", result.stdout)
+
     def test_advisory_does_not_hide_a_hard_failure_beside_drift(self):
         self.drift()
         (self.root / "layout/trng_digital/sta.json").unlink()
@@ -654,22 +712,19 @@ class AdvisoryDrift(unittest.TestCase):
         self.assertIn("no active evidence cited", r.stdout)
         self.assertNotIn("warning", r.stdout)
 
-    def test_advisory_pex_layout_drift_warns_and_exits_0(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            make_pex_tree(root)
-            gds = root / chk.PEX_LAYOUT
-            gds.write_bytes(b"regenerated GDS")
-            r = subprocess.run(
-                [sys.executable, chk.__file__, "--repo-root", str(root), "--item", PEX_ITEM,
-                 "--advisory"], capture_output=True, text=True, env=self.env)
-            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-            self.assertIn(f"warning: 7.analog {PEX_EXEMPT_REPORT}: DRIFT {chk.PEX_LAYOUT}", r.stdout)
-            self.assertIn("ok (advisory):", r.stdout)
-            # the same tree without --advisory still fails
-            strict = subprocess.run([sys.executable, chk.__file__, "--repo-root", str(root),
-                                     "--item", PEX_ITEM], capture_output=True, text=True, env=self.env)
-            self.assertEqual(strict.returncode, 1, strict.stdout + strict.stderr)
+    def test_advisory_pex_live_input_drift_warns_and_exits_0(self):
+        make_pex_tree(self.root)
+        for key in (chk.PEX_LAYOUT, chk.PEX_SCHEMATIC):
+            with self.subTest(key=key):
+                path = self.root / key
+                original = path.read_bytes()
+                self.drift(key)
+                result = self.cli("--item", PEX_ITEM, "--advisory")
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertIn(f"warning: record {PEX_EXEMPT_RID}: DRIFT {key}", result.stdout)
+                self.assertIn("ok (advisory):", result.stdout)
+                self.assertEqual(self.cli("--item", PEX_ITEM).returncode, 1)
+                path.write_bytes(original)
 
 
 if __name__ == "__main__":
