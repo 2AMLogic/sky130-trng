@@ -246,6 +246,68 @@ class AttestTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "manifest citation"):
             attest.verify_item9(files, dict(entry, file="wrong.json"))
 
+    def test_saved_outputs_do_not_cover_record_bearing_family(self):
+        family = self.tmp / "sim/post-layout-whole-block"
+        for path in family.iterdir():
+            if path.name not in {"records", "runs", "corners"}:
+                if path.is_dir():
+                    shutil.rmtree(path)
+                else:
+                    path.unlink()
+        self.assertTrue(any((family / "runs").rglob("*.py")))
+        for dirname in ("records", "corners"):
+            (family / dirname).mkdir(exist_ok=True)
+            (family / dirname / "saved.py").touch()
+
+        self.assertEqual(run(self.tmp, "--write", "9")[0], 0)
+        with tempfile.TemporaryDirectory() as scratch:
+            for args in (("--check", "9"), ("--render", scratch)):
+                with self.subTest(mode=args[0]):
+                    rc, err = run(self.tmp, *args)
+                    self.assertEqual(rc, 1, err)
+                    self.assertIn("sim/post-layout-whole-block has records but no committed testbench", err)
+            self.assertFalse((Path(scratch) / "signoff/block-manifest.json").exists())
+
+            (family / "bench.py").symlink_to(next((family / "runs").rglob("*.py")))
+            rc, err = run(self.tmp, "--render", scratch)
+            self.assertEqual(rc, 1, err)
+            self.assertIn("sim/post-layout-whole-block has records but no committed testbench", err)
+            self.assertFalse((Path(scratch) / "signoff/block-manifest.json").exists())
+
+    def test_item9_inputs_must_resolve_inside_checkout(self):
+        for rel in ("layout/bin/_hashing.py", "design/pdk.json", "REPRODUCE.md",
+                    "sim/pex-sampler-core/testbench", "signoff/block-manifest.json",
+                    "sim/tests/records"):
+            with self.subTest(path=rel), tempfile.TemporaryDirectory() as scratch:
+                path = self.tmp / rel
+                if rel == "sim/tests/records":
+                    # Only the records check visits this excluded inventory subtree.
+                    path.mkdir(parents=True)
+                target = Path(scratch) / "input"
+                path.rename(target)
+                try:
+                    path.symlink_to(target)
+                    out = Path(scratch) / "out"
+                    for args in (("--check", "9"), ("--render", str(out))):
+                        rc, err = run(self.tmp, *args)
+                        self.assertEqual(rc, 1, err)
+                        self.assertIn("outside the checkout", err)
+                        self.assertIn(rel, err)
+                    self.assertFalse((out / "signoff/block-manifest.json").exists())
+                finally:
+                    path.unlink()
+                    target.rename(path)
+
+    def test_item9_accepts_file_link_to_checkout_data(self):
+        path = self.tmp / "REPRODUCE.md"
+        target = path.rename(self.tmp / "instructions.md")
+        path.symlink_to(target.name)
+        with tempfile.TemporaryDirectory() as scratch:
+            rc, err = run(self.tmp, "--render", scratch)
+            self.assertEqual(rc, 0, err)
+            self.assertEqual((Path(scratch) / attest.ITEM9_INVENTORY).read_bytes(),
+                             (self.tmp / attest.ITEM9_INVENTORY).read_bytes())
+
     def test_each_inventory_pins_the_helper_import_closure_of_its_members(self):
         for key in attest.ROWS:
             with self.subTest(key=key):
