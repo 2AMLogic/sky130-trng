@@ -5,14 +5,14 @@
   "status": "fail",
   "source": "signoff/attest.py",
   "failures": [
-    "P&R reference mapping sim/digital-synthesis/runs/20260910-001436-a4c3194/unconstrained-synthesize-output.json used RTL sha256:219738aae7c5fd3bfede92ae20bebe38e843f7341690eed151d1545a93db90ef; current RTL is sha256:aed80bb406da62a79e0956a29668b458f69af363225df2f4292ff13226015e66",
-    "P&R reference mapping sim/digital-synthesis/runs/20260910-001436-a4c3194/50khz-constrained-synthesize-output.json used RTL sha256:219738aae7c5fd3bfede92ae20bebe38e843f7341690eed151d1545a93db90ef; current RTL is sha256:aed80bb406da62a79e0956a29668b458f69af363225df2f4292ff13226015e66",
+    "P&R reference mapping sim/digital-synthesis/runs/20260910-001436-a4c3194/unconstrained-synthesize-output.json used RTL sha256:219738aae7c5fd3bfede92ae20bebe38e843f7341690eed151d1545a93db90ef; current RTL is sha256:41c5b21f6b509ea30c332081fdf874806ccf54711f10e336a51791e68287fed5",
+    "P&R reference mapping sim/digital-synthesis/runs/20260910-001436-a4c3194/50khz-constrained-synthesize-output.json used RTL sha256:219738aae7c5fd3bfede92ae20bebe38e843f7341690eed151d1545a93db90ef; current RTL is sha256:41c5b21f6b509ea30c332081fdf874806ccf54711f10e336a51791e68287fed5",
     "tool-pins.json input_netlist_klt_content_hash != current RTL sha256"
   ],
   "provenance": {
     "input": {
       "path": "signoff/attest/1.digital.inventory.json",
-      "content_hash": "sha256:2fd6d6dcbdee0ee1474f3663aa27249fc5ee1e06bc57a0b74c9a58ec3fcd6899"
+      "content_hash": "sha256:5e8adee869457a9aa8afa97c3e6732a8f5b101b5589853ac8db8386585aeb7b2"
     }
   }
 }

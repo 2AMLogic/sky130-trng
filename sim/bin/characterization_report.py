@@ -274,16 +274,16 @@ EVIDENCE: dict[str, list[dict]] = {
     # time-to-first-valid is derived in DR-0004 section 6, not recorded.
     "Interface": [
         {
-            "record": "sim/digital-rtl-equivalence/records/20261203-191600-28faf8ef.json",
+            "record": "sim/digital-rtl-equivalence/records/20261204-043653-04e5087c.json",
             "check": "RTL is cycle-for-cycle equivalent to the behavioural model (0 mismatches)",
             "field": "mismatches", "op": "le", "value": 0, "pvt": None,
         },
         {
-            "record": "sim/digital-synthesis/records/20261203-191903-6dcb829d.json",
-            "check": "both corrected mappings pass the complete 7727-cycle gate cosimulation "
-                     "(off-pin open_pdks f6eeac7d, project pin c6d73a35; klt 0.10.1.dev21 / yosys 0.67+post)",
+            "record": "sim/digital-synthesis/records/20261204-043746-04e5087c.json",
+            "check": "both corrected mappings pass the complete 9595-cycle gate cosimulation "
+                     "(off-pin open_pdks f6eeac7d, project pin c6d73a35; klt 0.10.1.dev112 / yosys 0.67+post)",
             "field": "configs[label=unconstrained|50khz-constrained].gate_cosim", "op": "complete_cosim",
-            "value": 7727, "pvt": None,
+            "value": 9595, "pvt": None,
         },
         {
             "record": "sim/digital-functional-verification/records/<pending-corrected-route>.json",

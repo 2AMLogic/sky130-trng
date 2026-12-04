@@ -37,8 +37,8 @@ open (characterization is #174).
 
 The committed composition and its 0.126116 mm² footprint describe the route
 before the #909 streaming fix. `report.json` retains the RTL input hash
-`219738aae7c5…`. The corrected RTL (`aed80bb406da…`) has two verified
-mappings in synthesis record `20261203-191903-6dcb829d`, made with open_pdks
+`219738aae7c5…`. The corrected RTL (`41c5b21f6b50…`) has two verified
+mappings in synthesis record `20261204-043746-04e5087c`, made with open_pdks
 `f6eeac7d` (project pin `c6d73a35`). Its whole-block
 area, connectivity and routed behavior require a new route and composition.
 
@@ -195,7 +195,7 @@ The full input list is in `report.json` under `inputs_sha256`. The RTL row keeps
 its original source path. The rebuild audits ports and hashes the archived RTL
 from synthesis revision `a4c3194` at `layout/trng_digital/inputs/trng_digital.v`.
 It checks that file against the P&R input pin and the working-tree RTL against
-both mappings in synthesis record `20261203-191903-6dcb829d`.
+both mappings in synthesis record `20261204-043746-04e5087c`.
 
 | Output | sha256 |
 |---|---|

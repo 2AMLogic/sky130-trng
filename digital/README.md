@@ -67,12 +67,16 @@ Word-addressed; software byte offset is `4 × word`.
 | 0xA | 0x28 | `ID` | RO | `0x54524E47` ("TRNG") |
 
 A stream transfer accepts the selected head when ready and valid are both
-high before the rising edge. An ordinary simultaneous read of that FIFO
-returns the same head and advances the FIFO once. If a health test trips on
-that edge, the receiver still accepts the conditioned head it saw before the
-edge. The trip flushes the conditioned FIFO before the `DATA` read, so the
-registered readback is zero. Use one consumer per FIFO for disjoint words.
-The proposed integration decision is in [DR-0004 §4.5](../spec/decision-records/DR-0004-sky130-digital-section-architecture.md#45-consumer-ownership-of-each-fifo-proposed).
+high before the rising edge. A register read that pops the selected FIFO
+(`RAW_DATA` in raw mode, a successful `DATA` read in conditioned mode) owns
+that word: `out_valid` is low on that edge, the bus returns the word, and the
+stream's next transfer is the following word, exactly once. The other FIFO
+stays independently readable. A `DATA` read does not claim the word on a
+health-trip edge: the trip flushes the conditioned FIFO first, the read
+returns zero and pops nothing, and the receiver still accepts the
+pre-edge head. `out_valid` is therefore combinational in the register-read
+strobe and address and in the raw tap. See
+[DR-0004 §4.5](../spec/decision-records/DR-0004-sky130-digital-section-architecture.md#45-consumer-ownership-of-each-fifo).
 
 The four `HT_*` registers exist because the cutoffs are **provisional**: they
 are a formula evaluation at an assumed `H`, and no sky130 raw bitstream has
@@ -122,8 +126,8 @@ python3 sim/digital-synthesis/harness/synthesize-and-verify.py --emit-record   #
 are committed `klt synthesize` requests against `sky130_fd_sc_hd` at
 `tt_025C_1v80`: one unconstrained (`clock_period_ns: null`, the reproducible
 cell-count baseline), one at this block's own 50 kHz sample-clock period
-(`clock_period_ns: 20000`). Both map to 2400 instances (21785.89 µm² /
-21647.01 µm² respectively — record `20261203-191903-6dcb829d`, the
+(`clock_period_ns: 20000`). Both map to 2671 instances (24053.07 µm² /
+23919.19 µm² respectively — record `20261204-043746-04e5087c`, the
 off-pin #909 run described below); `klt equiv` (`"yosys-sequential"` engine --
 this design has flip-flops, so the default combinational engine is a hard
 scope error) proves both mapped netlists sequentially equivalent to the
@@ -137,11 +141,11 @@ for both configurations, and `sim/README.md`'s "`level: gate` records"
 section for the convention.
 
 To reproduce the corrected mapping, use the record’s klt
-`0.10.1.dev21+g7f17a3e6f2cf`, yosys `0.67+post` and sky130A build below.
+`0.10.1.dev112+g995164d46fa5`, yosys `0.67+post` and sky130A build below.
 The project pins open_pdks `c6d73a35` in `sim/pdk.json`. The #909 run
 used `f6eeac7d`. The earlier mapping used the project pin, klt 0.4.0 and
 yosys 0.69+post. These runs do not isolate an RTL effect on area or leakage.
-The [provenance note](../sim/digital-synthesis/records/20261203-191903-6dcb829d/provenance.md) identifies both environments. Both synthesis records pin the same TT
+The [provenance note](../sim/digital-synthesis/records/20261204-043746-04e5087c/provenance.md) identifies both environments. Both synthesis records pin the same TT
 Liberty deck
 (`sha256:8e78e14442062dba34d414fca6490b2f6b96038d4510d1438ca44fee31487135`).
 
@@ -194,10 +198,10 @@ All four negative controls were detected (LVS pin swap, deleted instance,
 
 The committed `layout/trng_digital/trng_digital.routed.v` matched the
 **pre-#909 model and directed program** at `fa76b17` on all 4,239 cycles
-(seed 20260905). Against the corrected model and 7,727-cycle program, that
-same routed netlist differs on 109 cycles. The current RTL and both synthesized
+(seed 20260905). Against the register-ownership model and 9,595-cycle program, that
+same routed netlist differs on 122 cycles (replayed through `sim/digital-synthesis/harness/gate_cosim.py`, Icarus 13.0). The current RTL and both synthesized
 netlists passed the updated program. A routed implementation of the fix is pending.
-[October P&R record](../sim/digital-pnr/records/20261003-212010-fa76b17.md) · [Corrected synthesis record](../sim/digital-synthesis/records/20261203-191903-6dcb829d.md)
+[October P&R record](../sim/digital-pnr/records/20261003-212010-fa76b17.md) · [Corrected synthesis record](../sim/digital-synthesis/records/20261204-043746-04e5087c.md)
 
 What it does **not** establish: the DRC deck is klt's curated `sky130` deck,
 not the foundry deck, with no metal-fill/density coverage; LVS compares

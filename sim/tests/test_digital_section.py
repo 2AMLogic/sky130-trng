@@ -476,6 +476,39 @@ class TestAlwaysReadyStreamingReceiver(unittest.TestCase):
                 self.assertEqual(after[3:5], ["1", "1"])
 
 
+    def test_conditioned_data_read_on_the_apt_trip_edge(self):
+        """Same contract as the RCT trip edge, for the APT window verdict."""
+        w = params.W_APT
+        ctrl = rm.CTRL_EN | rm.CTRL_OUT_MODE
+        cycles = [(0, 0, rm.CTRL, 1, 0, ctrl, 0)]
+        # window 1 (the start-up test): alternating, no trip
+        cycles += [(i & 1, 1, 0, 0, 0, 0, 0) for i in range(params.STARTUP_SAMPLES)]
+        assert params.STARTUP_SAMPLES == w
+        # window 2: reference 1; one conditioned word queues at index 256, then
+        # enough matches (a 0 every 40th sample keeps RCT quiet) for the
+        # verdict on the last sample to trip APT
+        body = [1] + [(i & 1) for i in range(1, params.COND_BLOCK_BITS)]
+        body += [0 if (i % 40 == 39) else 1 for i in range(w - 1 - len(body))]
+        cycles += [(b, 1, 0, 0, 0, 0, 0) for b in body]
+        cycles += [(0, 0, rm.ID, 0, 1, 0, 0)]               # prime the readback
+        cycles += [(1, 1, rm.DATA, 0, 1, 0, 1),             # last sample of window 2
+                   (0, 0, 0, 0, 0, 0, 0)]
+        for implementation in ("model", "RTL"):
+            with self.subTest(implementation=implementation):
+                if implementation == "model":
+                    trace = rtl_cosim.model_trace(cycles)
+                else:
+                    if not (shutil.which("iverilog") and shutil.which("vvp")):
+                        self.skipTest("iverilog/vvp required for the RTL trace")
+                    with tempfile.TemporaryDirectory() as td:
+                        trace, _ = rtl_cosim.rtl_trace(cycles, Path(td))
+                before, after = (line.split() for line in trace[-2:])
+                self.assertEqual(before[1], "1")            # receiver still sees valid
+                self.assertEqual(before[3:5], ["0", "0"])   # alarm clear before the edge
+                self.assertEqual(after[:2], ["00000000", "0"])   # flushed; read returned 0
+                self.assertEqual(after[3:5], ["1", "1"])    # alarm raised by the edge
+
+
 class TestStreamPopQualification(unittest.TestCase):
     """The stream pop is qualified by the port as the receiver saw it before
     the edge, and only takes a word that is still there."""
@@ -504,17 +537,66 @@ class TestStreamPopQualification(unittest.TestCase):
         self.assertEqual(self.levels(dut), (0, 0))
         self.assertEqual(dut.observe()["out_valid"], 0)
 
-    def test_register_read_of_the_same_fifo_wins_over_the_stream_pop(self):
+    def test_register_read_of_the_same_fifo_owns_the_word_raw(self):
         dut = self.enabled_dut()
         bits = healthy(2 * params.WORD_BITS)
-        self.feed(dut, bits)
+        self.feed(dut, bits)                                # A then B queued
         self.assertEqual(self.levels(dut), (2, 0))
-        first = dut.observe()["out_data"]
-        dut.cycle(addr=rm.RAW_DATA, re=1, out_ready=1)      # both consumers take the head
-        self.assertEqual(dut.observe()["bus_rdata"], first)
-        self.assertEqual(self.levels(dut), (1, 0))
-        second = sum(bit << i for i, bit in enumerate(bits[params.WORD_BITS:]))
-        self.assertEqual(dut.observe()["out_data"], second)
+        a = sum(bit << i for i, bit in enumerate(bits[:params.WORD_BITS]))
+        b = sum(bit << i for i, bit in enumerate(bits[params.WORD_BITS:]))
+        obs = dut.cycle(addr=rm.RAW_DATA, re=1, out_ready=1)
+        self.assertEqual(obs["out_valid"], 0)               # no handshake on that edge
+        self.assertEqual(dut.observe()["bus_rdata"], a)     # the register got A
+        self.assertEqual(self.levels(dut), (1, 0))          # one dequeue, not two
+        obs = dut.cycle(out_ready=1)
+        self.assertEqual((obs["out_valid"], obs["out_data"]), (1, b))
+        self.assertEqual(self.levels(dut), (0, 0))          # the stream got B exactly once
+        self.assertEqual(dut.cycle(out_ready=1)["out_valid"], 0)
+
+    def test_register_read_of_the_same_fifo_owns_the_word_conditioned(self):
+        dut = self.enabled_dut(conditioned=True)
+        self.feed(dut, healthy(params.STARTUP_SAMPLES + 2 * params.COND_BLOCK_BITS))
+        self.assertEqual(self.levels(dut)[1], 2)
+        a, b = dut.cond_fifo.items[0], dut.cond_fifo.items[1]
+        obs = dut.cycle(addr=rm.DATA, re=1, out_ready=1)
+        self.assertEqual(obs["out_valid"], 0)
+        self.assertEqual(dut.observe()["bus_rdata"], a)
+        self.assertEqual(self.levels(dut)[1], 1)
+        obs = dut.cycle(out_ready=1)
+        self.assertEqual(obs["out_valid"], 1)
+        self.assertEqual(obs["out_data"], b)
+        self.assertEqual(self.levels(dut)[1], 0)
+        self.assertEqual(dut.cycle(out_ready=1)["out_valid"], 0)
+
+    def test_a_single_queued_word_is_delivered_once_on_a_collision(self):
+        for conditioned, addr in ((False, rm.RAW_DATA), (True, rm.DATA)):
+            with self.subTest(conditioned=conditioned):
+                dut = self.enabled_dut(conditioned=conditioned)
+                if conditioned:
+                    self.feed(dut, healthy(params.STARTUP_SAMPLES + params.COND_BLOCK_BITS))
+                    while dut.cond_fifo.level > 1:
+                        dut.read(rm.DATA)
+                else:
+                    self.feed(dut, healthy(params.WORD_BITS))
+                word = dut.observe()["out_data"]
+                self.assertEqual(dut.cycle(addr=addr, re=1, out_ready=1)["out_valid"], 0)
+                self.assertEqual(dut.observe()["bus_rdata"], word)
+                self.assertEqual(dut.cycle(out_ready=1)["out_valid"], 0)   # not delivered twice
+
+    def test_a_read_that_does_not_pop_the_selected_fifo_does_not_claim_its_word(self):
+        # DATA while the raw stream is selected, and a STATUS read, do not pop
+        # the selected FIFO: the receiver keeps its handshake. (The health-trip
+        # edge, where DATA returns 0, is covered by
+        # test_conditioned_data_read_on_the_health_trip_edge.)
+        dut = self.enabled_dut()
+        self.feed(dut, healthy(params.WORD_BITS))
+        obs = dut.cycle(addr=rm.DATA, re=1, out_ready=1)    # DATA while raw is selected
+        self.assertEqual(obs["out_valid"], 1)
+        self.assertEqual(self.levels(dut), (0, 0))          # the stream took it
+        dut = self.enabled_dut()
+        self.feed(dut, healthy(params.WORD_BITS))
+        obs = dut.cycle(addr=rm.STATUS, re=1, out_ready=1)  # a non-popping read
+        self.assertEqual(obs["out_valid"], 1)
 
     def test_register_read_of_the_other_path_does_not_block_the_stream_pop(self):
         dut = self.enabled_dut(conditioned=True)

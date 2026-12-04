@@ -34,6 +34,12 @@ related: "#20 (this record), #21 (the raw-bitstream min-entropy simulation every
 
 - 2026-12-03: **Proposed** clarification of consumer ownership in §4.5
   after review of the #909 stream-pop fix.
+- 2026-12-04: §4.5 now states the rule the RTL and model implement for #909:
+  a register read that pops the selected FIFO owns that word, and the
+  stream sees no handshake on that edge (EE ratification review of PR #711,
+  finding F2, recorded on #909). The earlier "both consumers receive it"
+  proposal is superseded; the external-arbitration alternative stays an
+  operator decision.
 
 ## Context
 
@@ -295,36 +301,54 @@ tension in either direction. Four words is 32 bit-times of consumer slack at
 either path's word rate; deeper is a decision to be made against a measured
 area figure, which does not exist yet.
 
-#### 4.5 Consumer ownership of each FIFO (proposed)
+#### 4.5 Consumer ownership of each FIFO
 
-Assign one consumer to each FIFO when applications require disjoint random
-words. The streaming receiver accepts the selected head when it sees
-`out_valid` and `out_ready` before the rising edge. When the FIFO retains
-that head through the register read, both consumers receive it. The
-register read has priority and the FIFO advances once. On a health-trip
-edge, the streaming receiver still accepts the pre-edge conditioned word.
-The health monitor flushes the conditioned FIFO before the `DATA` read,
-so the registered readback is zero. The raw FIFO stays readable.
+A register read that pops the **selected** FIFO owns that word on that edge.
+`out_valid` is low on that edge, so the streaming receiver sees no handshake
+and does not count the word as a transfer; the FIFO advances once, the bus
+returns the word, and the receiver's next transfer is the following word,
+exactly once. With A then B queued, a coincident `RAW_DATA` (or `DATA`)
+read returns A, the stream shows no valid on that edge, and its next
+transfer delivers B. A single queued word is therefore delivered once, to
+the register, never twice.
 
-The gf180 implementation suppresses streaming valid during a register
-read of the selected FIFO. This proposal keeps sky130's `out_valid` a
-function of the selected FIFO's occupancy. A register read can therefore
-advance the FIFO without putting the bus read strobe and address on the
-combinational path to the streaming handshake. RCT and APT run upstream
-and cannot detect reuse when two independent consumers receive the same
-word. An integration that cannot enforce single ownership needs arbitration
-before it can promise disjoint delivery. Adopting the gf180 rule would
-require a corresponding model, RTL and verification change.
-[gf180-trng DR-0013 §3](https://github.com/2AMLogic/gf180-trng/blob/1bea5f46/spec/decision-records/DR-0013-interface-register-map-and-streaming-semantics.md)
+The claim mirrors the read's own pop condition, evaluated on pre-edge state:
 
-`TestStreamPopQualification.test_register_read_of_the_same_fifo_wins_over_the_stream_pop`
-checks both observed words and the FIFO level.
-`test_conditioned_data_read_on_the_health_trip_edge` checks the pre-edge
-transfer and registered zero in the model and RTL. The simultaneous-pop phase
-in RTL/model record `20261203-191600-28faf8ef` exercises register priority
-on the corrected RTL. The receiver regressions in
-`sim/tests/test_digital_section.py` verify the three successive transfers
-on each path with streaming alone.
+- `RAW_DATA` claims the selected word whenever the raw FIFO is selected and
+  non-empty (raw access is never gated).
+- `DATA` claims it only when the conditioned FIFO is selected, the path is
+  ungated and started up, a word is queued, **and no health test trips on
+  this edge**. On a trip edge the health monitor flushes the conditioned
+  FIFO before the `DATA` read, so the read returns zero and pops nothing;
+  that read is not a successful one, so the receiver still accepts the
+  pre-edge conditioned word it saw.
+- A read of the *other* FIFO, of a non-data register, or a `DATA` read while
+  the raw stream is selected, claims nothing; the other FIFO stays
+  independently readable.
+
+This puts the bus read strobe and address, and the raw tap (through the
+RCT/APT trip comparison), on the combinational path to `out_valid`. At the
+50 kHz clock that costs no timing; the cost is the added gates for the
+comparison, recorded with the re-mapped area in
+`sim/digital-synthesis/`. It is the rule the gf180 implementation uses
+([gf180-trng DR-0013 §3](https://github.com/2AMLogic/gf180-trng/blob/1bea5f46/spec/decision-records/DR-0013-interface-register-map-and-streaming-semantics.md)),
+and the rule the EE ratification review asked for. RCT and APT run upstream
+and cannot detect reuse, so this ownership rule is what keeps one word from
+reaching two consumers when one consumer uses the register and another the
+stream. An integration that wants both consumers to draw *disjoint* words
+from the *same* FIFO still needs arbitration outside this block; the rule
+makes a collision lossless for the stream (the next word is not skipped),
+not a scheduler. Adopting external arbitration instead of this rule is an
+operator decision to be recorded on #909 before it closes.
+
+Tests: `TestStreamPopQualification.test_register_read_of_the_same_fifo_owns_the_word_raw`
+and `..._conditioned` assert, for A then B queued, that the bus returns A,
+`out_valid` is low on that edge, and the stream's next transfer is B exactly
+once; `test_a_single_queued_word_is_delivered_once_on_a_collision` covers the
+one-word case on both paths; `test_conditioned_data_read_on_the_health_trip_edge`
+checks the trip case in the model and the RTL. The "register read owns the
+word" phase of `sim/digital-rtl-equivalence/harness/rtl-cosim.py` replays the
+collision on both paths against the RTL and the gate-level netlists.
 
 ### 5. The model is normative; the RTL is an implementation
 

@@ -10,7 +10,7 @@ Issue #815 adds the coupled matrix (DR-0017 option (b), one single-process
 request per point): the committed nominal coupled report
 (``runs/20261128-coupled-full``, augmented with finite ring-rail and timing
 scalars the matrix set adds) replays as a positive digital control -- 75
-sampler strobes, 311 matching responses -- and each failure mode is a
+sampler strobes, 310 matching responses -- and each failure mode is a
 negative control: a corrupted capture, an omitted required current, a report
 associated with the wrong point, a report of another deck, a duplicate point.
 The archived flat-deck ``corners/grid-*`` inputs stay readable throughout.
@@ -598,7 +598,11 @@ class CoupledMatrixReduction(unittest.TestCase):
         self.nominal_case(report=committed_coupled_report())
         point = point_row(R.reduce(self.root, None), *NOMINAL)
         self.assertEqual(point["status"], "UNMET")
-        self.assertEqual(point["oracle"]["mismatches"], ["out_valid_k68: transistor 0 != model 1"])
+        # k37: a RAW_DATA read of the selected FIFO owns its word under the
+        # register-ownership rule; the pre-fix capture still shows the stream valid
+        self.assertEqual(point["oracle"]["mismatches"],
+                         ["out_valid_k37: transistor 1 != model 0",
+                          "out_valid_k68: transistor 0 != model 1"])
 
     def test_matching_nominal_replay_is_met(self):
         self.nominal_case()
@@ -606,8 +610,8 @@ class CoupledMatrixReduction(unittest.TestCase):
         pt = point_row(red, *NOMINAL)
         self.assertEqual(pt["status"], "MET", pt["reasons"])
         self.assertEqual(pt["reasons"], [])
-        self.assertEqual(pt["oracle"], {"checks": 75 + 75 + 311, "strobes": 75, "bits": 75,
-                                        "responses": 311, "mismatches": [], "match": True})
+        self.assertEqual(pt["oracle"], {"checks": 75 + 75 + 310, "strobes": 75, "bits": 75,
+                                        "responses": 310, "mismatches": [], "match": True})
         self.assertEqual(pt["level"], R.LEVEL_MIXED)
         self.assertEqual(pt["gate_model_sha256"], COUPLED_PLAN["gate_model_sha256"])
         self.assertEqual(pt["timing"]["t_out_valid_first_s"], MATRIX_SCALARS["t_out_valid_first"])
@@ -763,7 +767,7 @@ class CoupledMatrixReduction(unittest.TestCase):
         red = R.reduce(self.root, None)
         pt = point_row(red, proc, temp, vdd)
         self.assertEqual(pt["status"], "MET", pt["reasons"])
-        self.assertEqual((pt["oracle"]["strobes"], pt["oracle"]["responses"]), (75, 311))
+        self.assertEqual((pt["oracle"]["strobes"], pt["oracle"]["responses"]), (75, 310))
         self.assertEqual(pt["gate_model_sha256"], "b" * 64)
         row = PVT.deck_row(proc, temp, vdd)
         self.assertEqual(pt["digital_deck"], {

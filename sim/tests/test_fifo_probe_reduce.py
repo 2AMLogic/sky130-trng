@@ -238,7 +238,10 @@ class TestAnalyse(unittest.TestCase):
         # the second word is pushed at 68 with out_ready high: it is visible
         # for that one cycle and taken at 69 (#909 -- it used to vanish on
         # its own push edge, and this expectation said so)
-        self.assertEqual(res["oracle"]["out_valid_cycles"], [36, 37, 68])
+        # cycle 37 coincides with a RAW_DATA read of the selected FIFO: the
+        # register owns that word, so the model's stream shows no valid there
+        # (#909 register ownership; the pre-fix capture still shows it)
+        self.assertEqual(res["oracle"]["out_valid_cycles"], [36, 68])
         self.assertEqual(res["sampler"]["bits"], 75)
         self.assertIn("pushed at cycle 36 (model 36)", FP.render(res))
 

@@ -17,7 +17,7 @@ Simulation-derived and provisional until measured on silicon. Aggregates committ
 | Power | < 500 µW active; idle ≤ 200 µW worst-corner envelope, 125 °C digital term counted as a labelled extrapolation (simulation-derived, pre-layout; [DR-0018](spec/decision-records/DR-0018-idle-power-target.md)) | **unmet** | ff -40C 1.62V, ff -40C 1.8V, ff -40C 1.98V, ff 125C 1.62V, ff 125C 1.8V, ff 125C 1.98V, ff 27C 1.62V, ff 27C 1.8V, ff 27C 1.98V, ss -40C 1.62V, ss -40C 1.8V, ss -40C 1.98V, ss 125C 1.62V, ss 125C 1.8V, ss 125C 1.98V, ss 27C 1.62V, ss 27C 1.8V, ss 27C 1.98V, tt -40C 1.62V, tt -40C 1.8V, tt -40C 1.98V, tt 125C 1.62V, tt 125C 1.8V, tt 125C 1.98V, tt 27C 1.62V, tt 27C 1.8V, tt 27C 1.98V | `20261106-185750-8deaf42` `68940b0f31094454` met<br>not measured: `sim/ro-array-idle-leakage/records/<pending-corrected-mapping>.json` missing<br>`klt-sim-a84860581d91` `44e0935bd1e6351d` unmet<br>not measured: `sim/post-layout-whole-block/records/<pending-308>.json` missing |
 | Area | < 0.05 mm² | **not measured** | none | not measured: `sim/post-layout-whole-block/records/<pending-corrected-route>.json` missing |
 | Operating envelope | −40 … +125 °C; supply per sky130 device flavor (1.8 V core, 3.3 V I/O devices available) — confirm before ratification | **met** | -40C 1.62V, -40C 1.98V, 125C 1.62V, 125C 1.8V, 125C 1.98V, 27C 1.8V | `20260825-094545-53f1f7a` `e547063c9d0ecd1a` met<br>`20260825-094718-53f1f7a` `1c39173f0840efa2` met<br>`20260825-094856-53f1f7a` `44a0e662eda22d9a` met<br>`20261008-135355-847b454` `7b4b18e14778f74f` met<br>`20261008-135356-847b454` `6e066ccad849983c` met<br>`20261008-135357-847b454` `4ab61f892e6b2112` met |
-| Interface | streaming, mode-selectable raw / conditioned; raw access always available and never gated | **not measured** | none | `20261203-191600-28faf8ef` `31cb12e38363ec2d` met<br>`20261203-191903-6dcb829d` `a24047683250cecc` met<br>not measured: `sim/digital-functional-verification/records/<pending-corrected-route>.json` missing<br>`20260905-192548-2ecb0a3` `aa792618bbdff957` met<br>`20260905-192548-2ecb0a3` `aa792618bbdff957` met |
+| Interface | streaming, mode-selectable raw / conditioned; raw access always available and never gated | **not measured** | none | `20261204-043653-04e5087c` `a762964ecd178a4f` met<br>`20261204-043746-04e5087c` `7a66eea20ae3a69d` met<br>not measured: `sim/digital-functional-verification/records/<pending-corrected-route>.json` missing<br>`20260905-192548-2ecb0a3` `aa792618bbdff957` met<br>`20260905-192548-2ecb0a3` `aa792618bbdff957` met |
 
 ## Per-row evidence
 
@@ -147,14 +147,14 @@ Simulation-derived and provisional until measured on silicon. Aggregates committ
 
 ### Interface: not measured
 
-- `sim/digital-rtl-equivalence/records/20261203-191600-28faf8ef.json`
+- `sim/digital-rtl-equivalence/records/20261204-043653-04e5087c.json`
   - check: RTL is cycle-for-cycle equivalent to the behavioural model (0 mismatches)
   - verdict: met (observed 0)
-  - record id `20261203-191600-28faf8ef`, level 'behavioral (RTL co-simulation)', sha256 `31cb12e38363ec2d0e7017114948b09683951771f6855286d5d1464e861c8899`
-- `sim/digital-synthesis/records/20261203-191903-6dcb829d.json`
-  - check: both corrected mappings pass the complete 7727-cycle gate cosimulation (off-pin open_pdks f6eeac7d, project pin c6d73a35; klt 0.10.1.dev21 / yosys 0.67+post)
-  - verdict: met (observed [(7727, 0), (7727, 0)] (cycles, mismatches))
-  - record id `20261203-191903-6dcb829d`, level 'gate', sha256 `a24047683250cecc8ea7120496d2fe33a97a80a82f0754294d3a9edb9549a041`
+  - record id `20261204-043653-04e5087c`, level 'behavioral (RTL co-simulation)', sha256 `a762964ecd178a4f8b2c70dff1464a19e859fdf8f2180e20a2ba0c692c7c6663`
+- `sim/digital-synthesis/records/20261204-043746-04e5087c.json`
+  - check: both corrected mappings pass the complete 9595-cycle gate cosimulation (off-pin open_pdks f6eeac7d, project pin c6d73a35; klt 0.10.1.dev112 / yosys 0.67+post)
+  - verdict: met (observed [(9595, 0), (9595, 0)] (cycles, mismatches))
+  - record id `20261204-043746-04e5087c`, level 'gate', sha256 `7a66eea20ae3a69dbc3eca251987996658f06c29277403dc70b566f348bbb58b`
 - `sim/digital-functional-verification/records/<pending-corrected-route>.json`
   - check: routed gate-level netlist passes the directed suite (functional/unit-delay)
   - verdict: not measured (record file not found)

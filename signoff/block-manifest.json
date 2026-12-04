@@ -305,7 +305,7 @@
     },
     "1.digital": {
       "file": "signoff/attest/1.digital.json",
-      "content_hash": "sha256:2fd6d6dcbdee0ee1474f3663aa27249fc5ee1e06bc57a0b74c9a58ec3fcd6899"
+      "content_hash": "sha256:5e8adee869457a9aa8afa97c3e6732a8f5b101b5589853ac8db8386585aeb7b2"
     },
     "2.analog": {
       "file": "signoff/attest/2.analog.json",

@@ -29,13 +29,15 @@ makes the two comparable:
 5. **Bus read.** ``RAW_DATA`` / ``DATA`` pop; the value lands in
    ``bus_rdata`` for the next cycle.
 6. **Stream pop.** ``out_ready`` with the start-of-cycle ``out_valid`` pops
-   the FIFO the receiver read from, unless a register read already popped
-   that FIFO this cycle or a flush in this cycle already discarded the
-   word. A word this cycle enqueues is not a transfer: it is visible after
+   the FIFO the receiver read from, unless a flush in this cycle already
+   discarded the word. ``out_valid`` is low on an edge where a register read
+   pops the selected FIFO: the register owns that word (issue #909). A word this cycle enqueues is not a transfer: it is visible after
    the edge and can be taken from the next cycle on.
 """
 
 from __future__ import annotations
+
+import copy
 
 from . import regmap as rm
 from .conditioner import Crc32Conditioner
@@ -162,12 +164,42 @@ class TrngDigital:
             word |= rm.AL_STARTUP
         return word
 
-    def observe(self) -> dict:
-        """Outputs visible *during* this cycle (start-of-cycle registers)."""
+    def _register_claims_stream(self, addr: int, re: int,
+                                raw_bit: int = 0, raw_valid: int = 0) -> bool:
+        """True when a register read this cycle will pop the *selected* FIFO.
+
+        That read owns the word on this edge, so the stream must not see a
+        handshake for it (issue #909). Evaluated on pre-edge state and equal
+        to the read's own pop condition: RAW_DATA is never gated; DATA needs
+        an ungated path with a queued word and no health trip on this edge
+        (the trip flushes the conditioned FIFO first), so a DATA read that
+        returns 0 and does not pop claims nothing.
+        """
+        if not re:
+            return False
+        addr &= 0xF
+        if self.out_mode_conditioned:
+            if not (addr == rm.DATA and not self.health.gated
+                    and self.cond_fifo.valid):
+                return False
+            if (self.ctrl & rm.CTRL_EN) and raw_valid:
+                return not copy.deepcopy(self.health).update(raw_bit & 1)
+            return True
+        return addr == rm.RAW_DATA and self.raw_fifo.valid
+
+    def observe(self, addr: int = 0, re: int = 0,
+                raw_bit: int = 0, raw_valid: int = 0) -> dict:
+        """Outputs visible *during* this cycle (start-of-cycle registers).
+
+        ``addr``/``re`` (and, for the health-trip case, ``raw_bit``/
+        ``raw_valid``) are this cycle's inputs: ``out_valid`` is
+        combinational in them (a register read of the selected FIFO owns its
+        head word). With the defaults no read is in progress.
+        """
         sel = self._sel_fifo()
         return {
             "bus_rdata": self.bus_rdata,
-            "out_valid": int(sel.valid),
+            "out_valid": int(sel.valid and not self._register_claims_stream(addr, re, raw_bit, raw_valid)),
             "out_data": sel.head,
             "alarm": int(self.health.alarm),
             "gated": int(self.health.gated),
@@ -217,7 +249,7 @@ class TrngDigital:
               we: int = 0, wdata: int = 0, re: int = 0,
               out_ready: int = 0) -> dict:
         """Apply one clock edge; returns the outputs seen during the cycle."""
-        obs = self.observe()
+        obs = self.observe(addr, re, raw_bit, raw_valid)
 
         # 1. the streaming port as the receiver sees it this cycle. The pop
         #    in step 6 is qualified by THIS state, never by the state after
@@ -225,8 +257,7 @@ class TrngDigital:
         #    transfer, and popping it here would lose it before its first
         #    visible valid cycle (issue #909).
         sel = self._sel_fifo()
-        sel_name = "cond" if self.out_mode_conditioned else "raw"
-        sel_valid = sel.valid
+        sel_valid = bool(obs["out_valid"])
 
         # 2/3. sample + gate
         self.raw_tap_valid = bool(raw_valid)
@@ -284,8 +315,9 @@ class TrngDigital:
 
         # 6. stream pop: what the receiver saw before the edge, if it is still
         #    there (a mode switch, soft reset or gate flush in this cycle has
-        #    already discarded it), and a register read of the same FIFO wins
-        if out_ready and sel_valid and popped != sel_name and sel.valid:
+        #    already discarded it). A register read of the same FIFO is never a
+        #    stream transfer: out_valid is low on that edge (issue #909).
+        if out_ready and sel_valid and sel.valid:
             sel.pop()
 
         return obs

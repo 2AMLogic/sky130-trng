@@ -1034,9 +1034,12 @@ class TestReducerMeasurementCompleteness(unittest.TestCase):
         report = json.loads(COMMITTED_GATE_REPORT.read_text())
         result = CMP.compare(report, plan)
         self.assertEqual(result["verdict"], "fail")
-        self.assertEqual((result["checks_matched"], result["checks_total"]), (310, 312))
+        # out_valid_k37: the pre-fix capture shows the stream valid on a RAW_DATA read
+        # of the selected FIFO, which the register-ownership rule now owns (#909)
+        self.assertEqual((result["checks_matched"], result["checks_total"]), (308, 311))
         self.assertEqual([(m["measurement"], m["simulated"], m["model"]) for m in result["mismatches"]],
-                         [("odata_k74_b*", 0, 0xc2f6274b), ("out_valid_k74", 0, 1)])
+                         [("odata_k74_b*", 0, 0xc2f6274b), ("out_valid_k37", 1, 0),
+                          ("out_valid_k74", 0, 1)])
 
 
 COUPLED_PLAN = BLOCK / "runs" / "20261128-coupled-full" / "requests" / "coupled-full" / "plan.json"
@@ -1072,9 +1075,10 @@ class TestCoupledReplay(unittest.TestCase):
 
     def test_pre_fix_capture_loses_the_second_valid(self):
         result = CMP.compare(self.report, self.plan)
-        self.assertEqual((result["checks_matched"], result["checks_total"]), (310, 311))
+        # out_valid_k37: as above, the pre-fix capture predates register ownership
+        self.assertEqual((result["checks_matched"], result["checks_total"]), (308, 310))
         self.assertEqual([(m["measurement"], m["simulated"], m["model"]) for m in result["mismatches"]],
-                         [("out_valid_k68", 0, 1)])
+                         [("out_valid_k37", 1, 0), ("out_valid_k68", 0, 1)])
         self.assertEqual(result["valid_mismatches"], [])
         self.assertEqual(result["verdict"], "fail")
         self.assertTrue(result["pass_criterion"]["within_budget"])

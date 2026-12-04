@@ -80,7 +80,7 @@ def check_rtl_sources(live: Path, routed: Path) -> None:
     if sha256_file(require_file(routed)) != pins["input_netlist_klt_content_hash"]:
         raise BuildError(f"{routed}: archived RTL differs from the P&R input pin")
 
-    record = REPO_ROOT / "sim/digital-synthesis/records/20261203-191903-6dcb829d.json"
+    record = REPO_ROOT / "sim/digital-synthesis/records/20261204-043746-04e5087c.json"
     configs = load_json(record)["configs"]
     live_hash = sha256_file(require_file(live))
     if (sorted(c["label"] for c in configs) != ["50khz-constrained", "unconstrained"]

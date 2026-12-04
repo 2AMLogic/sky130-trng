@@ -545,19 +545,19 @@
           "detail": "observed 0",
           "level": "behavioral (RTL co-simulation)",
           "pvt": [],
-          "record_id": "20261203-191600-28faf8ef",
-          "record_path": "sim/digital-rtl-equivalence/records/20261203-191600-28faf8ef.json",
-          "sha256": "31cb12e38363ec2d0e7017114948b09683951771f6855286d5d1464e861c8899",
+          "record_id": "20261204-043653-04e5087c",
+          "record_path": "sim/digital-rtl-equivalence/records/20261204-043653-04e5087c.json",
+          "sha256": "a762964ecd178a4f8b2c70dff1464a19e859fdf8f2180e20a2ba0c692c7c6663",
           "verdict": "met"
         },
         {
-          "check": "both corrected mappings pass the complete 7727-cycle gate cosimulation (off-pin open_pdks f6eeac7d, project pin c6d73a35; klt 0.10.1.dev21 / yosys 0.67+post)",
-          "detail": "observed [(7727, 0), (7727, 0)] (cycles, mismatches)",
+          "check": "both corrected mappings pass the complete 9595-cycle gate cosimulation (off-pin open_pdks f6eeac7d, project pin c6d73a35; klt 0.10.1.dev112 / yosys 0.67+post)",
+          "detail": "observed [(9595, 0), (9595, 0)] (cycles, mismatches)",
           "level": "gate",
           "pvt": [],
-          "record_id": "20261203-191903-6dcb829d",
-          "record_path": "sim/digital-synthesis/records/20261203-191903-6dcb829d.json",
-          "sha256": "a24047683250cecc8ea7120496d2fe33a97a80a82f0754294d3a9edb9549a041",
+          "record_id": "20261204-043746-04e5087c",
+          "record_path": "sim/digital-synthesis/records/20261204-043746-04e5087c.json",
+          "sha256": "7a66eea20ae3a69dbc3eca251987996658f06c29277403dc70b566f348bbb58b",
           "verdict": "met"
         },
         {
