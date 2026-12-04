@@ -426,8 +426,9 @@ def replay_geometry(record_id: str, emit: bool, supersedes: str | None) -> int:
     claim = (f"The lowest fixed-pin-edge estimate is {cb['best_area_mm2']:.6f} "
              f"mm2. The lowest edge-aligned estimate is "
              f"{cb['best_edge_aligned_area_mm2']:.6f} mm2 against the "
-             f"{cb['target_mm2']} mm2 target. The latter assumes aligned pin "
-             f"access, a synthesis-scaled die and unverified F2 ring decorrelation.")
+             f"{cb['target_mm2']} mm2 target. Both depend on fitting the folded "
+             "Q fanout and use a synthesis-scaled die. The latter also assumes "
+             "F2 ring decorrelation.")
     body = (f"## Item 1 — source measurement\n\n"
             f"The [gate record]({record_id}.md) supplies the FIFO-2 synthesis "
             f"area of {variant_area:,.4f} um2 at tt, 25 °C, 1.80 V. "
@@ -506,8 +507,8 @@ def build_claim(s: dict, var_resp: dict, base_resp: dict) -> str:
         f"fixed-pin-edge estimate {cb['best_area_mm2']:.6f} mm2 "
         f"({cb['best_area_mm2'] / cb['target_mm2']:.3f}x), best "
         f"edge-aligned geometric estimate "
-        f"{cb['best_edge_aligned_area_mm2']:.6f} mm2 (scaled digital area, "
-        f"unchecked pin access and unmeasured F2 ring decorrelation); the "
+        f"{cb['best_edge_aligned_area_mm2']:.6f} mm2 (both assume Q fanout "
+        f"fits and use scaled digital area; F2 decorrelation is unmeasured); the "
         f"digital macro remains the largest limiter"
     )
 
@@ -639,7 +640,7 @@ def build_geometry_body(s: dict) -> str:
     route_tbl = [
         "F1 added routing, recomputed from the folded net endpoints "
         "(`fold_f1.routing`; Manhattan length between the moved committed "
-        "port coordinates plus retained and assumed detours; v/h are the "
+        "port coordinates, retained detours, and the RO1 bridge. v/h are the "
         "endpoint spans). Lengths count individual recipe polylines. Vertical "
         "spans of the ro2/ro3 hauls are unchanged because the array and "
         "row B move together.",
@@ -655,15 +656,26 @@ def build_geometry_body(s: dict) -> str:
             f"{n['folded_horizontal_um']}) | {n['delta_um']:+} |")
     route_tbl += [
         "",
-        f"Data hauls net {rt['data_nets_net_delta_um']:+} um; supply straps "
-        f"re-tapped at the folded rail end {rt['supply_strap_horizontal_extension_um']:+} um; "
-        f"row risers (vdd, vss, clk, rst_n) {rt['row_risers_um']:+} um; "
+        f"Data hauls net {rt['data_nets_net_delta_um']:+} um. The folded met1 "
+        "rail extensions are " + " and ".join(
+            f"{net.upper()} {ext['length_um']:.3f} um "
+            f"(x = {ext['rail_end_x_um']:.3f} to {ext['strap_x_um']:.3f} um)"
+            for net, ext in rt["supply_extensions"].items()) +
+        f", totaling {rt['supply_strap_horizontal_extension_um']:.3f} um. "
+        f"Row risers (vdd, vss, clk, rst_n) {rt['row_risers_um']:+} um; "
         f"omitted sr1-to-sr2 chain legs ({legs} um), "
-        f"total saving {rt['rail_and_control_chain_saving_um']:+} um. Gross added {rt['gross_added_um']} um; net "
-        f"{rt['net_total_um']} um. Assumed detours: "
+        f"total saving {rt['rail_and_control_chain_saving_um']:+} um. Internal "
+        f"routing adds {rt['gross_added_um']} um gross and changes by "
+        f"{rt['net_total_um']} um net. Assumptions: "
         + "; ".join(rt["assumed_detours"]) + ". Not modelled: "
         + rt["not_modelled"] + ".",
     ]
+    q_table = ["| Row A | Row B | Shared tap x (um) | F1 row-B lane x (um) | F2 row-B lane x (um) |",
+               "|---|---|---:|---:|---:|"]
+    for f1, f2 in zip(s["item2_fold"]["fold_f1"]["q_access"],
+                      s["item2_fold"]["fold_f2"]["q_access"], strict=True):
+        q_table.append(f"| {f1['row_a']} | {f1['row_b']} | {f1['common_tap_x_um']:.2f} "
+                       f"| {f1['row_b_lane_x_um']:.2f} | {f2['row_b_lane_x_um']:.2f} |")
     comb_tbl = [
         "| option | baseline | topology | area mm2 | delta vs baseline mm2 "
         "| fixed minus aligned um2 | confidence | risk |",
@@ -699,6 +711,21 @@ def build_geometry_body(s: dict) -> str:
         f"vertical ring adjacency is unmeasured; recorded, not recommended.",
         "",
         *route_tbl,
+        "",
+        "Both folds place the six Q taps in three columns. For either stacking "
+        "option, keep row A on its original columns. From each row-B met2 Q "
+        "pad, rise to met4, jog 8 um horizontally, then rise to its own met5 "
+        "column. These three proposed whole-block escapes add 24 um of horizontal "
+        "fanout outside the internal routing total above.",
+        "",
+        *q_table,
+        "",
+        "The F1 candidates give at least 7 um pitch against the other committed "
+        "met5 columns. F2 also moves the ring grid and needs a new assignment "
+        "for its enables and supplies, including VSS near the proposed ring_bit4 "
+        "lane. Both fixed-pin-edge and edge-aligned estimates assume all 18 lanes, "
+        "vias and pads can be routed within their respective envelopes. "
+        "Pin access, DRC and LVS remain to be verified in a composed layout.",
         "",
         "## Item 3 -- composition overhead (measured inputs, exact)",
         "",

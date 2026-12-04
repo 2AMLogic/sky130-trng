@@ -128,10 +128,10 @@ def main(variant_synth_cells_um2: float | None = None, *,
             "gap_mm2": round(r["area_mm2"] - TARGET_MM2, 6),
         })
 
-    R_F1 = ("F1 re-routes the sampler/array data hauls, supply straps and "
-            "ctrl lanes (fold_f1.routing); needs a composed + DRC/LVS pass")
+    q_risk = "Q fanout must fit the envelope with at least 7 um between all 18 met5 lane centres"
+    R_F1 = ("F1 re-routes data, supplies and controls. " + q_risk)
     R_F2 = ("F2 puts a vertical neighbour on every ring (DR-0003 section 8 "
-            "decorrelation caveat, unmeasured) and grows the macro")
+            "decorrelation caveat, unmeasured) and grows the macro. " + q_risk)
     R_VAR = ("variant digital die is scaled from the synthesized cell-area "
              "ratio, not routed; adoption needs the DR-0004 4.4 depth "
              "decision (#610)")
@@ -145,7 +145,8 @@ def main(variant_synth_cells_um2: float | None = None, *,
     r = restack(REP65_SIDE_UM, COMMITTED_ANA_W_UM, COMMITTED_ANA_H_UM)
     add("rep65-slew0531 digital, committed analog (estimate B of #251)",
         "rep65", r, "measured inputs, estimated composition",
-        "reproduces #251's 0.093609 mm2")
+        "reproduces #251's 0.093609 mm2",
+        risk="promotion requires composition and a whole-block electrical audit (#251)")
     f1_note = (f"fold F1 dry-run bbox {f1['width_um']} x "
                f"{f1['height_um']} um")
     f2_note = (f"fold F2 dry-run bbox {f2['width_um']} x "
@@ -238,8 +239,9 @@ def main(variant_synth_cells_um2: float | None = None, *,
             f"The smallest fixed-pin-edge estimate is {best['area_mm2']:.6f} "
             f"mm2 ({best['ratio_to_target']}x target). The lowest edge-aligned "
             f"point estimate is {best_aligned['area_mm2']:.6f} mm2 "
-            f"({best_aligned['option']}). Its assumptions and risks are "
-            f"listed with the row. With F1 held fixed, a digital square of side "
+            f"({best_aligned['option']}). Both footprints and the following F1 "
+            f"boundaries assume the Q fanout and distinct met5 lanes fit the "
+            f"estimated envelopes. With F1 held fixed, a digital square of side "
             f"{dig_budget:.2f} um gives equality at 0.050000 mm2. Alignment "
             f"adds {aligned_w - w:.2f} um of escape width and tightens that "
             f"boundary to {aligned_budget:.2f} um. The strict target needs "

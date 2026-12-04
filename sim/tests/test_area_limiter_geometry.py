@@ -22,10 +22,42 @@ class AreaGeometryTest(unittest.TestCase):
             self.assertAlmostEqual(net["folded_um"] - net["unfolded_um"], net["delta_um"])
             self.assertAlmostEqual(
                 net["folded_um"], net["folded_horizontal_um"] + net["folded_vertical_um"]
-                + net["retained_detour_excess_um"] + net["assumed_detour_um"])
+                + net["retained_detour_excess_um"])
         self.assertAlmostEqual(rt["omitted_chain_legs_um"]["rst_n"], 55.66 + 2 * 2.8)
         self.assertAlmostEqual(rt["rail_and_control_chain_saving_um"], -4 * 55.66 - 5.6)
-        self.assertAlmostEqual(rt["net_total_um"], -281.42)
+        self.assertAlmostEqual(rt["gross_added_um"], 280.49)
+        self.assertAlmostEqual(rt["net_total_um"], -281.71)
+
+    def test_rail_extensions_start_on_metal(self):
+        rt = fold_sampler_core.f1_routing()
+        for rail, extension in (("vdd", 53.265), ("vss", 57.565)):
+            entry = rt["supply_extensions"][rail]
+            self.assertAlmostEqual(entry["rail_end_x_um"], 111.320 + 49.115)
+            self.assertAlmostEqual(entry["length_um"], extension)
+        self.assertAlmostEqual(rt["supply_strap_horizontal_extension_um"], 110.830)
+
+    def test_ro1_changes_layer_above_row_b(self):
+        nets = fold_sampler_core.f1_routing()["nets"]
+        ro1 = next(net for net in nets if net["net"] == "ro1")
+        self.assertEqual(ro1["met3_bridge_waypoints_um"], [[-0.5, 40.635], [-0.5, 17.0]])
+        self.assertEqual(ro1["met2_waypoints_um"],
+                         [[-0.5, 17.0], [117.985, 17.0], [117.985, 6.0]])
+        self.assertAlmostEqual(ro1["folded_um"], 23.635 + 129.485)
+
+    def test_folded_output_lanes(self):
+        ports = fold_sampler_core.FLOORPLAN["analog_ports"]
+        for fold in ("F1", "F2"):
+            all_x = {name: port["x_um"] for name, port in ports.items()}
+            lanes = fold_sampler_core.folded_q_access(fold)
+            self.assertEqual([p["common_tap_x_um"] for p in lanes], [44.9, 100.56, 156.22])
+            for pair in lanes:
+                x = pair["row_b_lane_x_um"]
+                self.assertAlmostEqual(abs(x - pair["common_tap_x_um"]), 8)
+                all_x[pair["row_b"]] = x
+            # F1 retains the other columns. F2's ring-grid pin placement is open.
+            xs = sorted(all_x.values()) if fold == "F1" else sorted(
+                all_x[p[side]] for p in lanes for side in ("row_a", "row_b"))
+            self.assertGreaterEqual(min(b - a for a, b in zip(xs, xs[1:])), 7)
 
     def test_same_fold_can_save_or_cost_area(self):
         study = combine_options.main(16129.2192)

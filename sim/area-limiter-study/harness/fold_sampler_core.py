@@ -36,6 +36,8 @@ SAMPLER_DFF_RESP = json.loads(
     (REPO_ROOT / "layout" / "sampler_dff" / "compose.response.json").read_text())
 ARRAY_RESP = json.loads(
     (REPO_ROOT / "layout" / "ro_array_core" / "compose.response.json").read_text())
+FLOORPLAN = json.loads(
+    (REPO_ROOT / "layout" / "trng_whole" / "floorplan.json").read_text())
 
 # Full met1/met2 landing width in vss_strap2/3.gds (also documented in
 # layout/sampler_core/vss-strap-scan.py). It encloses the 0.17 um strap.
@@ -110,11 +112,22 @@ DATA_NETS = (
     ("ro4", "ro4_esc_m1", "sr4_d_m1", "sr4"),
     ("xo", "xo_dip_w", "sb_d_m1", None),
 )
-# the one detour the folded endpoints force that the unfolded recipe did
-# not need: ro1's array tap now sits above row B, so its descent moves from
-# the committed x = -0.5 lane to the free west margin lane (x = -2.0, the
-# only met2 band clear over the array height, route_data2 comment) and back:
-ASSUMED_DETOUR_RO1_UM = 2 * 1.5
+
+
+def folded_q_access(fold: str) -> list[dict]:
+    """Candidate local met5 columns. Row B fans out on met4 before rising."""
+    ports = FLOORPLAN["analog_ports"]
+    lanes = []
+    # F2's narrower envelope needs the easternmost jog to turn inward.
+    offsets = (-8, -8, 8 if fold == "F1" else -8)
+    for q_a, q_b, offset in zip(("raw_bit", "raw_valid", "ring_bit1"),
+                                ("ring_bit2", "ring_bit3", "ring_bit4"), offsets, strict=True):
+        tap = ports[q_b]
+        x = round(tap["x_um"] + F1_SAMPLER_MOVE[tap["sampler"]][0], 3)
+        assert x == ports[q_a]["x_um"]
+        lanes.append({"row_a": q_a, "row_b": q_b, "common_tap_x_um": x,
+                      "row_b_lane_x_um": round(x + offset, 3)})
+    return lanes
 
 
 def f1_routing() -> dict:
@@ -140,6 +153,11 @@ def f1_routing() -> dict:
                 if endpoints == [f"sr1_{name}", f"sr2_{name}"]:
                     omitted_legs[name] = round(_polyline_len(net["waypoints_um"]), 3)
     assert set(omitted_legs) == {"vdd", "vss", "clk", "rst_n"}
+    # Descend directly above row B on met3, then return through via2 to
+    # the original met2 haul. XO keeps its x=-1.5 met2 descent. Neither
+    # the sampler nor the ring array has any committed met3 drawing.
+    x, y = ports["ro1_esc_m1"]
+    bridge = [[x + F1_ARRAY_MOVE[0], round(y + F1_ARRAY_MOVE[1], 3)], [x, y]]
     nets = []
     for name, arr_port, smp_port, inst in DATA_NETS:
         a0, s0 = ports[arr_port], ports[smp_port]
@@ -148,9 +166,8 @@ def f1_routing() -> dict:
         s1 = (s0[0] + dx, s0[1] + dy)
         orig = _polyline_len(waypoints[name])
         excess = orig - _manhattan(a0, s0)
-        assumed = ASSUMED_DETOUR_RO1_UM if name == "ro1" else 0.0
-        folded = _manhattan(a1, s1) + excess + assumed
-        nets.append({
+        folded = _manhattan(a1, s1) + excess
+        row = {
             "net": name,
             "unfolded_um": round(orig, 3),
             "unfolded_vertical_um": round(abs(a0[1] - s0[1]), 3),
@@ -158,22 +175,37 @@ def f1_routing() -> dict:
             "folded_vertical_um": round(abs(a1[1] - s1[1]), 3),
             "folded_horizontal_um": round(abs(a1[0] - s1[0]), 3),
             "retained_detour_excess_um": round(excess, 3),
-            "folded_um": round(folded, 3),
-            "assumed_detour_um": assumed,
-            "delta_um": round(folded - orig, 3),
-        })
+        }
+        if name == "ro1":
+            folded = _polyline_len(bridge) + orig
+            row["met3_bridge_waypoints_um"] = bridge
+            row["met2_waypoints_um"] = waypoints[name]
+        row["assumed_detour_um"] = round(folded - _manhattan(a1, s1) - excess, 3)
+        row["folded_um"] = round(folded, 3)
+        row["delta_um"] = round(folded - orig, 3)
+        nets.append(row)
     data_delta = round(sum(n["delta_um"] for n in nets), 3)
 
     # supplies / control. Row-B rails and clk/rst_n runs each need a riser to
     # row A (one row offset per net: vdd, vss, clk, rst_n); the committed
     # array supply straps land on the sampler rails at x = 213.7 / 218.0,
-    # east of the folded rows' rail end (row A: 111.32 + sampler_dff x1), so
+    # east of the folded rows' met1 rails, so
     # they re-tap row B's rails (same vertical span as before, because the
     # array and row B move together) and gain the horizontal run to that end.
-    rail_end = SAMPLER_ORIGINS[2] + _bbox(SAMPLER_DFF_RESP)["x1"]
-    strap_east = round(
-        (ports["vdd_rail_tap"][0] - rail_end)
-        + (ports["vss_rail_tap"][0] - rail_end), 3)
+    # The 0.17 um met1 routes extend half a wire width beyond their
+    # easternmost waypoint. These edges also match the flattened GDS slices
+    # at local y=7 (VDD) and -3.5 (VSS) cited in sampler_core/cell.json.
+    supplies = json.loads((REPO_ROOT / "layout/sampler_dff" /
+                           "route_supplies.compose.request.json").read_text())
+    extensions = {}
+    for name in ("vdd", "vss"):
+        last_x = max(x for net in supplies["connectivity"] if net["net"] == name
+                     for x, _ in net["waypoints_um"])
+        end = round(SAMPLER_ORIGINS[2] + last_x + supplies["routing"]["width_um"] / 2, 3)
+        tap_x = ports[f"{name}_rail_tap"][0]
+        extensions[name] = {"rail_end_x_um": end, "strap_x_um": tap_x,
+                            "length_um": round(tap_x - end, 3)}
+    strap_east = round(sum(e["length_um"] for e in extensions.values()), 3)
     risers = round(4 * ARRAY_OFFSET_Y_UM, 3)
     chain_saved = round(-sum(omitted_legs.values()), 3)
     gross_added = round(
@@ -185,10 +217,11 @@ def f1_routing() -> dict:
                  "(committed port coordinates; sampler row B moved to the "
                  "row-A x origins one row offset up, array one more row "
                  "offset up), the committed polyline's own detour excess, and "
-                 "the assumed extra ro1 detour. Chain lengths count each "
+                 "an RO1 met3 bridge to the original met2 haul. Chain lengths count each "
                  "recipe polyline independently, including shared segments.",
         "nets": nets,
         "data_nets_net_delta_um": data_delta,
+        "supply_extensions": extensions,
         "supply_strap_horizontal_extension_um": strap_east,
         "row_risers_um": risers,
         "omitted_chain_legs_um": omitted_legs,
@@ -196,13 +229,15 @@ def f1_routing() -> dict:
         "gross_added_um": gross_added,
         "net_total_um": net_total,
         "assumed_detours": [
-            f"ro1 descends the west margin lane (x = -2.0) instead of the "
-            f"committed x = -0.5 column, +{ASSUMED_DETOUR_RO1_UM} um",
-            "the supply straps re-tap row B's rails at their east end "
-            f"(x = {rail_end:.2f}); a vss/vdd rail extension beyond the row "
-            "end is assumed legal -- no DRC was run",
+            "RO1 rises from its met1 escape through met2 to met3 at "
+            f"({bridge[0][0]}, {bridge[0][1]}) um and drops to met2 at "
+            f"({bridge[1][0]}, {bridge[1][1]}) um. Both via2 landings are "
+            "east of XO's met2 descent at x = -1.5 um. The vertical bridge "
+            "adds no in-plane detour and requires two extra via2 transitions",
+            "row B's met1 rails extend east to the retained supply straps",
         ],
-        "not_modelled": "via counts, layer-change delays, track congestion "
+        "not_modelled": "via enclosure and parasitics, the separate whole-block "
+                        "Q-pin escapes in the internal length total, track congestion "
                         "in the new row-A/row-B gap, and timing/coupling "
                         "effects of the shorter or longer data hauls",
     }
@@ -241,6 +276,7 @@ def fold_f1() -> dict:
         "strap_landing_x1_um": strap_x1,
         "array_offset_y_um": 2 * ARRAY_OFFSET_Y_UM,
         "routing": f1_routing(),
+        "q_access": folded_q_access("F1"),
         "ring_row_unchanged": True,
         "symmetry_verdict": "survives by construction: the four rings keep "
                             "their committed single-row arrangement, pitch and "
@@ -285,6 +321,7 @@ def fold_f2() -> dict:
         "height_um": round(height, 3),
         "area_um2": round(width * height, 3),
         "ring_row_unchanged": False,
+        "q_access": folded_q_access("F2"),
         "symmetry_verdict": "does NOT survive verbatim: every ring gains a "
                             "vertical neighbour no committed record measures; "
                             "DR-0003 section 8's decorrelation caveat applies "
