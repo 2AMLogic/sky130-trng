@@ -27,6 +27,38 @@ Reproduce the original four-word survey with `python3 sim/ro-array-idle-leakage/
 REQDIR/*/request.json` (fleet backend; never hand `ngspice` loops), save each request's report as `REQDIR/<name>/resp.json`,
 then `python3 sim/ro-array-idle-leakage/analysis/idle_leakage.py --emit-record REQDIR`.
 
+### Generate the two-word standby record
+
+From the repository root, use klayout-tools 0.4.0, Yosys 0.67+post and the
+open_pdks revision `f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`.
+Set `PDK_ROOT` to the directory containing `sky130A`. Reuse the six saved
+analog responses and select the newly synthesized 50 kHz mapping explicitly.
+
+```bash
+study=sim/ro-array-idle-leakage
+bundle="$study/corners/20261106-185750-8deaf42"
+work=$(mktemp -d)
+for plan in "$bundle"/*.plan.json; do
+  name=$(basename "$plan" .plan.json)
+  mkdir -p "$work/requests/$name"
+  for input in plan.json request.json netlist.cir; do
+    cp "$bundle/$name.$input" "$work/requests/$name/$input"
+  done
+  gzip -dc "$bundle/$name.klt-sim.json.gz" > "$work/requests/$name/resp.json"
+done
+klt synthesize digital/flow/constrained-50khz/synthesize-trng-digital-50khz.json \
+  --pdk sky130A --format json > "$work/50khz-synthesize-output.json"
+python3 "$study/analysis/idle_leakage.py" --emit-record "$work/requests" \
+  --synth-output "$work/50khz-synthesize-output.json" \
+  --liberty-dir "$PDK_ROOT/sky130A/libs.ref/sky130_fd_sc_hd/lib"
+```
+
+The writer records the selected file, its SHA-256 and its complete cell
+inventory. The two-word mapping has 1,748 cells and gives 84.87 µW combined
+standby at ff / 125 °C / 1.98 V with digital extrapolation. Omitting
+`--synth-output` selects the original 2,320-cell mapping and reproduces
+114.87 µW at that corner with the same analog responses.
+
 ## Method notes that a reader needs
 
 - **Original four-word digital term.** `cell_leakage_power` summed over the mapped `trng_digital` instance counts of

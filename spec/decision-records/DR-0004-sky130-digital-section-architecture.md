@@ -48,7 +48,7 @@ no longer the right call now that DR-0003 has fixed an operating point
 (`N` = 4 five-stage rings, `T_s` = 20 µs, a 50 kbps raw rate), because three
 downstream facts are now *derivable* and are blocking work elsewhere:
 
-- `docs/chipalooza/challenge-4-proposal.md` rows F (time-to-first-valid),
+- `docs/chipalooza/challenge-4-proposal.md` rows F (word-formation latency),
   G (digital `Fmax`) and H (health-test cutoffs) all read "N/A — not yet
   designed", and the Challenge #4 pin budget has no health-test alarm or
   register bus to offer.
@@ -428,7 +428,8 @@ unit tests (`sim/tests/test_digital_section.py`):
 | `sim/digital-rtl-equivalence/` | the RTL matches the normative model on all six observable outputs for all 4239 cycles of a directed program (§5) |
 
 Two numbers fall out that other documents were waiting on, both at
-DR-0003's 50 kHz sample clock:
+DR-0003's 50 kHz sample clock. These count valid input samples through word
+formation. The first stream transfer remains unestablished pending #909.
 
 - **time to first raw word: 0.64 ms** (32 samples; the raw path is never
   gated, so nothing else is in the way);
@@ -557,7 +558,7 @@ DR-0003's 50 kHz sample clock:
     (conditioning, health tests, interface) exist as designed, executable
     artifacts rather than as targets.
   - `docs/chipalooza/challenge-4-proposal.md` rows F and H move off "N/A —
-    not yet designed" to cited numbers (25.60 ms time-to-first-valid;
+    not yet designed" to cited numbers (25.60 ms to form the first conditioned word;
     `C_RCT` = 81 / `C_APT` = 824, provisional).
   - `spec/porting-plan.md` §3.3's Tier-1 "designed-for-90B" checklist gains
     its continuous-health-test item; raw access and a declared conditioning
