@@ -11,6 +11,7 @@ Chronological record of recently merged pull requests and closed issues.
 
 ### 2026-12-03
 
+- **PR #895**: fix(signoff): publish verifiable SDF evidence for the digital tier grade
 - **PR #907**: feat(signoff): generate the item-9 aggregate instead of committing it
 - **PR #905**: refactor(sim): pin each mapped Liberty deck sha256 once in pvt_deck_map
 - **PR #901**: feat(signoff): render item-9 evidence into an effective manifest
@@ -672,8 +673,4 @@ Chronological record of recently merged pull requests and closed issues.
 - **PR #176**: Whole-block composition: interface reference, routed GDS and supply distribution (#172)
 - **Issue #178** (closed): pdk-nightly failure tracker matches existing trackers only by loom:triage label
 - **Issue #172** (closed): Whole-block composition: interface reference, routed GDS and supply distribution
-
-### 2026-10-04
-
-- **PR #171**: docs: Challenge #4 proposal scorecard after #166 (Part of #18)
 
