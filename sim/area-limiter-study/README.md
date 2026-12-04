@@ -1,13 +1,13 @@
 # area-limiter-study
 
-Area-row evidence study (issue #599): what limits the whole-block layout
-against the unchanged `< 0.05 mm2` target, measured per structural option
-DR-0010 names. Two append-only records under `records/`: the **current** one is
-`20261121-082710-14fc78f`, which supersedes `20261121-015523-ca0fcdc5`
-(that record's folded-F1 routing figure, +~220 um, was recomputed from the
-folded endpoints as net -275.82 um; read the first only as history). Raw
-artifacts are in the fleet artifact store; manifest committed under
-`manifests/artifacts/`.
+This study evaluates the structural options in DR-0010 against the
+`< 0.05 mm2` whole-block area target (#599). The current geometry
+record includes the retained F1 supply landing and the reset and RO1
+routing detours. It supersedes the geometry in the 20261121 gate record,
+which supplies the digital synthesis and functional measurements. The gate
+record links its raw artifacts through its committed manifest.
+[Current floorplan estimates](records/20261204-041133-ebd86f12.md) ·
+[Source gate measurements](records/20261121-082710-14fc78f.md)
 
 * **Item 1 (measured, `level: gate`)**: functional area attribution of the
   committed unconstrained `trng_digital` netlist — every one of the 2320
@@ -33,6 +33,12 @@ decision-record option or the `< 0.05 mm2` row. The whole-block figures
 that are not composed-and-verified are labelled estimates, as in #226/#251.
 
 ## Reproducing
+
+Replay the current geometry record from the committed gate measurement with Python:
+
+```sh
+python3 sim/area-limiter-study/harness/run-study.py --geometry-from 20261121-082710-14fc78f
+```
 
 Cold start (needs `klt`, a native `yosys`, `iverilog`, and an installed
 sky130A PDK whose `sky130_fd_sc_hd__tt_025C_1v80` Liberty deck hashes to

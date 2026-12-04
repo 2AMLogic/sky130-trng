@@ -138,33 +138,38 @@ mm² (best compaction estimate, not composed, degraded electrical layout), and
 row stops being a constraint the design is judged against, so the
 justification must be stronger than "the design does not meet it".
 
-Measurement evidence for A-1/A-2 (#599, `sim/area-limiter-study/`, record
-`20261121-082710-14fc78f`, which supersedes `20261121-015523-ca0fcdc5`; the
-older record is kept as append-only history): the options above are now
-measured. FIFO storage is the conclusive leader of the mapped digital netlist
-(10,542.6 of 22,203.8 µm², 47.5%); a depth-2 FIFO variant synthesizes at
-16,129.2 µm² (−27.4%) at the cost of a DR-0004 §4.4 depth change; a folded
-sampler_core (F1, samplers 3+3, ring row unchanged) dry-runs at 218.7 × 81.9
-µm with ring symmetry intact, its added routing recomputed from the folded
-net endpoints; composition overhead is 37.1% of the committed whole block and
-75% of it sits in the two stacking-artifact rectangles (an occupancy share, not a recovered area: across the study's own same-macro fixed-pin-edge vs edge-aligned estimates the recovery is -659 to +10,715 um2, positive only when the analog row is no wider than the digital macro; geometric estimate). Within the fixed pin-edge topology
-the best combination on the `rep65-slew0531` baseline estimates **0.060740
-mm² (1.215× target)** — still short of 0.05 mm², the routed digital macro
-remaining the largest limiter. An edge-aligned re-stack (a floorplan change
-that needs a pin-access check before it is a layout) is a geometric estimate
-of 0.055898 mm² on the best row; that row uses fold option F2 (2x2 rings),
-which the study records as **not recommended**: F2 grows the analog macro by
-3,208 µm² and puts a vertical neighbour on every ring, an adjacency that is
-unmeasured against the DR-0003 §8 decorrelation requirement. Treat 0.055898
-mm² as an optimistic lower bound on a configuration whose entropy-source
-independence is unevidenced, not as an adoptable figure; the F1-based
-anchors above are the ones without that caveat. Holding the F1 analog dimensions fixed, the
-target would instead need a digital macro of about 116.6 µm per side (about
-49% of the variant's estimated die area): a trade-off between digital and
-analog/floorplan changes, not a statement that any one must change. Evidence
-only: this paragraph changes no option, disposition or the Proposed status of
-this record; the follow-ups it motivates are #609 (the F1 fold), #610 (the
-FIFO-depth decision request) and #611 (the composed-and-verified re-stack).
+Measurement evidence for A-1/A-2 (#599). FIFO storage accounts for 10,542.6
+of the mapped digital netlist’s 22,203.8 µm² (47.5%). The depth-2 variant
+synthesizes at 16,129.2 µm² (−27.4% against its same-tool control). Adopting
+it would change the DR-0004 §4.4 buffering contract.
+[Gate measurements](../../sim/area-limiter-study/records/20261121-082710-14fc78f.md)
+
+The composed block occupies **0.126116 mm²**. Composition overhead accounts
+for 37.1% of that area, and the two stacking-artifact rectangles occupy 75%
+of the overhead. Subtracting the aligned bounding-box area from the fixed
+area for each pair of identical macros gives estimated recovery of −659 to
++10,715 µm². For example, the 40% FIFO-2/F1 case saves 2,842 µm² even
+though F1 is wider than digital (220.400 vs 208.856 µm).
+
+F1 folds the samplers into two rows of three and retains the ring row.
+Including the VSS landing gives a 220.400 × 81.940 µm envelope. The estimated
+routing change is −281.42 µm after accounting for the reset and RO1 detours.
+The best fixed-pin-edge estimate on rep65 is **0.061219 mm² (1.224× target)**.
+The digital macro remains the largest contributor. With F1 fixed, the
+0.050000 mm² equality boundary allows a digital square 114.78 µm per side.
+Edge alignment adds 2.15 µm of escape width and tightens that boundary to
+112.58 µm. The strict target requires a smaller square. Even the larger
+square provides only 13,173 µm² for the variant’s 16,129 µm² of mapped cells.
+
+The lowest estimate among the studied rows is **0.055898 mm²** for edge-aligned
+FIFO-2/F2. Its digital die scales from synthesis at assumed utilisation.
+Pin access still needs verification. F2 grows the analog macro by 3,208 µm²
+and adds vertical ring neighbours whose decorrelation is unmeasured against
+DR-0003 §8. The study recommends against F2. The drawn block provides the
+integration footprint pending composition and verification of a replacement
+in #611. The F1 implementation and FIFO-depth decision are tracked in #609
+and #610. A-1 and A-2 remain proposed for the operator.
+[Corrected geometry and paired estimates](../../sim/area-limiter-study/records/20261204-041133-ebd86f12.md)
 
 ## Operator options: power (pending evidence, not pre-decided)
 
