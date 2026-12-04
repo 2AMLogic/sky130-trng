@@ -50,17 +50,19 @@ settings. Both 20 us reports omit the effective ngspice initialization
 lines and digest. Any future delta using these reports therefore assumes
 the runners applied the requested initialization.
 
-**Unexplained functional anomaly in the anchor leg.** In the same
-reports, `raw_valid` (`d` hard-tied to `vdd`, reset released, capture
-edge 15 us before the 35.3 us snapshot) reads VDD in three legs, but
-`x_snap_valid` reads 0.000397 V (logic LOW) at ff / +125 C / 1.98 V
-extracted: the leg behind the 599.6 uW worst case and P-A's headroom
-figure. The cause is unverified (state loss across the hold at the
-maximum-leakage corner, or an extracted-deck defect). The measurement
-has no limits, so its `pass` status is vacuous. If real, Ts = 20 us is
-not functionally viable at that corner; if a deck artifact, 599.6 uW is
-itself in question. 599.6 uW is therefore a recorded measurement, not a
-validated worst case. Tracked in #865.
+**Low `raw_valid` reading in the hot extracted 20 us run.**
+With `d` tied to `vdd` and reset released, three legs read VDD at the
+35.3 us snapshot, 15 us after the capture edge. At ff / +125 C / 1.98 V
+the extracted leg reads 0.000397 V (logic LOW) for `x_snap_valid`.
+This deck drew 599.616 uW, 50.384 uW below the proposed 650 uW allocation.
+P-A's 47.4 uW figure comes from the separate 602.6 uW maximum in #597's
+100 ns extracted grid.
+
+The snapshot has no voltage limit, so the runner reported `pass` even
+at logic LOW. If the sampler lost state during the hold, it failed at
+this operating point. A defect in the extracted deck could also affect
+the power reading. Issue #865 tracks the cause. Until it is resolved,
+the 599.616 uW measurement cannot establish a functioning worst case.
 
 All four totals exceed 500 uW at the proposed cadence. The six DFFs share
 VDD with the buffers and the XOR tree (`design/sampler_core.spice`), and

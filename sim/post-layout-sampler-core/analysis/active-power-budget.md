@@ -158,8 +158,9 @@ reset is released for the whole run, and the capture edge at 20.32 us
 precedes the 35.3 us snapshot by 15 us). In the committed 20 us reports
 `s_snap_valid` and `x_snap_valid` read 1.98 V (VDD) at -40 C (schematic
 and extracted) and for the +125 C schematic leg, but `x_snap_valid` reads
-0.000397 V at ff / +125 C / 1.98 V extracted. That leg is the 599.6 uW
-worst case this record and P-A's 47.4 uW headroom discussion rest on.
+0.000397 V at ff / +125 C / 1.98 V extracted. This 20 us deck drew
+599.616 uW, 50.384 uW below P-A's proposed 650 uW allocation. The
+47.4 uW figure above uses #597's separate 100 ns extracted maximum.
 The cause is **unverified and uninstrumented**: candidates are state
 loss across the 15 us hold at the maximum-leakage corner, or a defect in
 the extracted deck for this leg (deck and tools are suspected before the
