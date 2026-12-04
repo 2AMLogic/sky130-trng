@@ -241,7 +241,7 @@ class Committed(unittest.TestCase):
         row = next(r for r in rep["rows"] if r["parameter"] == "Interface")
         self.assertEqual(row["verdict"], "unmet")
         receiver = [e for e in row["evidence"] if e["record_path"] == cr.STREAM_RECEIVER]
-        self.assertEqual([e["verdict"] for e in receiver], ["unmet", "unmet"])
+        self.assertEqual([e["verdict"] for e in receiver], ["unmet"] * 6)
         paths_measured = json.loads((REPO / cr.STREAM_RECEIVER).read_text())["paths"]
         for path in ("raw", "conditioned"):
             measured = paths_measured[path]
@@ -249,6 +249,18 @@ class Committed(unittest.TestCase):
             self.assertEqual(measured["transfer_count"], len(measured["received_words"]))
             self.assertEqual(measured["delivered_in_order"],
                              measured["received_words"] == measured["expected_words"])
+            a, b = measured["expected_words"][:2]
+            self.assertNotEqual(a, b)
+            for n in (1, 2):
+                collision = measured["register_pop"][str(n)]
+                expected = [{"bus": a}] + ([{"stream": b}] if n == 2 else [])
+                self.assertEqual(collision["expected_words"], expected)
+                field = f"paths.{path}.register_pop.{n}"
+                entry = next(e for e in cr.EVIDENCE["Interface"] if e["field"] == field)
+                for received in (expected, [{"stream": a}] + expected, expected[:-1], [{"bus": b}]):
+                    verdict, _ = cr.compare([{**collision, "received_words": received}],
+                                            entry["op"], entry["value"])
+                    self.assertEqual(verdict, received == expected)
         paths = [e["record_path"] for e in row["evidence"]]
         self.assertNotIn(
             "sim/digital-functional-verification/records/20261009-120511-d9f51a4.json", paths)

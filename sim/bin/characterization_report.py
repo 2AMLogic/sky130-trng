@@ -57,7 +57,7 @@ SPEC_HEADING = "## Target specification"
 
 MET, UNMET, NOT_MEASURED = "met", "unmet", "not measured"
 
-STREAM_RECEIVER = "sim/digital-rtl-equivalence/records/20261203-200734-f094ae68.json"
+STREAM_RECEIVER = "sim/digital-rtl-equivalence/records/20261204-045649-e555dda8.json"
 FIFO_REPLAY = "sim/digital-synthesis/records/20261203-175028-5587b2ac.json"
 RAW_ACCESS = {
     "record": FIFO_REPLAY,
@@ -258,7 +258,7 @@ EVIDENCE: dict[str, list[dict]] = {
         },
     ],
     # DR-0010 row 10: raw path never gated, two-path interface. Streaming
-    # time-to-first-valid is derived in DR-0004 section 6, not recorded.
+    # word-formation times are derived in DR-0004 section 6.
     "Interface": [
         {
             "record": FIFO_REPLAY,
@@ -290,6 +290,13 @@ EVIDENCE: dict[str, list[dict]] = {
             "check": "always-ready conditioned receiver takes all three words in order after startup (#909)",
             "field": "paths.conditioned", "op": "word_transfers", "value": 3, "pvt": None,
         },
+        *[
+            {"record": STREAM_RECEIVER, "check": f"{mode} register pop with READY high: {requirement} (#909)",
+             "field": f"paths.{mode}.register_pop.{n}", "op": "word_transfers", "value": n, "pvt": None}
+            for mode in ("raw", "conditioned")
+            for n, requirement in ((1, "bus alone receives A, stream stays idle"),
+                                   (2, "bus alone receives A, then stream receives B exactly once"))
+        ],
         RAW_ACCESS,
         {
             "record": FIFO_REPLAY,
