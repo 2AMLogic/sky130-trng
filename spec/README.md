@@ -194,6 +194,21 @@
   of the three consumers replays identically before and after (no new
   DIFFERS), and no record is re-minted or edited.
 
+- [`decision-records/DR-0021-gate-model-one-delay-per-primitive.md`](decision-records/DR-0021-gate-model-one-delay-per-primitive.md)
+  — **Proposed**. Issue #862 (the follow-up of #853): the gate-level digital
+  half of DR-0017 option (b) emits **one delay per primitive**, the Liberty
+  rise/fall pair's maximum in both directions. Under the coupled deck an
+  asymmetric pair let ngspice-47's event kernel remove a primitive's pending,
+  slower transition and revive it after a rejected analog step
+  (`EVTbackup_output_queue`), so an `a21oi` sat at a value its inputs did not
+  imply and the raw FIFO miscounted. With one delay a primitive's own events
+  are posted in order and nothing is ever removed. The engine pin (open,
+  no fixed version) and `d_cosim` (a build dependency for a one-number change)
+  are declined; the cost — the faster direction of each asymmetric pair
+  waiting for the slower one, at most 326 ps at the fault's deck — is
+  recorded per deck, register-to-register hold slack rises at every point,
+  and the twelve-point matrix is 12 of 12 MET. DR-0017 is not edited.
+
 ### Open requests for an operator decision record (no record yet)
 
 - **End-of-life Vth-drift envelope** — issue [#262](https://github.com/2AMLogic/sky130-trng/issues/262), from

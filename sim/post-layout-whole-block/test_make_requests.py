@@ -1489,8 +1489,16 @@ def test_grid_emits_twelve_coupled_requests() -> None:
             assert sha256_text(gate) == plan["gate_model_sha256"]
             first_genlut = re.search(r"^\.model m\S+ d_genlut\(.*$", gate, re.M).group(0)
             scale = synth_factor(row["liberty_corner"])
-            expected_rise = _eng(SYNTH_COMB_DELAY_NS[0] * 1e-9 * scale)
-            assert f"rise_delay=[{expected_rise}]" in first_genlut, (name, first_genlut)
+            # #862: one delay per primitive, the Liberty pair's maximum -- the
+            # synthetic pair is (0.100, 0.200) ns, so both directions carry
+            # the fall, and no card in the deck has rise_delay != fall_delay
+            expected_delay = _eng(max(SYNTH_COMB_DELAY_NS) * 1e-9 * scale)
+            assert f"rise_delay=[{expected_delay}] fall_delay=[{expected_delay}]" in first_genlut, (
+                name, first_genlut)
+            pairs = re.findall(r"rise_delay=\[?([0-9.e+-]+)\]? fall_delay=\[?([0-9.e+-]+)\]?", gate)
+            assert pairs and all(r == f for r, f in pairs), (name, [p for p in pairs if p[0] != p[1]][:3])
+            assert plan["reductions"]["cell_delay"] == G.ONE_DELAY_RULE
+            assert plan["reductions"]["asymmetric_liberty_pairs"]["instances"] > 0
             # -- rails: bridges and the logic supply move with the point; #843:
             #    every adc_bridge is one comparator at the deck threshold -- the
             #    raw pins' own card (#823) names the same model as the clock,
@@ -2208,7 +2216,12 @@ class TestAgainstRealPdk(unittest.TestCase):
         # live model differs from the one the fleet measured
         # (records/20261128-coupled-rate.md) in exactly the bridges: the raw
         # pins' own card (#823) and the one comparator every card names
-        # (#843). Every other line, cell for cell, is the measured one.
+        # (#843). Since #862 it differs in one more thing, cell for cell:
+        # every primitive's rise/fall pair is the pair's maximum
+        # (gate_model_lib.ONE_DELAY_RULE). With that rule applied by hand to
+        # the measured model, the bridges are again the whole of the
+        # difference; and in the raw difference every model line that moved
+        # moved in its delay numbers and nothing else.
         plan, deck = self.points[("tt", 27.0, 1.8)]
         committed = gzip.decompress((HERE / "runs/20261114-gate-model-full/gate-model.cir.gz").read_bytes())
         manifest = json.loads((HERE / "corners/gate-model-full/gate-model.manifest.json").read_text())
@@ -2218,18 +2231,71 @@ class TestAgainstRealPdk(unittest.TestCase):
         def strip(text: str, path: Path) -> str:
             return text.replace(str(path), "<deck>")   # the install path is host-specific
 
-        old = strip(committed.decode(), recorded_deck).splitlines()
-        new = strip(live, Path(plan["liberty_deck"])).splitlines()
-        removed = [ln[2:] for ln in difflib.ndiff(old, new) if ln.startswith("- ")]
-        added = [ln[2:] for ln in difflib.ndiff(old, new) if ln.startswith("+ ")]
+        def unwrapped(text: str) -> list[str]:
+            out: list[str] = []
+            for ln in text.splitlines():
+                if ln.startswith("+") and out:
+                    out[-1] += " " + ln[1:].strip()
+                else:
+                    out.append(ln)
+            return out
+
+        pair_re = re.compile(r"^(?P<head>\.model m\S+ (?:d_genlut|d_dff)\(.*?)"
+                             r"rise_delay=(?P<rise>\[?[0-9.e+-]+\]?) "
+                             r"fall_delay=(?P<fall>\[?[0-9.e+-]+\]?)(?P<tail>.*)$")
+
+        num = lambda tok: float(tok.strip("[]"))  # noqa: E731
+
+        def symmetrize(lines: list[str]) -> tuple[list[str], int]:
+            """#862's rule by hand: each primitive's pair -> the pair's maximum."""
+            out, moved = [], 0
+            for ln in lines:
+                m = pair_re.match(ln)
+                if m:
+                    hi = max(m["rise"], m["fall"], key=num)
+                    moved += int(m["rise"] != m["fall"])
+                    ln = f'{m["head"]}rise_delay={hi} fall_delay={hi}{m["tail"]}'
+                out.append(ln)
+            return out, moved
+
+        old = unwrapped(strip(committed.decode(), recorded_deck))
+        new = unwrapped(strip(live, Path(plan["liberty_deck"])))
+        # -- the raw difference: every model line that moved moved only in its
+        #    delay numbers (same table, same loads, same floor delays)
+        old_models = {ln.split(" d_")[0]: pair_re.match(ln) for ln in old if ln.startswith(".model m")}
+        new_models = {ln.split(" d_")[0]: pair_re.match(ln) for ln in new if ln.startswith(".model m")}
+        self.assertEqual(sorted(old_models), sorted(new_models))
+        changed = 0
+        for name in old_models:
+            om, nm = old_models[name], new_models[name]
+            self.assertIsNotNone(om, name)
+            self.assertIsNotNone(nm, name)
+            if om.group(0) != nm.group(0):
+                changed += 1
+                self.assertEqual(nm["head"], om["head"], name)
+                self.assertEqual(nm["tail"], om["tail"], name)
+                self.assertEqual((nm["rise"], nm["fall"]),
+                                 (max(om["rise"], om["fall"], key=num),) * 2, name)
+        self.assertGreater(changed, 0)
+        self.assertEqual(plan["reductions"]["asymmetric_liberty_pairs"]["instances"], changed)
+        # -- with the rule applied to the measured model, exactly the bridges differ
+        old_sym, moved = symmetrize(old)
+        self.assertEqual(moved, changed)
+        removed = [ln[2:] for ln in difflib.ndiff(old_sym, new) if ln.startswith("- ")]
+        added = [ln[2:] for ln in difflib.ndiff(old_sym, new) if ln.startswith("+ ")]
         self.assertEqual(removed, [
+            "* realisation: timed-delay XSPICE netlist (d_genlut / d_dff + adc/dac bridges)",
             "* bridge band: 0.8100 .. 0.9900 V (50 % +- 5 % of supply)",
             "Aadc_boundary [clk raw_bit raw_valid rst_n] [dn_clk dn_raw_bit dn_raw_valid dn_rst_n] adc_b",
             ".model adc_b adc_bridge(in_low=0.81 in_high=0.99)",
         ])
         self.assertEqual(added, [
+            "* realisation: timed-delay XSPICE netlist (d_genlut / d_dff + adc/dac bridges); "
+            "one delay per primitive since #862",
             "* bridge threshold: 0.9000 V (50 % of supply, the deck's own): every adc_bridge a "
             "comparator with no UNKNOWN state (issues #823, #843)",
+            "* one delay per primitive, the Liberty rise/fall pair's maximum in both directions "
+            "(issue #862: a d_genlut cannot then lose a transition under the coupled solver)",
             "Aadc_boundary [clk rst_n] [dn_clk dn_rst_n] adc_b",
             "* ---- sampler raw pins (their own card since #823; the same comparator as every bridge) ----",
             "Aadc_raw [raw_bit raw_valid] [dn_raw_bit dn_raw_valid] adc_b",
@@ -2255,13 +2321,14 @@ class TestAgainstRealPdk(unittest.TestCase):
             del request["batch"]["poll_timeout_s"]
         self.assertEqual(grid, measured)
         # the deck embeds the Liberty deck's install path: where that path is
-        # the recorded one, the deck the #843 re-run executed at this point IS
+        # the recorded one, the deck the #862 re-run executed at this point IS
         # the live deck, by sha256 (the measured one above predates both
-        # bridge changes and is no longer reconstructible from the live deck)
+        # bridge changes and the one-delay rule, and is no longer
+        # reconstructible from the live deck)
         plan, deck = self.points[("ss", -40.0, 1.62)]
         if Path(plan["liberty_deck"]) == Path(measured_plan["liberty_deck"]):
             self.assertNotEqual(plan["netlist_sha256"], measured_plan["netlist_sha256"])
-            self.assertEqual(sha256_text(deck), SS_M40C_162_DECK_SHA843)
+            self.assertEqual(sha256_text(deck), SS_M40C_162_DECK_SHA862)
 
     def test_explicit_libs_ref_matches_the_resolved_install(self):
         out = Path(self.tmp.name) / "explicit"
@@ -2273,10 +2340,12 @@ class TestAgainstRealPdk(unittest.TestCase):
             self.assertEqual(json.loads(p.read_text()), by_name[p.parent.name], p.parent.name)
 
 
-#: the deck the #843 twelve-point re-run executed at ss / -40 C / 1.62 V
-#: (records/20261130-195809-ba5306bb, job klt-sim-16e0ef417e21), pinned so a
-#: later generator edit that moves the deck is seen
-SS_M40C_162_DECK_SHA843 = "97ab3c40aecffaa86fe54fd9e06bb1236ab75e368e983bae3d09de3ff6da3be9"
+#: the deck the #862 twelve-point re-run executed at ss / -40 C / 1.62 V
+#: (records/20261201-*-<sha>.md, job klt-sim-19b31624b9e1): the #843 deck
+#: (`97ab3c40aecf...`, records/20261130-195809-ba5306bb) with every primitive's
+#: rise/fall pair replaced by the pair's maximum (#862), pinned so a later
+#: generator edit that moves the deck is seen
+SS_M40C_162_DECK_SHA862 = "f9959d0f057c3f883d475c230c276b0de73b5944e5ca669bdeed942e24007d1f"
 
 
 def sha256_file_text(path: Path) -> str:
