@@ -154,7 +154,7 @@ _POWER_DIRECTIONS = ("pessimistic", "optimistic", "mixed", "none")
 
 
 def _key(process: str, temp_c: float, supply_v: float) -> tuple[str, float, float]:
-    return (process.lower(), round(float(temp_c), 1), round(float(supply_v), 2))
+    return (process.lower(), float(temp_c), float(supply_v))
 
 
 #: The pinned sha256 of each of the 8 distinct decks the 12 rows below map to,
