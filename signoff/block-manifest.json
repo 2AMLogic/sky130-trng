@@ -173,11 +173,11 @@
     "                    the cited PEX input even for a failing report.",
     "  7.digital          (issue #227) CITED: a native, SDF-annotated `klt",
     "                    functional-verification` report",
-    "                    (sim/digital-sdf-timed-verification/runs/20261009-172301-8cbd26a/timed-declared.report.json):",
+    "                    (sim/digital-sdf-timed-verification/runs/20261203-173259-cf660393/timed-declared.report.json):",
     "                    environment.sdf.annotated true, 13/13 tests, routed",
     "                    netlist vs the independent oracle. Disclosures that",
     "                    travel with it: sdf.partial is true (Icarus 13.0",
-    "                    drops all 455 TIMINGCHECK sections, so setup/hold are",
+    "                    drops all 456 TIMINGCHECK sections, so setup/hold are",
     "                    NOT simulated, and 33 zero-delay alias-port",
     "                    INTERCONNECT entries); 39 zero-delay",
     "                    bit-selected-input-source INTERCONNECT entries were",
@@ -187,7 +187,8 @@
     "                    `Proposed`, so the verdict is provisional. Negative",
     "                    controls (mistargeted SDF, removed SDF, exact",
     "                    +137 ps arc shift, +15000 ns shift, 5 ns clock) are in",
-    "                    the same record. The 16-corner STA (item 5) is not",
+    "                    the record summary; raw control outputs and DUT trace require",
+    "                    a verified archive download. The 16-corner STA (item 5) is not",
     "                    replaced. Item 5.digital is unaffected and stays",
     "                    unmet/no_evidence. Cited UNPINNED: a pin renders",
     "                    `unverifiable_provenance` because the",
@@ -322,7 +323,7 @@
       }
     ],
     "7.digital": {
-      "file": "sim/digital-sdf-timed-verification/runs/20261009-172301-8cbd26a/timed-declared.report.json"
+      "file": "sim/digital-sdf-timed-verification/runs/20261203-173259-cf660393/timed-declared.report.json"
     },
     "1.analog": {
       "file": "signoff/attest/1.analog.json",
@@ -342,7 +343,7 @@
     },
     "10": {
       "file": "signoff/attest/10.json",
-      "content_hash": "sha256:c2bfb83c353a9733c37b9877233325d9527854be382f2aa81250be4abb91df6e"
+      "content_hash": "sha256:ea1220039db47c4347d8d5b5eaaca8d5ed31ddb9b55389871fd380717a9ec8d0"
     },
     "8.analog": {
       "file": "signoff/characterization-envelope.json"

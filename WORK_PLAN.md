@@ -3,18 +3,15 @@
 This roadmap is generated from the current GitHub label state.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-03T08:40:46Z (snapshot; compare against live labels)_
+_Generated: 2026-12-03T18:11:26Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
-- **#524**: docs(signoff): pin the t1-report regeneration command to klayout-tools 0.8.0 *(held: champion ratification hold)*
 - **#612**: sim/area-limiter-study: measure the area row's structural options (FIFO storage leads at 47.5%, best combination 0.0607 mm2) *(held: champion ratification hold)*
 - **#620**: feat(sim): raw-rate row options evidence -- sample-before-combine and 3-inversion ring study *(held: champion ratification hold)*
 - **#628**: sim: measured sampler_core active-power budget at Ts=20us; DR-0021 corrected to measured values *(held: The two 100 ns controls for #604 need a fleet worker provisioned with the batch-runner-submit AWS profile.)*
 - **#709**: feat(signoff): regenerate item-9 attestation aggregate on main (DR-0021) *(held: champion critical-file hold)*
-- **#711**: feat(digital): two-word FIFOs with RTL and mapped-netlist equivalence evidence *(held: champion ratification hold)*
-- **#895**: fix(signoff): publish verifiable SDF evidence for the digital tier grade *(held: champion ratification hold)*
 
 ## Very Important
 
@@ -67,27 +64,26 @@ Issues currently being built (`loom:building`).
 - **#767**: Remove the unconditional equivalence claim from RTL-cosim reports
 - **#771**: 7.digital SDF evidence re-mint is blocked: empty-artifact staging and the post-#347 citation scheme
 - **#862**: Re-realise the gate model so a d_genlut cannot lose a transition under the coupled solver (follow-up of #853)
+- **#909**: Always-ready streaming receiver loses words when the selected FIFO starts empty
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
-- **#901**: feat(signoff): render item-9 evidence into an effective manifest
+- **#895**: fix(signoff): publish verifiable SDF evidence for the digital tier grade
+- **#903**: feat(signoff): make routine item-7 freshness drift advisory between milestones *(held)*
 
 ## Approved (Awaiting Merge)
 
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
 - **#388**: fix(verify): strip klt 0.8.0 VNB from abstracted stubs, regenerate whole-block evidence
-- **#524**: docs(signoff): pin the t1-report regeneration command to klayout-tools 0.8.0 — closes #514 *(held: champion ratification hold)*
+- **#524**: docs(signoff): pin the t1-report regeneration command to klayout-tools 0.8.0 — closes #514
 - **#612**: sim/area-limiter-study: measure the area row's structural options (FIFO storage leads at 47.5%, best combination 0.0607 mm2) — closes #599 *(held: champion ratification hold)*
 - **#620**: feat(sim): raw-rate row options evidence -- sample-before-combine and 3-inversion ring study — closes #600 *(held: champion ratification hold)*
 - **#628**: sim: measured sampler_core active-power budget at Ts=20us; DR-0021 corrected to measured values *(held: The two 100 ns controls for #604 need a fleet worker provisioned with the batch-runner-submit AWS profile.)*
 - **#684**: docs(signoff): drop the rottable grader-pin value from the pdk-nightly.yml cross-reference — closes #679
 - **#709**: feat(signoff): regenerate item-9 attestation aggregate on main (DR-0021) — closes #697 *(held: champion critical-file hold)*
-- **#711**: feat(digital): two-word FIFOs with RTL and mapped-netlist equivalence evidence — closes #701 *(held: champion ratification hold)*
-- **#895**: fix(signoff): publish verifiable SDF evidence for the digital tier grade — closes #771 *(held: champion ratification hold)*
-- **#897**: feat: gate the item-7 signoff record behind strict milestone checks
 
 ## Proposed
 
@@ -118,7 +114,7 @@ Issues carrying `loom:curated`.
 - **#773**: Infra: host defaults.json (208 KB) breaks loom_resolve_config's jq merge with E2BIG *(curated)* *(held)*
 - **#857**: Resolve scoped netlist paths in synthesize-and-verify.py with the host klt *(curated)* *(held)*
 - **#862**: Re-realise the gate model so a d_genlut cannot lose a transition under the coupled solver (follow-up of #853) *(curated)*
-- **#900**: Stop committing the item-9 signoff aggregate; compute it instead of a bot push to main *(curated)* *(held)*
+- **#909**: Always-ready streaming receiver loses words when the selected FIFO starts empty *(curated)*
 
 ## Proposed (Architect / Hermit)
 
@@ -136,14 +132,14 @@ Issues carrying `loom:curated`.
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 7 |
+| Operator merge-risk holds | 4 |
 | Very important | 1 |
 | Important | 7 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 17 |
+| In Progress (`loom:building`) | 18 |
 | Held, no other bucket | 19 |
-| PRs awaiting review | 1 |
-| Approved PRs awaiting merge | 10 |
+| PRs awaiting review | 2 |
+| Approved PRs awaiting merge | 7 |
 | Curated | 26 |
 | Architect / Hermit proposals | 4 |
 | Active epics | 2 |
