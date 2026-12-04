@@ -152,10 +152,13 @@ area for each pair of identical macros gives estimated recovery of −659 to
 though F1 is wider than digital (220.400 vs 208.856 µm).
 
 F1 folds the samplers into two rows of three and retains the ring row.
-Including the VSS landing gives a 220.400 × 81.940 µm envelope. The estimated
-routing change is −281.42 µm after accounting for the reset and RO1 detours.
+Including the VSS landing gives a 220.400 × 81.940 µm envelope. The VDD and
+VSS extensions from the drawn met1 rail ends total 110.830 µm. With RO1
+crossing row B on met3, the estimated internal routing change is −281.71 µm.
 The best fixed-pin-edge estimate on rep65 is **0.061219 mm² (1.224× target)**.
-The digital macro remains the largest contributor. With F1 fixed, the
+The digital macro remains the largest contributor. Both stacking options
+and their equality boundaries assume the three coincident Q-tap pairs can
+fan out to distinct met5 lanes within the estimated envelope. With F1 fixed, the
 0.050000 mm² equality boundary allows a digital square 114.78 µm per side.
 Edge alignment adds 2.15 µm of escape width and tightens that boundary to
 112.58 µm. The strict target requires a smaller square. Even the larger
@@ -169,7 +172,7 @@ DR-0003 §8. The study recommends against F2. The drawn block provides the
 integration footprint pending composition and verification of a replacement
 in #611. The F1 implementation and FIFO-depth decision are tracked in #609
 and #610. A-1 and A-2 remain proposed for the operator.
-[Corrected geometry and paired estimates](../../sim/area-limiter-study/records/20261204-041133-ebd86f12.md)
+[Corrected geometry and paired estimates](../../sim/area-limiter-study/records/20261204-052541-1c9dda9b.md)
 
 ## Operator options: power (pending evidence, not pre-decided)
 
