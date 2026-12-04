@@ -208,6 +208,11 @@ Carried over from gf180-trng's DR-0002 unchanged:
   bit can reach a post-failure word;
 - the start-up test re-arms on a trip.
 
+On the edge that trips RCT or APT, the receiver counts a conditioned word
+if `out_valid` and `out_ready` were high before the edge. The alarm does
+not cancel that transfer. A simultaneous `DATA` read returns zero, and the
+flush discards the remaining conditioned words (§4.5).
+
 **Tightened here** (a deliberate deviation, not an oversight): ungating
 requires **both** a cleared alarm *and* a start-up test that has passed
 since the trip. Neither alone is sufficient. gf180-trng's policy as written
@@ -286,11 +291,9 @@ gating state.
 #### 4.3 Clock domain
 
 The whole section, register bus included, is in the 50 kHz sample-clock
-domain. At 50 kHz there is no plausible timing pressure inside the block,
-and a single domain removes every CDC hazard from the part of the design
-that has to be *correct* rather than fast. A real SoC integration wants a
-CDC to a host bus clock; that synchroniser is explicitly out of scope here
-(§ "Consequences").
+domain. The stream receiver samples `out_valid` in that domain. Its setup
+budget includes the combinational paths described in §4.5. A SoC with a
+separate host bus clock needs a clock-domain crossing (§ "Consequences").
 
 #### 4.4 FIFO depth 4 per path
 
@@ -320,26 +323,24 @@ The claim mirrors the read's own pop condition, evaluated on pre-edge state:
   ungated and started up, a word is queued, **and no health test trips on
   this edge**. On a trip edge the health monitor flushes the conditioned
   FIFO before the `DATA` read, so the read returns zero and pops nothing;
-  that read is not a successful one, so the receiver still accepts the
-  pre-edge conditioned word it saw.
+  a ready receiver accepts the valid pre-edge conditioned word it saw.
 - A read of the *other* FIFO, of a non-data register, or a `DATA` read while
   the raw stream is selected, claims nothing; the other FIFO stays
   independently readable.
 
 This puts the bus read strobe and address, and the raw tap (through the
-RCT/APT trip comparison), on the combinational path to `out_valid`. At the
-50 kHz clock that costs no timing; the cost is the added gates for the
-comparison, recorded with the re-mapped area in
-`sim/digital-synthesis/`. It is the rule the gf180 implementation uses
-([gf180-trng DR-0013 §3](https://github.com/2AMLogic/gf180-trng/blob/1bea5f46/spec/decision-records/DR-0013-interface-register-map-and-streaming-semantics.md)),
-and the rule the EE ratification review asked for. RCT and APT run upstream
-and cannot detect reuse, so this ownership rule is what keeps one word from
-reaching two consumers when one consumer uses the register and another the
-stream. An integration that wants both consumers to draw *disjoint* words
-from the *same* FIFO still needs arbitration outside this block; the rule
-makes a collision lossless for the stream (the next word is not skipped),
-not a scheduler. Adopting external arbitration instead of this rule is an
-operator decision to be recorded on #909 before it closes.
+RCT/APT trip comparison), on the combinational path to `out_valid`. For the
+50 kHz mapping, ABC estimates 4.77 ns for the largest combinational cone
+at TT/25 °C/1.8 V, before placement and wire delay. Establishing margin
+for this interface requires routed input-to-`out_valid` timing across
+corners, with input arrival times and the receiver's setup budget.
+[Synthesis record](../../sim/digital-synthesis/records/20261204-043746-04e5087c.md)
+
+Register priority gives each word to one consumer even when both request
+it. Repeated register reads can therefore starve the stream. An integration
+that requires fairness or a specific allocation of words can schedule reads
+externally. Replacing the block's register-priority rule would require an
+operator decision on #909. [gf180-trng DR-0013 §3](https://github.com/2AMLogic/gf180-trng/blob/1bea5f46/spec/decision-records/DR-0013-interface-register-map-and-streaming-semantics.md)
 
 Tests: `TestStreamPopQualification.test_register_read_of_the_same_fifo_owns_the_word_raw`
 and `..._conditioned` assert, for A then B queued, that the bus returns A,

@@ -73,16 +73,16 @@ that word: `out_valid` is low on that edge, the bus returns the word, and the
 stream's next transfer is the following word, exactly once. The other FIFO
 stays independently readable. A `DATA` read does not claim the word on a
 health-trip edge: the trip flushes the conditioned FIFO first, the read
-returns zero and pops nothing, and the receiver still accepts the
-pre-edge head. `out_valid` is therefore combinational in the register-read
+returns zero and pops nothing, and a ready receiver counts the valid
+pre-edge word even though the alarm is set on that edge. `out_valid` is combinational in the register-read
 strobe and address and in the raw tap. See
 [DR-0004 §4.5](../spec/decision-records/DR-0004-sky130-digital-section-architecture.md#45-consumer-ownership-of-each-fifo).
 
-The four `HT_*` registers exist because the cutoffs are **provisional**: they
-are a formula evaluation at an assumed `H`, and no sky130 raw bitstream has
-been simulated yet (issue #21). Exposing them read-only means software can
-check what the silicon was actually built with instead of trusting a
-document.
+At 50,000 raw samples/s, the CRC produces at most 6,250 output bits/s
+(32 bits per 256 samples). The entropy assessment applies to the raw tap.
+The read-only `HT_*` registers expose the implemented health-test parameters.
+The cutoffs assume 0.5 bit of min-entropy per raw sample and must be
+recalculated if the floor changes under #221. [DR-0010 rows 2–6](../spec/decision-records/DR-0010-target-table-reconciliation.md)
 
 ## Parameters as built
 
@@ -228,6 +228,5 @@ Analog/digital composition and whole-block sign-off remain on #18.
 - **A vetted conditioner.** The README's stretch row (a vetted conditioner
   if the area budget allows) is untouched — this is the non-vetted CRC-32
   the target-specification table names.
-- **Any entropy estimate.** The health tests and the conditioner are logic;
-  the min-entropy they are parameterised by comes from the analog source and
-  has not been simulated for sky130 (issue #21).
+- **Raw entropy characterization.** DR-0010 row 3 summarizes the source
+  simulations and the unresolved raw min-entropy floor under #221.

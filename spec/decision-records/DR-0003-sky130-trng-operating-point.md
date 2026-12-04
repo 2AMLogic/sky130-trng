@@ -112,14 +112,20 @@ them (`sim/ro-array-operating-point/`):
 | 10 Mbps | 0.1 us | 773 | 6 | IMPOSSIBLE |
 | 1 Mbps | 1 us | 78 | 6 | IMPOSSIBLE |
 | 100 kbps | 10 us | 8 | 6 | IMPOSSIBLE |
-| ~78 kbps | ~12.9 us | 7 | 6 | the ceiling |
+| 77.67 kbps | 12.875 us | 7 | 6 | infeasible at this sampled period |
 | **50 kbps** | **20 us** | **4** | **6** | **`N = 4`, drawn** |
 | 10 kbps | 100 us | 1 | 6 | over-margined |
 
-The README's draft `> 1 Mbps` row is not merely expensive here, it is
-**unreachable at any array size**: the combining gate runs out of bandwidth
-roughly two orders of magnitude before the sizing law runs out of rings.
-The architectural ceiling on the raw rate, at any `N`, is **~78 kbps**.
+At 1 Mbps the sizing model requires at least 78 rings and the combining
+gate allows at most six. The draft `> 1 Mbps` target is therefore
+unreachable with this topology under the sizing assumptions.
+The independent-ring model gives a six-ring boundary of about 12.876 us
+(77.66 kbps). The period scales inversely with ring count, so this is
+the four-ring threshold of 19.314 us multiplied by 4/6. The record's
+12.875 us sample falls just below the boundary and requires seven rings
+after rounding up. Both rates round to **~78 kbps**. This is a model
+bound on the sampling rate. The four-ring design uses 50 kbps, and its
+entropy delivery rate remains unverified.
 
 ### 3. `N = 4`: the largest power-of-two clearing the combining bound with margin
 
@@ -138,8 +144,8 @@ entropy floor remains open under #221 (DR-0010 rows 2–3).
 **The README's raw-rate row moves from `> 1 Mbps` (draft) to `50 kbps`**,
 and the min-entropy row's own sizing basis moves from DR-0002's bare-ring
 `T_0` to the buffer-loaded one (§3 below). This is a real drop of more than
-an order of magnitude from the aspirational draft row, and it is not this
-record's to soften: the ceiling is measured, not assumed.
+an order of magnitude from the aspirational draft row. The rate bound
+combines simulated ring and gate measurements with the entropy sizing law.
 
 ### 4. Stage count: five, re-confirmed at its own count on sky130 rather than borrowed from `ro_ring11`
 
@@ -366,7 +372,7 @@ reading as measured.
 - **Negative / accepted cost**:
   - **The README's draft `> 1 Mbps` raw-rate row is not merely revised
     downward, it is retired as unreachable at this topology.** The
-    architectural ceiling this record measures is ~78 kbps at any `N`; the
+    model-derived upper bound on the raw sampling rate is ~78 kbps. The
     chosen operating point (50 kbps) sits below even that ceiling for
     margin. This is a larger gap than DR-0002 alone implied, because
     DR-0002 did not measure the combining constraint.
