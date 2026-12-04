@@ -14,7 +14,7 @@
   "members": [
     {
       "path": ".github/workflows/ci.yml",
-      "sha256": "sha256:78928fd12636cd03e3632ff60f30efc1c3a8c223c8dd00dc2fe7cc28e7e09d06"
+      "sha256": "sha256:c1563af86d2aa5d844a971ffe5b3d873b4837ef37252928184c43a58fe9fc9fd"
     },
     {
       "path": ".github/workflows/pdk-nightly.yml",
@@ -30,7 +30,7 @@
     },
     {
       "path": "REPRODUCE.md",
-      "sha256": "sha256:561f7a5fa3fdb91932f406948a8d7e82a35c4851446c78bb47dc582b46b33a7a"
+      "sha256": "sha256:a5ddde6b5c183b8727ba9c19ad53dbd0d3954ffa8969baa737778e93b9f35724"
     }
   ]
 }
