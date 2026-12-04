@@ -181,10 +181,16 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--emit-record", action="store_true")
     ap.add_argument("--keep", type=Path, default=None,
                     help="keep run artifacts here (default: a tempdir)")
+    ap.add_argument("--geometry-from", metavar="RECORD_ID",
+                    help="recalculate items 2-4 using the FIFO-2 synthesis area "
+                         "in this study's named gate record")
     ap.add_argument("--supersedes", default=None,
                     help="record id this run's record corrects; written to "
                          "the record's Supersedes field")
     args = ap.parse_args(argv)
+
+    if args.geometry_from:
+        return replay_geometry(args.geometry_from, args.emit_record, args.supersedes)
 
     for tool in ("klt", "yosys", "iverilog"):
         if shutil.which(tool) is None:
@@ -279,11 +285,6 @@ def main(argv: list[str] | None = None) -> int:
          "gate_vs_model_depth2": suite_gate_d2}, indent=2) + "\n")
 
     # ---- items 2-4 --------------------------------------------------------
-    folds = fold_sampler_core.main()
-    overhead = composition_overhead.main()
-    combine = combine_options.main(
-        variant_synth_cells_um2=var_resp["area_um2"])
-
     summary = {
         "item1_attribution": {
             "rows": attribution["rows"],
@@ -318,13 +319,12 @@ def main(argv: list[str] | None = None) -> int:
             "rtl_vs_model_depth2": suite_rtl_d2,
             "gate_vs_model_depth2": suite_gate_d2,
         },
-        "item2_fold": folds,
-        "item3_composition_overhead": overhead,
-        "item4_combine": combine,
+        **geometry_summary(var_resp["area_um2"]),
     }
     (workdir / "study-summary.json").write_text(
         json.dumps(summary, indent=2, sort_keys=True) + "\n")
 
+    combine = summary["item4_combine"]
     print(json.dumps({
         "workdir": str(workdir),
         "attribution_total": attribution["reconciliation"],
@@ -397,31 +397,59 @@ def main(argv: list[str] | None = None) -> int:
     return 0
 
 
-def aligned_recovery_um2(cb: dict) -> tuple[float, float]:
-    """(min, max) area recovered going fixed-pin-edge -> edge-aligned.
+def geometry_summary(variant_area: float, source: str | None = None) -> dict:
+    return {
+        "item2_fold": fold_sampler_core.main(),
+        "item3_composition_overhead": composition_overhead.main(),
+        "item4_combine": combine_options.main(variant_area, synthesis_record=source),
+    }
 
-    Pairs every edge-aligned row with the fixed-pin-edge row of the same
-    macros/baseline (label + ", edge-aligned"): the study's own measurement
-    of deleting the two stacking-artifact rectangles. Can be negative.
-    """
-    fixed = {r["option"]: r["area_mm2"] for r in cb["rows"]
-             if r["topology"] == "fixed pin edge"}
-    d = [round((fixed[r["option"][:-len(", edge-aligned")]] - r["area_mm2"])
-               * 1e6, 0)
-         for r in cb["rows"] if r["topology"] == "edge-aligned"]
-    return min(d), max(d)
+
+def replay_geometry(record_id: str, emit: bool, supersedes: str | None) -> int:
+    records = HARNESS.parent / "records"
+    if Path(record_id).name != record_id:
+        raise SystemExit("--geometry-from expects a record ID in this study")
+    source = json.loads((records / f"{record_id}.json").read_text())
+    if (source["slug"] != "area-limiter-study" or source["record_id"] != record_id
+            or source["level"] != "gate"):
+        raise SystemExit("expected the named gate-level synthesis record")
+    variant_area = source["item1_attribution"]["variant_fifo2"]["area_um2"]
+    summary = geometry_summary(variant_area, record_id)
+    summary["source_gate_record"] = record_id
+    summary["source_artifact_manifest"] = source["artifact_manifest"]
+    if not emit:
+        print(json.dumps(summary, indent=2))
+        return 0
+
+    from evidence_record import mint_behavioral_record
+    cb = summary["item4_combine"]
+    claim = (f"The lowest fixed-pin-edge estimate is {cb['best_area_mm2']:.6f} "
+             f"mm2. The lowest edge-aligned estimate is "
+             f"{cb['best_edge_aligned_area_mm2']:.6f} mm2 against the "
+             f"{cb['target_mm2']} mm2 target. The latter assumes aligned pin "
+             f"access, a synthesis-scaled die and unverified F2 ring decorrelation.")
+    body = (f"## Item 1 — source measurement\n\n"
+            f"The [gate record]({record_id}.md) supplies the FIFO-2 synthesis "
+            f"area of {variant_area:,.4f} um2 at tt, 25 °C, 1.80 V. "
+            f"It contains the functional area attribution and the RTL and gate "
+            f"comparisons. This reduction recalculates items 2–4 from that "
+            f"measurement and the committed layout geometry.\n\n"
+            + build_geometry_body(summary))
+    rid = mint_behavioral_record(
+        REPO_ROOT, "area-limiter-study", claim, body, summary,
+        level="geometric estimate", supersedes=supersedes or record_id)
+    print(f"record minted: {rid}", file=sys.stderr)
+    return 0
 
 
 def overhead_share_phrase(oh: dict, cb: dict) -> str:
-    """The qualified statement of the 'removable' share, used at every site."""
-    lo, hi = aligned_recovery_um2(cb)
-    sh = oh["removable_by_tighter_floorplan"]["share_of_non_macro_pct"]
-    return (f"{sh:.0f}% of it sits in the two stacking-artifact rectangles "
-            f"(an occupancy share, not a recovered area: across the study's "
-            f"own same-macro fixed-pin-edge vs edge-aligned estimates the "
-            f"recovery is {lo:+,.0f} to {hi:+,.0f} um2, positive only when "
-            f"the analog row is no wider than the digital macro; geometric "
-            f"estimate)")
+    share = oh["removable_by_tighter_floorplan"]["share_of_non_macro_pct"]
+    recovery = [row["recovered_vs_fixed_um2"] for row in cb["rows"]
+                if row["topology"] == "edge-aligned"]
+    return (f"{share:.0f}% of it sits in the two stacking-artifact rectangles. "
+            f"Subtracting the aligned bounding-box area from the fixed area "
+            f"for each pair of identical macros gives estimated recovery "
+            f"of {min(recovery):+,.0f} to {max(recovery):+,.0f} um2")
 
 
 def ranking_margin(rows: dict) -> tuple[float, float, float, float, str]:
@@ -478,8 +506,9 @@ def build_claim(s: dict, var_resp: dict, base_resp: dict) -> str:
         f"fixed-pin-edge estimate {cb['best_area_mm2']:.6f} mm2 "
         f"({cb['best_area_mm2'] / cb['target_mm2']:.3f}x), best "
         f"edge-aligned geometric estimate "
-        f"{cb['best_edge_aligned_area_mm2']:.6f} mm2 (needs a pin-access "
-        f"check); the routed digital macro remains the largest limiter"
+        f"{cb['best_edge_aligned_area_mm2']:.6f} mm2 (scaled digital area, "
+        f"unchecked pin access and unmeasured F2 ring decorrelation); the "
+        f"digital macro remains the largest limiter"
     )
 
 
@@ -509,44 +538,6 @@ def build_record_body(s: dict, var_resp: dict, base_resp: dict) -> str:
     base_total_committed = 22203.7952  # the committed 0.69-post figure
     ctrl_pct = 100.0 * (base_total_committed - base_resp["area_um2"]) \
         / base_total_committed
-    rt = s["item2_fold"]["fold_f1"]["routing"]
-    route_tbl = [
-        "F1 added routing, recomputed from the folded net endpoints "
-        "(`fold_f1.routing`; Manhattan length between the moved committed "
-        "port coordinates plus each polyline's own detour excess; vertical "
-        "spans of the ro2/ro3 hauls are unchanged because the array and "
-        "row B move together):",
-        "",
-        "| net | unfolded um (v / h) | folded um (v / h) | delta um |",
-        "|---|---|---|---|",
-    ]
-    for n in rt["nets"]:
-        route_tbl.append(
-            f"| {n['net']} | {n['unfolded_um']} "
-            f"({n['unfolded_vertical_um']} / {n['unfolded_horizontal_um']}) "
-            f"| {n['folded_um']} ({n['folded_vertical_um']} / "
-            f"{n['folded_horizontal_um']}) | {n['delta_um']:+} |")
-    route_tbl += [
-        "",
-        f"Data hauls net {rt['data_nets_net_delta_um']:+} um; supply straps "
-        f"re-tapped at the folded rail end {rt['supply_strap_horizontal_extension_um']:+} um; "
-        f"row risers (vdd, vss, clk, rst_n) {rt['row_risers_um']:+} um; "
-        f"six-to-two-chain saving {rt['rail_and_control_chain_saving_um']:+} "
-        f"um. Gross added {rt['gross_added_um']} um; net "
-        f"{rt['net_total_um']} um. Assumed detours: "
-        + "; ".join(rt["assumed_detours"]) + ". Not modelled: "
-        + rt["not_modelled"] + ".",
-    ]
-    comb_tbl = [
-        "| option | baseline | topology | area mm2 | delta vs baseline mm2 "
-        "| confidence | risk |",
-        "|---|---|---|---|---|---|---|",
-    ]
-    for row in s["item4_combine"]["rows"]:
-        comb_tbl.append(
-            f"| {row['option']} | {row['on_baseline']} | {row['topology']} "
-            f"| {row['area_mm2']:.6f} | {row['delta_vs_baseline_mm2']:+.6f} "
-            f"| {row['confidence']} | {row['risk']} |")
     ph_rtl = s["item1_functional_suite"]["rtl_vs_model"]["per_phase"]
     ph_tbl = ["| suite phase (seed 20260905) | RTL vs model | gate vs model |",
               "|---|---|---|"]
@@ -638,6 +629,54 @@ def build_record_body(s: dict, var_resp: dict, base_resp: dict) -> str:
         "pin the same depth parameter before any equivalence chain could "
         "be re-established (tracked in #610).",
         "",
+        build_geometry_body(s),
+    ])
+
+
+def build_geometry_body(s: dict) -> str:
+    rt = s["item2_fold"]["fold_f1"]["routing"]
+    legs = ", ".join(f"{net} {length:.2f}" for net, length in rt["omitted_chain_legs_um"].items())
+    route_tbl = [
+        "F1 added routing, recomputed from the folded net endpoints "
+        "(`fold_f1.routing`; Manhattan length between the moved committed "
+        "port coordinates plus retained and assumed detours; v/h are the "
+        "endpoint spans). Lengths count individual recipe polylines. Vertical "
+        "spans of the ro2/ro3 hauls are unchanged because the array and "
+        "row B move together.",
+        "",
+        "| net | unfolded um (v / h) | folded um (v / h) | delta um |",
+        "|---|---|---|---|",
+    ]
+    for n in rt["nets"]:
+        route_tbl.append(
+            f"| {n['net']} | {n['unfolded_um']} "
+            f"({n['unfolded_vertical_um']} / {n['unfolded_horizontal_um']}) "
+            f"| {n['folded_um']} ({n['folded_vertical_um']} / "
+            f"{n['folded_horizontal_um']}) | {n['delta_um']:+} |")
+    route_tbl += [
+        "",
+        f"Data hauls net {rt['data_nets_net_delta_um']:+} um; supply straps "
+        f"re-tapped at the folded rail end {rt['supply_strap_horizontal_extension_um']:+} um; "
+        f"row risers (vdd, vss, clk, rst_n) {rt['row_risers_um']:+} um; "
+        f"omitted sr1-to-sr2 chain legs ({legs} um), "
+        f"total saving {rt['rail_and_control_chain_saving_um']:+} um. Gross added {rt['gross_added_um']} um; net "
+        f"{rt['net_total_um']} um. Assumed detours: "
+        + "; ".join(rt["assumed_detours"]) + ". Not modelled: "
+        + rt["not_modelled"] + ".",
+    ]
+    comb_tbl = [
+        "| option | baseline | topology | area mm2 | delta vs baseline mm2 "
+        "| fixed minus aligned um2 | confidence | risk |",
+        "|---|---|---|---|---|---|---|---|",
+    ]
+    for row in s["item4_combine"]["rows"]:
+        recovery = (f"{row['recovered_vs_fixed_um2']:+,.3f}"
+                    if "recovered_vs_fixed_um2" in row else "")
+        comb_tbl.append(
+            f"| {row['option']} | {row['on_baseline']} | {row['topology']} "
+            f"| {row['area_mm2']:.6f} | {row['delta_vs_baseline_mm2']:+.6f} "
+            f"| {recovery} | {row['confidence']} | {row['risk']} |")
+    return "\n".join([
         "## Item 2 -- folded sampler_core (estimated: placement dry run)",
         "",
         f"- F1 (samplers 3+3, ring row byte-identical): "
@@ -645,8 +684,11 @@ def build_record_body(s: dict, var_resp: dict, base_resp: dict) -> str:
         f"{s['item2_fold']['fold_f1']['height_um']} um = "
         f"{s['item2_fold']['fold_f1']['area_um2']} um2 "
         f"({s['item2_fold']['fold_f1']['delta_area_um2']} um2 vs committed); "
-        f"ring-to-ring symmetry survives by construction; "
-        f"routing recomputed from the folded endpoints: gross added "
+        f"the west edge is x = {s['item2_fold']['fold_f1']['x0_um']} um and "
+        f"the retained VSS via landing sets the east edge at "
+        f"x = {s['item2_fold']['fold_f1']['strap_landing_x1_um']} um. "
+        f"The ring row retains its spacing. "
+        f"The folded endpoints give gross added routing of "
         f"{s['item2_fold']['fold_f1']['routing']['gross_added_um']} um, net "
         f"{s['item2_fold']['fold_f1']['routing']['net_total_um']} um after "
         f"the shorter chains and data hauls (table below).",
@@ -664,21 +706,8 @@ def build_record_body(s: dict, var_resp: dict, base_resp: dict) -> str:
         f"um2 = {s['item3_composition_overhead']['non_macro_share_pct']}% of "
         f"the committed whole block. Rectangles: "
         + json.dumps(s["item3_composition_overhead"]["rectangles_um2"])
-        + f". Occupied by the two stacking-artifact rectangles: "
-        f"{s['item3_composition_overhead']['removable_by_tighter_floorplan']['area_um2']} "
-        f"um2 "
-        f"({s['item3_composition_overhead']['removable_by_tighter_floorplan']['share_of_non_macro_pct']}% "
-        f"of the overhead; an occupancy share, NOT recovered area -- "
-        f"measured recovery across the study's same-macro fixed-vs-edge-aligned "
-        f"estimates is "
-        f"{aligned_recovery_um2(s['item4_combine'])[0]:+,.0f} to "
-        f"{aligned_recovery_um2(s['item4_combine'])[1]:+,.0f} um2, because "
-        f"the aligned re-stack re-charges escape + max(digital side, analog "
-        f"width) across the full height) -- the south-east corridor exists because the "
-        f"330.96 um analog row overhangs the digital macro's east pin edge "
-        f"by 130.96 um, and the west-of-analog strip because west edges do "
-        f"not align; both rectangles disappear when a re-stack matches widths/edges, "
-        f"but most of their area is re-absorbed by the re-stack. "
+        + ". " + overhead_share_phrase(s["item3_composition_overhead"],
+                                      s["item4_combine"]) + ". "
         f"Lane band + pads + escape "
         f"({s['item3_composition_overhead']['functional_overhead']['area_um2']} "
         f"um2) are functional and scale with width/height.",
@@ -699,7 +728,7 @@ def build_record_body(s: dict, var_resp: dict, base_resp: dict) -> str:
         "",
         "## Item 6 -- follow-ups",
         "",
-        "Follow-up issues filed with this record: #609 (fold-F1 "
+        "The study tracks #609 (fold-F1 "
         "implementation + re-verification), #610 (the DR-0004 section 4.4 "
         "FIFO-depth decision request), #611 (the composed-and-verified "
         "whole block on rep65 + F1, + the variant once #610 is decided). "

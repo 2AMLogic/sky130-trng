@@ -103,10 +103,10 @@ def main() -> dict:
                               "NOT a recovered area -- recovery depends on "
                               "the before/after floorplan (see "
                               "item4_combine fixed-vs-edge-aligned rows)",
-            "condition": "the analog row's width and west edge are matched "
-                         "to the digital macro's footprint in a re-stack "
-                         "(folded analog narrower than the digital macro, or "
-                         "an explicit re-stack that aligns west edges)",
+            "condition": "for each macro pair, alignment saves area when "
+                         "its modeled bounding box is smaller than the "
+                         "fixed-pin-edge bounding box; see the paired "
+                         "recovered_vs_fixed_um2 values in item4_combine",
         },
         "functional_overhead": {
             "rectangles": ["inter_macro_lane_band", "pad_row_strip",

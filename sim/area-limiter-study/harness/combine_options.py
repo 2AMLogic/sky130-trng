@@ -60,11 +60,9 @@ def restack(dig_side: float, ana_w: float, ana_h: float) -> dict:
 
 def restack_aligned(dig_side: float, ana_w: float, ana_h: float) -> dict:
     """Edge-aligned variant of the re-stack (item 3's proposal): the analog
-    row's west edge is aligned to the digital macro's, so neither stacking
-    artifact (south-east corridor, west-of-analog strip) exists.  Keeps the
-    lane band, pad strip and west escape.  A geometric estimate only: it
-    assumes the digital east pin edge can sit at the analog row's east edge
-    (a pin-access / lane-routing check is required before it is a layout)."""
+    row's west edge is aligned to the digital macro's. The wider macro
+    determines the envelope, plus the west escape. The lane band and pad
+    strip keep their heights. Pin access and lane routing are unchecked."""
     width = VPWR_ESCAPE_UM + max(dig_side, ana_w)
     height = dig_side + LANE_BAND_UM + ana_h + PAD_STRIP_UM
     return {"width_um": round(width, 3), "height_um": round(height, 3),
@@ -72,13 +70,15 @@ def restack_aligned(dig_side: float, ana_w: float, ana_h: float) -> dict:
             "area_mm2": round(width * height / 1e6, 6)}
 
 
-def main(variant_synth_cells_um2: float | None = None) -> dict:
+def main(variant_synth_cells_um2: float | None = None, *,
+         synthesis_record: str | None = None) -> dict:
     """``variant_synth_cells_um2``: the FIFO-2 variant's synthesized cell
     area from the CURRENT run.  Omitted only for standalone inspection, where
     the committed #599 measurement is used and flagged in the output."""
-    measured = variant_synth_cells_um2 is not None
+    synth_source = synthesis_record or "this run's synthesis"
     if variant_synth_cells_um2 is None:
         variant_synth_cells_um2 = STANDALONE_VARIANT_SYNTH_UM2
+        synth_source = "standalone default (committed #599 value)"
     # assertion: the re-stack formula reproduces the committed whole block
     baseline_check = restack(DIG_BASELINE_SIDE_UM, COMMITTED_ANA_W_UM,
                              COMMITTED_ANA_H_UM)
@@ -135,9 +135,8 @@ def main(variant_synth_cells_um2: float | None = None) -> dict:
     R_VAR = ("variant digital die is scaled from the synthesized cell-area "
              "ratio, not routed; adoption needs the DR-0004 4.4 depth "
              "decision (#610)")
-    R_ALIGN = ("assumes the digital east pin edge can be aligned with the "
-               "analog row's east edge; the lane band's pin access is "
-               "unchecked")
+    R_ALIGN = ("west edges aligned; pin access and routing across the "
+               "lane band are unchecked")
 
     add("committed composition", "committed 40%",
         {"area_mm2": COMMITTED_WHOLE_MM2},
@@ -166,6 +165,9 @@ def main(variant_synth_cells_um2: float | None = None) -> dict:
                 "estimated",
                 note + (f"; die side {dig_side:.2f} um" if is_var else ""),
                 risk=frisk + ("; " + R_VAR if is_var else ""))
+    # Pair identical macros using the two modeled bbox areas in um2 before
+    # mm2 display rounding. Positive recovery means alignment saves area.
+    fixed = {row["option"]: row for row in rows}
     # edge-aligned topology (a different floorplan, geometric estimate only)
     for dig_label, dig_side, base in (
             ("rep65 digital", REP65_SIDE_UM, "rep65"),
@@ -176,16 +178,19 @@ def main(variant_synth_cells_um2: float | None = None) -> dict:
         is_var = dig_label.startswith("variant")
         for fold_label, fold, frisk in (("F1", f1, R_F1),
                                         ("F2 (2x2 rings)", f2, R_F2)):
-            add(f"{dig_label} + folded analog {fold_label}, edge-aligned",
+            option = f"{dig_label} + folded analog {fold_label}"
+            add(f"{option}, edge-aligned",
                 base,
                 restack_aligned(dig_side, fold["width_um"],
                                 fold["height_um"]),
                 "geometric estimate (floorplan change)",
-                "west edges aligned: stacking artifacts removed; lane band, "
-                "pad strip and west escape kept",
+                "west edges aligned; lane band, pad strip and west escape kept",
                 topology="edge-aligned",
                 risk=R_ALIGN + "; " + frisk + ("; " + R_VAR if is_var
                                                else ""))
+            aligned_row = rows[-1]
+            aligned_row["recovered_vs_fixed_um2"] = round(
+                fixed[option]["area_um2"] - aligned_row["area_um2"], 3)
 
     # headline = the best row of the FIXED pin-edge topology only
     est = [row for row in rows if row["confidence"] == "estimated"]
@@ -193,20 +198,24 @@ def main(variant_synth_cells_um2: float | None = None) -> dict:
     aligned = [row for row in rows if row["topology"] == "edge-aligned"]
     best_aligned = min(aligned, key=lambda row: row["area_mm2"])
 
-    # what the target would demand at the best option's width: this holds
-    # the F1 analog dimensions fixed and solves for the digital macro, so it
-    # is a trade-off figure, not a statement that the analog row must shrink
-    w = restack(var_side, f1["width_um"], f1["height_um"])["width_um"]
+    # At the equality boundary the digital square fits within the analog
+    # width, and within the fixed pin edge minus the escape. Check both
+    # assumptions by feeding each solution back through its own topology.
+    w = restack(0, f1["width_um"], f1["height_um"])["width_um"]
     max_h = TARGET_MM2 * 1e6 / w
     dig_budget = max_h - LANE_BAND_UM - f1["height_um"] - PAD_STRIP_UM
     hypo = restack(dig_budget, f1["width_um"], f1["height_um"])
-    area_ratio_needed = (dig_budget / var_side) ** 2
+    aligned_w = restack_aligned(0, f1["width_um"], f1["height_um"])["width_um"]
+    aligned_budget = (TARGET_MM2 * 1e6 / aligned_w - LANE_BAND_UM
+                      - f1["height_um"] - PAD_STRIP_UM)
+    aligned_hypo = restack_aligned(aligned_budget, f1["width_um"], f1["height_um"])
+    for boundary in (hypo, aligned_hypo):
+        assert abs(boundary["area_um2"] - TARGET_MM2 * 1e6) < 0.001
 
     return {
         "target_mm2": TARGET_MM2,
         "variant_synth_cells_um2": variant_synth_cells_um2,
-        "variant_synth_source": "this run's synthesis" if measured else
-                                "standalone default (committed #599 value)",
+        "variant_synth_source": synth_source,
         "variant_die_side_um": round(var_side, 3),
         "variant_die_side_40pct_um": round(var40_side, 3),
         "restack_assertion": baseline_check,
@@ -222,25 +231,21 @@ def main(variant_synth_cells_um2: float | None = None) -> dict:
             best_aligned["area_mm2"] < TARGET_MM2,
         "at_best_width_um": w,
         "digital_height_budget_to_reach_target_um": round(dig_budget, 2),
+        "edge_aligned_f1_width_um": aligned_w,
+        "edge_aligned_f1_digital_height_at_equality_um": round(aligned_budget, 2),
         "hypothetical_restack_at_budget": hypo,
         "verdict_text": (
-            f"Within the fixed pin-edge topology (digital east pin edge "
-            f"held, as committed) no studied combination reaches 0.05 mm2: "
-            f"the best is {best['area_mm2']:.6f} mm2 "
-            f"({best['ratio_to_target']}x target), short by "
-            f"{best['area_mm2'] - TARGET_MM2:.6f} mm2. The best "
-            f"edge-aligned geometric estimate -- a floorplan change that "
-            f"also needs a pin-access check -- is "
-            f"{best_aligned['area_mm2']:.6f} mm2 "
-            f"({best_aligned['option']}); it "
-            f"{'reaches' if best_aligned['area_mm2'] < TARGET_MM2 else 'does not reach'}"
-            f" the target. Trade-off, not a requirement: holding the F1 "
-            f"analog width ({w} um) and dimensions, the digital macro would "
-            f"have to be at most {dig_budget:.1f} um tall (a hypothetical "
-            f"re-stack at that size is {hypo['area_mm2']:.6f} mm2) vs the "
-            f"{var_side:.1f} um the FIFO-2 variant estimates -- about "
-            f"{100 * area_ratio_needed:.0f}% of its die area; narrowing the "
-            f"analog row or aligning edges relaxes that digital budget."
+            f"The smallest fixed-pin-edge estimate is {best['area_mm2']:.6f} "
+            f"mm2 ({best['ratio_to_target']}x target). The lowest edge-aligned "
+            f"point estimate is {best_aligned['area_mm2']:.6f} mm2 "
+            f"({best_aligned['option']}). Its assumptions and risks are "
+            f"listed with the row. With F1 held fixed, a digital square of side "
+            f"{dig_budget:.2f} um gives equality at 0.050000 mm2. Alignment "
+            f"adds {aligned_w - w:.2f} um of escape width and tightens that "
+            f"boundary to {aligned_budget:.2f} um. The strict target needs "
+            f"a smaller square in each topology. The larger square has "
+            f"{dig_budget ** 2:,.0f} um2, compared with {variant_synth_cells_um2:,.0f} "
+            f"um2 of mapped FIFO-2 cells before routing."
         ),
         "largest_remaining_limiter": (
             "the routed digital macro: even with the FIFO-2 variant its "

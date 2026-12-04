@@ -37,7 +37,9 @@ SAMPLER_DFF_RESP = json.loads(
 ARRAY_RESP = json.loads(
     (REPO_ROOT / "layout" / "ro_array_core" / "compose.response.json").read_text())
 
-SAMPLER_PITCH_UM = 55.66          # cell.json 'place' stage
+# Full met1/met2 landing width in vss_strap2/3.gds (also documented in
+# layout/sampler_core/vss-strap-scan.py). It encloses the 0.17 um strap.
+STRAP_LANDING_WIDTH_UM = 0.42
 SAMPLER_ORIGINS = [0.0, 55.66, 111.32, 166.98, 222.64, 278.3]
 ARRAY_OFFSET_Y_UM = 23.635        # cell.json 'place_array' stage
 
@@ -124,10 +126,20 @@ def f1_routing() -> dict:
     """
     ports = _port_map()
     waypoints = {}
+    omitted_legs = {}
     for stage in SAMPLER_CORE["stages"]:
         for net in stage["connectivity"]:
             if "waypoints_um" in net and net["net"] in {n[0] for n in DATA_NETS}:
                 waypoints[net["net"]] = net["waypoints_um"]
+            # The break between rows removes the sr1 -> sr2 polyline on
+            # each chain. Count each recipe polyline once, including the
+            # reset leg's rise and fall. The row risers are priced below.
+            if stage["name"] in ("route_supplies", "route_ctrl"):
+                name = net["net"]
+                endpoints = [p["port"] for p in net["pins"]]
+                if endpoints == [f"sr1_{name}", f"sr2_{name}"]:
+                    omitted_legs[name] = round(_polyline_len(net["waypoints_um"]), 3)
+    assert set(omitted_legs) == {"vdd", "vss", "clk", "rst_n"}
     nets = []
     for name, arr_port, smp_port, inst in DATA_NETS:
         a0, s0 = ports[arr_port], ports[smp_port]
@@ -136,8 +148,8 @@ def f1_routing() -> dict:
         s1 = (s0[0] + dx, s0[1] + dy)
         orig = _polyline_len(waypoints[name])
         excess = orig - _manhattan(a0, s0)
-        folded = _manhattan(a1, s1) + excess
         assumed = ASSUMED_DETOUR_RO1_UM if name == "ro1" else 0.0
+        folded = _manhattan(a1, s1) + excess + assumed
         nets.append({
             "net": name,
             "unfolded_um": round(orig, 3),
@@ -148,7 +160,7 @@ def f1_routing() -> dict:
             "retained_detour_excess_um": round(excess, 3),
             "folded_um": round(folded, 3),
             "assumed_detour_um": assumed,
-            "delta_um": round(folded - orig + assumed, 3),
+            "delta_um": round(folded - orig, 3),
         })
     data_delta = round(sum(n["delta_um"] for n in nets), 3)
 
@@ -163,9 +175,7 @@ def f1_routing() -> dict:
         (ports["vdd_rail_tap"][0] - rail_end)
         + (ports["vss_rail_tap"][0] - rail_end), 3)
     risers = round(4 * ARRAY_OFFSET_Y_UM, 3)
-    # the six-sampler rail / clk / rst_n chains (4 nets x 5 legs) become two
-    # chains of 2 legs: one 55.66 um leg fewer per net
-    chain_saved = round(-4 * SAMPLER_PITCH_UM, 3)
+    chain_saved = round(-sum(omitted_legs.values()), 3)
     gross_added = round(
         sum(n["delta_um"] for n in nets if n["delta_um"] > 0)
         + strap_east + risers, 3)
@@ -174,11 +184,14 @@ def f1_routing() -> dict:
         "model": "per-net Manhattan length between the folded endpoints "
                  "(committed port coordinates; sampler row B moved to the "
                  "row-A x origins one row offset up, array one more row "
-                 "offset up) plus the committed polyline's own detour excess",
+                 "offset up), the committed polyline's own detour excess, and "
+                 "the assumed extra ro1 detour. Chain lengths count each "
+                 "recipe polyline independently, including shared segments.",
         "nets": nets,
         "data_nets_net_delta_um": data_delta,
         "supply_strap_horizontal_extension_um": strap_east,
         "row_risers_um": risers,
+        "omitted_chain_legs_um": omitted_legs,
         "rail_and_control_chain_saving_um": chain_saved,
         "gross_added_um": gross_added,
         "net_total_um": net_total,
@@ -203,7 +216,12 @@ def fold_f1() -> dict:
     # row A: sb, sv, sr1 at origins 0 / 55.66 / 111.32
     row_a_x1 = SAMPLER_ORIGINS[2] + dff["x1"]
     x0 = min(dff["x0"], arr["x0"], 0.0)
-    x1 = max(row_a_x1, arr["x1"])
+    # F1 translates the two supply straps vertically with row B. Their
+    # retained landings extend half a pad width beyond the strap centres.
+    ports = _port_map()
+    strap_center = max(ports[name][0] for name in ("vdd_rail_tap", "vss_rail_tap"))
+    strap_x1 = strap_center + STRAP_LANDING_WIDTH_UM / 2
+    x1 = max(row_a_x1, arr["x1"], strap_x1)
     width = x1 - x0
     # rows: A at y=0, B at y=offset, array at y=2*offset (the recipe's own
     # committed inter-row separation, reused verbatim)
@@ -218,6 +236,9 @@ def fold_f1() -> dict:
         "height_um": round(height, 3),
         "area_um2": round(width * height, 3),
         "row_a_x1": round(row_a_x1, 3),
+        "x0_um": x0,
+        "x1_um": x1,
+        "strap_landing_x1_um": strap_x1,
         "array_offset_y_um": 2 * ARRAY_OFFSET_Y_UM,
         "routing": f1_routing(),
         "ring_row_unchanged": True,
@@ -226,9 +247,8 @@ def fold_f1() -> dict:
                             "per-ring vddr1..vddr4 rails byte-for-byte",
         "supply_verdict": "vddr1..vddr4 per-ring rails unchanged; the shared "
                           "vdd/vss straps and the clk/rst_n lanes need one "
-                          "extra horizontal run per folded row plus two "
-                          "vertical risers each (met1/met2, same style as the "
-                          "committed strap stages)",
+                          "riser per net between sampler rows, with the two "
+                          "supply rails extended to the retained strap columns",
         "added_routing_estimate": "see routing (recomputed from the folded "
                                   "endpoints)",
     }
