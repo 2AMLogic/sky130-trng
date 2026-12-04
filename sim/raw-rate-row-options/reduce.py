@@ -64,6 +64,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import re
 import sys
 from pathlib import Path
 
@@ -693,8 +694,9 @@ def full_reduction(rows: list[dict]) -> dict:
                            "t0_loaded_s": r["t0_loaded_meas_s"],
                            "w90_s": w90[key], "n_max_combine": nmax,
                            "floor": math.floor(nmax)})
-    if not nmax3_rows:
-        raise ReductionError("ring3: no overlap with the committed w_90 grid")
+    overlap = need.intersection(w90)
+    if overlap != {key for key in need if key[0] in COLD_TEMPS_C}:
+        raise ReductionError("ring3: expected nine matched XOR widths at -40 C and 27 C")
     nmax3 = min(r["floor"] for r in nmax3_rows)
     worst3 = min(nmax3_rows, key=lambda r: r["n_max_combine"])
     ceiling3 = rate_ceiling_at_n(nmax3, k3, q_req)
@@ -721,7 +723,7 @@ def full_reduction(rows: list[dict]) -> dict:
     areas = {"S_ring5": area_estimate_um2(n_1mbs_ring5, DEVICES_RING5),
              "S_ring3": area_estimate_um2(n_1mbs_ring3, DEVICES_RING3)}
 
-    per_ring_ua125 = 0.255              # DR-0003 Sec 5 stopped-ring figure (255 nA, ff/125 C)
+    per_ring_ua125 = 0.255              # ring5 standby survey, also used as a conservative ring3 allocation
     idle_analog_na = 5.59e3             # ro-array-idle-leakage worst analog row (nA)
     per_dff_ua = (idle_analog_na - 4 * per_ring_ua125 * 1e3) / 6.0 / 1e3
     digital_uw, digital_xt_uw = 26.98, 103.8
@@ -883,11 +885,10 @@ def render_body(rows, red, ctrl_j, ctrl_sc) -> str:
         A(f"| {t:g} | {v:g} | `{c}` | {pct(d['t0_loaded_s'])} | {pct(d['swing_frac_ring'])} | "
           f"{pct(d['swing_frac_buf'])} | {pct(d['i_ring_run_a'])} | {pct(d['i_buf_a'])} |")
     A("")
-    A(f"Model library this run: `models_lib_sha256` = `{rows[0].get('models_lib_sha256')}`")
-    A("(the same sha the Oct-11 #282 fleet responses record; the Aug-25 committed")
-    A("campaigns ran the volare c6d73a35 install -- the deterministic gates above")
-    A("are what close that pin gap). Engine: ngspice-47 on the fleet and locally")
-    A("(the committed campaigns ran ngspice-46).")
+    A("The jitter and swing/current decks are schematic-level transistor simulations.")
+    A("The archived responses report the scope of each model-library digest in")
+    A("`environment.models_lib_sha256_scope` and the executed PDK stamp in")
+    A("`environment.remote.worker_environment.pdk`. The controls compare circuit outputs.")
     A("")
 
     A("## Committed operating point replay (arithmetic control)")
@@ -907,8 +908,11 @@ def render_body(rows, red, ctrl_j, ctrl_sc) -> str:
     A("cell set supports (2 inversions cannot oscillate). Jitter/swing from the")
     A("noise vehicle; **loaded period, per-ring supply current and buffered swing")
     A("from the deterministic `sc3` deck** (the committed swing/current method,")
-    A("buffer-load included) -- no ratio estimate anywhere. `Q_ring` uses the")
-    A("quadrature-corrected `sigma_1` (floor 0.646 ps) and `T_s` = 1 us.")
+    A("buffer-load included). All ring3 Q estimates, ring counts and rates use one")
+    A("20-period bare-ring jitter draw per corner. They assume that adding the buffer")
+    A("preserves period jitter despite the change in edge slew, and that ring5's")
+    A("noise-off floor (0.646 ps at tt / 27 C / 1.80 V) applies to ring3 at each")
+    A("corner. Loaded ring3 jitter and its noise-off floor are unmeasured.")
     A("")
     A("| T (C) | Vdd (V) | corner | `tbar` unloaded (ns) | `T_0` loaded (ns) | `sigma_1` corr (ps) | swing ring (det) | swing buf | `i_ring`+`i_buf` (uA) | `Q_ring` | vs ring5 |")
     A("|---|---|---|---|---|---|---|---|---|---|---|")
@@ -919,9 +923,9 @@ def render_body(rows, red, ctrl_j, ctrl_sc) -> str:
           f"{(p['i_ring_run_a']+p['i_buf_a'])*1e6:.2f} | {p['q_ring_1us']:.3e} | "
           f"{p['q_gain_vs_ring5']:.2f}x |")
     A("")
-    A(f"- At ss / -40 C / 1.62 V, the three-stage ring gives "
+    A(f"- At ss / -40 C / 1.62 V, the model estimates "
       f"**{e['ring3']['q_gain_vs_ring5_binding']:.2f}x** the five-stage ring's "
-      f"per-ring `Q` for this jitter draw. The stage-count law predicts "
+      f"per-ring `Q` at the lowest modeled Q among the 12 ring3 points. The stage-count law predicts "
       f"{e['ring3']['law_gain']:.2f}x. The single draw leaves the size of the "
       "gain uncertain. Under the entropy model, `N_min_entropy(1 Mbps)` drops from "
       f"{e['committed']['n_min_entropy_1mbps_ring5']} to "
@@ -954,10 +958,10 @@ def render_body(rows, red, ctrl_j, ctrl_sc) -> str:
       f"{e['ring3']['n_max_combine_worst']['vdd_v']:g} V: loaded `T_0` "
       f"{e['ring3']['n_max_combine_worst']['t0_loaded_s']*1e9:.3f} ns vs `w_90` "
       f"{e['ring3']['n_max_combine_worst']['w90_s']*1e12:.1f} ps -- a faster ring "
-      "makes the analog XOR ceiling TIGHTER even as its per-ring Q rises). "
-      f"The J-only ceiling moves to **{e['ring3']['ceiling_kbps']:.1f} kbps** "
-      f"(from {e['committed']['ceiling_kbps']:.1f} for ring5). Both measured "
-      "stage counts fall short of 1 Mbps with analog combining.")
+      "tightens the modeled bandwidth limit). "
+      f"The **{e['ring3']['ceiling_kbps']:.1f} kbps** bound covers only the nine "
+      "matched width points. The XOR bench drives rail-to-rail pulses with 8 ps edges. "
+      "All three 125 C points lack width data for the actual buffered waveform.")
     A("")
     A(f"The {e['ring5_pvt_fit']['points']}-point fit varies process, voltage and "
       "temperature on one five-stage geometry. The log-log slope of corrected "
@@ -997,7 +1001,7 @@ def render_body(rows, red, ctrl_j, ctrl_sc) -> str:
         pairs = e['lock'][f"{area_key}_expected_pairs_within_2pct_unspaced"]
         A(f"| {label} | {n} | 1 Mbps | {pow_uw/1e3:.2f} mW ({pow_uw/ROW_ACTIVE_UW:.1f}x row) | "
           f"{area['macro_density_um2']/1e6:.3f} mm2 ({area['macro_density_um2']/ROW_AREA_UM2:.2f}x row) | "
-          f"{idle_uw:.0f} uW ({idle_xt:.0f} uW x-T) | ~{pairs:.0f} (unspaced), {n-1} adjacent by construction |")
+          f"{idle_uw:.0f} uW ({idle_xt:.0f} uW x-T) | ~{pairs:.0f} (unspaced), {n-1} adjacent under equal log spacing |")
     A("")
     A(f"- **Active power.** Allocating the full budget to rings and buffers permits "
       f"`N_power` = {e['power']['n_power_row_ring5']} rings (ring5) / "
@@ -1016,22 +1020,24 @@ def render_body(rows, red, ctrl_j, ctrl_sc) -> str:
       "0.05 mm² whole-block target (`layout/trng_whole/report.json` at "
       "`7b5b48ca`). Additional digital parity, clock and supply routing, and "
       "pad area have no floorplan for either S option.")
-    A(f"- **Idle row**: worst-corner standby scaled from the committed survey "
-      f"(per stopped ring {e['idle']['per_ring_ua_125c']:.3f} uA, per DFF "
-      f"{e['idle']['per_dff_ua_125c']:.3f} uA at ff / 125 C / 1.98 V, digital "
-      f"{e['idle']['digital_standby_uw']:.1f} uW measured-view / "
-      f"{e['idle']['digital_standby_xt_uw']:.1f} uW extrapolated) -- within the "
-      "provisional 200 uW envelope on the measured-view basis for both options. "
-      "With digital idle extrapolated to 125 C, S exceeds the row while S+J "
-      "stays below it in this scaling model.")
-    A(f"- **Lock proximity is structural at these N**: inside the characterized "
-      f"wstv span ({e['lock']['characterized_span']}x period span) rings can be "
-      f"spaced >= 2% apart only up to `N` = {e['lock']['n_lock_free_max']}; at "
-      f"N = {e['committed']['n_min_entropy_1mbps_ring5']} adjacent mean spacing is "
-      f"{(e['lock']['S_ring5_adjacent_spacing_in_span']-1)*100:.2f}% -- every adjacent "
-      "pair sits inside the 2% lock-proximity scale of the committed mismatch "
-      "model (which already draws min-pair < 2% in 14% of its N = 4 draws). "
-      "Trim/selection is #221's open question; nothing here assumes it.")
+    ring3_idle_ua = next(r["i_ring_stop_a"] * 1e6 for r in rows if r["config"] == "sc3"
+                      and (r["corner"], r["temp_c"], r["vdd_v"]) == ("ff", 125, 1.98))
+    idle = e["idle"]
+    n_1mbps_ring3 = e["ring3"]["n_min_entropy_1mbps"]
+    delta_uw = n_1mbps_ring3 * 1.98 * (idle["per_ring_ua_125c"] - ring3_idle_ua)
+    A(f"- **Idle power.** At ff / 125 C / 1.98 V the model uses ring5's "
+      f"{idle['per_ring_ua_125c']:.3f} µA per stopped ring for both topologies. "
+      f"The sc3 deck gives {ring3_idle_ua:.3f} µA. The substitution adds {delta_uw:.1f} µW "
+      f"at {n_1mbps_ring3} rings. The {idle['per_dff_ua_125c']:.3f} µA per DFF "
+      "allocates the survey's remaining array leakage, including buffer and XOR leakage. "
+      f"The table uses {idle['digital_standby_uw']:.1f} µW for the digital measured view "
+      f"and {idle['digital_standby_xt_uw']:.1f} µW for its 125 C extrapolation. "
+      "Only S exceeds 200 µW with the extrapolation. Whole-block idle compliance is open.")
+    A(f"- **Lock proximity.** A {e['lock']['characterized_span']}x period span fits at "
+      f"most {e['lock']['n_lock_free_max']} rings with every adjacent gap at least 2%. "
+      "Larger arrays must have at least one closer pair. The adjacent-pair counts in "
+      "the table assume equal logarithmic spacing. Applying the characterized "
+      "five-stage span to ring3 assumes the same tuning range. Trim/selection is open in #221.")
     A("")
     A("### New failure modes of sample-before-combine (stated per acceptance criterion)")
     A("")
@@ -1077,7 +1083,7 @@ def render_body(rows, red, ctrl_j, ctrl_sc) -> str:
       f"at the combining limit (N = 6), 50 kbps chosen at N = 4 |")
     A(f"| J only (ring3, analog XOR) | combining prevents 1 Mbps | whole-block power "
       f"unmeasured | current digital macro exceeds target | {e['ring3']['ceiling_kbps']:.0f} "
-      f"kbps at the combining limit (N = {e['ring3']['n_max_combine']}) |")
+      f"kbps over the nine matched width points (N = {e['ring3']['n_max_combine']}) |")
     for label, n, active_uw, analog, rate, n_power in (
         ("S only (ring5)", e['committed']['n_min_entropy_1mbps_ring5'], power['S_uw'],
          area['S_ring5'], bound['rate_kbps_ring5'], power['n_power_row_ring5']),
@@ -1100,7 +1106,7 @@ def render_body(rows, red, ctrl_j, ctrl_sc) -> str:
       f"1.5x `sigma_1` ({ds['sigma_x1.5']['n_1mbps']} rings needed at 1 Mbps) and "
       f"{ds['sigma_x2']['ring_power_bound_kbps']:.0f} kbps for a 2x `sigma_1` "
       f"({ds['sigma_x2']['n_1mbps']} rings needed), the upper end of DR-0002 Sec 6's "
-      "1.5-2x uncertainty. The power shortfall is established for the measured draw; "
+      "1.5-2x uncertainty. The power shortfall assumes the bare-ring jitter and ring5 floor transfer; "
       "at the 2x endpoint the rings-and-buffers model crosses 1 Mbps, while "
       "whole-block power, swing and usable rate still need evidence. "
       "Whole-block rate feasibility remains "
@@ -1157,13 +1163,12 @@ def emit_record(reqdir, author="loom-builder@sky130-trng"):
     header = [
         f"# {rid} -- {SLUG}", "",
         f"**Claim**: {CLAIM}", "",
-        f"**Level**: transistor (`klt sim` batch, {EXPECTED_JOBS} units = "
+        f"**Level**: schematic-level transistor (`klt sim` batch, {EXPECTED_JOBS} units = "
         "2 jitter configs (ctrl5 at 1 (T,V) + ring3 at 4 (T,V)) + 2 swing/current "
         "configs (sc5 control + sc3) at 4 (T,V), all x {tt,ss,ff})",
         "**Status**: simulation-derived; provisional until silicon",
-        "**Seed**: 1 on the jitter decks (`.option seed=1`, common random "
-        "numbers; ngspice-47 does not replay trnoise streams, see the control "
-        "section); the swing/current decks are deterministic",
+        "**Seed**: 1 on jitter decks. Each ngspice-47 run draws a fresh noise stream. "
+        "The swing/current decks are deterministic.",
         f"**Analysis**: `sim/{SLUG}/reduce.py` (replay with `--check`)",
         f"**Requests**: `sim/{SLUG}/make-requests.py`; testbenches "
         f"`sim/{SLUG}/testbench/tb_ring_jitter_klt.spice`, "
@@ -1189,10 +1194,10 @@ def emit_record(reqdir, author="loom-builder@sky130-trng"):
         summary = {
             "record_id": rid, "slug": SLUG, "claim": CLAIM,
             "level": "transistor", "status": "simulation-derived; provisional until silicon",
-            "seed": "1 (jitter decks; common random numbers, not replayable on ngspice-47); deterministic swing/current decks",
+            "seed": "1 on jitter decks, fresh ngspice-47 noise streams. Deterministic swing/current decks.",
             "testbench": f"sim/{SLUG}/testbench/ (2 templates, via sim/{SLUG}/make-requests.py)",
             "analysis": f"sim/{SLUG}/reduce.py",
-            "klt_sim": {"jobs": jobs, "backend": "batch",
+            "klt_sim": {"jobs": jobs, "backend": "batch", "netlist_source": "schematic",
                         "responses": f"sim/{SLUG}/corners/{rid}/*.klt-sim.json.gz",
                         "models_lib_sha256": rows[0].get("models_lib_sha256")},
             **results,
@@ -1210,7 +1215,12 @@ def emit_record(reqdir, author="loom-builder@sky130-trng"):
 def check_record(recpath, *, corners_dir=None):
     rec = json.loads(Path(recpath).read_text())
     rid = rec["record_id"]
-    cdir = Path(corners_dir) if corners_dir is not None else REPO / "sim" / SLUG / "corners" / rid
+    # A corrected interpretation can cite the original run's immutable bundle.
+    citation = rec["klt_sim"]["responses"]
+    match = re.fullmatch(rf"sim/{SLUG}/corners/([0-9]{{8}}-[0-9]{{6}}-[0-9a-f]+)/\*\.klt-sim\.json\.gz", citation)
+    if not match:
+        raise ReductionError(f"invalid raw-response citation {citation!r}")
+    cdir = Path(corners_dir) if corners_dir is not None else HERE / "corners" / match[1]
     chunks = read_corner_bundle(cdir)
     rows = load_verified_rows(
         chunks,

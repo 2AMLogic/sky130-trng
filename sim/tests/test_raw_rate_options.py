@@ -170,6 +170,7 @@ class Requests(unittest.TestCase):
                     r = json.load(fh)
                 with open(os.path.join(tmp, n, "plan.json")) as fh:
                     plan = json.load(fh)
+                self.assertEqual(r["netlist_source"], "schematic")
                 jobs += len(r["corners"]["process"])
                 self.assertEqual(r["corners"]["temperature_c"], [plan["pvt"]["temp"]])
                 self.assertIn("uic", r["analysis"]["args"])

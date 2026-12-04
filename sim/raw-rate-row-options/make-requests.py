@@ -185,7 +185,7 @@ def request_for(config, temp, vdd):
         "netlist": "netlist.cir",
         "engine": "ngspice",
         "backend": "batch",
-        "netlist_source": "extracted",
+        "netlist_source": "schematic",
         "models": {
             "pdk": "sky130A",
             "lib": "libs.tech/combined/sky130.lib.spice",
@@ -200,7 +200,7 @@ def request_for(config, temp, vdd):
 WHY_JITTER = {
     (-40.0, 1.62): "DR-0002 entropy-binding corner (control point of "
                    "committed record 20260825-060208-54f5715; ring3 "
-                   "re-derives Q at its own binding corner)",
+                   "estimates Q on its 12-point grid)",
     (27.0, 1.80): "nominal headline point",
     (-40.0, 1.98): "fastest committed ring5 corner; N_max_combine binds here",
     (125.0, 1.98): "ro_ring5's own worst-swing corner in the committed "

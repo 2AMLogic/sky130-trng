@@ -23,9 +23,8 @@
 * (ro -> gA -> nand2 -> n1 -> gB -> stage1 -> ...), the same calibration
 * NA=2.0e-3 V rms / NT=2e-10 s (one-sided injected PSD 1.6e-15 V^2/Hz,
 * anchored once to sim/ro-stage-noise-mechanism-check/records/
-* 20260825-022446-d58d709.md), the same .option seed=1 (common random
-* numbers across the grid; single-seed caveat inherited verbatim from the
-* committed campaign), the same tstop 115n and TMAX 20p, and the same
+* 20260825-022446-d58d709.md), the same .option seed=1 (ngspice-47 draws a fresh
+* noise stream on replay), the same tstop 115n and TMAX 20p, and the same
 * initial-condition pattern. Two deliberate differences, both forced by
 * the klt sim contract (the runner owns the deck's single .control block,
 * so a caller-side one cannot be submitted):
