@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Deterministic aggregated characterization report (T1 item 8, issue #291).
 
-Reads the spec target table in ``README.md`` and the minted
-``sim/*/records/*.json`` evidence records and writes
+Reads the spec target table in ``README.md``, the minted ``sim/*/records/*.json``
+records and the pinned 50 kHz sampler corner report, and writes
 
     signoff/characterization-report.md
     signoff/characterization-report.json
@@ -35,7 +35,7 @@ Usage::
     python3 sim/bin/characterization_report.py            # (re)write
     python3 sim/bin/characterization_report.py --check    # exit 1 if stale
 
-Standard library only, plus the repo's shared digest helper (layout/bin/_hashing.py).
+Uses the standard library and the repository's digest and measurement helpers.
 """
 from __future__ import annotations
 
@@ -48,12 +48,14 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "layout" / "bin"))
 from _hashing import sha256_bytes  # noqa: E402
+from measurement_names import measurements_by_name  # noqa: E402
 
 OUT_MD = "signoff/characterization-report.md"
 OUT_JSON = "signoff/characterization-report.json"
 OUT_ENVELOPE = "signoff/characterization-envelope.json"
 SPEC_FILE = "README.md"
 SPEC_HEADING = "## Target specification"
+SAMPLER_COLD_REPORT = "sim/post-layout-sampler-core/corners/ts20u-m40C-1.98V/report.json"
 
 MET, UNMET, NOT_MEASURED = "met", "unmet", "not measured"
 
@@ -195,9 +197,15 @@ EVIDENCE: dict[str, list[dict]] = {
             "pvt": "rows[]",
         },
         {
+            "record": SAMPLER_COLD_REPORT,
+            "check": "50 kHz extracted sampler including the RO array: five-rail active power "
+                     "< 500 uW is necessary for the whole block. Cold corner with raw_valid high "
+                     "(PR #628 at 0f6bf2cc, off-pin open_pdks f6eeac7d).",
+            "field": "active_power_uw", "op": "lt", "value": 500, "pvt": "pvt",
+        },
+        {
             "record": "sim/post-layout-whole-block/records/<pending-308>.json",
-            "check": "50 kHz whole-block active power < 500 uW (#308). PR #628 measured "
-                     "577.16 uW for the sampler alone at 50 kHz, ff/1.98 V/-40 C. "
+            "check": "50 kHz whole-block active power < 500 uW (#308). The full rail sum is pending. "
                      "The hot leg has an unresolved raw_valid check (DR-0010 P-1, #865). "
                      "Separate 10 MHz observation: "
                      "the extracted sampler_core including the RO array drew 585.3/602.6 uW "
@@ -431,6 +439,32 @@ def pvt_labels(rec: dict, path: str | None) -> list[str]:
 _UNIT_GAP = re.compile(r"(-?\d+(?:\.\d+)?) ([CV])\b")
 
 
+def sampler_power_record(root: Path, report: dict) -> dict:
+    """Reduce the extracted leg of the pinned #628 run to the record fields we grade."""
+    plan = json.loads((root / SAMPLER_COLD_REPORT).with_name("plan.json").read_bytes())
+    if (plan["timing"]["ts_s"] != 20e-6
+            or plan["netlist_sha256"] != report["environment"]["netlist_sha256"]):
+        raise ValueError("50 kHz sampler report does not match its planned deck")
+    corner, = report["corners"]
+    supplies = corner["supply_v"]
+    vdd = supplies["Vddp"]
+    if (report["status"] != "pass" or corner["status"] != "pass"
+            or corner["process"] != "ff" or corner["temperature_c"] != -40
+            or any(supplies[rail] != 1.98 for rail in ("Vddp", "Vddrp1", "Vddrp2", "Vddrp3", "Vddrp4"))
+            or any(m["status"] != "pass" for m in corner["measurements"])):
+        raise ValueError("expected a passing ff/-40 C/1.98 V sampler run")
+    measured = measurements_by_name(corner)
+    if measured["x_snap_valid"] <= vdd / 2:
+        raise ValueError("raw_valid is low in the extracted sampler")
+
+    # ngspice reports negative supply-source current when the circuit draws power.
+    amps = sum(measured[f"x_ir{i}_act"] for i in range(1, 5)) + measured["x_ib_act"]
+    return {"record_id": report["environment"]["remote"]["job_id"],
+            "level": "extracted transistor-level transient",
+            "pvt": {"process": corner["process"], "temp_c": corner["temperature_c"], "vdd_v": vdd},
+            "active_power_uw": -amps * vdd * 1e6}
+
+
 def evaluate(root: Path, entry: dict) -> dict:
     rel = entry["record"]
     res = {"record_path": rel, "check": entry["check"]}
@@ -441,6 +475,8 @@ def evaluate(root: Path, entry: dict) -> dict:
         return res
     raw = p.read_bytes()
     rec = json.loads(raw)
+    if rel == SAMPLER_COLD_REPORT:
+        rec = sampler_power_record(root, rec)
     values, missing = extract_strict(rec, entry["field"])
     ok, detail = compare(values, entry["op"], entry.get("value"), missing)
     res.update(verdict=MET if ok else UNMET, detail=detail,

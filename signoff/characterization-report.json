@@ -2,8 +2,8 @@
   "caveat": "Simulation-derived and provisional until measured on silicon. Aggregates committed records only; never upgrades a verdict.",
   "counts": {
     "met": 5,
-    "not measured": 3,
-    "unmet": 2
+    "not measured": 2,
+    "unmet": 3
   },
   "generator": "sim/bin/characterization_report.py",
   "overall": "fail",
@@ -375,7 +375,19 @@
           "verdict": "not measured"
         },
         {
-          "check": "50 kHz whole-block active power < 500 uW (#308). PR #628 measured 577.16 uW for the sampler alone at 50 kHz, ff/1.98 V/-40 C. The hot leg has an unresolved raw_valid check (DR-0010 P-1, #865). Separate 10 MHz observation: the extracted sampler_core including the RO array drew 585.3/602.6 uW at ff/1.98 V, -40/+125 C. Both exceed 500 uW at that frequency (pex-sampler-core/20261121-041842-fa7dd286, off-pin extraction f6eeac7d, executed model library SHA-256 48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84).",
+          "check": "50 kHz extracted sampler including the RO array: five-rail active power < 500 uW is necessary for the whole block. Cold corner with raw_valid high (PR #628 at 0f6bf2cc, off-pin open_pdks f6eeac7d).",
+          "detail": "observed 577.1568015962497",
+          "level": "extracted transistor-level transient",
+          "pvt": [
+            "ff -40C 1.98V"
+          ],
+          "record_id": "klt-sim-a84860581d91",
+          "record_path": "sim/post-layout-sampler-core/corners/ts20u-m40C-1.98V/report.json",
+          "sha256": "44e0935bd1e6351d9b3c7b75444c10e59d798f5683c8679a4799c2bcda0a0db7",
+          "verdict": "unmet"
+        },
+        {
+          "check": "50 kHz whole-block active power < 500 uW (#308). The full rail sum is pending. The hot leg has an unresolved raw_valid check (DR-0010 P-1, #865). Separate 10 MHz observation: the extracted sampler_core including the RO array drew 585.3/602.6 uW at ff/1.98 V, -40/+125 C. Both exceed 500 uW at that frequency (pex-sampler-core/20261121-041842-fa7dd286, off-pin extraction f6eeac7d, executed model library SHA-256 48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84).",
           "detail": "record file not found",
           "level": null,
           "pvt": [],
@@ -417,7 +429,7 @@
       ],
       "stretch": "\u2014",
       "target": "< 500 \u00b5W active; idle \u2264 200 \u00b5W worst-corner envelope, 125 \u00b0C digital term counted as a labelled extrapolation (simulation-derived, pre-layout; [DR-0018](spec/decision-records/DR-0018-idle-power-target.md))",
-      "verdict": "not measured"
+      "verdict": "unmet"
     },
     {
       "evidence": [

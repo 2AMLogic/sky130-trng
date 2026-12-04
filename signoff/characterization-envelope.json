@@ -3,8 +3,8 @@
   "metrics": {
     "counts": {
       "met": 5,
-      "not measured": 3,
-      "unmet": 2
+      "not measured": 2,
+      "unmet": 3
     },
     "open_rows": [
       "Raw rate",
@@ -18,5 +18,5 @@
   "schema_version": 1,
   "source": "signoff/characterization-report.json",
   "status": "fail",
-  "summary": "characterization report overall=fail: 5 met, 2 unmet, 3 not measured of 10 spec targets (simulation-derived, provisional until silicon)"
+  "summary": "characterization report overall=fail: 5 met, 3 unmet, 2 not measured of 10 spec targets (simulation-derived, provisional until silicon)"
 }

@@ -126,13 +126,14 @@ The architectural ceiling on the raw rate, at any `N`, is **~78 kbps**.
 `N = 4` is chosen over `N = 6` (the exact combining-bound value) because it
 is a power of two, which keeps the combining tree a balanced binary tree
 (3 gates, depth 2, every ring the same tree-distance from `xo`) and because
-it is the smallest `N` clearing the entropy floor at a round `T_s`, hence
+it is the smallest `N` clearing the jitter model's sizing target at a round `T_s`, hence
 the smallest in area and supply current among the choices that clear both
 bounds. At `T_s = 20 us`: `Q_array = 4 * Q_ring_loaded(20 us)` = 6.158e-3,
-`1.036x` the `M*Q_H0` = 5.946e-3 requirement (guaranteed `H` = 0.5415,
-against the `H0 = 0.5` target). The smallest `T_s` at which `N = 4` clears
-the requirement at all is 19.31 us (51.78 kbps); 20 us / 50 kHz / 50 kbps is
-the rounded, slightly more conservative choice.
+`1.036x` the `M*Q_H0` = 5.946e-3 requirement. Assuming independent ring
+jitter, the model predicts `H` = 0.5415 bit/sample against the `H0 = 0.5`
+sizing target. Four rings reach that target at 19.31 us (51.78 kbps).
+The chosen sampling operating point is 20 us / 50 kHz / 50 kbps. The raw
+entropy floor remains open under #221 (DR-0010 rows 2–3).
 
 **The README's raw-rate row moves from `> 1 Mbps` (draft) to `50 kbps`**,
 and the min-entropy row's own sizing basis moves from DR-0002's bare-ring
