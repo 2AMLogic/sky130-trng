@@ -143,3 +143,9 @@ sim/post-layout-whole-block/corners/*/gate-model.cir
 # sim/post-layout-sampler-core/make-ts20u-requests.py; the committed form is
 # the request/plan pair plus the sha256 in plan.json (whole-block #174 pattern).
 sim/post-layout-sampler-core/corners/*/netlist.cir
+
+# Repo Skills machine-local install metadata (absolute source path + timestamp)
+.claude/skills/repo/.install-local.json
+
+# Repo Skills Codex-side machine-local install metadata (never committed)
+.agents/skills/repo/.install-local.json

@@ -1269,13 +1269,22 @@ def test_pvt_deck_map_fails_closed() -> None:
     generation itself, which must leave nothing behind (the gate models and
     the deck rows of all 12 points are resolved before a single request is
     written)."""
-    for bad in (("tt", 125.0, 1.62), ("tt", -40.0, 1.65), ("ls", 27.0, 1.8)):
+    for bad in (("tt", 125.0, 1.62), ("tt", -40.0, 1.65), ("ls", 27.0, 1.8),
+                ("tt", 27.04, 1.8), ("tt", 27.0, 1.804)):
         try:
             PVT.deck_row(*bad)
         except PVT.DeckMapError as e:
             assert "no Liberty deck mapping" in str(e), e
         else:
             raise AssertionError(f"deck_row{bad} did not fail closed")
+    for spec in ("tt:27.04:1.8", "tt:27:1.804"):
+        try:
+            PVT.parse_point(spec)
+        except PVT.DeckMapError as e:
+            assert "no Liberty deck mapping" in str(e), e
+        else:
+            raise AssertionError(f"parse_point({spec!r}) rounded a near miss onto a mapped point")
+    assert PVT.parse_point("tt:27.0:1.800") == ("tt", 27.0, 1.8)
     try:
         PVT.plan_entry(["tt"], -40.0, 1.98)
     except PVT.DeckMapError as e:
@@ -1668,8 +1677,9 @@ def test_x_probe_request() -> None:
 
 def test_x_probe_fails_closed() -> None:
     """#823: ``--set x-probe`` without ``--point``, with a malformed or an
-    unmapped point, with a ``--cycles`` outside the program, or without a
-    resolvable PDK refuses and writes nothing."""
+    unmapped point -- including a near miss of a mapped point, which is
+    unmapped and never rounded onto it (#913) -- with a ``--cycles`` outside
+    the program, or without a resolvable PDK refuses and writes nothing."""
     with tempfile.TemporaryDirectory(prefix="test-x-probe-refuse-") as tmp:
         out = Path(tmp) / "r"
         for extra in ([], ["--point", "ff:125"], ["--point", "ff:125:2.5"], ["--point", "xx:125:1.98"],
@@ -1679,6 +1689,12 @@ def test_x_probe_fails_closed() -> None:
                 rc, err = run_grid(out, *extra, which="x-probe")
             assert isinstance(rc, SystemExit) and rc.code == 2, (extra, rc, err)
             assert not out.exists(), (extra, err)
+        for point, named in (("tt:27.04:1.8", "tt/27.04C/1.8V"), ("tt:27:1.804", "tt/27.0C/1.804V")):
+            with synthetic_pins():
+                rc, err = run_grid(out, "--point", point, which="x-probe")
+            assert isinstance(rc, SystemExit) and rc.code == 2, (point, rc, err)
+            assert "no Liberty deck mapping for " + named in err, (point, err)
+            assert not out.exists(), (point, err)
         saved = mr._KLT_LIBS_REF
         with mock.patch.object(mr, "libs_ref", side_effect=OSError("klt: not found")):
             mr._KLT_LIBS_REF = mr._UNSET
