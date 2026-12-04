@@ -90,7 +90,10 @@ empty at a word boundary, pop `RAW_DATA` **before 1.92 ms** and sustain at
 least one pop per 0.64 ms. For `DATA` after startup, pop **before 15.36 ms**
 and sustain one pop per 5.12 ms. A third arrival sees the full FIFO even
 when a pop occurs on that edge. These deadlines assume register reads.
-The always-ready streaming transfer defect is tracked in #909.
+The always-ready streaming transfer defect is tracked in #909, together
+with the queued-word collision rule (a same-edge register read owns the word;
+the stream must not also count it, DR-0004 §4.4). Neither is fixed at this
+head, so the interface row stays unmet.
 
 **Every entropy-dependent number here is provisional and
 simulation-derived.** Nothing in this directory has been measured on

@@ -377,6 +377,21 @@ four-word RTL and the normative model. Both can pop on the enqueue edge
 before the receiver observes VALID. The earlier four-word Interface grade
 missed this failure because the model and RTL agreed on the lost transfers. Issue #909 tracks the RTL and model repair and requires all three
 payloads in order on each path.
+
+A second gap sits beside it: a queued word with a register read
+(`RAW_DATA`/`DATA`) and `out_ready` asserted on the same edge. Bus-over-stream
+priority means only one dequeue happens, but the EE review reproduced both
+consumers observing the word (the stream accepted `0xffffffff` and the bus
+returned the same word). **Ownership rule required by this record:** the
+register read owns the word on that edge, consistent with the existing
+bus-over-stream priority. The stream must not count that edge as a transfer,
+so `out_valid && out_ready` is qualified by the absence of a same-edge pop of
+the same queue by the bus, and the receiver sees the same word again, or
+the next one, on a later edge. This is a requirement on #909, not a property
+of the RTL at this head, which still lets both consumers observe the word. A
+queued-word collision regression on each path, asserting that exactly one
+consumer receives each word, must land with #909 before interface row 10 is
+graded met.
 [Receiver measurement](../../sim/digital-rtl-equivalence/records/20261203-200734-f094ae68.md)
 
 The depth change also changes the digital leakage term in DR-0018's idle
