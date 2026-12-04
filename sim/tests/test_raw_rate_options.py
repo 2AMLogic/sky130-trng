@@ -364,7 +364,8 @@ class CommittedRecordReplay(unittest.TestCase):
         res = RD.study_results(rows)
         body = RD.render_body(rows, res["reduction"], res["control_jitter"], res["control_sc"])
         self.assertIn("Post-layout `tcq` is 0.138-0.299 ns", body)
-        md_text = self.record.with_suffix(".md").read_text()
+        # The correction reinterprets the same archived run.
+        md_text = (self.record.parent / "20261204-041032-571019df.md").read_text()
         md_body = md_text.split("---\n", 1)[1].rsplit("\n---\n", 1)[0]
         self.assertEqual(body, md_body)
 

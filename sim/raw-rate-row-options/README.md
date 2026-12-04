@@ -13,8 +13,10 @@ issue is filed from it.
 | `S` (sample-before-combine) | one `sampler_dff` per ring (the `ring_bit` taps `sampler_core.spice` already instantiates), XOR taken digitally after sampling, so `N_max_combine` no longer applies. Not drawn anywhere: adopting it is a topology decision needing its own ratified record (README row 1 says "XOR-combined ahead of a single sampler"). |
 | `J` (higher-Q ring) | Three inversions (`ro_nand2` + 2 `ro_stage`) compared with five at fixed device widths and lengths. The 27-point five-stage jitter fit varies only process, voltage and temperature. The direction of a width or length change remains unknown. |
 
-Four configurations, one `klt sim` matrix, nothing hand-launched (13 requests,
-39 units; the process axis rides inside each request):
+Four schematic-level configurations cover 39 corner results in 13 batch requests.
+The November 21 requests and responses mislabel these decks as `extracted`.
+The [corrected interpretation](records/20261204-041032-571019df.md) identifies the
+source and the model revision recorded by the runner.
 
 | Config | Deck | Role |
 |---|---|---|
@@ -63,18 +65,24 @@ use ideal DC rails. Applying the stage-count result to hardware requires
 pin-level droop and ripple evidence at the new ring frequencies under
 Proposed DR-0012. The study assumes no particular regulator or filter.
 
-## Findings (record `20261121-115332-7b5b48ca`)
+## Findings
 
 - `sc5` reproduces the committed deterministic grid to <0.5% at every point
   (tbar to 1e-3); `ctrl5`'s `tbar` to +-(0.02)% with `sigma_1` inside the
   statistical gates.
-- Lever J: **4.0x** ring5's per-ring `Q` at the entropy-binding corner (law
-  says 2.8x), `N_min_entropy(1 Mbps)` = 20; but the minimum ring-node swing
+- For J, the lowest modeled Q among the 12 ring3 points occurs at ss / −40 °C / 1.62 V.
+  One 20-period jitter draw gives an estimated **4.02×** ring5’s Q there.
+  The gain, ring counts and rates assume that the buffer preserves bare-ring
+  jitter and that ring5’s nominal 0.646 ps noise-off floor applies to ring3.
+  Under these assumptions the 1 Mbps model requires 20 rings. The minimum ring-node swing
   is 0.165 x Vdd at ff/125 C/1.98 V (DR-0002 §2 reports 0.809 x Vdd for ring5
   and sets no bar; none is applied). The buffered output is at or above
   0.95 x Vdd at 8 of the 9 -40 C / 27 C points (exception ff/27 C/1.80 V,
   0.947235) and falls to 0.51-0.85 at 125 C. `N_max_combine`
-  drops to 2 -- the J-only ceiling is 104 kbps.
+  is 2 (104 kbps) over the nine points shared with the XOR width bench.
+  Its 8 ps rail-to-rail edges exclude the hot buffered waveform. At ff /
+  125 °C / 1.98 V the loaded period is 429 ps and buffer swing is 0.511 × Vdd.
+  The combining limit at 125 °C is unmeasured.
 - Lever S removes the combining cap. The entropy model requires N = 78
   (ring5) or 20 (ring3) at 1 Mbps. Rings and buffers alone draw 3.4–10.3×
   the active-power budget at those counts. The limiting quantity is
@@ -84,10 +92,17 @@ Proposed DR-0012. The study assumes no particular regulator or filter.
   five rings and a conditional upper bound of 260 kbps (585 kbps for a 1.5x
   and 1040 kbps for a 2x larger `sigma_1`, the upper end of DR-0002 §6's
   1.5-2x range; 20, 9 and 5 rings are needed at 1 Mbps). The power shortfall
-  is established for the measured draw; at the 2x endpoint the
+  follows from those jitter assumptions. At the 2x endpoint the
   rings-and-buffers model crosses 1 Mbps, while whole-block power, swing and
   usable rate still need evidence. Five rings, buffers and DFFs occupy an estimated
   0.013888 mm². The committed digital macro alone occupies 0.06005 mm²
   against the 0.05 mm² whole-block target. Whole-block feasibility remains
   unestablished given the missing floorplan, unmeasured block overhead and
   observed ring3 swing.
+
+The idle model uses ring5’s stopped current (0.255 µA) for both topologies.
+At ff / 125 °C / 1.98 V the ring3 deck gives 0.128 µA, so the substitution
+adds 5.0 µW to the 20-ring estimate. The 0.762 µA allocated per DFF also
+includes residual buffer and XOR leakage. With the digital term extrapolated
+to 125 °C the estimates are 264 µW for S and 147 µW for S+J. Whole-block
+idle compliance remains open.

@@ -116,36 +116,38 @@ device area. This variant therefore does not change the evidence in this
 packet. It is evidence only: the rate row, the options above and this record's
 Proposed / operator-owned status are unchanged.
 
-Structural-lever evidence for R-B (#600, `sim/raw-rate-row-options/records/20261121-115332-7b5b48ca.md`;
-`klt sim` batch, 39 units, two baseline controls re-running committed
-configurations -- the 5-stage jitter vehicle and the deterministic
-swing/current deck, the latter reproducing to <0.5 % at every point): the two
-levers width-scaling did not touch, measured and costed. Sample-before-combine
-(one `sampler_dff` per ring, XOR digital) does remove `N_max_combine` -- at
-1 Mbps the entropy law requires `N` = 78 (ring5). The rings and buffers
-alone draw 5.2 mW at ff / 125 C / 1.98 V (10.3× the block budget). Their
-estimated area with one DFF per ring is 5.2× the area target at macro
-density, with lock proximity structural above N ~ 8 inside the characterized
-`wstv` span. The 3-inversion ring (fastest odd stage count this cell set
-supports) measures 4.0x ring5's per-ring Q at the entropy-binding corner
-(`N` at 1 Mbps drops to 20) but its minimum measured ring-node swing is
-0.165 x Vdd at ff / 125 C / 1.98 V (DR-0002 §2 reports 0.809 x Vdd for the
-five-stage ring and sets no pass/fail bar; none is applied here). The buffered
-output is at or above 0.95 x Vdd at 8 of the 9 -40 C / 27 C points (exception
-ff / 27 C / 1.80 V, 0.947235 x Vdd) and 0.51-0.85 x Vdd at 125 C. The ring3 lowers `N_max_combine`
-to 2, for a J-only ceiling of 104 kbps. At 1 Mbps the combined option needs
-1.69 mW for the rings and buffers alone. Allocating all 500 µW to them
-permits five rings, giving a conditional upper bound of ~260 kbps for the
-measured jitter draw (~585 kbps for a 1.5x and ~1040 kbps for a 2x larger `sigma_1`, the upper end
-of DR-0002 §6's 1.5-2x range, needing 20, 9 and 5 rings at 1 Mbps). The power
-shortfall is established for the measured draw; at the 2x endpoint the
-rings-and-buffers model crosses 1 Mbps, while whole-block power, swing and
-usable rate still need evidence. The five-ring analog
-area estimate is 0.013888 mm², while the committed digital macro alone
-occupies 0.06005 mm² against the 0.05 mm² target. The missing combined
-floorplan and the measured swing leave whole-block feasibility unestablished.
-The negative 1 Mbps result applies to the two stage counts studied on ideal
-DC rails. The effect of changing device width or length remains unknown.
+Structural-lever evidence for R-B (#600, [corrected study record](../../sim/raw-rate-row-options/records/20261204-041032-571019df.md)).
+The 39 schematic-level corner results include two controls. The five-stage
+jitter control reproduces the committed period to 0.02%, and the deterministic
+swing/current control agrees within 0.5% at every point. Sampling each ring
+before digital XOR removes the analog combining limit. At 1 Mbps the
+five-stage entropy model requires 78 rings. These rings and buffers draw an
+estimated 5.2 mW at ff / 125 °C / 1.98 V. With one DFF per ring their estimated
+area is 5.2× the whole-block target. At most eight rings fit the characterized
+five-stage period span with every adjacent gap at least 2%. For the
+three-stage option, ss / −40 °C / 1.62 V gives the lowest modeled Q of the
+12 points studied. One 20-period bare-ring jitter draw and the buffer-loaded
+period give an estimated **4.02×** ring5’s per-ring Q there. This gain and
+all derived ring counts and rates assume that loading preserves jitter and
+that ring5’s 0.646 ps noise-off floor at tt / 27 °C / 1.80 V applies to ring3.
+The XOR width bench uses rail-to-rail pulses with 8 ps edges. Over the nine
+matched points the J-only model allows two rings (104 kbps). The 125 °C
+points lack matching widths. At ff / 125 °C / 1.98 V the loaded period is
+429 ps, the ring-node swing is 0.165 × Vdd and the buffer swing is 0.511 × Vdd.
+DR-0002 §2 reports a five-stage minimum ring-node swing of 0.809 × Vdd.
+The ring3 buffer reaches 0.95 × Vdd at eight of the nine −40 °C and 27 °C
+points and spans 0.51–0.85 × Vdd at 125 °C. Under the jitter assumptions,
+the combined option needs 20 rings at 1 Mbps. Their rings and buffers alone
+draw 1.69 mW. Allocating the full 500 µW budget to them permits five rings
+and yields a conditional bound of 260 kbps. Scaling jitter by 1.5× and 2×
+(DR-0002 §6) gives 585 and 1,040 kbps at five rings, or nine and five rings
+for 1 Mbps. The five-ring analog area estimate is 0.013888 mm². The existing
+digital macro alone occupies 0.06005 mm² against the 0.05 mm² target.
+The 20-ring idle estimate of 147 µW includes digital leakage extrapolated
+to 125 °C. Using ring5’s 0.255 µA stopped current in place of ring3’s
+0.128 µA adds 5.0 µW at that corner. Whole-block power, sustained rate and
+a composed floorplan remain open. The study fixes device width and length
+and uses ideal DC rails.
 
 ## Operator options: area (not pre-decided)
 
