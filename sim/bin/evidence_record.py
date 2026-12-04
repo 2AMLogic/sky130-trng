@@ -474,6 +474,7 @@ def mint_behavioral_record(
     level: str = "behavioral",
     seeds: dict | None = None,
     artifacts: list[Path] | None = None,
+    public_artifacts: list[Path] | None = None,
     tools: dict | None = None,
     supersedes: str | None = None,
     author: str = "loom-builder@sky130-trng",
@@ -496,11 +497,12 @@ def mint_behavioral_record(
       flavour);
     * every stochastic run states every seed;
     * raw run artifacts stored in the fleet artifact store (issue #347):
-      only ``manifests/artifacts/<slug>-<id>.manifest.json`` and the summary
-      ``sim/<slug>/artifacts/<id>.md`` are committed, never the bytes. Fail
+      by default ``manifests/artifacts/<slug>-<id>.manifest.json`` and the summary
+      ``sim/<slug>/artifacts/<id>.md`` are committed. Fail
       closed -- no broker, no ``klt artifact put`` or an unreachable broker
       aborts with nothing written; there is no committing fallback (see
-      ``sim/bin/artifact_store.py``);
+      ``sim/bin/artifact_store.py``). Explicit ``public_artifacts`` (DR-0016)
+      are copied into the same id's runs directory only after storage succeeds;
     * append-only: a correction mints a new record and names the one it
       supersedes.
     """
@@ -533,8 +535,11 @@ def mint_behavioral_record(
     # each other while the record still listed both. Refuse before creating
     # any record or run directory (issue #273).
     seen: dict[str, Path] = {}
-    for path in artifacts or []:
-        path = Path(path)
+    art_paths = [Path(p) for p in artifacts or []]
+    public_paths = [Path(p) for p in public_artifacts or []]
+    if public_paths and not art_paths:
+        raise SystemExit("error: publishing signoff files requires private evidence in the store")
+    for path in art_paths + public_paths:
         prior = seen.get(path.name)
         if prior is not None:
             if prior.resolve() == path.resolve():
@@ -545,9 +550,9 @@ def mint_behavioral_record(
                              f"sim/{slug}/runs/{rid}/; supply uniquely named files")
         seen[path.name] = path
 
-    art_paths = [Path(p) for p in artifacts or []]
-    _check_artifacts(art_paths)
+    _check_artifacts(art_paths + public_paths)
     stored = [f"sim/{slug}/runs/{rid}/{p.name}" for p in art_paths]
+    published = [f"sim/{slug}/runs/{rid}/{p.name}" for p in public_paths]
     manifest_rel = f"manifests/artifacts/{slug}-{rid}.manifest.json"
     if art_paths:  # fail closed before any record output exists
         try:
@@ -588,6 +593,9 @@ def mint_behavioral_record(
     if stored:
         tail += [f"- Artifacts (stored in the artifact store, manifest `{manifest_rel}`):"]
         tail += [f"  - `{p}`" for p in stored]
+    if published:
+        tail += ["- Public signoff evidence:"]
+        tail += [f"  - `{p}`" for p in published]
     tail += [
         "",
         "> **Provisional, simulation-derived.** Nothing in this record is a "
@@ -610,7 +618,7 @@ def mint_behavioral_record(
         "repo_sha": sha,
         **dirty_fields,
         "tools": tool_block,
-        "artifacts": stored,
+        "artifacts": stored + published,
         "artifact_manifest": manifest_rel if stored else None,
         **(summary or {}),
     }, indent=2, sort_keys=False) + "\n"  # serialize before touching the filesystem
@@ -621,7 +629,8 @@ def mint_behavioral_record(
         except artifact_store.ArtifactStoreError as exc:
             raise SystemExit(f"error: {exc}") from None
     try:
-        _publish_bundle(records_dir, rid, md_text, json_text, what="record")
+        _publish_bundle(records_dir, rid, md_text, json_text, what="record",
+                        runs_dir=runs_dir if public_paths else None, artifacts=public_paths)
     except BaseException as exc:
         if run is not None:  # the objects stay in the store; drop the manifest this call wrote
             run.manifest.unlink(missing_ok=True)
