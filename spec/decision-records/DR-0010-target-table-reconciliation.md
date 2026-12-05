@@ -155,7 +155,7 @@ F1 folds the samplers into two rows of three and retains the ring row.
 Including the VSS landing gives a 220.400 × 81.940 µm envelope. The VDD and
 VSS extensions from the drawn met1 rail ends total 110.830 µm. With RO1
 crossing row B on met3, the estimated internal routing change is −281.71 µm.
-The best fixed-pin-edge estimate on rep65 is **0.061219 mm² (1.224× target)**.
+The best fixed-pin-edge estimate on rep65 is **0.061219 mm² (1.224× target)**. The folded fixed-pin-edge rows (and the paired deltas and 114.78 µm boundary) are bbox packing bounds, not routable floorplans: with the digital east pin edge held at x = 200 µm the narrowed analog macro leaves 20.4 µm (F1) or 0 µm (F2) east of it, so the four shared/inter-macro taps land west of x = 200 µm over the digital macro and cannot use the committed nested-L east corridor. A different escape topology is needed and its area is not included.
 The digital macro remains the largest contributor. Both stacking options
 and their equality boundaries assume the three coincident Q-tap pairs can
 fan out to distinct met5 lanes within the estimated envelope. With F1 fixed, the
@@ -171,8 +171,8 @@ and adds vertical ring neighbours whose decorrelation is unmeasured against
 DR-0003 §8. The study recommends against F2. The drawn block provides the
 integration footprint pending composition and verification of a replacement
 in #611. The F1 implementation and FIFO-depth decision are tracked in #609
-and #610. A-1 and A-2 remain proposed for the operator.
-[Corrected geometry and paired estimates](../../sim/area-limiter-study/records/20261204-052541-1c9dda9b.md)
+and #610. F1 has not been dry-run through `klt gen-compose`; its met3/met4 routing needs `layer_role` `metal4`/`metal5` (klayout-tools#2738, klt >= 0.8.0; the committed pin 0.6.0 lacks them). A-1 and A-2 remain proposed for the operator.
+[Corrected geometry and paired estimates](../../sim/area-limiter-study/records/20261205-025233-305eb675.md)
 
 ## Operator options: power (pending evidence, not pre-decided)
 

@@ -426,7 +426,8 @@ def replay_geometry(record_id: str, emit: bool, supersedes: str | None) -> int:
     claim = (f"The lowest fixed-pin-edge estimate is {cb['best_area_mm2']:.6f} "
              f"mm2. The lowest edge-aligned estimate is "
              f"{cb['best_edge_aligned_area_mm2']:.6f} mm2 against the "
-             f"{cb['target_mm2']} mm2 target. Both depend on fitting the folded "
+             f"{cb['target_mm2']} mm2 target. The fixed-pin-edge folded figures are "
+             "bbox packing bounds (no east routing corridor sized). Both depend on fitting the folded "
              "Q fanout and use a synthesis-scaled die. The latter also assumes "
              "F2 ring decorrelation.")
     body = (f"## Item 1 — source measurement\n\n"
@@ -759,11 +760,17 @@ def build_geometry_body(s: dict) -> str:
         "implementation + re-verification), #610 (the DR-0004 section 4.4 "
         "FIFO-depth decision request), #611 (the composed-and-verified "
         "whole block on rep65 + F1, + the variant once #610 is decided). "
-        "No new 2AMLogic/klayout-tools gap was encountered: the F1 fold is "
-        "expressible in the current gen-compose recipe (explicit placement "
-        "origins already support a second row; the strap/lane stages are "
-        "hand-declared connectivity entries), so no friction-ledger row is "
-        "added.",
+        "The F1 fold has not been dry-run through `klt gen-compose`. Its "
+        "`met3` RO1 bridge and `met4` Q-tap jogs need the `layer_role` "
+        "values `\"metal4\"` (met3) and `\"metal5\"` (met4, then to "
+        "`top_metal` met5) from klayout-tools#2738, available in klt >= "
+        "0.8.0; the committed layout pin (0.6.0+g5edb557f91d0) has no met3/"
+        "met4 routing roles, so drawing F1 needs a pin bump. Already indexed "
+        "in docs/friction-ledger.md; implementation and verification are "
+        "tracked in #609 and #611. The fixed-pin-edge folded rows are bbox "
+        "packing bounds: all four shared/inter-macro taps land west of "
+        "x = 200 um over the digital macro, so the committed nested-L east "
+        "corridor is unavailable and a different escape topology is needed.",
     ])
 
 

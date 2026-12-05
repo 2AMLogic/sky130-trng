@@ -48,7 +48,12 @@ STANDALONE_VARIANT_SYNTH_UM2 = 16129.2192
 
 
 def restack(dig_side: float, ana_w: float, ana_h: float) -> dict:
-    """Estimate-B re-stack: committed topology, resized macros."""
+    """Estimate-B re-stack: committed topology, resized macros.
+
+    At the committed analog width the four shared taps sit east of the
+    digital pin edge (rst_n at 204.77 um > 200). For the folded (narrower)
+    analog widths no east routing corridor is sized, so those rows are bbox
+    packing bounds only (see the corridor disclosure in summary rows)."""
     west_extreme = min(0.0, DIG_EAST_EDGE_UM - dig_side - VPWR_ESCAPE_UM)
     east = max(ana_w, DIG_EAST_EDGE_UM)
     width = east - west_extreme
@@ -128,8 +133,16 @@ def main(variant_synth_cells_um2: float | None = None, *,
             "gap_mm2": round(r["area_mm2"] - TARGET_MM2, 6),
         })
 
+    corridor = ("fixed-pin-edge folded rows are bbox packing bounds, not "
+                "routable floorplans: with the digital east pin edge held at "
+                "x = 200 um, the narrowed analog macro leaves 20.4 um (F1) or "
+                "0 um (F2) east of it, so the four shared/inter-macro taps "
+                "(raw_bit, raw_valid, clk, rst_n) land west of x = 200 um "
+                "over the digital macro and cannot use the committed nested-L "
+                "east met5 corridor; a different inter-macro escape topology "
+                "is required and its area is not included")
     q_risk = "Q fanout must fit the envelope with at least 7 um between all 18 met5 lane centres"
-    R_F1 = ("F1 re-routes data, supplies and controls. " + q_risk)
+    R_F1 = ("F1 re-routes data, supplies and controls. " + q_risk + "; " + corridor)
     R_F2 = ("F2 puts a vertical neighbour on every ring (DR-0003 section 8 "
             "decorrelation caveat, unmeasured) and grows the macro. " + q_risk)
     R_VAR = ("variant digital die is scaled from the synthesized cell-area "

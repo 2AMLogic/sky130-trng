@@ -7,7 +7,7 @@ an RO1 bridge on met3, and gives candidate output lanes for both folds.
 It supersedes the first December geometry estimate. The November gate
 record supplies the digital synthesis and functional measurements. The gate
 record links its raw artifacts through its committed manifest.
-[Current floorplan estimates](records/20261204-052541-1c9dda9b.md) ·
+[Current floorplan estimates](records/20261205-025233-305eb675.md) ·
 [Source gate measurements](records/20261121-082710-14fc78f.md)
 
 * **Item 1 (measured, `level: gate`)**: functional area attribution of the
