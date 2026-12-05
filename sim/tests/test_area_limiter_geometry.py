@@ -59,6 +59,23 @@ class AreaGeometryTest(unittest.TestCase):
                 all_x[p[side]] for p in lanes for side in ("row_a", "row_b"))
             self.assertGreaterEqual(min(b - a for a, b in zip(xs, xs[1:])), 7)
 
+    def test_hardcoded_geometry_matches_committed_recipe(self):
+        import json
+        import re
+        root = fold_sampler_core.REPO_ROOT
+        stages = {s["name"]: s for s in fold_sampler_core.SAMPLER_CORE["stages"]}
+        origins = stages["place"]["placement"]["origins_um"]
+        order = stages["place"]["placement"]["order"]
+        self.assertEqual(fold_sampler_core.SAMPLER_ORIGINS, [origins[i]["x"] for i in order])
+        self.assertEqual(
+            fold_sampler_core.ARRAY_OFFSET_Y_UM,
+            stages["place_array"]["placement"]["origins_um"]["array"]["y"])
+        scan = (root / "layout" / "sampler_core" / "vss-strap-scan.py").read_text()
+        pad = float(re.search(r"^VIA_PAD_UM\s*=\s*([0-9.]+)", scan, re.M).group(1))
+        self.assertEqual(fold_sampler_core.STRAP_LANDING_WIDTH_UM, pad)
+        ports = {p["name"]: p for p in stages["vss_strap3"]["blocks"][0]["cell"]["ports"]}
+        self.assertEqual(ports["vss_pre_vdd"]["x_um"], 218.0)
+
     def test_same_fold_can_save_or_cost_area(self):
         study = combine_options.main(16129.2192)
         rows = {r["option"]: r for r in study["rows"]}
