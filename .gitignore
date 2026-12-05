@@ -138,3 +138,9 @@ sim/post-layout-whole-block/**/corners/*/netlist.cir
 # both in the request's plan.json); the committed form of the realised model
 # is runs/20261114-gate-model-full/gate-model.cir.gz.
 sim/post-layout-whole-block/corners/*/gate-model.cir
+
+# Repo Skills machine-local install metadata (absolute source path + timestamp)
+.claude/skills/repo/.install-local.json
+
+# Repo Skills Codex-side machine-local install metadata (never committed)
+.agents/skills/repo/.install-local.json
