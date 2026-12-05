@@ -143,7 +143,7 @@ section for the convention.
 To reproduce the corrected mapping, use the record’s klt
 `0.10.1.dev112+g995164d46fa5`, yosys `0.67+post` and sky130A build below.
 The project pins open_pdks `c6d73a35` in `sim/pdk.json`. The #909 run
-used `f6eeac7d`. The earlier mapping used the project pin, klt 0.4.0 and
+used `f6eeac7d` (re-pin tracked by #314/#315). The earlier mapping used the project pin, klt 0.4.0 and
 yosys 0.69+post. These runs do not isolate an RTL effect on area or leakage.
 The [provenance note](../sim/digital-synthesis/records/20261204-043746-04e5087c/provenance.md) identifies both environments. Both synthesis records pin the same TT
 Liberty deck
