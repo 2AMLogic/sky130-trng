@@ -84,7 +84,8 @@ separate public member inventory. [Operator ruling on #771](https://github.com/2
   the exact sha256, so an audit is by hash, not by trust.
 - `klt` with `artifact` (klayout-tools >= 7e3561f) is needed to write new
   evidence. The digital campaign uses klt 0.7.0 for simulation and the
-  broker-capable executable on PATH for storage. Hosted signoff grades with 0.8.0.
+  broker-capable executable on PATH for storage. The hosted `signoff-check`
+  job grades with `klayout-tools==0.8.0` (ci.yml, issue #363).
 - CI cannot reach the broker, so the live `klt artifact verify` is an
   out-of-band step on the first real campaign run after merge.
 - This changes no simulation result and relaxes no ratified spec. All entropy
