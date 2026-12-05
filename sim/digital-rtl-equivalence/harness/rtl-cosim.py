@@ -173,7 +173,7 @@ def model_trace(cycles: list[Cycle]) -> list[str]:
     return out
 
 
-def rtl_trace(cycles: list[Cycle], workdir: Path) -> tuple[list[str], str]:
+def rtl_trace(cycles: list[Cycle], workdir: Path, *, receiver=False) -> tuple[list[str], str]:
     stim = workdir / "stimulus.txt"
     obs = workdir / "rtl-observations.txt"
     stim.write_text("".join(
@@ -182,8 +182,10 @@ def rtl_trace(cycles: list[Cycle], workdir: Path) -> tuple[list[str], str]:
     exe = workdir / "tb.vvp"
     subprocess.run(["iverilog", "-g2005", "-Wall", "-o", str(exe), str(RTL), str(TB)],
                    check=True, capture_output=True, text=True)
-    run = subprocess.run(["vvp", str(exe), f"+stim={stim}", f"+obs={obs}"],
-                         check=True, capture_output=True, text=True)
+    args = ["vvp", str(exe), f"+stim={stim}", f"+obs={obs}"]
+    if receiver:
+        args.append("+receiver")
+    run = subprocess.run(args, check=True, capture_output=True, text=True)
     lines = obs.read_text().splitlines()
     return lines, run.stdout.strip()
 
