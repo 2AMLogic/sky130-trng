@@ -216,9 +216,12 @@ class Committed(unittest.TestCase):
         self.assertEqual([r["parameter"] for r in rep["rows"]], spec)
         self.assertEqual(cr.main(["--check"]), 0)
         area = next(r for r in rep["rows"] if r["parameter"] == "Area")
-        self.assertEqual(area["verdict"], "not measured")
+        # The stale-route measured miss stays unmet (precedence unmet > not measured);
+        # the corrected route is still pending.
+        self.assertEqual(area["verdict"], "unmet")
         self.assertEqual([e["verdict"] for e in area["evidence"]],
-                         ["not measured"])
+                         ["unmet", "not measured"])
+        self.assertIn("STALE ROUTE", area["evidence"][0]["check"])
         self.assertIn("0.126116 mm2", area["evidence"][-1]["check"])
         interface = next(r for r in rep["rows"] if r["parameter"] == "Interface")
         self.assertEqual([e["verdict"] for e in interface["evidence"]],

@@ -41,9 +41,10 @@ ff/−40 °C/1.98 V, the extracted sampler's four ring rails and shared rail
 drew 577.16 µW, exceeding the 500 µW whole-block limit before digital power.
 The exact whole-block sum, hot-corner functional result (#865) and corrected
 standby envelope remain open. The earlier mapping met DR-0018 for standby.
-The corrected footprint and routed
-interface also grade `not measured`. The Area row identifies the earlier
-composition's measured miss.
+The routed interface grades
+`not measured`. The Area row grades `unmet` on the earlier composition's
+measured miss (stale route, 0.126116 mm2); the corrected route is pending and
+the larger corrected mapping is not expected to change the verdict.
 
 **Item 8 is cited** (issue #321): `8.analog` and `8.digital` both cite
 `characterization-envelope.json`, a `generic` envelope that the report

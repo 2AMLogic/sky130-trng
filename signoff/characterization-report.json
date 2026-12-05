@@ -2,8 +2,8 @@
   "caveat": "Simulation-derived and provisional until measured on silicon. Aggregates committed records only; never upgrades a verdict.",
   "counts": {
     "met": 5,
-    "not measured": 2,
-    "unmet": 3
+    "not measured": 1,
+    "unmet": 4
   },
   "generator": "sim/bin/characterization_report.py",
   "overall": "fail",
@@ -434,6 +434,16 @@
     {
       "evidence": [
         {
+          "check": "STALE ROUTE, measured miss retained: pre-#909 drawn whole block < 0.05 mm2. It missed at 0.126116 mm2, and the routed digital die alone (0.060050 mm2) already exceeded the target. The corrected mapping is larger (2400 -> 2671 cells, +11.3%; synthesized area 21647.01 -> 23919.19 um2, +10.5% at the same yosys and off-pin PDK), so the corrected route is not expected to meet it.",
+          "detail": "observed 0.126116",
+          "level": null,
+          "pvt": [],
+          "record_id": null,
+          "record_path": "layout/trng_whole/report.json",
+          "sha256": "d98e25c9e601f09e9d9c39cbdecbde9fafa3ca03f38e45d9426cf53733dc0ae8",
+          "verdict": "unmet"
+        },
+        {
           "check": "whole-block drawn area < 0.05 mm2. The pre-#909 composition missed at 0.126116 mm2. Both compaction studies (20261009-214736-760b4d3 and 20261010-105914-824542d) used the earlier RTL. The corrected footprint awaits routing.",
           "detail": "record file not found",
           "level": null,
@@ -448,7 +458,7 @@
       "pvt_coverage": [],
       "stretch": "\u2014",
       "target": "< 0.05 mm\u00b2",
-      "verdict": "not measured"
+      "verdict": "unmet"
     },
     {
       "evidence": [

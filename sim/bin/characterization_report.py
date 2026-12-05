@@ -173,6 +173,15 @@ EVIDENCE: dict[str, list[dict]] = {
     ],
     "Area": [
         {
+            "record": "layout/trng_whole/report.json",
+            "check": "STALE ROUTE, measured miss retained: pre-#909 drawn whole block < 0.05 mm2. "
+                     "It missed at 0.126116 mm2, and the routed digital die alone (0.060050 mm2) "
+                     "already exceeded the target. The corrected mapping is larger (2400 -> 2671 "
+                     "cells, +11.3%; synthesized area 21647.01 -> 23919.19 um2, +10.5% at the same "
+                     "yosys and off-pin PDK), so the corrected route is not expected to meet it.",
+            "field": "area.area_mm2", "op": "lt", "value": 0.05, "pvt": None,
+        },
+        {
             "record": "sim/post-layout-whole-block/records/<pending-corrected-route>.json",
             "check": "whole-block drawn area < 0.05 mm2. The pre-#909 composition missed "
                      "at 0.126116 mm2. Both compaction studies (20261009-214736-760b4d3 and "
@@ -565,7 +574,8 @@ def render_md(rep: dict) -> str:
     for r in rep["rows"]:
         ev = "<br>".join(
             f"`{e['record_id']}` `{e['sha256'][:16]}` {e['verdict']}" if e["record_id"]
-            else f"{e['verdict']}: `{e['record_path']}` missing" for e in r["evidence"]) or "none"
+            else (f"`{e['record_path']}` `{e['sha256'][:16]}` {e['verdict']}" if e["sha256"]
+                  else f"{e['verdict']}: `{e['record_path']}` missing") for e in r["evidence"]) or "none"
         pvt = _esc(", ".join(r["pvt_coverage"])) or "none"
         L.append(f"| {_esc(r['parameter'])} | {_esc(r['target'])} | **{r['verdict']}** | {pvt} | {ev} |")
     L += ["", "## Per-row evidence", ""]

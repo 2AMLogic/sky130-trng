@@ -331,9 +331,11 @@ The claim mirrors the read's own pop condition, evaluated on pre-edge state:
 This puts the bus read strobe and address, and the raw tap (through the
 RCT/APT trip comparison), on the combinational path to `out_valid`. For the
 50 kHz mapping, ABC estimates 4.77 ns for the largest combinational cone
-at TT/25 °C/1.8 V, before placement and wire delay. Establishing margin
-for this interface requires routed input-to-`out_valid` timing across
-corners, with input arrival times and the receiver's setup budget.
+at TT/25 °C/1.8 V, before placement and wire delay. The 4.77 ns figure is a wire-free bound on the whole design, and no host
+input-arrival window is stated for `bus_re`/`bus_addr`. Routed
+input-to-`out_valid` timing across corners, against a stated input-arrival
+window and the receiver's setup budget, is a **ratification gate** for this
+interface.
 [Synthesis record](../../sim/digital-synthesis/records/20261204-043746-04e5087c.md)
 
 Register priority gives each word to one consumer even when both request
