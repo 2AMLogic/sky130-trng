@@ -138,6 +138,77 @@ mm² (best compaction estimate, not composed, degraded electrical layout), and
 row stops being a constraint the design is judged against, so the
 justification must be stronger than "the design does not meet it".
 
+Measurement evidence for A-1/A-2 (#599). FIFO storage accounts for 10,542.6
+of the mapped digital netlist’s 22,203.8 µm² (47.5%). The depth-2 variant
+synthesizes at 16,129.2 µm² (−27.4% against its same-tool control). Adopting
+it would change the DR-0004 §4.4 buffering contract.
+[Gate measurements](../../sim/area-limiter-study/records/20261121-082710-14fc78f.md)
+
+The composed block occupies **0.126116 mm²**. Composition overhead accounts
+for 37.1% of that area, and the two stacking-artifact rectangles occupy 75%
+of the overhead. Subtracting the aligned bounding-box area from the fixed
+area for each pair of identical macros gives estimated recovery of −659 to
++10,715 µm². For example, the 40% FIFO-2/F1 case saves 2,842 µm² even
+though F1 is wider than digital (220.400 vs 208.856 µm).
+
+F1 folds the samplers into two rows of three and retains the ring row.
+Including the VSS landing gives a 220.400 × 81.940 µm envelope. The VDD and
+VSS extensions from the drawn met1 rail ends total 110.830 µm. With RO1
+crossing row B on met3, the estimated internal routing change is −281.71 µm.
+The best fixed-pin-edge estimate on rep65 is **0.061219 mm² (1.224× target)**. The folded fixed-pin-edge rows (and the paired deltas and 114.78 µm boundary) are bbox packing bounds, not routable floorplans: with the digital east pin edge held at x = 200 µm the narrowed analog macro leaves 20.4 µm (F1) or 0 µm (F2) east of it, so the four shared/inter-macro taps land west of x = 200 µm over the digital macro and cannot use the committed nested-L east corridor. A different escape topology is needed and its area is not included.
+The digital macro remains the largest contributor. Both stacking options
+and their equality boundaries assume the three coincident Q-tap pairs can
+fan out to distinct met5 lanes within the estimated envelope. With F1 fixed, the
+0.050000 mm² equality boundary allows a digital square 114.78 µm per side.
+Edge alignment adds 2.15 µm of escape width and tightens that boundary to
+112.58 µm. The strict target requires a smaller square. Even the larger
+square provides only 13,173 µm² for the variant’s 16,129 µm² of mapped cells.
+
+The lowest estimate among the studied rows is **0.055898 mm²** for edge-aligned
+FIFO-2/F2, but it is not offered as an anchor: it rests on a ring arrangement
+the study recommends against. F2 grows the analog macro by 3,208 µm² and adds
+a vertical neighbour on every ring, whose decorrelating-skew gap against
+DR-0003 §8 is unmeasured. Layout, PEX and DR-0009's tied/float/solo bracket
+now exist, so that precondition is discharged; a drawn F2 bracketed against
+them would be needed before this row could be used (tracked in #609/#611).
+Its digital die scales from synthesis at assumed utilisation, and pin access
+still needs verification. The study recommends against F2. The drawn block provides the
+integration footprint pending composition and verification of a replacement
+in #611. The F1 implementation and FIFO-depth decision are tracked in #609
+and #610. F1 has not been dry-run through `klt gen-compose`; its met3/met4 routing needs `layer_role` `metal4`/`metal5` (klayout-tools#2738, klt >= 0.8.0; the committed pin 0.6.0 lacks them). A-1 and A-2 remain proposed for the operator.
+`klt economy layout/trng_whole/trng_whole.gds --top trng_whole --format json`
+(klt `0.10.1.dev337+g069efa640428`, run on the review host, not the 0.6.0
+layout pin; input `sha256:af2f8dfe2800599e97d769bdedd14924c9fa3f24fc7e1c4f43ccd72ac5572ddd`)
+reports utilization 0.5184, bbox tightness 1.0, dead margins of 94.54 µm
+(right) and 55.583 µm (top), and a largest empty region of true area
+18,109 µm² (14.4% of the 126,116 µm² bbox). That region's own bounding box is
+x 200.0 to 330.96 µm, y 0 to 271.1 µm, with `fill_fraction` 0.51: it is a
+background swath connecting several smaller gaps, not one clean empty
+rectangle, and it does not span the full block height. In particular it does
+not show a free east strip: no east routing corridor is sized in this study.
+These are the AREA-EFF inputs for whether the area is well spent; they are
+cited here as measured on the drawn block, not on any estimated row.
+
+FIFO depth ladder. Only depth 2 was synthesised (16,129.2 µm²). Depth 1 and
+depth 0 were not, and they change the DR-0004 §4.4 buffering contract further
+than depth 2 does. A storage-only bound from the measured 10,542.6 µm² at depth
+4 (about 2,636 µm² per entry) puts the additional saving at depth 1 at no more
+than about 2,636 µm², and at depth 0 at no more than about 5,271 µm². Closing
+the F1 digital-square equality boundary (13,173 µm², 114.78 µm per side)
+from 16,129 µm² needs about 2,956 µm² more, so depth 1 cannot reach it by
+this bound; only depth 0 could, by removing the buffer altogether. These are
+unmeasured arithmetic bounds, not synthesis results. A storage style change
+(the candidate DR-0010 A-1 names) is likewise not priced. Measuring depth 1/0
+and storage style is part of the FIFO-depth decision, #610.
+
+F1's fold moves every buffer-to-XOR haul asymmetrically (ro2/ro3 −166.98 µm;
+ro1/ro4/xo +23.6 to +27.9 µm) and adds an RO1 met3 bridge over row B plus
+clk/rst_n risers. Coupling and haul timing are not modelled, so DR-0003's
+w_90 and N_max_combine = 6 ceiling holds at the committed geometry only. Any
+folded layout must re-measure both before they are cited for it (#609).
+
+[Corrected geometry and paired estimates](../../sim/area-limiter-study/records/20261205-031517-1c886990.md)
+
 ## Operator options: power (pending evidence, not pre-decided)
 
 Not decidable now. The array-only worst case (R3, ≈ 473.9 µW) already sits
