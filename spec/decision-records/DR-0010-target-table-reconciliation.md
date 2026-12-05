@@ -176,10 +176,16 @@ still needs verification. The study recommends against F2. The drawn block provi
 integration footprint pending composition and verification of a replacement
 in #611. The F1 implementation and FIFO-depth decision are tracked in #609
 and #610. F1 has not been dry-run through `klt gen-compose`; its met3/met4 routing needs `layer_role` `metal4`/`metal5` (klayout-tools#2738, klt >= 0.8.0; the committed pin 0.6.0 lacks them). A-1 and A-2 remain proposed for the operator.
-`klt economy` on the drawn block (`layout/trng_whole/trng_whole.gds`, top
-`trng_whole`, tool version as pinned for layout) reports utilization 0.5184,
-bbox tightness 1.0, dead margins of 94.54 µm (right) and 55.583 µm (top), and
-a largest empty region of 18,109 µm² (x 200.0 to 330.96 µm, full height).
+`klt economy layout/trng_whole/trng_whole.gds --top trng_whole --format json`
+(klt `0.10.1.dev337+g069efa640428`, run on the review host, not the 0.6.0
+layout pin; input `sha256:af2f8dfe2800599e97d769bdedd14924c9fa3f24fc7e1c4f43ccd72ac5572ddd`)
+reports utilization 0.5184, bbox tightness 1.0, dead margins of 94.54 µm
+(right) and 55.583 µm (top), and a largest empty region of true area
+18,109 µm² (14.4% of the 126,116 µm² bbox). That region's own bounding box is
+x 200.0 to 330.96 µm, y 0 to 271.1 µm, with `fill_fraction` 0.51: it is a
+background swath connecting several smaller gaps, not one clean empty
+rectangle, and it does not span the full block height. In particular it does
+not show a free east strip: no east routing corridor is sized in this study.
 These are the AREA-EFF inputs for whether the area is well spent; they are
 cited here as measured on the drawn block, not on any estimated row.
 
