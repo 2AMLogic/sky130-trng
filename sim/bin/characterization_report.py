@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Deterministic aggregated characterization report (T1 item 8, issue #291).
 
-Reads the spec target table in ``README.md`` and the minted
-``sim/*/records/*.json`` evidence records and writes
+Reads the spec target table in ``README.md``, the minted ``sim/*/records/*.json``
+records and the pinned 50 kHz sampler corner report, and writes
 
     signoff/characterization-report.md
     signoff/characterization-report.json
@@ -35,7 +35,7 @@ Usage::
     python3 sim/bin/characterization_report.py            # (re)write
     python3 sim/bin/characterization_report.py --check    # exit 1 if stale
 
-Standard library only, plus the repo's shared digest helper (layout/bin/_hashing.py).
+Uses the standard library and the repository's digest and measurement helpers.
 """
 from __future__ import annotations
 
@@ -48,18 +48,22 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "layout" / "bin"))
 from _hashing import sha256_bytes  # noqa: E402
+from measurement_names import measurements_by_name  # noqa: E402
 
 OUT_MD = "signoff/characterization-report.md"
 OUT_JSON = "signoff/characterization-report.json"
 OUT_ENVELOPE = "signoff/characterization-envelope.json"
 SPEC_FILE = "README.md"
 SPEC_HEADING = "## Target specification"
+SAMPLER_COLD_REPORT = "sim/post-layout-sampler-core/corners/ts20u-m40C-1.98V/report.json"
 
 MET, UNMET, NOT_MEASURED = "met", "unmet", "not measured"
 
 # spec parameter -> list of evidence entries. Each entry names one committed
 # record, one comparison on one field ("a.b[].c": "[]" takes the worst case
-# over the list), and where its PVT coverage is read from.
+# over the list), and where its PVT coverage is read from. A <pending-...>
+# path names a required record that does not exist yet. evaluate() reports
+# that entry as "not measured" until a real record replaces it.
 EVIDENCE: dict[str, list[dict]] = {
     "Raw rate": [{
         "record": "sim/ro-array-operating-point/records/20260825-093740-53f1f7a.json",
@@ -169,39 +173,55 @@ EVIDENCE: dict[str, list[dict]] = {
     ],
     "Area": [
         {
-            "record": "sim/digital-floorplan-compaction/records/20261009-214736-760b4d3.json",
-            "check": "target_status == met (target 0.05 mm2)",
-            "field": "target_status", "op": "eq", "value": "met", "pvt": None,
+            "record": "layout/trng_whole/report.json",
+            "check": "STALE ROUTE, measured miss retained: pre-#909 drawn whole block < 0.05 mm2. "
+                     "It missed at 0.126116 mm2, and the routed digital die alone (0.060050 mm2) "
+                     "already exceeded the target. The corrected mapping is larger (2400 -> 2671 "
+                     "cells, +11.3%; synthesized area 21647.01 -> 23919.19 um2, +10.5% at the same "
+                     "yosys and off-pin PDK), so the corrected route is not expected to meet it.",
+            "field": "area.area_mm2", "op": "lt", "value": 0.05, "pvt": None,
         },
         {
-            "record": "sim/digital-repaired-compaction/records/20261010-105914-824542d.json",
-            "check": "target_status == met (target 0.05 mm2)",
-            "field": "target_status", "op": "eq", "value": "met", "pvt": None,
+            "record": "sim/post-layout-whole-block/records/<pending-corrected-route>.json",
+            "check": "whole-block drawn area < 0.05 mm2. The pre-#909 composition missed "
+                     "at 0.126116 mm2. Both compaction studies (20261009-214736-760b4d3 and "
+                     "20261010-105914-824542d) used the earlier RTL. The corrected footprint awaits routing.",
+            "field": "area_mm2", "op": "lt", "value": 0.05, "pvt": None,
         },
     ],
-    # DR-0018: idle envelope ratified at <= 200 uW worst-corner. The idle half
-    # is evidenced pre-layout; the 125 C digital Liberty term is a labelled
-    # extrapolation from the ff_100C_1v95 view (no 125 C library corner).
-    # The whole-block active figure (< 500 uW) has no record yet: #308 (gated
-    # on #307) must land one. Its declared path is absent on purpose -- an
-    # absent record renders `not measured`; pointing at the existing
-    # 20261012-042202-dd84c67 whole-block record would render `unmet` and
-    # misreport "not yet measured" as "target failed".
     "Power": [
         {
             "record": "sim/ro-array-idle-leakage/records/20261106-185750-8deaf42.json",
-            "check": "idle: worst-corner combined standby 114.87 uW (analog .op + digital Liberty "
-                     "leakage) <= 200 uW envelope (DR-0018); the 125 C digital term is a LABELLED "
-                     "EXTRAPOLATION from the ff_100C_1v95 view, not a 125 C library corner "
-                     "(38.04 uW without it). Pre-layout sampler_core; provisional until silicon.",
+            "check": "historical standby <= 200 uW on the pre-#909 mapping, including the "
+                     "DR-0018 labelled 125 C digital extrapolation. The worst corner left "
+                     "85.13 uW margin. Per-cell leakage varies with cell type and corner.",
             "field": "worst.combined_with_hot_extrapolation.value_uw", "op": "le", "value": 200,
             "pvt": "rows[]",
         },
         {
+            "record": "sim/ro-array-idle-leakage/records/<pending-corrected-mapping>.json",
+            "check": "corrected mapping: worst-corner combined standby <= 200 uW (DR-0018); "
+                     "only TT digital leakage is currently available.",
+            "field": "worst.combined_with_hot_extrapolation.value_uw", "op": "le", "value": 200,
+            "pvt": "rows[]",
+        },
+        {
+            "record": SAMPLER_COLD_REPORT,
+            "check": "50 kHz extracted sampler including the RO array: five-rail active power "
+                     "< 500 uW is necessary for the whole block. Cold corner with raw_valid high "
+                     "(PR #628 at 0f6bf2cc, off-pin open_pdks f6eeac7d).",
+            "field": "active_power_uw", "op": "lt", "value": 500, "pvt": "pvt",
+        },
+        {
             "record": "sim/post-layout-whole-block/records/<pending-308>.json",
-            "check": "active: whole-block active power < 500 uW -- NOT MEASURED. No whole-block "
-                     "active-power record exists yet; #308 (gated on #307) must land one. "
-                     "Re-point this entry at the real record id and field when it does.",
+            "check": "50 kHz whole-block active power < 500 uW (#308). The full rail sum is pending. "
+                     "The hot leg has an unresolved raw_valid check (DR-0010 P-1, #865). "
+                     "Separate 10 MHz observation: "
+                     "the extracted sampler_core including the RO array drew 585.3/602.6 uW "
+                     "at ff/1.98 V, -40/+125 C. Both exceed 500 uW at that frequency "
+                     "(pex-sampler-core/20261121-041842-fa7dd286, off-pin extraction "
+                     "f6eeac7d, executed model library SHA-256 "
+                     "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84).",
             "field": "active_power_uw", "op": "lt", "value": 500,
             "pvt": None,
         },
@@ -263,14 +283,27 @@ EVIDENCE: dict[str, list[dict]] = {
     # time-to-first-valid is derived in DR-0004 section 6, not recorded.
     "Interface": [
         {
-            "record": "sim/digital-rtl-equivalence/records/20260905-192519-2ecb0a3.json",
+            "record": "sim/digital-rtl-equivalence/records/20261204-043653-04e5087c.json",
             "check": "RTL is cycle-for-cycle equivalent to the behavioural model (0 mismatches)",
             "field": "mismatches", "op": "le", "value": 0, "pvt": None,
         },
         {
-            "record": "sim/digital-functional-verification/records/20261009-120511-d9f51a4.json",
+            "record": "sim/digital-synthesis/records/20261204-043746-04e5087c.json",
+            "check": "both corrected mappings pass the complete 9595-cycle gate cosimulation "
+                     "(off-pin open_pdks f6eeac7d, project pin c6d73a35; klt 0.10.1.dev112 / yosys 0.67+post)",
+            "field": "configs[label=unconstrained|50khz-constrained].gate_cosim", "op": "complete_cosim",
+            "value": 9595, "pvt": None,
+        },
+        {
+            "record": "sim/digital-functional-verification/records/<pending-corrected-route>.json",
             "check": "routed gate-level netlist passes the directed suite (functional/unit-delay)",
             "field": "verdict.routed_gate_baseline", "op": "eq", "value": True, "pvt": None,
+        },
+        {
+            "record": "sim/digital-section-behavioral/records/20260905-192548-2ecb0a3.json",
+            "check": "experiment F returns raw words while conditioned output is gated; "
+                     "the corrected RTL/model equivalence program replays gated RAW_DATA reads",
+            "field": "experiments.F.raw_words_readable_while_gated", "op": "ge", "value": 1, "pvt": None,
         },
         {
             "record": "sim/digital-section-behavioral/records/20260905-192548-2ecb0a3.json",
@@ -362,6 +395,10 @@ def compare(values: list, op: str, want, missing: int = 0) -> tuple[bool, str]:
     if not values:
         return False, "field absent from record"
     try:
+        if op == "complete_cosim":
+            ok = all(v["ok"] is True and v["mismatches"] == 0
+                     and v["cycles"] == v["expected_len"] == v["actual_len"] == want for v in values)
+            return ok, f"observed {[(v['actual_len'], v['mismatches']) for v in values]} (cycles, mismatches)"
         if op == "all_detected":
             # each value is {"detected": int, "runs": int}; met only if detected == runs > 0
             pairs = [(v["detected"], v["runs"]) for v in values]
@@ -411,6 +448,32 @@ def pvt_labels(rec: dict, path: str | None) -> list[str]:
 _UNIT_GAP = re.compile(r"(-?\d+(?:\.\d+)?) ([CV])\b")
 
 
+def sampler_power_record(root: Path, report: dict) -> dict:
+    """Reduce the extracted leg of the pinned #628 run to the record fields we grade."""
+    plan = json.loads((root / SAMPLER_COLD_REPORT).with_name("plan.json").read_bytes())
+    if (plan["timing"]["ts_s"] != 20e-6
+            or plan["netlist_sha256"] != report["environment"]["netlist_sha256"]):
+        raise ValueError("50 kHz sampler report does not match its planned deck")
+    corner, = report["corners"]
+    supplies = corner["supply_v"]
+    vdd = supplies["Vddp"]
+    if (report["status"] != "pass" or corner["status"] != "pass"
+            or corner["process"] != "ff" or corner["temperature_c"] != -40
+            or any(supplies[rail] != 1.98 for rail in ("Vddp", "Vddrp1", "Vddrp2", "Vddrp3", "Vddrp4"))
+            or any(m["status"] != "pass" for m in corner["measurements"])):
+        raise ValueError("expected a passing ff/-40 C/1.98 V sampler run")
+    measured = measurements_by_name(corner)
+    if measured["x_snap_valid"] <= vdd / 2:
+        raise ValueError("raw_valid is low in the extracted sampler")
+
+    # ngspice reports negative supply-source current when the circuit draws power.
+    amps = sum(measured[f"x_ir{i}_act"] for i in range(1, 5)) + measured["x_ib_act"]
+    return {"record_id": report["environment"]["remote"]["job_id"],
+            "level": "extracted transistor-level transient",
+            "pvt": {"process": corner["process"], "temp_c": corner["temperature_c"], "vdd_v": vdd},
+            "active_power_uw": -amps * vdd * 1e6}
+
+
 def evaluate(root: Path, entry: dict) -> dict:
     rel = entry["record"]
     res = {"record_path": rel, "check": entry["check"]}
@@ -421,6 +484,8 @@ def evaluate(root: Path, entry: dict) -> dict:
         return res
     raw = p.read_bytes()
     rec = json.loads(raw)
+    if rel == SAMPLER_COLD_REPORT:
+        rec = sampler_power_record(root, rec)
     values, missing = extract_strict(rec, entry["field"])
     ok, detail = compare(values, entry["op"], entry.get("value"), missing)
     res.update(verdict=MET if ok else UNMET, detail=detail,
@@ -509,7 +574,8 @@ def render_md(rep: dict) -> str:
     for r in rep["rows"]:
         ev = "<br>".join(
             f"`{e['record_id']}` `{e['sha256'][:16]}` {e['verdict']}" if e["record_id"]
-            else f"{e['verdict']}: `{e['record_path']}` missing" for e in r["evidence"]) or "none"
+            else (f"`{e['record_path']}` `{e['sha256'][:16]}` {e['verdict']}" if e["sha256"]
+                  else f"{e['verdict']}: `{e['record_path']}` missing") for e in r["evidence"]) or "none"
         pvt = _esc(", ".join(r["pvt_coverage"])) or "none"
         L.append(f"| {_esc(r['parameter'])} | {_esc(r['target'])} | **{r['verdict']}** | {pvt} | {ev} |")
     L += ["", "## Per-row evidence", ""]

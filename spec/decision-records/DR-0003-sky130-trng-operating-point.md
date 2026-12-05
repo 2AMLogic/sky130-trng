@@ -112,33 +112,40 @@ them (`sim/ro-array-operating-point/`):
 | 10 Mbps | 0.1 us | 773 | 6 | IMPOSSIBLE |
 | 1 Mbps | 1 us | 78 | 6 | IMPOSSIBLE |
 | 100 kbps | 10 us | 8 | 6 | IMPOSSIBLE |
-| ~78 kbps | ~12.9 us | 7 | 6 | the ceiling |
+| 77.67 kbps | 12.875 us | 7 | 6 | infeasible at this sampled period |
 | **50 kbps** | **20 us** | **4** | **6** | **`N = 4`, drawn** |
 | 10 kbps | 100 us | 1 | 6 | over-margined |
 
-The README's draft `> 1 Mbps` row is not merely expensive here, it is
-**unreachable at any array size**: the combining gate runs out of bandwidth
-roughly two orders of magnitude before the sizing law runs out of rings.
-The architectural ceiling on the raw rate, at any `N`, is **~78 kbps**.
+At 1 Mbps the sizing model requires at least 78 rings and the combining
+gate allows at most six. The draft `> 1 Mbps` target is therefore
+unreachable with this topology under the sizing assumptions.
+The independent-ring model gives a six-ring boundary of about 12.876 us
+(77.66 kbps). The period scales inversely with ring count, so this is
+the four-ring threshold of 19.314 us multiplied by 4/6. The record's
+12.875 us sample falls just below the boundary and requires seven rings
+after rounding up. Both rates round to **~78 kbps**. This is a model
+bound on the sampling rate. The four-ring design uses 50 kbps, and its
+entropy delivery rate remains unverified.
 
 ### 3. `N = 4`: the largest power-of-two clearing the combining bound with margin
 
 `N = 4` is chosen over `N = 6` (the exact combining-bound value) because it
 is a power of two, which keeps the combining tree a balanced binary tree
 (3 gates, depth 2, every ring the same tree-distance from `xo`) and because
-it is the smallest `N` clearing the entropy floor at a round `T_s`, hence
+it is the smallest `N` clearing the jitter model's sizing target at a round `T_s`, hence
 the smallest in area and supply current among the choices that clear both
 bounds. At `T_s = 20 us`: `Q_array = 4 * Q_ring_loaded(20 us)` = 6.158e-3,
-`1.036x` the `M*Q_H0` = 5.946e-3 requirement (guaranteed `H` = 0.5415,
-against the `H0 = 0.5` target). The smallest `T_s` at which `N = 4` clears
-the requirement at all is 19.31 us (51.78 kbps); 20 us / 50 kHz / 50 kbps is
-the rounded, slightly more conservative choice.
+`1.036x` the `M*Q_H0` = 5.946e-3 requirement. Assuming independent ring
+jitter, the model predicts `H` = 0.5415 bit/sample against the `H0 = 0.5`
+sizing target. Four rings reach that target at 19.31 us (51.78 kbps).
+The chosen sampling operating point is 20 us / 50 kHz / 50 kbps. The raw
+entropy floor remains open under #221 (DR-0010 rows 2–3).
 
 **The README's raw-rate row moves from `> 1 Mbps` (draft) to `50 kbps`**,
 and the min-entropy row's own sizing basis moves from DR-0002's bare-ring
 `T_0` to the buffer-loaded one (§3 below). This is a real drop of more than
-an order of magnitude from the aspirational draft row, and it is not this
-record's to soften: the ceiling is measured, not assumed.
+an order of magnitude from the aspirational draft row. The rate bound
+combines simulated ring and gate measurements with the entropy sizing law.
 
 ### 4. Stage count: five, re-confirmed at its own count on sky130 rather than borrowed from `ro_ring11`
 
@@ -365,7 +372,7 @@ reading as measured.
 - **Negative / accepted cost**:
   - **The README's draft `> 1 Mbps` raw-rate row is not merely revised
     downward, it is retired as unreachable at this topology.** The
-    architectural ceiling this record measures is ~78 kbps at any `N`; the
+    model-derived upper bound on the raw sampling rate is ~78 kbps. The
     chosen operating point (50 kbps) sits below even that ceiling for
     margin. This is a larger gap than DR-0002 alone implied, because
     DR-0002 did not measure the combining constraint.

@@ -20,8 +20,8 @@ Covers:
 6. Full ``N = 75`` stimulus card hashes match ``test_standalone_waveform_bytes``'s
    pinned SHA-256 digests.
 7. Extraction from the committed ``20261114-gate-model-full`` report + plan
-   decodes all 749 measurements with zero undecodable entries and matches a
-   synthetic model-equivalent Icarus trace.
+   decodes all 749 measurements with zero undecodable entries. The pre-fix
+   capture disagrees with the corrected model at cycles 37 and 74.
 8. Fail-closed guards: duplicate measurement names in the gate report and
    truncated Icarus traces refuse loudly.
 9. (#826) The stimulus vectors are ``program.stimulus_vectors`` rendered by
@@ -144,6 +144,9 @@ class TestCrossCheckComparison(unittest.TestCase):
         self.assertEqual(res["first_out_valid"], {
             "gate": 36, "icarus": 36, "model": 36, "status": "match",
         })
+        # RAW_DATA owns the word at 37. All three traces have out_valid low.
+        self.assertEqual([w["cycle"] for w in res["word_checks"] if w.get("not_compared")],
+                         [37, 72, 73])
         self.assertEqual(res["counts"]["words_compared"], 11)
         self.assertEqual(res["counts"]["words_matched"], 11)
         self.assertEqual(res["counts"]["words_not_compared"], 3)
@@ -156,9 +159,9 @@ class TestCrossCheckComparison(unittest.TestCase):
         n = 75
         gate = _synthetic_gate_obs(self.model_rows, n, self.pattern)
         icarus = _synthetic_icarus_rows(self.model_rows, n)
-        # Shift Icarus out_valid one cycle later: 36 -> 0, 37 -> 1, 38 -> 1
+        # Move the Icarus pulse one cycle later.
         icarus[36]["out_valid"] = 0
-        icarus[38]["out_valid"] = 1
+        icarus[37]["out_valid"] = 1
         res = CCL.compare_traces(gate, icarus, self.model_rows, n)
         self.assertEqual(res["verdict"], "fail")
         self.assertEqual(res["first_out_valid"]["status"], "mismatch")
@@ -172,7 +175,7 @@ class TestCrossCheckComparison(unittest.TestCase):
             d["cycle"] for d in res["disagreements"]
             if d["kind"] == "scalar" and d["signal"] == "out_valid"
         }
-        self.assertEqual(ov_cycles, {36, 38})
+        self.assertEqual(ov_cycles, {36, 37})
 
     def test_injected_one_cycle_out_valid_shift_early_fails(self) -> None:
         n = 75
@@ -222,7 +225,7 @@ class TestCrossCheckComparison(unittest.TestCase):
         })
         self.assertNotEqual(res["first_out_valid"]["status"], "match")
 
-    def test_committed_gate_model_report_decodes_and_matches_synthetic_icarus(self) -> None:
+    def test_pre_fix_gate_model_disagrees_with_corrected_trace_at_cycles_37_and_74(self) -> None:
         report = json.loads(COMMITTED_REPORT.read_text())
         gate = CCL.extract_gate_model_trace(report, self.plan, 75)
         self.assertEqual(gate["undecodable"], [])
@@ -230,7 +233,11 @@ class TestCrossCheckComparison(unittest.TestCase):
         self.assertEqual(gate["odata"][36], 0x5C6A78E9)
         icarus = _synthetic_icarus_rows(self.model_rows, 75)
         res = CCL.compare_traces(gate, icarus, self.model_rows, 75)
-        self.assertEqual(res["verdict"], "pass")
+        self.assertEqual(res["verdict"], "fail")
+        self.assertEqual([(d["measurement"], d["gate"], d["model"]) for d in res["disagreements"]],
+                         [("odata_k74_b*", "0x00000000", "0xc2f6274b"),
+                          ("out_valid_k37", "1", "0"),
+                          ("out_valid_k74", "0", "1")])
         self.assertEqual(res["first_out_valid"]["status"], "match")
         self.assertEqual(res["first_out_valid"]["gate"], 36)
 
@@ -302,13 +309,10 @@ class TestCrossCheckCli(unittest.TestCase):
                                     r"raw_bit_pattern has 4 bits, need 64"):
             self.cc.build_stimulus_vectors(75, raw_bit_pattern="1001")
 
-    def test_cli_exits_nonzero_on_disagreement(self) -> None:
+    def test_cli_exits_nonzero_for_pre_fix_gate_capture(self) -> None:
         stim = self.cc.build_stimulus_vectors(75, raw_bit_pattern=self.pattern)
-        bad_obs = _synthetic_icarus_rows(self.model_rows, 75)
-        bad_obs[36]["out_valid"] = 0
-        bad_obs[38]["out_valid"] = 1
         fake_icarus = {
-            "observations": bad_obs,
+            "observations": _synthetic_icarus_rows(self.model_rows, 75),
             "observations_txt": "",
             "stimulus_txt": stim["stimulus_text"],
             "stimulus_txt_sha256": stim["stimulus_text_sha256"],

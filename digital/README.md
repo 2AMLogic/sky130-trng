@@ -57,7 +57,7 @@ Word-addressed; software byte offset is `4 × word`.
 | 0x0 | 0x00 | `CTRL` | RW | `[0]` EN, `[1]` OUT_MODE (0 = raw, 1 = conditioned), `[2]` SOFT_RST (self-clearing) |
 | 0x1 | 0x04 | `STATUS` | RO | `[0]` STARTUP_DONE, `[1]` GATED, `[2]` RAW_TAP_VALID, `[3]` RAW_FIFO_VALID, `[4]` COND_FIFO_VALID, `[5]` ALARM, `[11:8]` raw FIFO level, `[15:12]` conditioned FIFO level, `[16]` RAW_OVF, `[17]` COND_OVF |
 | 0x2 | 0x08 | `RAW_DATA` | RO, pops | 32 raw bits, LSB-first. **Never gated** |
-| 0x3 | 0x0C | `DATA` | RO, pops | one conditioned word; reads 0 and does not pop while gated |
+| 0x3 | 0x0C | `DATA` | RO, pops | one non-vetted CRC-32 word (no full-entropy claim, DR-0004 §3.3); reads 0 and does not pop while gated |
 | 0x4 | 0x10 | `ALARM` | RW1C | `[0]` RCT, `[1]` APT, `[2]` STARTUP |
 | 0x5 | 0x14 | `HT_RCT_CUTOFF` | RO | `C_RCT` as built (81) |
 | 0x6 | 0x18 | `HT_APT_CUTOFF` | RO | `C_APT` as built (824) |
@@ -66,11 +66,23 @@ Word-addressed; software byte offset is `4 × word`.
 | 0x9 | 0x24 | `HT_COND_BLOCK` | RO | raw bits per conditioned word (256) |
 | 0xA | 0x28 | `ID` | RO | `0x54524E47` ("TRNG") |
 
-The four `HT_*` registers exist because the cutoffs are **provisional**: they
-are a formula evaluation at an assumed `H`, and no sky130 raw bitstream has
-been simulated yet (issue #21). Exposing them read-only means software can
-check what the silicon was actually built with instead of trusting a
-document.
+A stream transfer accepts the selected head when ready and valid are both
+high before the rising edge. A register read that pops the selected FIFO
+(`RAW_DATA` in raw mode, a successful `DATA` read in conditioned mode) owns
+that word: `out_valid` is low on that edge, the bus returns the word, and the
+stream's next transfer is the following word, exactly once. The other FIFO
+stays independently readable. A `DATA` read does not claim the word on a
+health-trip edge: the trip flushes the conditioned FIFO first, the read
+returns zero and pops nothing, and a ready receiver counts the valid
+pre-edge word even though the alarm is set on that edge. `out_valid` is combinational in the register-read
+strobe and address and in the raw tap. See
+[DR-0004 §4.5](../spec/decision-records/DR-0004-sky130-digital-section-architecture.md#45-consumer-ownership-of-each-fifo).
+
+At 50,000 raw samples/s, the CRC produces at most 6,250 output bits/s
+(32 bits per 256 samples). The entropy assessment applies to the raw tap.
+The read-only `HT_*` registers expose the implemented health-test parameters.
+The cutoffs assume 0.5 bit of min-entropy per raw sample and must be
+recalculated if the floor changes under #221. [DR-0010 rows 2–6](../spec/decision-records/DR-0010-target-table-reconciliation.md)
 
 ## Parameters as built
 
@@ -114,8 +126,9 @@ python3 sim/digital-synthesis/harness/synthesize-and-verify.py --emit-record   #
 are committed `klt synthesize` requests against `sky130_fd_sc_hd` at
 `tt_025C_1v80`: one unconstrained (`clock_period_ns: null`, the reproducible
 cell-count baseline), one at this block's own 50 kHz sample-clock period
-(`clock_period_ns: 20000`). Both map to 2320 instances (22203.80 µm² /
-22099.95 µm² respectively); `klt equiv` (`"yosys-sequential"` engine --
+(`clock_period_ns: 20000`). Both map to 2671 instances (24053.07 µm² /
+23919.19 µm² respectively — record `20261204-043746-04e5087c`, the
+off-pin #909 run described below); `klt equiv` (`"yosys-sequential"` engine --
 this design has flip-flops, so the default combinational engine is a hard
 scope error) proves both mapped netlists sequentially equivalent to the
 source RTL, and the same directed stimulus program
@@ -127,11 +140,18 @@ record for cell count, area, ABC's pre-layout `critical_path_ps` estimate
 for both configurations, and `sim/README.md`'s "`level: gate` records"
 section for the convention.
 
-**Cold-start reproduction** (pinned to `sim/pdk.json`'s open_pdks commit;
-`klt --version` at time of record mint is in the record's own `tools`
-block):
+To reproduce the corrected mapping, use the record’s klt
+`0.10.1.dev112+g995164d46fa5`, yosys `0.67+post` and sky130A build below.
+The project pins open_pdks `c6d73a35` in `sim/pdk.json`. The #909 run
+used `f6eeac7d` (re-pin tracked by #314/#315). The earlier mapping used the project pin, klt 0.4.0 and
+yosys 0.69+post. These runs do not isolate an RTL effect on area or leakage.
+The [provenance note](../sim/digital-synthesis/records/20261204-043746-04e5087c/provenance.md) identifies both environments. Both synthesis records pin the same TT
+Liberty deck
+(`sha256:8e78e14442062dba34d414fca6490b2f6b96038d4510d1438ca44fee31487135`).
 
 ```bash
+volare enable --pdk sky130 f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7
+klt pdk find --pdk sky130A --format json  # verify the resolved version is f6eeac7d…
 # either request document, run standalone --
 PDK=sky130A klt synthesize digital/flow/unconstrained/synthesize-trng-digital.json --format json
 PDK=sky130A klt synthesize digital/flow/constrained-50khz/synthesize-trng-digital-50khz.json --format json
@@ -169,14 +189,19 @@ SPEF/SDF gzipped, abstract layout SPICE, klt JSON reports) and the
 append-only record under `sim/digital-pnr/records/` (versions, input
 hashes, area, per-corner timing, negative controls).
 
-What it establishes (see the record for numbers): the section routes with 0
-route-DRC and 0 antenna violations; `klt drc --deck sky130` is clean on the
-routed GDS; cell-level LVS matches the as-built netlist; `klt sta` on the
-routed DEF plus extracted SPEF meets setup and hold at all 16 shipped
-`sky130_fd_sc_hd` Liberty corners at 20000 ns; the routed netlist
-reproduces the normative model over the existing directed program (gate
-co-sim); and four negative controls (LVS pin swap, LVS deleted instance, a
-1 ns clock, an xor-to-and mutant in co-sim) are detected.
+The October 3 P&R record reports zero route-DRC and antenna violations,
+a clean `klt drc --deck sky130` check on the GDS, and a cell-level LVS
+match to the as-built netlist. The routed DEF and extracted SPEF met setup
+and hold at all 16 shipped `sky130_fd_sc_hd` Liberty corners at 20000 ns.
+All four negative controls were detected (LVS pin swap, deleted instance,
+1 ns clock and xor-to-and co-simulation mutant).
+
+The committed `layout/trng_digital/trng_digital.routed.v` matched the
+**pre-#909 model and directed program** at `fa76b17` on all 4,239 cycles
+(seed 20260905). Against the register-ownership model and 9,595-cycle program, that
+same routed netlist differs on 122 cycles (replayed through `sim/digital-synthesis/harness/gate_cosim.py`, Icarus 13.0). The current RTL and both synthesized
+netlists passed the updated program. A routed implementation of the fix is pending.
+[October P&R record](../sim/digital-pnr/records/20261003-212010-fa76b17.md) · [Corrected synthesis record](../sim/digital-synthesis/records/20261204-043746-04e5087c.md)
 
 What it does **not** establish: the DRC deck is klt's curated `sky130` deck,
 not the foundry deck, with no metal-fill/density coverage; LVS compares
@@ -203,6 +228,5 @@ Analog/digital composition and whole-block sign-off remain on #18.
 - **A vetted conditioner.** The README's stretch row (a vetted conditioner
   if the area budget allows) is untouched — this is the non-vetted CRC-32
   the target-specification table names.
-- **Any entropy estimate.** The health tests and the conditioner are logic;
-  the min-entropy they are parameterised by comes from the analog source and
-  has not been simulated for sky130 (issue #21).
+- **Raw entropy characterization.** DR-0010 row 3 summarizes the source
+  simulations and the unresolved raw min-entropy floor under #221.

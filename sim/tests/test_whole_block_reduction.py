@@ -10,7 +10,7 @@ Issue #815 adds the coupled matrix (DR-0017 option (b), one single-process
 request per point): the committed nominal coupled report
 (``runs/20261128-coupled-full``, augmented with finite ring-rail and timing
 scalars the matrix set adds) replays as a positive digital control -- 75
-sampler strobes, 311 matching responses -- and each failure mode is a
+sampler strobes, 310 matching responses -- and each failure mode is a
 negative control: a corrupted capture, an omitted required current, a report
 associated with the wrong point, a report of another deck, a duplicate point.
 The archived flat-deck ``corners/grid-*`` inputs stay readable throughout.
@@ -202,11 +202,8 @@ class WholeBlockReduction(unittest.TestCase):
         self.assertTrue(pt["status"] == "UNMET" and any("duplicate" in r for r in pt["reasons"]))
 
     def test_real_gate_model_report_cross_check(self):
-        # the committed 75-cycle gate-model run's REAL ngspice voltages fed
-        # through the 12-point reducer's corner analysis must match the
-        # shared oracle. The bespoke block this replaces misrowed 8 bus
-        # reads on exactly this report (issue #642): same comparator, same
-        # verdict as runs/20261114-gate-model-full/compare.json (311/311).
+        # The pre-#909 netlist loses the final stream word. Bus reads still
+        # agree, including the eight reads the old comparator misrowed (#642).
         MG = load_module("make_gate_model", BLOCK / "make-gate-model.py")
         report = json.loads((BLOCK / "runs" / "20261114-gate-model-full" / "report.json").read_text())
         real = {e["name"]: e["value"] for e in report["corners"][0]["measurements"]}
@@ -221,8 +218,11 @@ class WholeBlockReduction(unittest.TestCase):
         # and the t_stop-clipped k=74 rdata word stay synthetic
         self.assertGreater(n_real, 400)
         res = R.analyse_corner(c, 1.8)
-        self.assertEqual(res["problems"], [])
-        self.assertTrue(res["oracle"]["match"] is True and res["oracle"]["checks"] > 0)
+        self.assertFalse(res["oracle"]["match"])
+        self.assertEqual(res["oracle"]["mismatches"],
+                         ["odata_k74_b*: transistor 0 != model 3270911819",
+                          "out_valid_k74: transistor 0 != model 1"])
+        self.assertEqual(len(res["problems"]), 1)
 
     def test_pwl_highs_use_declared_vih(self):
         cycles, _ = P.build_program()
@@ -516,8 +516,9 @@ def synth_coupled_corner(proc, temp, vdd, bits=None, status="pass"):
     ``vdd`` rails -- the coupled counterpart of ``synth_corner``."""
     cycles, _ = P.build_program()
     entries, _ = P.coupled_matrix_measurements(cycles, vdd)
-    bits = list(bits) if bits is not None else BITS
     strobes = P.sampler_valid(cycles)
+    if bits is None:
+        bits = [BITS[i % len(BITS)] for i in range(sum(strobes))]
     rows = P.model_replay(bits, captured_valid=strobes)
     hi = vdd
     vals = {}
@@ -580,9 +581,10 @@ class CoupledMatrixReduction(unittest.TestCase):
         self.root = Path(td.name)
 
     def nominal_case(self, report=None, plan=None, dirname="grid-tt-27C-1.80V", root=None):
-        """The committed nominal run filed as the tt / 27 C / 1.8 V point."""
-        report = committed_coupled_report() if report is None else report
+        """Use a matching synthetic corner for the positive control by default."""
         plan = coupled_plan(*NOMINAL, name=dirname) if plan is None else plan
+        if report is None:
+            report = coupled_report_doc(synth_coupled_corner(*NOMINAL), plan["netlist_sha256"])
         return write_coupled(root or self.root, dirname, plan, report)
 
     def fresh(self, name: str) -> Path:
@@ -592,16 +594,24 @@ class CoupledMatrixReduction(unittest.TestCase):
     def measurement(doc: dict, name: str) -> dict:
         return next(m for m in doc["corners"][0]["measurements"] if m["name"] == name)
 
-    def test_committed_nominal_replay_is_met(self):
-        """The positive digital control: the real capture replays to 75
-        sampler strobes and 311 matching responses, and the point is MET."""
+    def test_committed_nominal_run_exposes_the_pre_fix_handshake(self):
+        self.nominal_case(report=committed_coupled_report())
+        point = point_row(R.reduce(self.root, None), *NOMINAL)
+        self.assertEqual(point["status"], "UNMET")
+        # k37: a RAW_DATA read of the selected FIFO owns its word under the
+        # register-ownership rule; the pre-fix capture still shows the stream valid
+        self.assertEqual(point["oracle"]["mismatches"],
+                         ["out_valid_k37: transistor 1 != model 0",
+                          "out_valid_k68: transistor 0 != model 1"])
+
+    def test_matching_nominal_replay_is_met(self):
         self.nominal_case()
         red = R.reduce(self.root, None)
         pt = point_row(red, *NOMINAL)
         self.assertEqual(pt["status"], "MET", pt["reasons"])
         self.assertEqual(pt["reasons"], [])
-        self.assertEqual(pt["oracle"], {"checks": 75 + 75 + 311, "strobes": 75, "bits": 75,
-                                        "responses": 311, "mismatches": [], "match": True})
+        self.assertEqual(pt["oracle"], {"checks": 75 + 75 + 310, "strobes": 75, "bits": 75,
+                                        "responses": 310, "mismatches": [], "match": True})
         self.assertEqual(pt["level"], R.LEVEL_MIXED)
         self.assertEqual(pt["gate_model_sha256"], COUPLED_PLAN["gate_model_sha256"])
         self.assertEqual(pt["timing"]["t_out_valid_first_s"], MATRIX_SCALARS["t_out_valid_first"])
@@ -639,7 +649,7 @@ class CoupledMatrixReduction(unittest.TestCase):
                     self.assertIn(needle, pt["oracle"]["mismatches"])
                     self.assertTrue(any("oracle" in r and needle[:40] in r for r in pt["reasons"]))
                 else:
-                    self.assertTrue(any("transistor" in mm and "model" in mm for mm in pt["oracle"]["mismatches"]))
+                    self.assertTrue(any(mm.startswith(("rdata_", "odata_")) for mm in pt["oracle"]["mismatches"]))
         # the deasserted strobe still decodes: 75 strobes, one fewer bit consumed
         pt = point_row(R.reduce(self.fresh("case1"), None), *NOMINAL)
         self.assertEqual((pt["oracle"]["strobes"], pt["oracle"]["bits"]), (75, 74))
@@ -676,7 +686,7 @@ class CoupledMatrixReduction(unittest.TestCase):
     def test_report_associated_with_the_wrong_point_is_unmet_on_both_points(self):
         """A tt report filed under an ss request: the point it reports and
         the point its plan asked for are both UNMET, neither scored."""
-        doc = committed_coupled_report()
+        doc = coupled_report_doc(synth_coupled_corner(*NOMINAL), COUPLED_PLAN["netlist_sha256"])
         plan = coupled_plan("ss", 27.0, 1.8, name="grid-ss-27C-1.80V")
         write_coupled(self.root, "grid-ss-27C-1.80V", plan, doc)
         red = R.reduce(self.root, None)
@@ -757,7 +767,7 @@ class CoupledMatrixReduction(unittest.TestCase):
         red = R.reduce(self.root, None)
         pt = point_row(red, proc, temp, vdd)
         self.assertEqual(pt["status"], "MET", pt["reasons"])
-        self.assertEqual((pt["oracle"]["strobes"], pt["oracle"]["responses"]), (75, 311))
+        self.assertEqual((pt["oracle"]["strobes"], pt["oracle"]["responses"]), (75, 310))
         self.assertEqual(pt["gate_model_sha256"], "b" * 64)
         row = PVT.deck_row(proc, temp, vdd)
         self.assertEqual(pt["digital_deck"], {

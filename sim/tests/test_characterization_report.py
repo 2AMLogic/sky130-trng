@@ -18,6 +18,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "sim" / "bin"))
 import characterization_report as cr  # noqa: E402
+from _hashing import sha256_file  # noqa: E402
 
 SPEC = """# x
 
@@ -214,8 +215,17 @@ class Committed(unittest.TestCase):
         spec = [r["parameter"] for r in cr.parse_spec_table((REPO / "README.md").read_text())]
         self.assertEqual([r["parameter"] for r in rep["rows"]], spec)
         self.assertEqual(cr.main(["--check"]), 0)
-        # area is stated unmet, not relaxed
-        self.assertEqual(verdicts(rep)["Area"], "unmet")
+        area = next(r for r in rep["rows"] if r["parameter"] == "Area")
+        # The stale-route measured miss stays unmet (precedence unmet > not measured);
+        # the corrected route is still pending.
+        self.assertEqual(area["verdict"], "unmet")
+        self.assertEqual([e["verdict"] for e in area["evidence"]],
+                         ["unmet", "not measured"])
+        self.assertIn("STALE ROUTE", area["evidence"][0]["check"])
+        self.assertIn("0.126116 mm2", area["evidence"][-1]["check"])
+        interface = next(r for r in rep["rows"] if r["parameter"] == "Interface")
+        self.assertEqual([e["verdict"] for e in interface["evidence"]],
+                         ["met", "met", "not measured", "met", "met"])
         # DR-0010 row 3 is open on #221: the failing tt mismatch record keeps it unmet
         self.assertEqual(verdicts(rep)["Raw min-entropy per bit"], "unmet")
         ent = {e["record_id"]: e["verdict"] for e in rep["rows"][2]["evidence"]}
@@ -225,28 +235,55 @@ class Committed(unittest.TestCase):
         self.assertEqual(len(health["evidence"]), 3)
         self.assertTrue(all("#221" in e["check"] for e in health["evidence"][:2]))
 
-    def test_power_row_declared_not_measured(self):
-        # DR-0018 idle envelope is evidenced (met on the committed record);
-        # whole-block active power has no record yet (#308), so the row
-        # stays `not measured` (precedence keeps it from being met).
-        rep = cr.build_report(REPO)
-        power = next(r for r in rep["rows"] if r["parameter"] == "Power")
-        self.assertEqual(power["verdict"], "not measured")
-        self.assertEqual(len(power["evidence"]), 2)
-        idle, active = power["evidence"]
-        self.assertEqual(idle["verdict"], "met")
-        self.assertEqual(idle["record_id"], "20261106-185750-8deaf42")
-        self.assertEqual(active["verdict"], "not measured")
-        self.assertIsNone(active["record_id"])
-        self.assertIn("#308", active["check"])
-        # the declared active record path must not exist: an absent record
-        # renders `not measured`; pointing at the existing whole-block
-        # record would render `unmet` instead
-        self.assertFalse((REPO / active["record_path"]).exists())
-        # pvt_labels must read the record's `process` key: 27 corners
-        # (3 process x 3 temp x 3 vdd), each process-prefixed
-        self.assertEqual(len(idle["pvt"]), 27)
-        self.assertIn("ff 125C 1.98V", idle["pvt"])
+    def test_power_row_preserves_measured_scope(self):
+        power = next(r for r in cr.build_report(REPO)["rows"] if r["parameter"] == "Power")
+        self.assertEqual(power["verdict"], "unmet")
+        historical, idle, sampler, whole = power["evidence"]
+        self.assertEqual(historical["verdict"], "met")
+        self.assertEqual(len(historical["pvt"]), 27)
+        self.assertIn("ff 125C 1.98V", historical["pvt"])
+        self.assertEqual(sampler["verdict"], "unmet")
+        self.assertEqual(sampler["record_id"], "klt-sim-a84860581d91")
+        self.assertEqual(sampler["pvt"], ["ff -40C 1.98V"])
+        self.assertEqual(sampler["sha256"], "44e0935bd1e6351d9b3c7b75444c10e59d798f5683c8679a4799c2bcda0a0db7")
+        self.assertAlmostEqual(float(sampler["detail"].removeprefix("observed ")), 577.16, places=2)
+        self.assertIn("50 kHz whole-block active power", whole["check"])
+        self.assertIn("10 MHz", whole["check"])
+        self.assertIn("20261121-041842-fa7dd286", whole["check"])
+        for pending in (idle, whole):
+            self.assertEqual(pending["verdict"], "not measured")
+            self.assertFalse((REPO / pending["record_path"]).exists())
+
+    def test_sampler_lower_bound_requires_extracted_rails_and_valid_output(self):
+        report = json.loads((REPO / cr.SAMPLER_COLD_REPORT).read_bytes())
+        measures = {m["name"]: m for m in report["corners"][0]["measurements"]}
+        # Remove just the extracted shared-VDD load. The remaining four rails draw 148 uW.
+        measures["x_ib_act"]["value"] = 0
+        self.assertAlmostEqual(cr.sampler_power_record(REPO, report)["active_power_uw"], 148, places=0)
+        measures["x_snap_valid"]["value"] = 0.000397  # invalid hot-leg observation in #865
+        with self.assertRaisesRegex(ValueError, "raw_valid"):
+            cr.sampler_power_record(REPO, report)
+
+    def test_cold_sampler_plan_matches_current_design_and_extraction(self):
+        path = (REPO / cr.SAMPLER_COLD_REPORT).with_name("plan.json")
+        self.assertEqual(sha256_file(path), "f25f27a27ae4f5c3956b156e480f0bdb87e640a3148259625801d2172c5a7b98")
+        plan = json.loads(path.read_bytes())
+        for lib in (plan["design_lib"], plan["pex_lib"]):
+            with self.subTest(path=lib["path"]):
+                self.assertEqual(sha256_file(REPO / lib["path"]), lib["sha256"])
+
+    def test_gate_cosim_needs_both_complete_traces(self):
+        entry = next(e for e in cr.EVIDENCE["Interface"] if e["op"] == "complete_cosim")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            path = root / entry["record"]
+            path.parent.mkdir(parents=True)
+            record = json.loads((REPO / entry["record"]).read_bytes())
+            configs = record["configs"]
+            for bad in ([configs[0]], [configs[1]],
+                        [configs[0], dict(configs[1], gate_cosim=dict(configs[1]["gate_cosim"], actual_len=1))]):
+                path.write_text(json.dumps(dict(record, configs=bad)))
+                self.assertEqual(cr.evaluate(root, entry)["verdict"], "unmet")
 
     def test_strict_targets_graded_strictly(self):
         # issue #538: a strict README target must not be graded with an
@@ -263,10 +300,11 @@ class Committed(unittest.TestCase):
         self.assertNotIn(">= 1 Mbps", entry["check"])
         self.assertNotIn("t_s <=", entry["check"])
         # Power: active is strict (`< 500 uW`), idle is inclusive (`<= 200 uW`)
-        idle, active = cr.EVIDENCE["Power"]
+        _, idle, sampler, active = cr.EVIDENCE["Power"]
         self.assertEqual(idle["op"], "le")
         self.assertIn("<= 200 uW", idle["check"])
         self.assertEqual(active["op"], "lt")
+        self.assertEqual((sampler["op"], sampler["value"]), ("lt", 500))
         self.assertIn("active power < 500 uW", active["check"])
 
 

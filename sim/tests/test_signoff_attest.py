@@ -514,7 +514,10 @@ class AttestTest(unittest.TestCase):
         run(self.tmp, "--write", "1.digital")
         env = json.loads((self.tmp / "signoff/attest/1.digital.json").read_text())
         self.assertEqual(env["status"], "fail")
-        self.assertTrue(any("synthesis stale" in f for f in env["failures"]))
+        rtl = attest.sha256_file(self.tmp / "digital/rtl/trng_digital.v")
+        failures = [f for f in env["failures"] if f.startswith("P&R reference mapping ")]
+        self.assertEqual(len(failures), 2)
+        self.assertTrue(all(rtl in f for f in failures))
 
     def test_vanished_input_is_not_a_silent_shrink(self):
         (self.tmp / "digital/flow/place-and-route/tool-pins.json").unlink()
@@ -522,6 +525,17 @@ class AttestTest(unittest.TestCase):
         env = json.loads(files["signoff/attest/1.digital.json"])
         self.assertEqual(env["status"], "fail")
         self.assertTrue(any("matched no file" in f for f in env["failures"]))
+
+    def test_digital_gds_missing_pin_and_mismatched_pin(self):
+        manifest = self.read_manifest()
+        manifest["evidence"].pop("3.digital", None)
+        self.write_manifest(manifest)
+        self.assertIn("manifest has no 3.digital GDS content_hash pin",
+                      attest.check_2_digital(self.tmp, []))
+        manifest["evidence"]["3.digital"] = {"content_hash": "sha256:" + "0" * 64}
+        self.write_manifest(manifest)
+        self.assertIn("GDS sha256 != the content_hash the manifest pins for 3.digital",
+                      attest.check_2_digital(self.tmp, []))
 
     def test_manifest_pin_drift_is_stale(self):
         m = self.read_manifest()

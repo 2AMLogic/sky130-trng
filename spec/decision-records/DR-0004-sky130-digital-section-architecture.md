@@ -32,6 +32,15 @@ related: "#20 (this record), #21 (the raw-bitstream min-entropy simulation every
   — none of those are touched by this addendum, and this entry does not
   edit the decision text above it.
 
+- 2026-12-03: **Proposed** clarification of consumer ownership in §4.5
+  after review of the #909 stream-pop fix.
+- 2026-12-04: §4.5 now states the rule the RTL and model implement for #909:
+  a register read that pops the selected FIFO owns that word, and the
+  stream sees no handshake on that edge (EE ratification review of PR #711,
+  finding F2, recorded on #909). The earlier "both consumers receive it"
+  proposal is superseded; the external-arbitration alternative stays an
+  operator decision.
+
 ## Context
 
 `design/README.md` has said, correctly, that the digital section is
@@ -199,6 +208,11 @@ Carried over from gf180-trng's DR-0002 unchanged:
   bit can reach a post-failure word;
 - the start-up test re-arms on a trip.
 
+On the edge that trips RCT or APT, the receiver counts a conditioned word
+if `out_valid` and `out_ready` were high before the edge. The alarm does
+not cancel that transfer. A simultaneous `DATA` read returns zero, and the
+flush discards the remaining conditioned words (§4.5).
+
 **Tightened here** (a deliberate deviation, not an oversight): ungating
 requires **both** a cleared alarm *and* a start-up test that has passed
 since the trip. Neither alone is sufficient. gf180-trng's policy as written
@@ -277,11 +291,9 @@ gating state.
 #### 4.3 Clock domain
 
 The whole section, register bus included, is in the 50 kHz sample-clock
-domain. At 50 kHz there is no plausible timing pressure inside the block,
-and a single domain removes every CDC hazard from the part of the design
-that has to be *correct* rather than fast. A real SoC integration wants a
-CDC to a host bus clock; that synchroniser is explicitly out of scope here
-(§ "Consequences").
+domain. The stream receiver samples `out_valid` in that domain. Its setup
+budget includes the combinational paths described in §4.5. A SoC with a
+separate host bus clock needs a clock-domain crossing (§ "Consequences").
 
 #### 4.4 FIFO depth 4 per path
 
@@ -291,6 +303,55 @@ against its ratified budget) is explicitly tied to FIFO depth, and
 tension in either direction. Four words is 32 bit-times of consumer slack at
 either path's word rate; deeper is a decision to be made against a measured
 area figure, which does not exist yet.
+
+#### 4.5 Consumer ownership of each FIFO
+
+A register read that pops the **selected** FIFO owns that word on that edge.
+`out_valid` is low on that edge, so the streaming receiver sees no handshake
+and does not count the word as a transfer; the FIFO advances once, the bus
+returns the word, and the receiver's next transfer is the following word,
+exactly once. With A then B queued, a coincident `RAW_DATA` (or `DATA`)
+read returns A, the stream shows no valid on that edge, and its next
+transfer delivers B. A single queued word is therefore delivered once, to
+the register, never twice.
+
+The claim mirrors the read's own pop condition, evaluated on pre-edge state:
+
+- `RAW_DATA` claims the selected word whenever the raw FIFO is selected and
+  non-empty (raw access is never gated).
+- `DATA` claims it only when the conditioned FIFO is selected, the path is
+  ungated and started up, a word is queued, **and no health test trips on
+  this edge**. On a trip edge the health monitor flushes the conditioned
+  FIFO before the `DATA` read, so the read returns zero and pops nothing;
+  a ready receiver accepts the valid pre-edge conditioned word it saw.
+- A read of the *other* FIFO, of a non-data register, or a `DATA` read while
+  the raw stream is selected, claims nothing; the other FIFO stays
+  independently readable.
+
+This puts the bus read strobe and address, and the raw tap (through the
+RCT/APT trip comparison), on the combinational path to `out_valid`. For the
+50 kHz mapping, ABC estimates 4.77 ns for the largest combinational cone
+at TT/25 °C/1.8 V, before placement and wire delay. The 4.77 ns figure is a wire-free bound on the whole design, and no host
+input-arrival window is stated for `bus_re`/`bus_addr`. Routed
+input-to-`out_valid` timing across corners, against a stated input-arrival
+window and the receiver's setup budget, is a **ratification gate** for this
+interface.
+[Synthesis record](../../sim/digital-synthesis/records/20261204-043746-04e5087c.md)
+
+Register priority gives each word to one consumer even when both request
+it. Repeated register reads can therefore starve the stream. An integration
+that requires fairness or a specific allocation of words can schedule reads
+externally. Replacing the block's register-priority rule would require an
+operator decision on #909. [gf180-trng DR-0013 §3](https://github.com/2AMLogic/gf180-trng/blob/1bea5f46/spec/decision-records/DR-0013-interface-register-map-and-streaming-semantics.md)
+
+Tests: `TestStreamPopQualification.test_register_read_of_the_same_fifo_owns_the_word_raw`
+and `..._conditioned` assert, for A then B queued, that the bus returns A,
+`out_valid` is low on that edge, and the stream's next transfer is B exactly
+once; `test_a_single_queued_word_is_delivered_once_on_a_collision` covers the
+one-word case on both paths; `test_conditioned_data_read_on_the_health_trip_edge`
+checks the trip case in the model and the RTL. The "register read owns the
+word" phase of `sim/digital-rtl-equivalence/harness/rtl-cosim.py` replays the
+collision on both paths against the RTL and the gate-level netlists.
 
 ### 5. The model is normative; the RTL is an implementation
 

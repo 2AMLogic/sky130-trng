@@ -16,13 +16,18 @@ this repository has no pytest configuration.
 from __future__ import annotations
 
 import random
+import shutil
 import sys
+import tempfile
 import unittest
 import zlib
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "digital"))
+sys.path.insert(0, str(REPO_ROOT / "sim" / "bin"))
+
+from loadmod import load_module  # noqa: E402
 
 from model import params, regmap as rm  # noqa: E402
 from model.conditioner import (Crc32Conditioner, bit_reverse32,  # noqa: E402
@@ -30,6 +35,11 @@ from model.conditioner import (Crc32Conditioner, bit_reverse32,  # noqa: E402
 from model.digital_top import TrngDigital  # noqa: E402
 from model.health import (AdaptiveProportionTest, HealthMonitor,  # noqa: E402
                           RepetitionCountTest)
+
+# sim/digital-rtl-equivalence/harness/rtl-cosim.py's hyphenated filename
+# keeps it off the import path; loadmod is the repo's shared loader for it.
+rtl_cosim = load_module(
+    "rtl_cosim", REPO_ROOT / "sim" / "digital-rtl-equivalence" / "harness" / "rtl-cosim.py")
 
 
 def healthy(n: int, seed: int = 1234) -> list[int]:
@@ -312,6 +322,320 @@ class TestRegisterInterface(unittest.TestCase):
         self.feed(dut, healthy(params.WORD_BITS * (params.FIFO_DEPTH + 2)))
         self.assertTrue(dut.read(rm.STATUS) & rm.ST_RAW_OVF)
         self.assertEqual(dut.raw_fifo.level, params.FIFO_DEPTH)
+
+
+# Issue #909: an always-ready receiver on the streaming port. The words it
+# must see are derived from the input bits alone -- LSB-first packing for raw,
+# crc32_polynomial_remainder() per 256-bit post-start-up block for conditioned
+# -- never from the model's own FIFO or stream-pop state, which is the logic
+# under test.
+STREAM_SEED = 20260905
+STREAM_RAW_WORDS = [0xBA463973, 0x94769F5B, 0xBD70D1A4]
+STREAM_COND_WORDS = [0x5118E124, 0x93D29317, 0xC0ACF36B]
+FIFO_LEVELS = (0xF << rm.ST_RAW_LEVEL_SHIFT) | (0xF << rm.ST_COND_LEVEL_SHIFT)
+
+
+def stream_stimulus(conditioned: bool) -> tuple[list[tuple], list[int]]:
+    """CTRL write, ``out_ready`` held high over every sampled bit and the one
+    idle cycle that follows (the last word completes on the final sample's
+    edge and is taken in that idle cycle)."""
+    rng = random.Random(STREAM_SEED)
+    n = (params.STARTUP_SAMPLES + len(STREAM_COND_WORDS) * params.COND_BLOCK_BITS
+         if conditioned else len(STREAM_RAW_WORDS) * params.WORD_BITS)
+    bits = [rng.getrandbits(1) for _ in range(n)]
+    ctrl = rm.CTRL_EN | (rm.CTRL_OUT_MODE if conditioned else 0)
+    cycles = [(0, 0, rm.CTRL, 1, 0, ctrl, 1)]
+    cycles += [(bit, 1, 0, 0, 0, 0, 1) for bit in bits]
+    cycles.append((0, 0, 0, 0, 0, 0, 1))
+    return cycles, bits
+
+
+def words_from_bits(bits: list[int], conditioned: bool) -> list[int]:
+    """The three words the receiver must see, in transfer order, from the bits."""
+    if conditioned:
+        post = bits[params.STARTUP_SAMPLES:]
+        return [crc32_polynomial_remainder(
+            post[i * params.COND_BLOCK_BITS:(i + 1) * params.COND_BLOCK_BITS])
+            for i in range(len(STREAM_COND_WORDS))]
+    return [sum(bit << i for i, bit in enumerate(
+        bits[k * params.WORD_BITS:(k + 1) * params.WORD_BITS]))
+        for k in range(len(STREAM_RAW_WORDS))]
+
+
+def received(trace: list[str], cycles: list[tuple]) -> list[int]:
+    """A receiver's view of a co-simulation trace: ``out_data`` on every cycle
+    whose start-of-cycle ``out_valid`` and whose ``out_ready`` input are both
+    high, i.e. every completed valid/ready handshake."""
+    return [int(line.split()[2], 16)
+            for line, c in zip(trace, cycles, strict=True)
+            if int(line.split()[1]) and c[6]]
+
+
+class TestAlwaysReadyStreamingReceiver(unittest.TestCase):
+    """Issue #909: a word completed this cycle is visible before it can be popped."""
+
+    PATHS = ((False, STREAM_RAW_WORDS), (True, STREAM_COND_WORDS))
+
+    def test_expected_words_come_from_the_input_bits(self):
+        # The constants are the issue's reproduction values; re-deriving them
+        # from the seeded bits pins the seed and the packing / CRC rules the
+        # receiver regression rests on.
+        for conditioned, expected in self.PATHS:
+            _, bits = stream_stimulus(conditioned)
+            self.assertEqual(words_from_bits(bits, conditioned), expected,
+                             "conditioned" if conditioned else "raw")
+
+    def test_model_streams_every_word_to_an_always_ready_receiver(self):
+        for conditioned, expected in self.PATHS:
+            with self.subTest(path="conditioned" if conditioned else "raw"):
+                cycles, _ = stream_stimulus(conditioned)
+                trace = rtl_cosim.model_trace(cycles)
+                self.assertEqual(received(trace, cycles), expected)
+        # the conditioned run cleared start-up and never raised an alarm
+        self.assertEqual(trace[-1].split()[3:], ["0", "0", "1"])
+
+    @unittest.skipUnless(shutil.which("iverilog") and shutil.which("vvp"),
+                         "iverilog/vvp not installed: RTL stream check NOT run")
+    def test_rtl_streams_every_word_to_an_always_ready_receiver(self):
+        for conditioned, expected in self.PATHS:
+            with self.subTest(path="conditioned" if conditioned else "raw"):
+                cycles, _ = stream_stimulus(conditioned)
+                with tempfile.TemporaryDirectory() as td:
+                    trace, _ = rtl_cosim.rtl_trace(cycles, Path(td))
+                self.assertEqual(received(trace, cycles), expected)
+                self.assertEqual(trace, rtl_cosim.model_trace(cycles))
+
+    @unittest.skipUnless(shutil.which("iverilog") and shutil.which("vvp"),
+                         "iverilog/vvp required for RTL register reads")
+    def test_gated_rtl_returns_raw_words_and_blocks_conditioned_reads(self):
+        cycles, phases = rtl_cosim.build_program(rtl_cosim.DEFAULT_SEED)
+        start, end = next((s, e) for name, s, e in phases
+                          if name == "gated: DATA blocked, RAW_DATA still readable")
+        with tempfile.TemporaryDirectory() as td:
+            trace, _ = rtl_cosim.rtl_trace(cycles[:end], Path(td))
+        reads = {rm.RAW_DATA: [], rm.DATA: []}
+        for i in range(start, end):
+            addr, _, re = cycles[i][2:5]
+            if re and addr in reads:
+                self.assertEqual(trace[i].split()[4], "1")
+                # The bus registers the read result at the rising edge.
+                reads[addr].append(int(trace[i + 1].split()[0], 16))
+        self.assertEqual(len(reads[rm.RAW_DATA]), 4)
+        self.assertTrue(any(reads[rm.RAW_DATA]))
+        self.assertEqual(reads[rm.DATA], [0] * 4)
+
+    def test_directed_program_streams_through_each_coincident_flush(self):
+        # The equivalence program's #909 phases only mean something if the
+        # transfer really does coincide with the flush; pin that, per phase.
+        cycles, phases = rtl_cosim.build_program(rtl_cosim.DEFAULT_SEED)
+        trace = rtl_cosim.model_trace(cycles)
+        handshakes = {i for i, line in enumerate(trace)
+                      if int(line.split()[1]) and cycles[i][6]}
+
+        def handshakes_in(name):
+            start, end = next((s, e) for n, s, e in phases if n == name)
+            return sorted(i for i in handshakes if start <= i < end)
+
+        always = "always-ready receiver, conditioned FIFO starting empty (#909)"
+        self.assertEqual(len(handshakes_in(always)), 3)
+        for name, (bit, valid, we) in (
+                ("stream transfer in the same cycle as an OUT_MODE switch (#909)", (0, 0, 1)),
+                ("stream transfer in the same cycle as SOFT_RST (#909)", (0, 0, 1)),
+                ("stream transfer in the same cycle as a gate flush (#909)", (1, 1, 0))):
+            with self.subTest(phase=name):
+                (cycle,) = handshakes_in(name)
+                c = cycles[cycle]
+                self.assertEqual((c[0], c[1], c[3]), (bit, valid, we))
+        gate = handshakes_in("stream transfer in the same cycle as a gate flush (#909)")[0]
+        # the tripping sample landed on the handshake cycle: alarm clear
+        # before the edge, raised after it
+        self.assertEqual((trace[gate].split()[3], trace[gate + 1].split()[3]), ("0", "1"))
+
+    def test_conditioned_data_read_on_the_health_trip_edge(self):
+        cycles, phases = rtl_cosim.build_program(rtl_cosim.DEFAULT_SEED)
+        start, end = next((s, e) for name, s, e in phases
+                          if name == "stream transfer in the same cycle as a gate flush (#909)")
+        (trip,) = (i for i in range(start, end) if cycles[i][6])
+        # Prime registered readback with ID so zero cannot be a stale bus value.
+        cycles = cycles[:trip] + [(0, 0, rm.ID, 0, 1, 0, 0),
+                                  (1, 1, rm.DATA, 0, 1, 0, 1),
+                                  (0, 0, 0, 0, 0, 0, 0)]
+        for implementation in ("model", "RTL"):
+            with self.subTest(implementation=implementation):
+                if implementation == "model":
+                    trace = rtl_cosim.model_trace(cycles)
+                else:
+                    if not (shutil.which("iverilog") and shutil.which("vvp")):
+                        self.skipTest("iverilog/vvp required for the RTL trace")
+                    with tempfile.TemporaryDirectory() as td:
+                        trace, _ = rtl_cosim.rtl_trace(cycles, Path(td))
+                before, after = (line.split() for line in trace[-2:])
+                # bus_rdata, out_valid, out_data, alarm, gated
+                self.assertEqual(before[:5], ["54524e47", "1", "3516476e", "0", "0"])
+                self.assertEqual(after[:2], ["00000000", "0"])
+                self.assertEqual(after[3:5], ["1", "1"])
+
+
+    def test_conditioned_data_read_on_the_apt_trip_edge(self):
+        """Same contract as the RCT trip edge, for the APT window verdict."""
+        w = params.W_APT
+        ctrl = rm.CTRL_EN | rm.CTRL_OUT_MODE
+        cycles = [(0, 0, rm.CTRL, 1, 0, ctrl, 0)]
+        # window 1 (the start-up test): alternating, no trip
+        cycles += [(i & 1, 1, 0, 0, 0, 0, 0) for i in range(params.STARTUP_SAMPLES)]
+        assert params.STARTUP_SAMPLES == w
+        # window 2: reference 1; one conditioned word queues at index 256, then
+        # enough matches (a 0 every 40th sample keeps RCT quiet) for the
+        # verdict on the last sample to trip APT
+        body = [1] + [(i & 1) for i in range(1, params.COND_BLOCK_BITS)]
+        body += [0 if (i % 40 == 39) else 1 for i in range(w - 1 - len(body))]
+        cycles += [(b, 1, 0, 0, 0, 0, 0) for b in body]
+        cycles += [(0, 0, rm.ID, 0, 1, 0, 0)]               # prime the readback
+        cycles += [(1, 1, rm.DATA, 0, 1, 0, 1),             # last sample of window 2
+                   (0, 0, 0, 0, 0, 0, 0)]
+        for implementation in ("model", "RTL"):
+            with self.subTest(implementation=implementation):
+                if implementation == "model":
+                    trace = rtl_cosim.model_trace(cycles)
+                else:
+                    if not (shutil.which("iverilog") and shutil.which("vvp")):
+                        self.skipTest("iverilog/vvp required for the RTL trace")
+                    with tempfile.TemporaryDirectory() as td:
+                        trace, _ = rtl_cosim.rtl_trace(cycles, Path(td))
+                before, after = (line.split() for line in trace[-2:])
+                self.assertEqual(before[1], "1")            # receiver still sees valid
+                self.assertEqual(before[3:5], ["0", "0"])   # alarm clear before the edge
+                self.assertEqual(after[:2], ["00000000", "0"])   # flushed; read returned 0
+                self.assertEqual(after[3:5], ["1", "1"])    # alarm raised by the edge
+
+
+class TestStreamPopQualification(unittest.TestCase):
+    """The stream pop is qualified by the port as the receiver saw it before
+    the edge, and only takes a word that is still there."""
+
+    def enabled_dut(self, conditioned: bool = False) -> TrngDigital:
+        dut = TrngDigital()
+        dut.write(rm.CTRL, rm.CTRL_EN | (rm.CTRL_OUT_MODE if conditioned else 0))
+        return dut
+
+    def feed(self, dut: TrngDigital, bits) -> None:
+        for bit in bits:
+            dut.cycle(raw_bit=bit, raw_valid=1)
+
+    def levels(self, dut: TrngDigital) -> tuple[int, int]:
+        return dut.raw_fifo.level, dut.cond_fifo.level
+
+    def test_a_word_completed_this_cycle_is_visible_only_from_the_next_cycle(self):
+        dut = self.enabled_dut()
+        for bit in healthy(params.WORD_BITS - 1):
+            dut.cycle(raw_bit=bit, raw_valid=1, out_ready=1)
+        self.assertEqual(self.levels(dut), (0, 0))
+        dut.cycle(raw_bit=1, raw_valid=1, out_ready=1)       # completes the word
+        self.assertEqual(self.levels(dut), (1, 0))           # still queued behind the edge
+        self.assertEqual(dut.observe()["out_valid"], 1)
+        dut.cycle(out_ready=1)                               # the receiver takes it
+        self.assertEqual(self.levels(dut), (0, 0))
+        self.assertEqual(dut.observe()["out_valid"], 0)
+
+    def test_register_read_of_the_same_fifo_owns_the_word_raw(self):
+        dut = self.enabled_dut()
+        bits = healthy(2 * params.WORD_BITS)
+        self.feed(dut, bits)                                # A then B queued
+        self.assertEqual(self.levels(dut), (2, 0))
+        a = sum(bit << i for i, bit in enumerate(bits[:params.WORD_BITS]))
+        b = sum(bit << i for i, bit in enumerate(bits[params.WORD_BITS:]))
+        obs = dut.cycle(addr=rm.RAW_DATA, re=1, out_ready=1)
+        self.assertEqual(obs["out_valid"], 0)               # no handshake on that edge
+        self.assertEqual(dut.observe()["bus_rdata"], a)     # the register got A
+        self.assertEqual(self.levels(dut), (1, 0))          # one dequeue, not two
+        obs = dut.cycle(out_ready=1)
+        self.assertEqual((obs["out_valid"], obs["out_data"]), (1, b))
+        self.assertEqual(self.levels(dut), (0, 0))          # the stream got B exactly once
+        self.assertEqual(dut.cycle(out_ready=1)["out_valid"], 0)
+
+    def test_register_read_of_the_same_fifo_owns_the_word_conditioned(self):
+        dut = self.enabled_dut(conditioned=True)
+        self.feed(dut, healthy(params.STARTUP_SAMPLES + 2 * params.COND_BLOCK_BITS))
+        self.assertEqual(self.levels(dut)[1], 2)
+        a, b = dut.cond_fifo.items[0], dut.cond_fifo.items[1]
+        obs = dut.cycle(addr=rm.DATA, re=1, out_ready=1)
+        self.assertEqual(obs["out_valid"], 0)
+        self.assertEqual(dut.observe()["bus_rdata"], a)
+        self.assertEqual(self.levels(dut)[1], 1)
+        obs = dut.cycle(out_ready=1)
+        self.assertEqual(obs["out_valid"], 1)
+        self.assertEqual(obs["out_data"], b)
+        self.assertEqual(self.levels(dut)[1], 0)
+        self.assertEqual(dut.cycle(out_ready=1)["out_valid"], 0)
+
+    def test_a_single_queued_word_is_delivered_once_on_a_collision(self):
+        for conditioned, addr in ((False, rm.RAW_DATA), (True, rm.DATA)):
+            with self.subTest(conditioned=conditioned):
+                dut = self.enabled_dut(conditioned=conditioned)
+                if conditioned:
+                    self.feed(dut, healthy(params.STARTUP_SAMPLES + params.COND_BLOCK_BITS))
+                    while dut.cond_fifo.level > 1:
+                        dut.read(rm.DATA)
+                else:
+                    self.feed(dut, healthy(params.WORD_BITS))
+                word = dut.observe()["out_data"]
+                self.assertEqual(dut.cycle(addr=addr, re=1, out_ready=1)["out_valid"], 0)
+                self.assertEqual(dut.observe()["bus_rdata"], word)
+                self.assertEqual(dut.cycle(out_ready=1)["out_valid"], 0)   # not delivered twice
+
+    def test_a_read_that_does_not_pop_the_selected_fifo_does_not_claim_its_word(self):
+        # DATA while the raw stream is selected, and a STATUS read, do not pop
+        # the selected FIFO: the receiver keeps its handshake. (The health-trip
+        # edge, where DATA returns 0, is covered by
+        # test_conditioned_data_read_on_the_health_trip_edge.)
+        dut = self.enabled_dut()
+        self.feed(dut, healthy(params.WORD_BITS))
+        obs = dut.cycle(addr=rm.DATA, re=1, out_ready=1)    # DATA while raw is selected
+        self.assertEqual(obs["out_valid"], 1)
+        self.assertEqual(self.levels(dut), (0, 0))          # the stream took it
+        dut = self.enabled_dut()
+        self.feed(dut, healthy(params.WORD_BITS))
+        obs = dut.cycle(addr=rm.STATUS, re=1, out_ready=1)  # a non-popping read
+        self.assertEqual(obs["out_valid"], 1)
+
+    def test_register_read_of_the_other_path_does_not_block_the_stream_pop(self):
+        dut = self.enabled_dut(conditioned=True)
+        self.feed(dut, healthy(params.STARTUP_SAMPLES + params.COND_BLOCK_BITS))
+        before = self.levels(dut)
+        self.assertEqual(before[1], 1)
+        dut.cycle(addr=rm.RAW_DATA, re=1, out_ready=1)
+        self.assertEqual(self.levels(dut), (before[0] - 1, 0))
+
+    def test_mode_switch_in_the_same_cycle_as_a_stream_transfer_leaves_both_fifos_empty(self):
+        dut = self.enabled_dut()
+        self.feed(dut, healthy(params.WORD_BITS))
+        self.assertEqual(dut.observe()["out_valid"], 1)
+        dut.cycle(addr=rm.CTRL, we=1, wdata=rm.CTRL_EN | rm.CTRL_OUT_MODE, out_ready=1)
+        self.assertEqual(self.levels(dut), (0, 0))
+        self.assertEqual(dut.read(rm.STATUS) & FIFO_LEVELS, 0)
+        self.assertEqual(dut.observe()["out_valid"], 0)
+
+    def test_soft_reset_in_the_same_cycle_as_a_stream_transfer_leaves_both_fifos_empty(self):
+        dut = self.enabled_dut(conditioned=True)
+        self.feed(dut, healthy(params.STARTUP_SAMPLES + params.COND_BLOCK_BITS))
+        self.assertEqual(dut.observe()["out_valid"], 1)
+        dut.cycle(addr=rm.CTRL, we=1,
+                  wdata=rm.CTRL_EN | rm.CTRL_OUT_MODE | rm.CTRL_SOFT_RST, out_ready=1)
+        self.assertEqual(self.levels(dut), (0, 0))
+        self.assertEqual(dut.read(rm.STATUS) & FIFO_LEVELS, 0)
+        self.assertEqual(dut.observe()["out_valid"], 0)
+
+    def test_gate_flush_in_the_same_cycle_as_a_stream_transfer_empties_the_conditioned_fifo(self):
+        dut = self.enabled_dut(conditioned=True)
+        self.feed(dut, healthy(params.STARTUP_SAMPLES + params.COND_BLOCK_BITS))
+        self.feed(dut, [0] + [1] * (params.C_RCT - 1))
+        self.assertEqual(self.levels(dut)[1], 1)
+        self.assertFalse(dut.health.alarm)
+        dut.cycle(raw_bit=1, raw_valid=1, out_ready=1)      # the sample that trips RCT
+        self.assertTrue(dut.health.alarm)
+        self.assertEqual(dut.cond_fifo.level, 0)
+        self.assertEqual(dut.read(rm.STATUS) & rm.ST_COND_FIFO_VALID, 0)
+        self.assertEqual(dut.observe()["out_valid"], 0)
 
 
 if __name__ == "__main__":

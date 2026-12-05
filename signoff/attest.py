@@ -217,7 +217,7 @@ def check_1_digital(root, members):
     for out in ("unconstrained-synthesize-output.json", "50khz-constrained-synthesize-output.json"):
         got = load_json(root, run + out).get("provenance", {}).get("input", {}).get("content_hash")
         if got != rtl:
-            fails.append(f"RTL sha256 {rtl} != input content_hash {got} pinned by {run}{out} (synthesis stale)")
+            fails.append(f"P&R reference mapping {run}{out} used RTL {got}; current RTL is {rtl}")
     pins = load_json(root, "digital/flow/place-and-route/tool-pins.json")
     if pins.get("input_netlist_klt_content_hash") != rtl:
         fails.append("tool-pins.json input_netlist_klt_content_hash != current RTL sha256")
@@ -246,7 +246,10 @@ def check_2_analog(root, members):
 def check_2_digital(root, members):
     fails = []
     gds = sha256_file(checkout_path(root, "layout/trng_digital/trng_digital.gds"))
-    if _manifest_pin(root, "3.digital") != gds:
+    pin = _manifest_pin(root, "3.digital")
+    if pin is None:
+        fails.append("manifest has no 3.digital GDS content_hash pin")
+    elif pin != gds:
         fails.append("GDS sha256 != the content_hash the manifest pins for 3.digital")
     pins = load_json(root, "digital/flow/place-and-route/tool-pins.json")
     rtl = sha256_file(checkout_path(root, "digital/rtl/trng_digital.v"))

@@ -396,13 +396,14 @@ def check_committed_evidence() -> None:
            report["status"] == cw.STATUS_PENDING and "pending" in report["status"])
     _check("DRC/LVS/characterization are listed as not claimed",
            len(report["verification_not_claimed"]) == 3)
-    stale = []
-    for path, digest in report["inputs_sha256"].items():
-        full = _REPO_ROOT / path
-        if not full.is_file() or cw.sha256_file(full) != digest:
-            stale.append(path)
-    _check("every recorded input hash still matches the committed input (inputs unchanged)",
-           not stale, stale)
+    model = _model()
+    drift = cw.diff_dict(report["inputs_sha256"], cw.input_hashes(model))
+    _check("the rebuild reproduces every recorded input digest", not drift, drift)
+    live, routed = model.live_rtl, model.path["dig_rtl"]
+    _raises("the corrected RTL cannot stand in for the P&R input",
+            lambda: cw.check_rtl_sources(live, live), "archived RTL differs")
+    _raises("reverting the live RTL to the routed version is detected",
+            lambda: cw.check_rtl_sources(routed, routed), "pin the live RTL")
     for name, info in report["outputs"].items():
         if cw.sha256_file(SPEC_DIR / name) != info["sha256"]:
             _check(f"output {name} matches its recorded hash", False, name)

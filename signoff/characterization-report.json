@@ -1,9 +1,9 @@
 {
   "caveat": "Simulation-derived and provisional until measured on silicon. Aggregates committed records only; never upgrades a verdict.",
   "counts": {
-    "met": 6,
+    "met": 5,
     "not measured": 1,
-    "unmet": 3
+    "unmet": 4
   },
   "generator": "sim/bin/characterization_report.py",
   "overall": "fail",
@@ -327,7 +327,7 @@
     {
       "evidence": [
         {
-          "check": "idle: worst-corner combined standby 114.87 uW (analog .op + digital Liberty leakage) <= 200 uW envelope (DR-0018); the 125 C digital term is a LABELLED EXTRAPOLATION from the ff_100C_1v95 view, not a 125 C library corner (38.04 uW without it). Pre-layout sampler_core; provisional until silicon.",
+          "check": "historical standby <= 200 uW on the pre-#909 mapping, including the DR-0018 labelled 125 C digital extrapolation. The worst corner left 85.13 uW margin. Per-cell leakage varies with cell type and corner.",
           "detail": "observed 114.86867791175779",
           "level": "circuit",
           "pvt": [
@@ -365,7 +365,29 @@
           "verdict": "met"
         },
         {
-          "check": "active: whole-block active power < 500 uW -- NOT MEASURED. No whole-block active-power record exists yet; #308 (gated on #307) must land one. Re-point this entry at the real record id and field when it does.",
+          "check": "corrected mapping: worst-corner combined standby <= 200 uW (DR-0018); only TT digital leakage is currently available.",
+          "detail": "record file not found",
+          "level": null,
+          "pvt": [],
+          "record_id": null,
+          "record_path": "sim/ro-array-idle-leakage/records/<pending-corrected-mapping>.json",
+          "sha256": null,
+          "verdict": "not measured"
+        },
+        {
+          "check": "50 kHz extracted sampler including the RO array: five-rail active power < 500 uW is necessary for the whole block. Cold corner with raw_valid high (PR #628 at 0f6bf2cc, off-pin open_pdks f6eeac7d).",
+          "detail": "observed 577.1568015962497",
+          "level": "extracted transistor-level transient",
+          "pvt": [
+            "ff -40C 1.98V"
+          ],
+          "record_id": "klt-sim-a84860581d91",
+          "record_path": "sim/post-layout-sampler-core/corners/ts20u-m40C-1.98V/report.json",
+          "sha256": "44e0935bd1e6351d9b3c7b75444c10e59d798f5683c8679a4799c2bcda0a0db7",
+          "verdict": "unmet"
+        },
+        {
+          "check": "50 kHz whole-block active power < 500 uW (#308). The full rail sum is pending. The hot leg has an unresolved raw_valid check (DR-0010 P-1, #865). Separate 10 MHz observation: the extracted sampler_core including the RO array drew 585.3/602.6 uW at ff/1.98 V, -40/+125 C. Both exceed 500 uW at that frequency (pex-sampler-core/20261121-041842-fa7dd286, off-pin extraction f6eeac7d, executed model library SHA-256 48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84).",
           "detail": "record file not found",
           "level": null,
           "pvt": [],
@@ -407,29 +429,29 @@
       ],
       "stretch": "\u2014",
       "target": "< 500 \u00b5W active; idle \u2264 200 \u00b5W worst-corner envelope, 125 \u00b0C digital term counted as a labelled extrapolation (simulation-derived, pre-layout; [DR-0018](spec/decision-records/DR-0018-idle-power-target.md))",
-      "verdict": "not measured"
+      "verdict": "unmet"
     },
     {
       "evidence": [
         {
-          "check": "target_status == met (target 0.05 mm2)",
-          "detail": "observed 'unchanged: unmet'",
+          "check": "STALE ROUTE, measured miss retained: pre-#909 drawn whole block < 0.05 mm2. It missed at 0.126116 mm2, and the routed digital die alone (0.060050 mm2) already exceeded the target. The corrected mapping is larger (2400 -> 2671 cells, +11.3%; synthesized area 21647.01 -> 23919.19 um2, +10.5% at the same yosys and off-pin PDK), so the corrected route is not expected to meet it.",
+          "detail": "observed 0.126116",
           "level": null,
           "pvt": [],
-          "record_id": "20261009-214736-760b4d3",
-          "record_path": "sim/digital-floorplan-compaction/records/20261009-214736-760b4d3.json",
-          "sha256": "8c145673c26a2d41833b89dde55178c9d54018c8575292de0cfc7322ecd78c7f",
+          "record_id": null,
+          "record_path": "layout/trng_whole/report.json",
+          "sha256": "d98e25c9e601f09e9d9c39cbdecbde9fafa3ca03f38e45d9426cf53733dc0ae8",
           "verdict": "unmet"
         },
         {
-          "check": "target_status == met (target 0.05 mm2)",
-          "detail": "observed 'unchanged: unmet'",
+          "check": "whole-block drawn area < 0.05 mm2. The pre-#909 composition missed at 0.126116 mm2. Both compaction studies (20261009-214736-760b4d3 and 20261010-105914-824542d) used the earlier RTL. The corrected footprint awaits routing.",
+          "detail": "record file not found",
           "level": null,
           "pvt": [],
-          "record_id": "20261010-105914-824542d",
-          "record_path": "sim/digital-repaired-compaction/records/20261010-105914-824542d.json",
-          "sha256": "eec70ff620edb50130b340d48968bc37975196cb914a8f785a35045343e6a58d",
-          "verdict": "unmet"
+          "record_id": null,
+          "record_path": "sim/post-layout-whole-block/records/<pending-corrected-route>.json",
+          "sha256": null,
+          "verdict": "not measured"
         }
       ],
       "parameter": "Area",
@@ -533,19 +555,39 @@
           "detail": "observed 0",
           "level": "behavioral (RTL co-simulation)",
           "pvt": [],
-          "record_id": "20260905-192519-2ecb0a3",
-          "record_path": "sim/digital-rtl-equivalence/records/20260905-192519-2ecb0a3.json",
-          "sha256": "c8029bdf6c1b053d8c4900b6c02b519cbae97437f8184afa4949da91ac07267e",
+          "record_id": "20261204-043653-04e5087c",
+          "record_path": "sim/digital-rtl-equivalence/records/20261204-043653-04e5087c.json",
+          "sha256": "a762964ecd178a4f8b2c70dff1464a19e859fdf8f2180e20a2ba0c692c7c6663",
+          "verdict": "met"
+        },
+        {
+          "check": "both corrected mappings pass the complete 9595-cycle gate cosimulation (off-pin open_pdks f6eeac7d, project pin c6d73a35; klt 0.10.1.dev112 / yosys 0.67+post)",
+          "detail": "observed [(9595, 0), (9595, 0)] (cycles, mismatches)",
+          "level": "gate",
+          "pvt": [],
+          "record_id": "20261204-043746-04e5087c",
+          "record_path": "sim/digital-synthesis/records/20261204-043746-04e5087c.json",
+          "sha256": "7a66eea20ae3a69dbc3eca251987996658f06c29277403dc70b566f348bbb58b",
           "verdict": "met"
         },
         {
           "check": "routed gate-level netlist passes the directed suite (functional/unit-delay)",
-          "detail": "observed True",
-          "level": "gate (post-route as-built netlist, functional/unit-delay -- NOT SDF-timed)",
+          "detail": "record file not found",
+          "level": null,
           "pvt": [],
-          "record_id": "20261009-120511-d9f51a4",
-          "record_path": "sim/digital-functional-verification/records/20261009-120511-d9f51a4.json",
-          "sha256": "2b3b2f30463e641c396f0529681b39cd2f54cef531a2e43190957f175833a3c4",
+          "record_id": null,
+          "record_path": "sim/digital-functional-verification/records/<pending-corrected-route>.json",
+          "sha256": null,
+          "verdict": "not measured"
+        },
+        {
+          "check": "experiment F returns raw words while conditioned output is gated; the corrected RTL/model equivalence program replays gated RAW_DATA reads",
+          "detail": "observed 4",
+          "level": "behavioral",
+          "pvt": [],
+          "record_id": "20260905-192548-2ecb0a3",
+          "record_path": "sim/digital-section-behavioral/records/20260905-192548-2ecb0a3.json",
+          "sha256": "aa792618bbdff957570072739cb1efca6ad917088e95f6e77cfcf1c4569de665",
           "verdict": "met"
         },
         {
@@ -563,7 +605,7 @@
       "pvt_coverage": [],
       "stretch": "\u2014",
       "target": "streaming, mode-selectable raw / conditioned; raw access always available and never gated",
-      "verdict": "met"
+      "verdict": "not measured"
     }
   ],
   "schema": "sky130-trng/characterization-report/1",

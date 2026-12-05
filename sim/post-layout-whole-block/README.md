@@ -1,5 +1,16 @@
 # post-layout-whole-block -- whole-block characterization (issue #174)
 
+The committed routed macro predates the #909 stream fix. Its 12-corner
+record `20261130-195809-ba5306bb` (11 MET, 1 UNMET) and earlier matrix
+records describe that macro and the original oracle. Replaying the committed
+nominal coupled capture (`20261128-coupled-full`) against the corrected
+model shows that the historical capture asserted `out_valid` during the
+`RAW_DATA` read at cycle 37 and missed `out_valid` at cycle 68. With the standalone
+strobe schedule (`20261114-gate-model-full`), both `out_valid` and word
+`0xc2f6274b` are missing at cycle 74, and the same cycle-37 read shows
+the extra `out_valid`. The corrected mapping needs a new
+route and matrix before it can claim coverage at these points.
+
 Append-only slug for the composed `layout/trng_whole/trng_whole.gds`
 (sha256 `af2f8dfe2800599e97d769bdedd14924c9fa3f24fc7e1c4f43ccd72ac5572ddd`,
 top `trng_whole`, 123 ports). Part of #170; contributes to #18 AC3.

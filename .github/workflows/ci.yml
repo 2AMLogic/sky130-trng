@@ -760,6 +760,8 @@ jobs:
           python3 sim/bin/characterization_report.py --check
           mkdir -p /tmp/cr/signoff
           cp -r sim README.md /tmp/cr/
+          mkdir -p /tmp/cr/layout/trng_whole
+          cp layout/trng_whole/report.json /tmp/cr/layout/trng_whole/
           python3 sim/bin/characterization_report.py --root /tmp/cr
           cmp signoff/characterization-report.json /tmp/cr/signoff/characterization-report.json
           cmp signoff/characterization-report.md /tmp/cr/signoff/characterization-report.md

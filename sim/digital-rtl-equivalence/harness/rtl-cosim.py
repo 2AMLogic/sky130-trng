@@ -13,7 +13,12 @@ says which behaviours were actually exercised: reset, register reads and
 writes, the start-up window, FIFO pops through both the register and the
 streaming port, an `OUT_MODE` switch, an induced health-test trip,
 write-1-to-clear, and a soft reset. Random raw bits are used inside those
-phases from a stated seed.
+phases from a stated seed. The closing phases (issue #909) pin the streaming
+port's pop to the port as the receiver saw it before the edge: an
+always-ready receiver on a FIFO that starts empty, and a stream transfer
+that coincides with a mode switch, a soft reset and a gate flush; and a
+register read of the selected FIFO that owns its word on a coincident
+stream-ready.
 
 Requires ``iverilog`` (Icarus Verilog). If it is not installed the harness
 exits non-zero and mints nothing -- a missing tool is not evidence.
@@ -41,7 +46,8 @@ sys.path.insert(0, str(REPO_ROOT / "sim" / "bin"))
 from evidence_record import mint_behavioral_record  # noqa: E402
 from model import regmap as rm  # noqa: E402
 from model.digital_top import TrngDigital  # noqa: E402
-from model.params import C_RCT, COND_BLOCK_BITS, STARTUP_SAMPLES  # noqa: E402
+from model.params import (C_RCT, COND_BLOCK_BITS, STARTUP_SAMPLES,  # noqa: E402
+                          WORD_BITS)
 
 RTL = REPO_ROOT / "digital" / "rtl" / "trng_digital.v"
 TB = REPO_ROOT / "digital" / "tb" / "tb_trng_digital.v"
@@ -158,6 +164,62 @@ def build_program(seed: int) -> tuple[list[Cycle], list[tuple[str, int, int]]]:
         emit(addr=rm.STATUS, re=1)
         idle(2)
 
+    # -- #909: the stream pop is qualified by the port as the receiver saw it
+    #    before the edge. Each phase starts from a soft reset so the FIFO
+    #    state it begins from is explicit.
+    with phase("always-ready receiver, conditioned FIFO starting empty (#909)"):
+        emit(addr=rm.CTRL, we=1,
+             wdata=rm.CTRL_EN | rm.CTRL_OUT_MODE | rm.CTRL_SOFT_RST)
+        sample(STARTUP_SAMPLES)                # start-up window; the FIFO stays empty
+        # every word the edge enqueues is visible on the next cycle, and taken
+        sample(3 * COND_BLOCK_BITS, out_ready=1)
+        idle(1, out_ready=1)                   # the last word completes on the final sample's edge
+        emit(addr=rm.STATUS, re=1)
+        idle(1)
+
+    with phase("stream transfer in the same cycle as an OUT_MODE switch (#909)"):
+        sample(COND_BLOCK_BITS)                # one conditioned word queued; receiver not ready
+        emit(addr=rm.CTRL, we=1, wdata=rm.CTRL_EN, out_ready=1)
+        emit(addr=rm.STATUS, re=1)
+        idle(1)
+
+    with phase("stream transfer in the same cycle as SOFT_RST (#909)"):
+        sample(2 * WORD_BITS)                  # at least one raw word queued; receiver not ready
+        emit(addr=rm.CTRL, we=1, wdata=rm.CTRL_EN | rm.CTRL_SOFT_RST, out_ready=1)
+        emit(addr=rm.STATUS, re=1)
+        idle(1)
+
+    with phase("stream transfer in the same cycle as a gate flush (#909)"):
+        emit(addr=rm.CTRL, we=1, wdata=rm.CTRL_EN | rm.CTRL_OUT_MODE)
+        sample(STARTUP_SAMPLES + COND_BLOCK_BITS)   # start-up passes; one conditioned word
+        emit(raw_bit=0, raw_valid=1)                # RCT reference
+        sample(C_RCT - 1, bits=[1] * (C_RCT - 1))   # one short of the cutoff
+        emit(raw_bit=1, raw_valid=1, out_ready=1)   # the tripping sample, receiver ready
+        emit(addr=rm.STATUS, re=1)
+        emit(addr=rm.ALARM, re=1)
+        idle(1)
+
+    # -- #909: a register read of the selected FIFO owns its head word; the
+    #    stream sees no handshake on that edge and takes the next word later.
+    with phase("register read owns the word on a coincident stream-ready (#909)"):
+        # raw: A then B queued, receiver not ready
+        emit(addr=rm.CTRL, we=1, wdata=rm.CTRL_EN | rm.CTRL_SOFT_RST)
+        sample(2 * WORD_BITS)
+        emit(addr=rm.RAW_DATA, re=1, out_ready=1)   # register takes A, no handshake
+        emit(out_ready=1)                           # stream takes B
+        emit(out_ready=1)                           # nothing left
+        emit(addr=rm.STATUS, re=1)
+        # conditioned: A, B, C queued
+        emit(addr=rm.CTRL, we=1,
+             wdata=rm.CTRL_EN | rm.CTRL_OUT_MODE | rm.CTRL_SOFT_RST)
+        sample(STARTUP_SAMPLES + 3 * COND_BLOCK_BITS)
+        emit(addr=rm.RAW_DATA, re=1, out_ready=1)   # the other FIFO: stream takes A
+        emit(addr=rm.DATA, re=1, out_ready=1)       # register takes B, no handshake
+        emit(out_ready=1)                           # stream takes C
+        emit(out_ready=1)                           # nothing left
+        emit(addr=rm.STATUS, re=1)
+        idle(1)
+
     return cycles, phases
 
 
@@ -200,6 +262,9 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--seed", type=int, default=DEFAULT_SEED)
     ap.add_argument("--emit-record", action="store_true")
+    ap.add_argument("--supersedes", default=None,
+                    help="record id this run's record supersedes (a corrected "
+                         "design re-mints the equivalence evidence)")
     ap.add_argument("--keep", type=Path, default=None,
                     help="keep the run artifacts in this directory")
     args = ap.parse_args(argv)
@@ -305,6 +370,7 @@ def main(argv: list[str] | None = None) -> int:
                 level="behavioral (RTL co-simulation)",
                 seeds={"python_random": args.seed},
                 tools={"iverilog": iverilog_version()},
+                supersedes=args.supersedes,
                 artifacts=[workdir / "stimulus.txt",
                            workdir / "rtl-observations.txt",
                            model_file],
