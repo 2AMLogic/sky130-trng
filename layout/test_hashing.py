@@ -126,6 +126,8 @@ def _keyword_only():
 # directions -- a new fork fails, and so does a stale (drained) entry.
 
 ALLOWED_SHA256_CONSTRUCTION_SITES = {
+    # Repo Skills ships its own digest helper. Keep the script byte-identical to upstream.
+    ".claude/skills/repo/scripts/repo-org-policy.py": 1,
     # the shared home itself: _new is the one construction point.
     "layout/bin/_hashing.py": 1,
     # canonical_geometry_hash: a multi-update polygon/label stream digest,
