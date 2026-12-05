@@ -14,11 +14,11 @@
   "members": [
     {
       "path": ".github/workflows/ci.yml",
-      "sha256": "sha256:78928fd12636cd03e3632ff60f30efc1c3a8c223c8dd00dc2fe7cc28e7e09d06"
+      "sha256": "sha256:343b7b68b38a72cbaa4a2de5498282dc3eb691c3765e0f0e5bfd396e3515608f"
     },
     {
       "path": ".github/workflows/pdk-nightly.yml",
-      "sha256": "sha256:3105ac7e62668f05023e35efec1bb0406fc21f55957341b78ad7df98808f2124"
+      "sha256": "sha256:575bc0fd1da231653c191e28e14cb7ce5fb30d2c00aa0adcc15ef2b50e951474"
     },
     {
       "path": "LICENSE",

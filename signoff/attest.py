@@ -4,12 +4,14 @@
 Item 1 analog is NOT built here: `klt signoff --attest 1` mints it where xschem
 exists (issue #360; .github/workflows/pdk-nightly.yml, netlist-check).
 
-klayout-tools 0.8.0 (the CI pin since issue #363) grades these four items only from an opt-in `generic`
-envelope that (a) declares `"t1_item": <id>`, (b) names the audited artifact in
+The rows built here use opt-in `generic` envelopes. klayout-tools 0.8.0 (the CI
+pin since issue #363) also accepts `synthesize` for item 1. Each envelope this
+script builds (a) declares `"t1_item": <id>`, (b) names the audited artifact in
 `provenance.input.path` + `provenance.input.content_hash`, and (c) is cited by a
 manifest entry pinning the same hash.  The artifact each envelope pins is the
-committed INVENTORY `signoff/attest/<key>.inventory.json`: a versioned list of
-repo files, each with a sha256.  This script
+inventory `signoff/attest/<key>.inventory.json`, a list of repo files and their
+sha256 digests. Item 9 uses the generated inventory in the render directory.
+The other inventories are committed. This script
 
   * `--write`  re-resolves every committed inventory's selectors against the tree,
                runs the row's mechanical checks, and rewrites inventory + envelope
@@ -523,7 +525,11 @@ def main(argv=None):
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(text)
             elif not path.is_file() or path.read_text() != text:
-                print(f"{key}: STALE {rel} (run `python3 signoff/attest.py --write {key}`, then re-render the tier report as signoff/README.md describes)", file=sys.stderr)
+                print(
+                    f"{key}: STALE {rel} (run `python3 signoff/attest.py --write {key}`, then "
+                    'follow the pinned grader recipe in signoff/README.md under "Rendering the report")',
+                    file=sys.stderr,
+                )
                 rc = 1
         have = manifest["evidence"].get(key) if manifest else None
         if have != want:

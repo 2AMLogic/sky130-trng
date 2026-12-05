@@ -104,7 +104,9 @@ against the new GDS. The manifest pins moved together with that evidence:
 pinned to the extracted netlist `sha256:bb9c7902…`. Every row's verdict was
 unchanged at that time: 2/22 met, item 11 `lvs_supply_unproven`.
 
-## Rendering the report (CI does exactly this)
+<a name="rendering-the-report-ci-does-exactly-this"></a>
+
+## Rendering the report
 
 Item 9's inventory covers most of `sim/`, so its digest moved with every
 `sim/` PR and concurrent PRs conflicted on the committed chain (issue #672;
@@ -124,7 +126,8 @@ the checkout as usual. Keep the scratch directory while reading the report.
 ```bash
 scratch=$(mktemp -d)
 python3 -I signoff/attest.py --render "$scratch" && {
-  klt signoff --manifest "$scratch/signoff/block-manifest.json" \
+  uvx --from "klayout-tools==0.8.0" klt signoff \
+    --manifest "$scratch/signoff/block-manifest.json" \
     --tiers-doc signoff/design-evidence-tiers.md --format json \
     > "$scratch/signoff/t1-report.json" || test "$?" -eq 3
 }
@@ -133,14 +136,12 @@ python3 -I signoff/attest.py --check-report "$scratch/signoff/t1-report.json"
 
 Exit code `3` is the documented mid-ladder state (`tier: null` — at least
 one T1 item unmet), not a command failure; the command's own contract
-reserves `0` for a block at T1. Run `klt signoff` from the checkout root:
-the report embeds the `--tiers-doc` value and the other evidence paths
-resolve against the working directory, so any other invocation produces a
-report whose rows grade `unmet`/`unreadable_evidence`. The output is
-deterministic: same manifest + same evidence + same tiers doc + same `klt`
-build ⇒ byte-identical report. CI pins `klayout-tools==0.8.0`
-(`uvx --from "klayout-tools==0.8.0" klt ...` reproduces its render) and the
-report's `build` block records which build graded it.
+reserves `0` for a block at T1. Run the command from the checkout root so
+the grader can resolve the relative evidence paths. The recipe pins the same
+`klayout-tools==0.8.0` build that CI installs. The report records that build,
+the `--tiers-doc` argument and the absolute item-9 paths. Repeated renders
+with the same inputs and paths produce identical bytes. Renders in different
+scratch directories record different paths.
 `--check-report` fails unless the report grades item 9 `met` on both
 partitions from this tree's inventory; CI runs it so a grader that could not
 verify the generated chain turns the job red instead of publishing an
@@ -515,6 +516,12 @@ graded and never committed (issue #900, see "Rendering the report"):
 | `1.analog` | `attest/1.analog.json` | `met` | Not built by `attest.py` (issue #360). `attest/1.analog.inventory.json` is a klt-format inventory (19 `.sch`/`.sym` sources plus the four derived `design/*.spice`, each declaring `python3 design/netlist.py --check --top <cell>` as its freshness check). `klt signoff --attest 1` (klayout-tools 0.9.1, needs xschem and `klt netlist`) runs only in `pdk-nightly.yml` `netlist-check`, which mints the envelope (uploaded as the `attest-1-analog` artifact) and re-attests the committed `attest/1.analog.json` with `--check`, failing on drift. After a deliberate schematic change, dispatch `pdk-nightly` and commit the artifact as `attest/1.analog.json`; then **copy the new envelope's `provenance.input.content_hash` into `block-manifest.json`'s `evidence["1.analog"].content_hash` by hand** — `attest.py` does not own this row, so neither `--write` nor `--check` updates that pin, and a stale pin grades the item `unmet` / `stale_evidence` — then run `attest.py --write` for the rows it does own and re-render the report. |
 | `9` | generated (`attest.py --render`), not committed | `met` | Every record-bearing `sim/` family has a committed testbench/harness/script outside `records/`, `runs/`, `corners/` (`sim/ro-ring-timestep-convergence` via `harness/run-convergence.py`), the three `pdk.json` pins agree, and `REPRODUCE.md` states the pin. The envelope is rebuilt from the tree at every check and render; `block-manifest.json` declares the producer under `generated_evidence` instead of pinning `evidence["9"]`. |
 
+Re-minted under issue #514: the item 10 inventory pins
+`.github/workflows/ci.yml` and `pdk-nightly.yml` by sha256, and this
+issue's stale-pin doc fixes changed both files; `attest/10.json`, the
+manifest pin and the report were re-rendered together. Verdicts
+unchanged.
+
 Each committed `attest/<key>.inventory.json` lists the inventoried files with sha256;
 each `attest/<key>.json` envelope pins its inventory by
 `provenance.input.path` + `content_hash`, and the manifest entry pins the
@@ -585,9 +592,10 @@ exactly that). If a conflict does name one of the generated files, a side
 of the merge re-committed it: take the side without it and let
 `attest.py --check` confirm the tree.
 
-`klt signoff --attest`/`--inventory` is already in a release: klayout-tools
-0.9.1 documents it for items 1, 8, 9 and 10 (from `--inventory`) and item 2
-(from `--input STREAM`), and `1.analog` uses it. Still pending is migrating the
+Tagged klayout-tools 0.8.0 ships `klt signoff --attest` and `--inventory`.
+The 0.9.1 release documents attestation for items 1, 8, 9 and 10 (from `--inventory`) and item 2
+(from `--input STREAM`). The nightly's netlist-check runs `--attest 1` on
+0.9.1 for `1.analog`. Still pending is migrating the
 rows `attest.py` owns to it and dropping `attest.py`; that needs a check that the
 `--attest`-minted envelopes match the committed ones, which has not been done.
 No grader pin bump is a prerequisite: the CI grader pin stays at 0.8.0, which
@@ -726,15 +734,10 @@ landed:
 
 ## CI
 
-`.github/workflows/ci.yml`'s `signoff-check` job installs the pinned
-`klayout-tools==0.8.0` (since issue #363; 0.7.0 from 2026-10-08, issue #164;
-0.6.0 from 2026-09-23, issue #160 — deliberately
-**diverged** from the PDK nightly's 0.5.0: the grader is a pure JSON
-transform with no PDK, so it follows the grader release, while the
-nightly's pin gates the nineteen committed cells' compose-cell `--check`
-reproductions and moves only with a full `--check` re-verification
-against a new build), then runs `signoff/attest.py --check` and the
-rendering recipe above on the tree under review, and fails unless the
+`.github/workflows/ci.yml`'s `signoff-check` job installs
+`klayout-tools==0.8.0` (issue #363). Earlier pins were 0.7.0
+(2026-10-08, issue #164) and 0.6.0 (2026-09-23, issue #160). CI runs
+`signoff/attest.py --check` and the grading command above, and fails unless the
 report grades item 9 `met` on both partitions — so a broken item-9 input,
 a re-committed aggregate or a grader that cannot verify the generated chain
 goes red instead of rotting. The job runs on every pull request, on every
@@ -751,3 +754,9 @@ dispatch and mints the item-7 signoff record a release or tape-out handoff
 requires for its exact candidate commit — see "Milestone signoff record"
 above. It is deliberately outside `ci-result`'s `needs`: that aggregate is
 the push and PR verdict, and the milestone's verdict is the record itself.
+
+The PDK nightly's composition job installs source commit `5edb557f91d0`,
+the build used to regenerate and verify the nineteen committed cells in
+issue #181. Moving that pin requires rerunning `layout/bin/compose-cell.py`
+with `--check` for each cell against the new build. The nightly's netlist-check
+job pins 0.9.1 for `klt signoff --attest 1`.
