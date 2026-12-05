@@ -172,7 +172,7 @@ DR-0003 §8. The study recommends against F2. The drawn block provides the
 integration footprint pending composition and verification of a replacement
 in #611. The F1 implementation and FIFO-depth decision are tracked in #609
 and #610. F1 has not been dry-run through `klt gen-compose`; its met3/met4 routing needs `layer_role` `metal4`/`metal5` (klayout-tools#2738, klt >= 0.8.0; the committed pin 0.6.0 lacks them). A-1 and A-2 remain proposed for the operator.
-[Corrected geometry and paired estimates](../../sim/area-limiter-study/records/20261205-025233-305eb675.md)
+[Corrected geometry and paired estimates](../../sim/area-limiter-study/records/20261205-031517-1c886990.md)
 
 ## Operator options: power (pending evidence, not pre-decided)
 
