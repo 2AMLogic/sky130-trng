@@ -12,9 +12,12 @@ Every row is labelled with its confidence:
   Reproduces the committed 0.126116 mm2 exactly at the baseline size
   (asserted here).
 * ``estimated`` -- the same re-stack arithmetic fed with this study's
-  estimates (folded analog dry-run bbox; variant digital die scaled from
+  estimates. The folded fixed-pin-edge rows (F1 and F2), their paired
+  edge-aligned deltas and the digital-height equality boundary are bbox
+  packing bounds: no east inter-macro routing corridor is sized. Inputs
+  are the folded analog dry-run bbox and a variant digital die scaled from
   the rep65 repaired run by the variant's synthesized cell-area ratio and
-  the repaired/unrepaired routed-cell factor, both stated).
+  the repaired/unrepaired routed-cell factor, both stated.
 
 Inputs: ``layout/trng_whole/report.json`` (committed bboxes),
 ``sim/digital-repaired-compaction/records/20261010-105914-824542d.md``
@@ -144,7 +147,8 @@ def main(variant_synth_cells_um2: float | None = None, *,
     q_risk = "Q fanout must fit the envelope with at least 7 um between all 18 met5 lane centres"
     R_F1 = ("F1 re-routes data, supplies and controls. " + q_risk + "; " + corridor)
     R_F2 = ("F2 puts a vertical neighbour on every ring (DR-0003 section 8 "
-            "decorrelation caveat, unmeasured) and grows the macro. " + q_risk)
+            "decorrelation caveat, unmeasured) and grows the macro. " + q_risk +
+            "; " + corridor)
     R_VAR = ("variant digital die is scaled from the synthesized cell-area "
              "ratio, not routed; adoption needs the DR-0004 4.4 depth "
              "decision (#610)")
@@ -250,12 +254,15 @@ def main(variant_synth_cells_um2: float | None = None, *,
         "hypothetical_restack_at_budget": hypo,
         "verdict_text": (
             f"The smallest fixed-pin-edge estimate is {best['area_mm2']:.6f} "
-            f"mm2 ({best['ratio_to_target']}x target). The lowest edge-aligned "
+            f"mm2 ({best['ratio_to_target']}x target); the folded fixed-pin-edge "
+            f"estimates are bbox packing bounds that omit the east routing "
+            f"corridor. The lowest edge-aligned "
             f"point estimate is {best_aligned['area_mm2']:.6f} mm2 "
             f"({best_aligned['option']}). Both footprints and the following F1 "
             f"boundaries assume the Q fanout and distinct met5 lanes fit the "
             f"estimated envelopes. With F1 held fixed, a digital square of side "
-            f"{dig_budget:.2f} um gives equality at 0.050000 mm2. Alignment "
+            f"{dig_budget:.2f} um gives equality at 0.050000 mm2 (a bbox packing bound, no east "
+            f"corridor sized). Alignment "
             f"adds {aligned_w - w:.2f} um of escape width and tightens that "
             f"boundary to {aligned_budget:.2f} um. The strict target needs "
             f"a smaller square in each topology. The larger square has "

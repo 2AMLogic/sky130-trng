@@ -451,7 +451,9 @@ def overhead_share_phrase(oh: dict, cb: dict) -> str:
     return (f"{share:.0f}% of it sits in the two stacking-artifact rectangles. "
             f"Subtracting the aligned bounding-box area from the fixed area "
             f"for each pair of identical macros gives estimated recovery "
-            f"of {min(recovery):+,.0f} to {max(recovery):+,.0f} um2")
+            f"of {min(recovery):+,.0f} to {max(recovery):+,.0f} um2 "
+            f"(the fixed side is a bbox packing bound with no east routing "
+            f"corridor sized)")
 
 
 def ranking_margin(rows: dict) -> tuple[float, float, float, float, str]:
@@ -506,7 +508,8 @@ def build_claim(s: dict, var_resp: dict, base_resp: dict) -> str:
         f"overhead is {oh['non_macro_share_pct']}% of the committed whole "
         f"block and {overhead_share_phrase(oh, cb)}; {reach} -- best "
         f"fixed-pin-edge estimate {cb['best_area_mm2']:.6f} mm2 "
-        f"({cb['best_area_mm2'] / cb['target_mm2']:.3f}x), best "
+        f"({cb['best_area_mm2'] / cb['target_mm2']:.3f}x; folded fixed-pin-edge "
+        f"figures are bbox packing bounds, no east routing corridor sized), best "
         f"edge-aligned geometric estimate "
         f"{cb['best_edge_aligned_area_mm2']:.6f} mm2 (both assume Q fanout "
         f"fits and use scaled digital area; F2 decorrelation is unmeasured); the "

@@ -84,6 +84,19 @@ class AreaGeometryTest(unittest.TestCase):
             self.assertEqual(round(side, 2), study[field])
             self.assertLess(side ** 2, study["variant_synth_cells_um2"])
 
+    def test_folded_fixed_pin_edge_rows_disclose_packing_bound(self):
+        study = combine_options.main(16129.2192)
+        folded = [r for r in study["rows"]
+                  if r["topology"] == "fixed pin edge"
+                  and ("F1" in r["option"] or "F2" in r["option"])]
+        self.assertGreaterEqual(len(folded), 8)
+        self.assertTrue(any("F1" in r["option"] for r in folded))
+        self.assertTrue(any("F2" in r["option"] for r in folded))
+        for row in folded:
+            self.assertIn("bbox packing bounds", row["risk"], row["option"])
+            self.assertIn("corridor", row["risk"], row["option"])
+        self.assertIn("bbox packing bound", study["verdict_text"])
+
 
 if __name__ == "__main__":
     unittest.main()
