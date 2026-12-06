@@ -160,8 +160,9 @@ area from aligning their west edges ranges from a 659 µm² increase to a
 
 The F1 dry run retains the ring row and folds six samplers into two rows.
 Including the VSS landing gives a 220.400 × 81.940 µm envelope. The met1
-rail extensions total 110.830 µm. With the RO1 bridge on met3, the net
-internal routing change is −281.71 µm. On the repaired rep65 floorplan,
+rail extensions total 110.830 µm. With the RO1 bridge on met3, the sum of
+the modeled route-polyline lengths decreases by 281.71 µm, counting
+overlapping segments separately. On the repaired rep65 floorplan,
 the smallest fixed-pin-edge packing bound is **0.061219 mm²**. The four
 shared taps land west of the digital east edge at x = 200 µm. The estimate
 omits a replacement escape corridor and assumes the three coincident Q-tap
