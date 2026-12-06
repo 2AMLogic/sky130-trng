@@ -361,7 +361,7 @@ def lock_proximity(n_rings: int, span: float, sigma_pct: float) -> dict:
     apart (the DR-0005 rationals / 1:1 lock-proximity scale) needs
     span >= 1.02^(N-1)."""
     need = 1.02 ** (n_rings - 1)
-    got = span ** (1.0 / (n_rings - 1)) if n_rings > 1 else float("inf")
+    got = span ** (1.0 / (n_rings - 1)) if n_rings > 1 else None
     pairs = n_rings * (n_rings - 1) // 2
     from statistics import NormalDist
     z = math.log(1.02) / (math.sqrt(2.0) * sigma_pct / 100.0)
@@ -369,6 +369,7 @@ def lock_proximity(n_rings: int, span: float, sigma_pct: float) -> dict:
     return {
         "span_needed_for_2pct": need,
         "adjacent_spacing_in_span": got,
+        "adjacent_gaps_below_2pct": n_rings - 1 if got is not None and got < 1.02 else 0,
         "pairs_total": pairs,
         "expected_pairs_within_2pct_unspaced": pairs * p_pair,
         "per_pair_p_within_2pct": p_pair,
@@ -766,7 +767,13 @@ def load_mismatch_corners():
         point, summary = record["pvt"], record["summary"]
         span = summary["nominal"]["span"]
         duty = summary["raw_bit"]["p1_sampler_only"]
+        draws = [sorted(r["T_ns"]) for r in record["rows"] if r["ok"] and r.get("T_ns")]
+        if not draws or any(len(periods) != 4 for periods in draws):
+            raise ReductionError(f"{rid}: expected valid four-ring mismatch draws")
         corners[point["proc"]] = {
+            "valid_four_ring_draws": len(draws),
+            "draws_with_gap_below_2pct": sum(any(b / a < 1.02 for a, b in zip(periods, periods[1:]))
+                                              for periods in draws),
             "record": rid, "temp_c": point["temp"], "vdd_v": point["vnom"],
             "span": span, "n_at_2pct": 1 + math.floor(math.log(span) / math.log(1.02)),
             "pooled_sigma_pct": summary["array"]["sigma_T_pct_pooled"],
@@ -774,6 +781,27 @@ def load_mismatch_corners():
             "duty_range": [duty["min"], duty["max"]],
         }
     return corners
+
+
+def peak_ring_power(rows):
+    """Select the largest ring-plus-buffer power at its own supply voltage."""
+    points = []
+    for r in rows:
+        current_ua = (r["i_ring_run_a"] + r["i_buf_a"]) * 1e6
+        points.append({"point": [r["temp_c"], r["vdd_v"], r["corner"]],
+                       "per_ring_ua": current_ua, "per_ring_uw": current_ua * r["vdd_v"]})
+    return max(points, key=lambda p: p["per_ring_uw"])
+
+
+def power_limited_count(per_ring_uw):
+    """Largest integer count whose total is strictly below the active-power row."""
+    count = math.floor(ROW_ACTIVE_UW / per_ring_uw)
+    return count if count * per_ring_uw < ROW_ACTIVE_UW else count - 1
+
+
+def format_point(point):
+    temp, voltage, process = point
+    return f"{process} / {temp:g} C / {voltage:g} V"
 
 
 def full_reduction(rows: list[dict], mismatch: dict) -> dict:
@@ -847,20 +875,11 @@ def full_reduction(rows: list[dict], mismatch: dict) -> dict:
     ceiling3 = rate_ceiling_at_n(nmax3, k3, q_req)
 
     # --- power / area / idle / lock models ---------------------------------
-    def per_ring_ua(rowsel):
-        vals = {}
-        for r in rowsel:
-            vals[(r["temp_c"], r["vdd_v"], r["corner"])] = (r["i_ring_run_a"] + r["i_buf_a"]) * 1e6
-        wk = max(vals, key=vals.get)
-        return vals[wk], wk, vals
-
-    pr3_uA, pr3_key, pr3_all = per_ring_ua(sc3)
-    pr5_uA, pr5_key, pr5_all = per_ring_ua([r for r in rows if r["config"] == "sc5"])
-    # the power row's worst case uses whichever ring the option instantiates
+    peak3 = peak_ring_power(sc3)
+    peak5 = peak_ring_power(r for r in rows if r["config"] == "sc5")
     array125_uw = anchors["i_array_total_125ff"] * 1.98e6
-
-    n_power_5 = math.floor(ROW_ACTIVE_UW / (pr5_uA * pr5_key[1]))
-    n_power_3 = math.floor(ROW_ACTIVE_UW / (pr3_uA * pr3_key[1]))
+    n_power_5 = power_limited_count(peak5["per_ring_uw"])
+    n_power_3 = power_limited_count(peak3["per_ring_uw"])
 
     per_dev_macro = SAMPLER_CORE_MACRO_UM2 / SAMPLER_CORE_DEVICES
     n_area_ring5 = math.floor(ROW_AREA_UM2 / ((DEVICES_RING5 + DEVICES_BUF + DEVICES_DFF) * per_dev_macro))
@@ -880,15 +899,14 @@ def full_reduction(rows: list[dict], mismatch: dict) -> dict:
     # The published unspaced-pair model uses the ff record at its reported precision.
     span = round(mismatch["ff"]["span"], 4)
     sigma_pct = round(mismatch["ff"]["pooled_sigma_pct"], 2)
-    n_lock_free = mismatch["ff"]["n_at_2pct"]
     locks = {name: lock_proximity(n, span, sigma_pct)
              for name, n in (("committed_N4", 4), ("S_ring5", n_1mbs_ring5),
-                             ("S_ring3", n_1mbs_ring3))}
+                             ("S_ring3_hypothetical_from_ring5_ff", n_1mbs_ring3))}
 
     fit = sigma1_vs_t0_alpha(grid5)
 
-    s_power_uw = n_1mbs_ring5 * pr5_uA * pr5_key[1]
-    sj_power_uw = n_1mbs_ring3 * pr3_uA * pr3_key[1]
+    s_power_uw = n_1mbs_ring5 * peak5["per_ring_uw"]
+    sj_power_uw = n_1mbs_ring3 * peak3["per_ring_uw"]
     # draw sensitivity: sigma_1 is one draw (idealized ~16 % 1-sigma error); show
     # the rate bound at the same ring+buffer power cap for each draw
     draw_sens = {}
@@ -933,8 +951,7 @@ def full_reduction(rows: list[dict], mismatch: dict) -> dict:
             "ceiling_kbps": ceiling3 / 1e3,
         },
         "power": {
-            "ring5_worst_per_ring_ua": pr5_uA, "ring5_worst_point": list(pr5_key),
-            "ring3_worst_per_ring_ua": pr3_uA, "ring3_worst_point": list(pr3_key),
+            "ring5_peak_power": peak5, "ring3_peak_power": peak3,
             "array125_anchor_uw": array125_uw,
             "n_power_row_ring5": n_power_5, "n_power_row_ring3": n_power_3,
             "S_uw": s_power_uw, "S_over_row": s_power_uw / ROW_ACTIVE_UW,
@@ -955,11 +972,10 @@ def full_reduction(rows: list[dict], mismatch: dict) -> dict:
             **{f"{k}_total_xt_uw": v["total_xt_uw"] for k, v in idles.items()},
         },
         "lock": {
-            "characterized_span": span, "pooled_sigma_pct": sigma_pct,
-            "n_lock_free_max": n_lock_free,
-            **{f"{k}_expected_pairs_within_2pct_unspaced":
-               v["expected_pairs_within_2pct_unspaced"] for k, v in locks.items()},
-            "S_ring5_adjacent_spacing_in_span": locks["S_ring5"]["adjacent_spacing_in_span"],
+            "ring5_ff_nominal_span": span, "ring5_ff_pooled_sigma_pct": sigma_pct,
+            "ring5_ff_nominal_2pct_packing_limit": mismatch["ff"]["n_at_2pct"],
+            "physical_injection_locking": "undetermined",
+            **locks,
         },
         "ring5_pvt_fit": fit,
         "draw_sensitivity": draw_sens,
@@ -999,7 +1015,7 @@ LEGACY_MISSING_KEYS = {
 
 def derive_verdicts(red: dict) -> dict:
     """Inequalities the narrative states, evaluated on this run's numbers."""
-    power, ds, ring3, bound = red["power"], red["draw_sensitivity"], red["ring3"], red["ring_power_bound"]
+    power, ds, bound = red["power"], red["draw_sensitivity"], red["ring_power_bound"]
     budget = ROW_ACTIVE_UW
     n_power3 = power["n_power_row_ring3"]
     scales = {}
@@ -1008,17 +1024,17 @@ def derive_verdicts(red: dict) -> dict:
             "n_1mbps": d["n_1mbps"],
             "bound_kbps": d["ring_power_bound_kbps"],
             "crosses_1mbps_at_power_cap": d["n_1mbps"] <= n_power3,
-            "ring_buffer_uw_at_n_1mbps": d["n_1mbps"] * power["ring3_worst_per_ring_ua"] * power["ring3_worst_point"][1],
+            "ring_buffer_uw_at_n_1mbps": d["n_1mbps"] * power["ring3_peak_power"]["per_ring_uw"],
         }
-        scales[name]["ring_buffer_over_budget_at_n_1mbps"] = scales[name]["ring_buffer_uw_at_n_1mbps"] > budget
+        scales[name]["ring_buffer_meets_power_row_at_n_1mbps"] = scales[name]["ring_buffer_uw_at_n_1mbps"] < budget
     idle_xt_s = red["idle"]["S_ring5_total_xt_uw"]
     idle_xt_sj = red["idle"]["S_ring3_total_xt_uw"]
     v = {
         "budget_uw": budget,
-        "S_over_budget": power["S_uw"] > budget,
-        "SJ_over_budget": power["SJ_uw"] > budget,
+        "S_meets_power_row": power["S_uw"] < budget,
+        "SJ_meets_power_row": power["SJ_uw"] < budget,
         "ring3_power_cap_bound_below_1mbps": bound["rate_kbps_ring3"] < 1000.0,
-        "ring3_power_cap_ring_buffer_uw": n_power3 * power["ring3_worst_per_ring_ua"] * power["ring3_worst_point"][1],
+        "ring3_power_cap_ring_buffer_uw": n_power3 * power["ring3_peak_power"]["per_ring_uw"],
         "scales": scales,
         "idle_limit_uw": ROW_IDLE_UW,
         "idle_xt_S_over_limit": idle_xt_s > ROW_IDLE_UW,
@@ -1027,7 +1043,7 @@ def derive_verdicts(red: dict) -> dict:
     # The archived study is a negative result only while the base draw says so;
     # any other outcome needs a new interpretation, never recycled text.
     v["conclusion"] = ("negative_result"
-                       if v["SJ_over_budget"] and v["S_over_budget"]
+                       if not v["SJ_meets_power_row"] and not v["S_meets_power_row"]
                        and v["ring3_power_cap_bound_below_1mbps"] else "needs_new_interpretation")
     if v["conclusion"] != "negative_result":
         raise ReductionError(
@@ -1177,7 +1193,7 @@ def render_body(rows, red, ctrl_j, ctrl_sc, extra) -> str:
     def ns(x):
         return f"{x*1e9:.3f} ns"
     def pt(w):
-        return f"{w['point'][2]} / {w['point'][0]:g} C / {w['point'][1]:g} V"
+        return format_point(w["point"])
     L: list[str] = []
     A = L.append
     pct = lambda x: f"{x:+.2%}"
@@ -1362,26 +1378,34 @@ def render_body(rows, red, ctrl_j, ctrl_sc, extra) -> str:
     A("One `sampler_dff` per ring (the `ring_bit` taps `sampler_core.spice` already")
     A("instantiate), XOR taken digitally after sampling: `N_max_combine` no longer")
     A("applies and `N` is set by the entropy law alone. The rows that bind become")
-    A("power, area, idle and lock proximity. Per-ring active current is now")
-    A("**measured per ring choice** (`sc3`/`sc5` worst point: ring5 "
-      f"{e['power']['ring5_worst_per_ring_ua']:.2f} uA at "
-      f"{e['power']['ring5_worst_point']}, ring3 {e['power']['ring3_worst_per_ring_ua']:.2f} uA at "
-      f"{e['power']['ring3_worst_point']}).")
+    power = e["power"]
+    A("power, area, idle and lock proximity. Peak per-ring power is the maximum of "
+      "Vdd × (ring current + buffer current) across the measured corners for each topology.")
     A("")
-    A("| option | N @ 1 Mbps | modeled raw rate | ring + buffer active power | analog area estimate | idle estimate (four-word digital) | lock-prox pairs < 2% (ff span) |")
+    for family in ("ring5", "ring3"):
+        peak = power[f"{family}_peak_power"]
+        A(f"- {family} draws {peak['per_ring_uw']:.2f} uW per ring and buffer "
+          f"({peak['per_ring_ua']:.2f} uA) at {pt(peak)}.")
+    A("")
+    A("| option | N @ 1 Mbps | modeled raw rate | ring + buffer active power | analog area estimate | idle estimate (four-word digital) | modeled period gaps < 2% (ring5 ff inputs) |")
     A("|---|---|---|---|---|---|---|")
-    for label, n, area_key, pow_uw in (
-        ("S (ring5)", e['committed']['n_min_entropy_1mbps_ring5'], "S_ring5", e['power']['S_uw']),
-        ("S+J (ring3)", e['ring3']['n_min_entropy_1mbps'], "S_ring3", e['power']['SJ_uw']),
+    for label, n, area_key, pow_uw, model_key in (
+        ("S (ring5)", e['committed']['n_min_entropy_1mbps_ring5'], "S_ring5", power['S_uw'], "S_ring5"),
+        ("S+J (ring3)", e['ring3']['n_min_entropy_1mbps'], "S_ring3", power['SJ_uw'],
+         "S_ring3_hypothetical_from_ring5_ff"),
     ):
         area = e['area'][area_key]
         idle_uw = e['idle'][f"{area_key}_total_uw"]
         idle_xt = e['idle'][f"{area_key}_total_xt_uw"]
-        pairs = e['lock'][f"{area_key}_expected_pairs_within_2pct_unspaced"]
-        adjacent = n - 1 if n > mismatch["ff"]["n_at_2pct"] else 0
+        model = e["lock"][model_key]
+        scope = "unmeasured for ring3. A hypothetical transfer from ring5 ff gives " if area_key == "S_ring3" else ""
+        pairs = model["expected_pairs_within_2pct_unspaced"]
+        adjacent = model["adjacent_gaps_below_2pct"]
+        spacing = model["adjacent_spacing_in_span"]
+        gap = f" ({spacing - 1:.4%} gap)" if spacing is not None else ""
         A(f"| {label} | {n} | 1 Mbps | {pow_uw/1e3:.2f} mW ({pow_uw/ROW_ACTIVE_UW:.1f}x row) | "
           f"{area['macro_density_um2']/1e6:.3f} mm2 ({area['macro_density_um2']/ROW_AREA_UM2:.2f}x row) | "
-          f"{idle_uw:.0f} uW ({idle_xt:.0f} uW x-T; two-word {I2[area_key]['two_word_xt_total_uw']:.0f} uW x-T) | ~{pairs:.0f} (unspaced), {adjacent} adjacent under equal log spacing |")
+          f"{idle_uw:.0f} uW ({idle_xt:.0f} uW x-T; two-word {I2[area_key]['two_word_xt_total_uw']:.0f} uW x-T) | {scope}~{pairs:.0f} expected pairs (unspaced), {adjacent} adjacent under equal log spacing{gap} |")
     A("")
     RATE_TRIPLET = " / ".join(f"{k:,.0f}" for k in (
         e["ring_power_bound"]["rate_kbps_ring3"],
@@ -1443,7 +1467,9 @@ def render_body(rows, red, ctrl_j, ctrl_sc, extra) -> str:
       "at ff / −40 °C / 1.98 V. With a minimum 2% gap, the five-stage packing limits are "
       + ", ".join(f"{mismatch[c]['n_at_2pct']} at {c} / {mismatch[c]['temp_c']:g} °C / "
                   f"{mismatch[c]['vdd_v']:.2f} V" for c in ("ff", "ss", "tt"))
-      + ". The table counts adjacent gaps assuming equal log spacing. The ring3 tuning span is unmeasured.")
+      + f". In {mismatch['ff']['draws_with_gap_below_2pct']} of {mismatch['ff']['valid_four_ring_draws']} "
+      "valid four-ring mismatch draws at ff, at least one adjacent period ratio fell below 1.02. "
+      "Physical injection locking remains undetermined. Both the ring3 tuning span and mismatch spread are unmeasured.")
     A("")
     A("### New failure modes of sample-before-combine (stated per acceptance criterion)")
     A("")
@@ -1486,7 +1512,6 @@ def render_body(rows, red, ctrl_j, ctrl_sc, extra) -> str:
     A("## The three rows together, and the conclusion")
     A("")
     bound = e['ring_power_bound']
-    power = e['power']
     area = e['area']
     A("| option | entropy model at 1 Mbps | active power (< 500 uW) | whole-block area (< 0.05 mm²) | conditional raw-rate upper bound |")
     A("|---|---|---|---|---|")
@@ -1513,10 +1538,10 @@ def render_body(rows, red, ctrl_j, ctrl_sc, extra) -> str:
     def cross_txt(name):
         return ("crosses 1 Mbps" if sc[name]["crosses_1mbps_at_power_cap"] else "stays below 1 Mbps")
     A(f"**Negative result.** At 1 Mbps the S+J entropy model requires "
-      f"{e['ring3']['n_min_entropy_1mbps']} rings. At ff / 125 C / 1.98 V their "
+      f"{e['ring3']['n_min_entropy_1mbps']} rings. At {pt(power['ring3_peak_power'])} their "
       f"rings and buffers alone draw {power['SJ_uw']/1e3:.2f} mW, "
-      f"{'exceeding' if V['SJ_over_budget'] else 'within'} the 500 uW block budget. Allocating that entire budget to the measured "
-      f"per-ring current permits {power['n_power_row_ring3']} rings "
+      f"which fails the < {ROW_ACTIVE_UW:g} uW block target. Allocating that entire budget to the measured "
+      f"peak power per ring and buffer permits {power['n_power_row_ring3']} rings "
       f"({V['ring3_power_cap_ring_buffer_uw']:.1f} uW for rings and buffers). At that count "
       f"the conditional upper bound is **{bound['rate_kbps_ring3']:.0f} kbps** for "
       f"this jitter draw, {ds['sigma_x1.5']['ring_power_bound_kbps']:.0f} kbps for a "
@@ -1575,6 +1600,9 @@ def study_results(rows):
     red = full_reduction(rows, mismatch)
     ctrl_j = control_gate_jitter(rows, load_control_targets())
     verdicts = derive_verdicts(red)
+    power = red["power"]
+    peak_corners = (f"ring5 at {format_point(power['ring5_peak_power']['point'])}, "
+                    f"ring3 at {format_point(power['ring3_peak_power']['point'])}")
     return {
         "tolerances": {"jitter_tbar": TOL_TBAR_JITTER,
                        "sigma_binding": TOL_SIGMA_BINDING, "sigma_coarse": TOL_SIGMA_COARSE,
@@ -1583,8 +1611,8 @@ def study_results(rows):
         "control_sc": control_gate_sc(rows, load_ring5_loaded()),
         "reduction": red,
         "conclusion": verdicts["conclusion"],
-        "limiting_quantity": ("per-ring active supply current at the worst measured corner "
-                              "(ff / 125 C / 1.98 V) against the < 500 uW active-power row"),
+        "limiting_quantity": (f"peak per-ring active power ({peak_corners}) "
+                              f"against the < {ROW_ACTIVE_UW:g} uW active-power row"),
         # keys below postdate the first two records; replay skips keys a record lacks
         "mismatch_corners": mismatch,
         "verdicts": verdicts,
@@ -1683,7 +1711,7 @@ def emit_superseding(prior_rid, author="loom-doctor@sky130-trng"):
     body = render_body(rows, results["reduction"], results["control_jitter"], results["control_sc"], results)
     header = [f"# {rid} -- Raw-rate options, interpretation tied to computed results", "",
               f"This record supersedes [{prior_rid}]({prior_rid}.md). It reuses the original batch "
-              "measurements and reports five-stage period spacing and sampler offset at their measured corners.", ""]
+              "measurements to distinguish nominal spacing from mismatch and to select each topology’s peak active power.", ""]
     prior_details = [line.replace(prior_rid, rid) for line in prior_md[2:cut + 1]
                      if not line.startswith(("This analysis reuses", "This record supersedes"))]
     header += ["\n".join(prior_details).lstrip("\n"), ""]
@@ -1699,6 +1727,41 @@ def emit_superseding(prior_rid, author="loom-doctor@sky130-trng"):
         return 1
     print(f"record {rid} written")
     return 0
+
+
+def legacy_power_and_spacing_fields(result):
+    """Reconstruct the six immutable reports' field names from the replayed grid.
+
+    In their shared bundle, maximum current and maximum power coincide for both
+    topologies. Preserve every value those formats originally checked.
+    """
+    red = result["reduction"]
+    power = red["power"]
+    for family in ("ring5", "ring3"):
+        peak = power.pop(family + "_peak_power")
+        power[family + "_worst_per_ring_ua"] = peak["per_ring_ua"]
+        power[family + "_worst_point"] = peak["point"]
+    result["limiting_quantity"] = ("per-ring active supply current at the worst measured corner "
+                                   f"({format_point(power['ring3_worst_point'])}) against the < 500 uW active-power row")
+    verdicts = result["verdicts"]
+    for option in ("S", "SJ"):
+        del verdicts[option + "_meets_power_row"]
+        verdicts[option + "_over_budget"] = power[option + "_uw"] > ROW_ACTIVE_UW
+    for scale in verdicts["scales"].values():
+        del scale["ring_buffer_meets_power_row_at_n_1mbps"]
+        scale["ring_buffer_over_budget_at_n_1mbps"] = scale["ring_buffer_uw_at_n_1mbps"] > ROW_ACTIVE_UW
+    for corner in result["mismatch_corners"].values():
+        del corner["draws_with_gap_below_2pct"], corner["valid_four_ring_draws"]
+    lock = red["lock"]
+    red["lock"] = {
+        "characterized_span": lock["ring5_ff_nominal_span"],
+        "pooled_sigma_pct": lock["ring5_ff_pooled_sigma_pct"],
+        "n_lock_free_max": lock["ring5_ff_nominal_2pct_packing_limit"],
+        "S_ring5_adjacent_spacing_in_span": lock["S_ring5"]["adjacent_spacing_in_span"],
+    }
+    for old, model in (("committed_N4", "committed_N4"), ("S_ring5", "S_ring5"),
+                       ("S_ring3", "S_ring3_hypothetical_from_ring5_ff")):
+        red["lock"][old + "_expected_pairs_within_2pct_unspaced"] = lock[model]["expected_pairs_within_2pct_unspaced"]
 
 
 def check_record(recpath, *, corners_dir=None):
@@ -1724,6 +1787,8 @@ def check_record(recpath, *, corners_dir=None):
         # These revisions reported only the worker's executed stamp text.
         del provenance["worker_pdk"]
     expected = {"klt_sim": {**provenance, "responses": citation}, **study_results(rows)}
+    if rid in LEGACY_MISSING_KEYS or rid == "20261206-151231-aeffcf4e":
+        legacy_power_and_spacing_fields(expected)
     # Only a historical format may omit a late key, and only the keys it predates.
     exempt = LEGACY_MISSING_KEYS.get(rid, frozenset())
     missing = [k for k in LATE_KEYS if k not in rec and k not in exempt]

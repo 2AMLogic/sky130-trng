@@ -125,6 +125,11 @@ class Models(unittest.TestCase):
         self.assertEqual(a["devices"], 78 * (22 + 2 + 22))
         self.assertGreater(a["macro_density_um2"], RD.ROW_AREA_UM2)
 
+    def test_strict_power_cap_at_and_around_equality(self):
+        for per_ring, expected in ((99.99, 5), (100.0, 4), (100.01, 4), (500.0, 0)):
+            with self.subTest(per_ring=per_ring):
+                self.assertEqual(RD.power_limited_count(per_ring), expected)
+
     def test_idle_uses_microamps(self):
         # 78 stopped rings at 0.255 uA must contribute ~39 uW at 1.98 V,
         # not ~0.04 uW (guards the nA/uA regression)
@@ -530,11 +535,59 @@ class DerivedNarrative(unittest.TestCase):
         red = self.red()
         for n, expected in ((8, 0), (9, 8)):
             red["ring3"]["n_min_entropy_1mbps"] = n
+            red["lock"]["S_ring3_hypothetical_from_ring5_ff"] = RD.lock_proximity(n, 1.1686, 2.74)
             text = self.body(red)
             row = next(line for line in text.splitlines() if line.startswith("| S+J (ring3) |"))
             self.assertIn(f"{expected} adjacent under equal log spacing", row)
         self.assertIn("0.3633–0.3709 and maximum modeled bias 3.19e-07", text)
         self.assertIn("0.5377–0.5442", text)
+
+    def test_proximity_fields_distinguish_draws_models_and_physical_locking(self):
+        lock = self.res["reduction"]["lock"]
+        self.assertNotIn("n_lock_free_max", lock)
+        self.assertEqual(lock["ring5_ff_nominal_2pct_packing_limit"], 8)
+        self.assertEqual(lock["physical_injection_locking"], "undetermined")
+        ff = self.res["mismatch_corners"]["ff"]
+        self.assertEqual((ff["draws_with_gap_below_2pct"], ff["valid_four_ring_draws"]), (14, 30))
+        transfer = lock["S_ring3_hypothetical_from_ring5_ff"]
+        self.assertAlmostEqual(transfer["expected_pairs_within_2pct_unspaced"], 74.23, places=2)
+        self.assertAlmostEqual((transfer["adjacent_spacing_in_span"] - 1) * 100, 0.8234, places=4)
+        row = next(line for line in self.body(self.red()).splitlines() if line.startswith("| S+J (ring3) |"))
+        for term in ("unmeasured", "hypothetical", "ring5 ff", "~74", "19 adjacent"):
+            self.assertIn(term, row)
+
+    def test_each_topology_selects_peak_watts_across_voltages(self):
+        rows = [r.copy() for r in self.rows]
+        # At 1.80 V both currents exceed the hot currents, yet both powers are lower.
+        for r in rows:
+            if (r["temp_c"], r["corner"]) == (27, "ff") and r["config"] in ("sc3", "sc5"):
+                current_ua = {"sc3": 43, "sc5": 35}[r["config"]]
+                r["i_ring_run_a"] = current_ua * 1e-6 - r["i_buf_a"]
+        reduced = RD.full_reduction(rows, self.res["mismatch_corners"])
+        for family, peak_uw, cap in (("ring3", 84.360078, 5), ("ring5", 66.306636, 7)):
+            power = reduced["power"]
+            self.assertEqual(power["n_power_row_" + family], cap)
+            self.assertEqual(power[family + "_peak_power"]["point"], [125.0, 1.98, "ff"])
+            self.assertAlmostEqual(power[family + "_peak_power"]["per_ring_uw"], peak_uw)
+        self.assertAlmostEqual(reduced["ring_power_bound"]["rate_kbps_ring3"], 260.02, places=2)
+
+    def test_budget_equality_fails_and_conclusion_follows_peak_corner(self):
+        rows = [r.copy() for r in self.rows]
+        r = next(r for r in rows if (r["config"], r["temp_c"], r["corner"]) == ("sc3", 27, "ff"))
+        r["i_ring_run_a"] = 100 / r["vdd_v"] / 1e6 - r["i_buf_a"]
+        result = RD.study_results(rows)
+        power = result["reduction"]["power"]
+        self.assertEqual(power["ring3_peak_power"]["per_ring_uw"], 100.0)
+        self.assertEqual(power["n_power_row_ring3"], 4)
+        self.assertEqual(result["verdicts"]["ring3_power_cap_ring_buffer_uw"], 400.0)
+        doubled = result["verdicts"]["scales"]["sigma_x2"]
+        self.assertEqual(doubled["ring_buffer_uw_at_n_1mbps"], 500.0)
+        self.assertFalse(doubled["ring_buffer_meets_power_row_at_n_1mbps"])
+        self.assertFalse(doubled["crosses_1mbps_at_power_cap"])
+        self.assertIn("ring3 at ff / 27 C / 1.8 V", result["limiting_quantity"])
+        body = RD.render_body(rows, result["reduction"], result["control_jitter"], result["control_sc"], result)
+        self.assertIn("At ff / 27 C / 1.8 V their rings and buffers alone draw 2.00 mW", body)
+        self.assertIn("even at the 2x endpoint the rings-and-buffers model stays below 1 Mbps", body)
 
     def test_2x_below_threshold_is_not_reported_as_crossing(self):
         red = self.red()
