@@ -153,8 +153,9 @@ and yields a conditional bound of 260 kbps. Scaling jitter by 1.5× and 2×
 (DR-0002 §6) gives 585 and 1,040 kbps at five rings, or nine and five rings
 for 1 Mbps. The five-ring analog area estimate is 0.013888 mm². The existing
 digital macro alone occupies 0.06005 mm² against the 0.05 mm² target.
-The 20-ring idle estimate of 147 µW includes digital leakage extrapolated
-to 125 °C. Using ring5’s 0.255 µA stopped current in place of ring3’s
+The 20-ring idle estimate of 147 µW uses the four-word digital estimate
+extrapolated to 125 °C; with the two-word estimate (73.8013 µW) and the same
+analog assumptions the S+J total is 117.08 µW (S: 233.83 µW). Using ring5’s 0.255 µA stopped current in place of ring3’s
 0.128 µA adds 5.0 µW at that corner. Whole-block power, sustained rate and
 a composed floorplan remain open. The study fixes device width and length
 and uses ideal DC rails.

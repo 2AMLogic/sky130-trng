@@ -16,7 +16,9 @@ issue is filed from it.
 Four schematic-level configurations cover 39 corner results in 13 batch requests.
 The November 21 requests and responses mislabel these decks as `extracted`.
 The [corrected interpretation](records/20261204-041032-571019df.md) identifies the
-source and the model revision recorded by the runner.
+source and the model revision recorded by the runner. The
+[latest interpretation](records/20261206-100557-837fb99c.md) supersedes it and derives every verdict
+sentence from computed values.
 
 | Config | Deck | Role |
 |---|---|---|
@@ -75,8 +77,15 @@ Proposed DR-0012. The study assumes no particular regulator or filter.
   The gain, ring counts and rates assume that the buffer preserves bare-ring
   jitter and that ring5’s nominal 0.646 ps noise-off floor applies to ring3.
   Under these assumptions the 1 Mbps model requires 20 rings. The minimum ring-node swing
-  is 0.165 x Vdd at ff/125 C/1.98 V (DR-0002 §2 reports 0.809 x Vdd for ring5
-  and sets no bar; none is applied). The buffered output is at or above
+  is 0.165 x Vdd at ff/125 C/1.98 V for the buffer-loaded `sc3` deck. The matched
+  buffer-loaded `sc5` ring5 deck gives 0.782 x Vdd there; DR-0002 §2's 0.809 x Vdd
+  is the unloaded jitter vehicle and not a like-for-like value. No bar is applied.
+  The deck forces an initial condition and sweeps nothing toward loss of
+  oscillation, so that margin is open.
+  The 49.05x hot-corner Q ratio is window-sensitive: raw σ is 2.499 ps over all
+  20 periods and 1.496 ps after dropping the first three. The ring5 control is
+  one archived draw per process; its envelope also uses typed `CONTROL_PROBE_PS`
+  values (not replayed) padded by 10 %. The buffered output is at or above
   0.95 x Vdd at 8 of the 9 -40 C / 27 C points (exception ff/27 C/1.80 V,
   0.947235) and falls to 0.51-0.85 at 125 C. `N_max_combine`
   is 2 (104 kbps) over the nine points shared with the XOR width bench.
@@ -103,6 +112,8 @@ Proposed DR-0012. The study assumes no particular regulator or filter.
 The idle model uses ring5’s stopped current (0.255 µA) for both topologies.
 At ff / 125 °C / 1.98 V the ring3 deck gives 0.128 µA, so the substitution
 adds 5.0 µW to the 20-ring estimate. The 0.762 µA allocated per DFF also
-includes residual buffer and XOR leakage. With the digital term extrapolated
-to 125 °C the estimates are 264 µW for S and 147 µW for S+J. Whole-block
+includes residual buffer and XOR leakage. With the four-word digital term extrapolated
+to 125 °C the estimates are 264 µW for S and 147 µW for S+J. With the two-word
+digital estimate (73.8013 µW, `sim/ro-array-idle-leakage/records/20261203-170822-4eb71307`)
+and the same analog assumptions they are 233.83 µW and 117.08 µW. Whole-block
 idle compliance remains open.

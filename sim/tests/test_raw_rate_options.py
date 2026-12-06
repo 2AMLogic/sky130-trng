@@ -362,15 +362,85 @@ class CommittedRecordReplay(unittest.TestCase):
             request_path=lambda n: cdir / f"{n}.request.json",
         )
         res = RD.study_results(rows)
-        body = RD.render_body(rows, res["reduction"], res["control_jitter"], res["control_sc"])
+        body = RD.render_body(rows, res["reduction"], res["control_jitter"], res["control_sc"], res)
         self.assertIn("Post-layout `tcq` is 0.138-0.299 ns", body)
-        # The correction reinterprets the same archived run.
-        md_text = (self.record.parent / "20261204-041032-571019df.md").read_text()
+        # The latest record reinterprets the same archived run.
+        md_text = (self.record.parent / "20261206-100557-837fb99c.md").read_text()
         md_body = md_text.split("---\n", 1)[1].rsplit("\n---\n", 1)[0]
         self.assertEqual(body, md_body)
 
     def test_known_answer(self):
         self.assertEqual(RD.known_answer(), 0)
+
+
+class DerivedNarrative(unittest.TestCase):
+    """Verdict text follows the computed inequalities (both sides of each threshold)."""
+
+    rid = "20261121-115332-7b5b48ca"
+
+    @classmethod
+    def setUpClass(cls):
+        cdir = Path(D, "corners", cls.rid)
+        chunks = RD.read_corner_bundle(cdir)
+        cls.rows = RD.load_verified_rows(
+            chunks, netlist_path=lambda n: cdir / f"{n}.netlist.cir",
+            request_path=lambda n: cdir / f"{n}.request.json")
+        cls.res = RD.study_results(cls.rows)
+
+    def red(self):
+        return json.loads(json.dumps(self.res["reduction"]))
+
+    def body(self, red):
+        extra = {**self.res, "verdicts": RD.derive_verdicts(red)}
+        return RD.render_body(self.rows, red, self.res["control_jitter"], self.res["control_sc"], extra)
+
+    def test_archived_draw_is_negative_and_2x_crosses(self):
+        v = self.res["verdicts"]
+        self.assertEqual(self.res["conclusion"], "negative_result")
+        self.assertTrue(v["scales"]["sigma_x2"]["crosses_1mbps_at_power_cap"])
+        self.assertFalse(v["scales"]["sigma_x1.5"]["crosses_1mbps_at_power_cap"])
+        self.assertIn("1040 kbps for a 2x `sigma_1` (5 rings needed; crosses 1 Mbps)", self.body(self.red()))
+
+    def test_2x_below_threshold_is_not_reported_as_crossing(self):
+        red = self.red()
+        red["draw_sensitivity"]["sigma_x2"].update(n_1mbps=red["power"]["n_power_row_ring3"] + 1,
+                                                   ring_power_bound_kbps=933.05)
+        text = self.body(red)
+        self.assertIn("(6 rings needed; stays below 1 Mbps)", text)
+        self.assertIn("even at the 2x endpoint the rings-and-buffers model stays below 1 Mbps", text)
+        self.assertNotIn("crosses 1 Mbps", text)
+
+    def test_power_within_budget_stops_generation(self):
+        red = self.red()
+        red["power"]["SJ_uw"] = 421.8
+        with self.assertRaisesRegex(RD.ReductionError, "needs a new interpretation|no longer a negative"):
+            RD.derive_verdicts(red)
+        red = self.red()
+        red["ring_power_bound"]["rate_kbps_ring3"] = 1000.0
+        with self.assertRaises(RD.ReductionError):
+            RD.derive_verdicts(red)
+
+    def test_idle_wording_follows_limit(self):
+        red = self.red()
+        for s_xt, sj_xt, phrase in ((264.0, 147.0, "only S exceeds"), (264.0, 250.0, "both S and S+J exceed"),
+                                    (190.0, 147.0, "neither S nor S+J exceed")):
+            red["idle"]["S_ring5_total_xt_uw"], red["idle"]["S_ring3_total_xt_uw"] = s_xt, sj_xt
+            self.assertIn(phrase, self.body(red))
+
+    def test_new_fields_match_reviewed_figures(self):
+        ws, sm, i2 = (self.res[k] for k in ("ring3_window_sensitivity", "swing_matched", "idle_two_word"))
+        self.assertAlmostEqual(ws["sample_sd_all_s"] * 1e12, 2.499, places=3)
+        self.assertAlmostEqual(ws["sample_sd_drop3_s"] * 1e12, 1.496, places=3)
+        self.assertAlmostEqual(sm["sc3_ring_loaded"], 0.164832, places=6)
+        self.assertAlmostEqual(sm["sc5_ring_loaded"], 0.782288, places=6)
+        self.assertAlmostEqual(i2["S_ring3"]["two_word_xt_total_uw"], 117.08, places=2)
+        self.assertAlmostEqual(i2["S_ring5"]["two_word_xt_total_uw"], 233.83, places=2)
+
+    def test_latest_record_carries_new_fields(self):
+        rec = json.loads(Path(D, "records", "20261206-100557-837fb99c.json").read_text())
+        for key in RD.LATE_KEYS:
+            self.assertIn(key, rec)
+        self.assertEqual(rec["supersedes"], "20261204-041032-571019df")
 
 
 if __name__ == "__main__":

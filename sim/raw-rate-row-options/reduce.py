@@ -458,6 +458,7 @@ def jobs_from_responses(chunks) -> list[dict]:
                 est = estimator([float(raw[n]) for n in TC_NAMES])
                 swing = (float(raw["vmax_ss"]) - float(raw["vmin_ss"])) / v
                 rows.append({**base, **est, "swing_frac_noise": swing,
+                             "tc_s": [float(raw[n]) for n in TC_NAMES],
                              "sigma_1_corrected": quad_correct(est["sigma_1"])})
             else:
                 nums = {n: float(raw[n]) for n in SC_MEAS}
@@ -830,10 +831,117 @@ def full_reduction(rows: list[dict]) -> dict:
 
 
 # ---------------------------------------------------------------------------
+# derived interpretation: every verdict is computed from the numbers
+# ---------------------------------------------------------------------------
+IDLE2_RECORD = REPO / "sim" / "ro-array-idle-leakage" / "records" / "20261203-170822-4eb71307.json"
+IDLE2_DIGITAL_XT_UW = 73.8013        # two-word digital standby, extrapolated to 125 C (same record, line 17)
+IDLE2_DIGITAL_MEAS_UW = 19.3287      # two-word digital standby, ff / 100 C / 1.95 V Liberty view
+HOT_KEY = (125.0, 1.98, "ff")
+
+
+LATE_KEYS = ("verdicts", "ring3_window_sensitivity", "swing_matched",
+             "control_envelope", "idle_two_word")
+
+
+def derive_verdicts(red: dict) -> dict:
+    """Inequalities the narrative states, evaluated on this run's numbers."""
+    power, ds, ring3, bound = red["power"], red["draw_sensitivity"], red["ring3"], red["ring_power_bound"]
+    budget = ROW_ACTIVE_UW
+    n_power3 = power["n_power_row_ring3"]
+    scales = {}
+    for name, d in ds.items():
+        scales[name] = {
+            "n_1mbps": d["n_1mbps"],
+            "bound_kbps": d["ring_power_bound_kbps"],
+            "crosses_1mbps_at_power_cap": d["n_1mbps"] <= n_power3,
+            "ring_buffer_uw_at_n_1mbps": d["n_1mbps"] * power["ring3_worst_per_ring_ua"] * power["ring3_worst_point"][1],
+        }
+        scales[name]["ring_buffer_over_budget_at_n_1mbps"] = scales[name]["ring_buffer_uw_at_n_1mbps"] > budget
+    idle_xt_s = red["idle"]["S_ring5_total_xt_uw"]
+    idle_xt_sj = red["idle"]["S_ring3_total_xt_uw"]
+    v = {
+        "budget_uw": budget,
+        "S_over_budget": power["S_uw"] > budget,
+        "SJ_over_budget": power["SJ_uw"] > budget,
+        "ring3_power_cap_bound_below_1mbps": bound["rate_kbps_ring3"] < 1000.0,
+        "ring3_power_cap_ring_buffer_uw": n_power3 * power["ring3_worst_per_ring_ua"] * power["ring3_worst_point"][1],
+        "scales": scales,
+        "idle_limit_uw": ROW_IDLE_UW,
+        "idle_xt_S_over_limit": idle_xt_s > ROW_IDLE_UW,
+        "idle_xt_SJ_over_limit": idle_xt_sj > ROW_IDLE_UW,
+    }
+    # The archived study is a negative result only while the base draw says so;
+    # any other outcome needs a new interpretation, never recycled text.
+    v["conclusion"] = ("negative_result"
+                       if v["SJ_over_budget"] and v["S_over_budget"]
+                       and v["ring3_power_cap_bound_below_1mbps"] else "needs_new_interpretation")
+    if v["conclusion"] != "negative_result":
+        raise ReductionError(
+            "verdicts: the base draw is no longer a negative result "
+            f"(S {power['S_uw']:.0f} uW, S+J {power['SJ_uw']:.0f} uW vs {budget:g} uW; "
+            f"bound {bound['rate_kbps_ring3']:.0f} kbps); the narrative needs a new interpretation")
+    return v
+
+
+def window_sensitivity(rows: list[dict]) -> dict:
+    """Period-window sensitivity of the ring3 jitter draw at the hot ff point."""
+    r = next(r for r in rows if r["config"] == "ring3"
+             and (r["temp_c"], r["vdd_v"], r["corner"]) == HOT_KEY)
+    tc = r["tc_s"]
+    per = [b - a for a, b in zip(tc, tc[1:])]
+
+    def sd(x):
+        m = sum(x) / len(x)
+        return math.sqrt(sum((y - m) ** 2 for y in x) / (len(x) - 1))
+    return {
+        "point": list(HOT_KEY), "n_periods": len(per),
+        "first_period_s": per[0], "mean_period_s": sum(per) / len(per),
+        "sample_sd_all_s": sd(per), "sample_sd_drop3_s": sd(per[3:]),
+        "estimator_sigma_1_raw_s": r["sigma_1"],
+    }
+
+
+def swing_matched(rows: list[dict]) -> dict:
+    """Loaded ring swings at the hot ff point from the matched sc3 / sc5 decks."""
+    def at(cfg):
+        r = next(r for r in rows if r["config"] == cfg and (r["temp_c"], r["vdd_v"], r["corner"]) == HOT_KEY)
+        return r["swing_frac_ring"]
+    return {"point": list(HOT_KEY), "sc3_ring_loaded": at("sc3"), "sc5_ring_loaded": at("sc5"),
+            "dr0002_unloaded_ring5": 0.809}
+
+
+def control_envelope(ctrl_j: dict) -> dict:
+    out = {}
+    for c, r in ctrl_j.items():
+        probe = CONTROL_PROBE_PS[c]
+        draws = list(probe["draws"]) + [r["this_run_sigma_1_raw"] * 1e12]
+        out[c] = {"typed_probe_draws_ps": list(probe["draws"]), "archived_draw_ps": draws[-1],
+                  "raw_min_ps": min(draws), "raw_max_ps": max(draws),
+                  "lo_ps": min(draws) * 0.9, "hi_ps": max(draws) * 1.1,
+                  "committed_ps": r["committed_sigma_1_raw"] * 1e12}
+    return out
+
+
+def idle_two_word(red: dict) -> dict:
+    """Comparable two-word digital totals next to the four-word estimates."""
+    out = {}
+    for k in ("S_ring5", "S_ring3"):
+        analog = red["idle"][f"{k}_total_xt_uw"] - red["idle"]["digital_standby_xt_uw"]
+        out[k] = {"analog_uw": analog,
+                  "four_word_xt_total_uw": red["idle"][f"{k}_total_xt_uw"],
+                  "two_word_xt_total_uw": analog + IDLE2_DIGITAL_XT_UW,
+                  "two_word_measured_view_total_uw": analog + IDLE2_DIGITAL_MEAS_UW}
+    out["source_record"] = "20261203-170822-4eb71307"
+    return out
+
+
+# ---------------------------------------------------------------------------
 # rendering
 # ---------------------------------------------------------------------------
-def render_body(rows, red, ctrl_j, ctrl_sc) -> str:
+def render_body(rows, red, ctrl_j, ctrl_sc, extra) -> str:
     e = red
+    V, WS, SM = extra["verdicts"], extra["ring3_window_sensitivity"], extra["swing_matched"]
+    CE, I2 = extra["control_envelope"], extra["idle_two_word"]
     L: list[str] = []
     A = L.append
     pct = lambda x: f"{x:+.2%}"
@@ -861,10 +969,19 @@ def render_body(rows, red, ctrl_j, ctrl_sc) -> str:
           f"{pct(r['dev_tbar'])} | {r['this_run_sigma_1_raw']*1e15:.1f} | "
           f"{r['committed_sigma_1_raw']*1e15:.1f} | {pct(r['dev_sigma_1'])} |")
     A("")
-    A("`tbar` reproduces at the 1e-3 level and the same-build draw envelope brackets")
-    A("the committed value at every corner (probe draws quoted in `reduce.py`'s")
-    A("`CONTROL_PROBE_PS`, reproduced from this record's own ctrl5 deck). Every")
-    A("`sigma_1` in this record is therefore a single draw carrying the estimator's")
+    inside = [c for c in ("tt", "ss", "ff") if CE[c]["lo_ps"] <= CE[c]["committed_ps"] <= CE[c]["hi_ps"]]
+    A("`tbar` reproduces at the 1e-3 level. For `sigma_1`, **one archived draw per")
+    A("process replays from the corner bundle**; the ctrl5 runs are not repeated here.")
+    A("The envelope check additionally uses the hard-coded `CONTROL_PROBE_PS` values,")
+    A("typed from earlier manual runs whose draws are not archived in the bundle and")
+    A("do not replay. The check takes the minimum and maximum of those typed draws and")
+    A("the archived draw, then pads the minimum by 0.9 and the maximum by 1.1. That 10 %")
+    A("padding is a judgement margin, not a derived confidence interval. Envelopes (ps): "
+      + "; ".join(f"`{c}` [{CE[c]['lo_ps']:.3f}, {CE[c]['hi_ps']:.3f}] vs committed {CE[c]['committed_ps']:.3f}"
+                  for c in ("tt", "ss", "ff")) + f". The committed value falls inside the padded envelope at {len(inside)} of 3 corners. "
+      "The control therefore supports replay of the archived draw within a padded gate, "
+      "not an independent multi-draw confirmation. Every")
+    A("`sigma_1` in this record is a single draw carrying the estimator's")
     A("~16 % (1 sigma) statistical error on top of DR-0002 Sec 6's ~1.5-2x")
     A("injected-level systematic.")
     A("")
@@ -930,6 +1047,14 @@ def render_body(rows, red, ctrl_j, ctrl_sc) -> str:
       "gain uncertain. Under the entropy model, `N_min_entropy(1 Mbps)` drops from "
       f"{e['committed']['n_min_entropy_1mbps_ring5']} to "
       f"**{e['ring3']['n_min_entropy_1mbps']}**.")
+    hot_q = next(p for p in e["ring3"]["points"]
+                 if (p["temp_c"], p["vdd_v"], p["corner"]) == tuple(WS["point"]))
+    A(f"- **Window sensitivity of the hot-corner ratio.** The {hot_q['q_gain_vs_ring5']:.2f}x ring3/ring5 "
+      f"`Q` ratio at ff / 125 C / 1.98 V rests on one 20-period draw. The first counted period is "
+      f"{WS['first_period_s']*1e12:.2f} ps against a {WS['mean_period_s']*1e12:.2f} ps mean. The sample "
+      f"standard deviation of the {WS['n_periods']} periods is {WS['sample_sd_all_s']*1e12:.3f} ps, and "
+      f"{WS['sample_sd_drop3_s']*1e12:.3f} ps after dropping the first three. That ratio is not settled and "
+      "was not re-drawn after settling. It does not set the binding corner (ss / -40 C / 1.62 V).")
     sw = e["ring3"]
     cold, hot = sw["swing_buf_cold"], sw["swing_hot"]
     cold_txt = (f"{cold['n_at_or_above']} of {cold['n_points']} -40 C / 27 C points have a "
@@ -940,18 +1065,20 @@ def render_body(rows, red, ctrl_j, ctrl_sc) -> str:
             for b in cold["below"]) + ")"
     A(f"- **Swing is the cost**: the minimum measured deterministic ring-node swing "
       f"is **{sw['swing_ring_min']:.3f} x Vdd** at {sw['swing_ring_min_corner']} / "
-      f"{sw['swing_ring_min_at']:g} C / {sw['swing_ring_min_vdd']:g} V. DR-0002 Sec 2 "
-      f"reports 0.809 x Vdd as the five-stage ring's measured minimum and asks for the "
-      f"swing to be re-measured at a new stage count; it sets no pass/fail bar, so none "
-      f"is applied here. The buffered output's minimum is {sw['swing_buf_min']:.2f} x Vdd. "
+      f"{sw['swing_ring_min_at']:g} C / {sw['swing_ring_min_vdd']:g} V "
+      f"((vmax_ring - vmin_ring) / Vdd of the buffer-loaded `sc3` deck). The like-for-like "
+      f"comparison at that point is the matched buffer-loaded `sc5` ring5 deck, "
+      f"**{SM['sc5_ring_loaded']:.3f} x Vdd**; DR-0002 Sec 2's {SM['dr0002_unloaded_ring5']:.3f} x Vdd is the "
+      "unloaded five-stage jitter vehicle and is not matched. DR-0002 asks for the swing to be "
+      "re-measured at a new stage count and sets no pass/fail bar, so none is applied. "
+      f"The buffered output's minimum is {sw['swing_buf_min']:.2f} x Vdd. "
       f"Counted from the saved points, {cold_txt}. At the {hot['n_points']} 125 C points ring-node "
       f"swing is {hot['ring_min']:.3f}-{hot['ring_max']:.3f} x Vdd and the buffered "
-      f"output {hot['buf_min']:.2f}-{hot['buf_max']:.2f} x Vdd, so `ro_buf` no longer "
-      "squares it up, and that is at nominal devices -- mismatch and supply noise eat "
-      "directly into what little margin is left. DR-0002's question about "
-      "sub-five-stage counts is answered with these measurements; whether they "
-      "suffice is not decided here. The hot/high-supply corner is close to "
-      "non-oscillation.")
+      f"output {hot['buf_min']:.2f}-{hot['buf_max']:.2f} x Vdd. The deck forces an initial "
+      "condition (`.ic`) and runs no sweep toward loss of sustained oscillation, so these "
+      "numbers show reduced swing only: **the margin to non-oscillation is unswept and open**. "
+      "They are at nominal devices; mismatch and supply noise are not applied. "
+      "Whether the swing suffices is not decided here.")
     A(f"- **Combining still binds J alone**: `N_max_combine(ring3)` = "
       f"{e['ring3']['n_max_combine']} (worst {e['ring3']['n_max_combine_worst']['corner']} / "
       f"{e['ring3']['n_max_combine_worst']['temp_c']:g} C / "
@@ -989,7 +1116,7 @@ def render_body(rows, red, ctrl_j, ctrl_sc) -> str:
       f"{e['power']['ring5_worst_point']}, ring3 {e['power']['ring3_worst_per_ring_ua']:.2f} uA at "
       f"{e['power']['ring3_worst_point']}).")
     A("")
-    A("| option | N @ 1 Mbps | modeled raw rate | ring + buffer active power | analog area estimate | idle estimate | lock-prox pairs < 2% |")
+    A("| option | N @ 1 Mbps | modeled raw rate | ring + buffer active power | analog area estimate | idle estimate (four-word digital) | lock-prox pairs < 2% |")
     A("|---|---|---|---|---|---|---|")
     for label, n, area_key, pow_uw in (
         ("S (ring5)", e['committed']['n_min_entropy_1mbps_ring5'], "S_ring5", e['power']['S_uw']),
@@ -1001,7 +1128,7 @@ def render_body(rows, red, ctrl_j, ctrl_sc) -> str:
         pairs = e['lock'][f"{area_key}_expected_pairs_within_2pct_unspaced"]
         A(f"| {label} | {n} | 1 Mbps | {pow_uw/1e3:.2f} mW ({pow_uw/ROW_ACTIVE_UW:.1f}x row) | "
           f"{area['macro_density_um2']/1e6:.3f} mm2 ({area['macro_density_um2']/ROW_AREA_UM2:.2f}x row) | "
-          f"{idle_uw:.0f} uW ({idle_xt:.0f} uW x-T) | ~{pairs:.0f} (unspaced), {n-1} adjacent under equal log spacing |")
+          f"{idle_uw:.0f} uW ({idle_xt:.0f} uW x-T; two-word {I2[area_key]['two_word_xt_total_uw']:.0f} uW x-T) | ~{pairs:.0f} (unspaced), {n-1} adjacent under equal log spacing |")
     A("")
     A(f"- **Active power.** Allocating the full budget to rings and buffers permits "
       f"`N_power` = {e['power']['n_power_row_ring5']} rings (ring5) / "
@@ -1032,7 +1159,14 @@ def render_body(rows, red, ctrl_j, ctrl_sc) -> str:
       "allocates the survey's remaining array leakage, including buffer and XOR leakage. "
       f"The table uses {idle['digital_standby_uw']:.1f} µW for the digital measured view "
       f"and {idle['digital_standby_xt_uw']:.1f} µW for its 125 C extrapolation. "
-      "Only S exceeds 200 µW with the extrapolation. Whole-block idle compliance is open.")
+      f"With the four-word digital estimate, {'only S' if V['idle_xt_S_over_limit'] and not V['idle_xt_SJ_over_limit'] else ('both S and S+J' if V['idle_xt_S_over_limit'] else ('only S+J' if V['idle_xt_SJ_over_limit'] else 'neither S nor S+J'))} "
+      f"exceed{'s' if (V['idle_xt_S_over_limit'] != V['idle_xt_SJ_over_limit']) else ''} 200 µW at the extrapolated corner. "
+      f"The comparable two-word totals (digital {IDLE2_DIGITAL_XT_UW:.4f} µW extrapolated, "
+      f"{IDLE2_DIGITAL_MEAS_UW:.4f} µW measured view; `sim/ro-array-idle-leakage/records/{I2['source_record']}`, "
+      f"same analog assumptions) are **{I2['S_ring3']['two_word_xt_total_uw']:.2f} µW for S+J** and "
+      f"**{I2['S_ring5']['two_word_xt_total_uw']:.2f} µW for S** extrapolated "
+      f"({I2['S_ring3']['two_word_measured_view_total_uw']:.1f} and {I2['S_ring5']['two_word_measured_view_total_uw']:.1f} µW "
+      "in the measured view). Whole-block idle compliance is open.")
     A(f"- **Lock proximity.** A {e['lock']['characterized_span']}x period span fits at "
       f"most {e['lock']['n_lock_free_max']} rings with every adjacent gap at least 2%. "
       "Larger arrays must have at least one closer pair. The adjacent-pair counts in "
@@ -1096,23 +1230,30 @@ def render_body(rows, red, ctrl_j, ctrl_sc) -> str:
           f"{rate:.0f} kbps at N = {n_power} (ring + buffer power limit) |")
     A("")
     ds = e["draw_sensitivity"]
+    sc = V["scales"]
+    def cross_txt(name):
+        return ("crosses 1 Mbps" if sc[name]["crosses_1mbps_at_power_cap"] else "stays below 1 Mbps")
     A(f"**Negative result.** At 1 Mbps the S+J entropy model requires "
       f"{e['ring3']['n_min_entropy_1mbps']} rings. At ff / 125 C / 1.98 V their "
-      f"rings and buffers alone draw {power['SJ_uw']/1e3:.2f} mW, exceeding the "
-      "500 uW block budget. Allocating that entire budget to the measured "
-      f"per-ring current permits {power['n_power_row_ring3']} rings. At that count "
+      f"rings and buffers alone draw {power['SJ_uw']/1e3:.2f} mW, "
+      f"{'exceeding' if V['SJ_over_budget'] else 'within'} the 500 uW block budget. Allocating that entire budget to the measured "
+      f"per-ring current permits {power['n_power_row_ring3']} rings "
+      f"({V['ring3_power_cap_ring_buffer_uw']:.1f} uW for rings and buffers). At that count "
       f"the conditional upper bound is **{bound['rate_kbps_ring3']:.0f} kbps** for "
       f"this jitter draw, {ds['sigma_x1.5']['ring_power_bound_kbps']:.0f} kbps for a "
-      f"1.5x `sigma_1` ({ds['sigma_x1.5']['n_1mbps']} rings needed at 1 Mbps) and "
+      f"1.5x `sigma_1` ({ds['sigma_x1.5']['n_1mbps']} rings needed at 1 Mbps; {cross_txt('sigma_x1.5')}) and "
       f"{ds['sigma_x2']['ring_power_bound_kbps']:.0f} kbps for a 2x `sigma_1` "
-      f"({ds['sigma_x2']['n_1mbps']} rings needed), the upper end of DR-0002 Sec 6's "
+      f"({ds['sigma_x2']['n_1mbps']} rings needed; {cross_txt('sigma_x2')}), the upper end of DR-0002 Sec 6's "
       "1.5-2x uncertainty. The power shortfall assumes the bare-ring jitter and ring5 floor transfer; "
-      "at the 2x endpoint the rings-and-buffers model crosses 1 Mbps, while "
-      "whole-block power, swing and usable rate still need evidence. "
+      + ("at the 2x endpoint the rings-and-buffers model reaches 1 Mbps"
+         if sc['sigma_x2']['crosses_1mbps_at_power_cap'] else
+         "even at the 2x endpoint the rings-and-buffers model stays below 1 Mbps")
+      + ", while whole-block power, swing and usable rate still need evidence. "
       "Whole-block rate feasibility remains "
       "unestablished. There is no S+J floorplan. Measured ring3 swing is "
-      f"{sw['swing_ring_min']:.3f} x Vdd at minimum (ring node) and "
-      f"{sw['swing_buf_min']:.2f} x Vdd (buffered output).")
+      f"{sw['swing_ring_min']:.3f} x Vdd at minimum (ring node, buffer-loaded; the matched ring5 deck gives "
+      f"{SM['sc5_ring_loaded']:.3f} x Vdd at the same point) and "
+      f"{sw['swing_buf_min']:.2f} x Vdd (buffered output). Margin to loss of oscillation is unswept.")
     A("")
     A("Every entropy figure here is simulation-derived and provisional until "
       "silicon; every `sigma_1` is a single ~16 %-1sigma draw on top of DR-0002 "
@@ -1140,16 +1281,25 @@ def load_reqdir(reqdir):
 
 def study_results(rows):
     """The complete set of derived fields saved and verified on replay."""
+    red = full_reduction(rows)
+    ctrl_j = control_gate_jitter(rows, load_control_targets())
+    verdicts = derive_verdicts(red)
     return {
         "tolerances": {"jitter_tbar": TOL_TBAR_JITTER,
                        "sigma_binding": TOL_SIGMA_BINDING, "sigma_coarse": TOL_SIGMA_COARSE,
                        "sc_tbar": TOL_TBAR_SC, "sc_swing": TOL_SWING_SC, "sc_current": TOL_CURRENT_SC},
-        "control_jitter": control_gate_jitter(rows, load_control_targets()),
+        "control_jitter": ctrl_j,
         "control_sc": control_gate_sc(rows, load_ring5_loaded()),
-        "reduction": full_reduction(rows),
-        "conclusion": "negative_result",
+        "reduction": red,
+        "conclusion": verdicts["conclusion"],
         "limiting_quantity": ("per-ring active supply current at the worst measured corner "
                               "(ff / 125 C / 1.98 V) against the < 500 uW active-power row"),
+        # keys below postdate the first two records; replay skips keys a record lacks
+        "verdicts": verdicts,
+        "ring3_window_sensitivity": window_sensitivity(rows),
+        "swing_matched": swing_matched(rows),
+        "control_envelope": control_envelope(ctrl_j),
+        "idle_two_word": idle_two_word(red),
     }
 
 
@@ -1158,7 +1308,7 @@ def emit_record(reqdir, author="loom-builder@sky130-trng"):
     results = study_results(rows)
     red = results["reduction"]
     now, sha, rid = new_record_id(REPO)
-    body = render_body(rows, red, results["control_jitter"], results["control_sc"])
+    body = render_body(rows, red, results["control_jitter"], results["control_sc"], results)
     jobs = sorted({r["job_id"] for r in rows if r["job_id"]})
     header = [
         f"# {rid} -- {SLUG}", "",
@@ -1212,6 +1362,46 @@ def emit_record(reqdir, author="loom-builder@sky130-trng"):
     return 0
 
 
+def emit_superseding(prior_rid, author="loom-doctor@sky130-trng"):
+    """Mint a corrected interpretation of an existing record from its immutable bundle.
+
+    No simulation runs. The prior record's provenance block is carried forward;
+    the body and every derived field are regenerated by the current reducer.
+    """
+    records = HERE / "records"
+    prior_json = json.loads((records / f"{prior_rid}.json").read_text())
+    prior_md = (records / f"{prior_rid}.md").read_text().splitlines()
+    cut = prior_md.index("---")
+    klt = dict(prior_json["klt_sim"])
+    cdir = HERE / "corners" / re.fullmatch(
+        rf"sim/{SLUG}/corners/([0-9]{{8}}-[0-9]{{6}}-[0-9a-f]+)/\*\.klt-sim\.json\.gz",
+        klt["responses"])[1]
+    chunks = read_corner_bundle(cdir)
+    rows = load_verified_rows(
+        chunks, netlist_path=lambda n: cdir / f"{n}.netlist.cir",
+        request_path=lambda n: cdir / f"{n}.request.json")
+    results = study_results(rows)
+    now, sha, rid = new_record_id(REPO)
+    body = render_body(rows, results["reduction"], results["control_jitter"], results["control_sc"], results)
+    header = [f"# {rid} -- Raw-rate options, interpretation tied to computed results", "",
+              f"This record supersedes [{prior_rid}]({prior_rid}.md). It replays the same archived bundle; "
+              "no simulation was run. Verdict text, the swing comparison, the hot-corner window "
+              "sensitivity, the jitter-control provenance and the two-word standby totals are "
+              "regenerated from computed values, and the record's JSON stores those values.", ""]
+    header += [l.replace(prior_rid, rid) for l in prior_md[2:cut + 1] if not l.startswith("This analysis reuses")]
+    header += [""]
+    summary = {
+        "record_id": rid, "slug": SLUG, "claim": CLAIM, "level": "transistor",
+        "status": "simulation-derived; provisional until silicon",
+        "seed": prior_json["seed"], "testbench": prior_json["testbench"], "analysis": prior_json["analysis"],
+        "klt_sim": klt, **results, "supersedes": prior_rid,
+    }
+    mint_record(records, REPO, rid, header, body, summary, author=author, now=now, sha=sha,
+                supersedes=prior_rid)
+    print(f"record {rid} written")
+    return 0
+
+
 def check_record(recpath, *, corners_dir=None):
     rec = json.loads(Path(recpath).read_text())
     rid = rec["record_id"]
@@ -1228,6 +1418,8 @@ def check_record(recpath, *, corners_dir=None):
         request_path=lambda n: cdir / f"{n}.request.json",
     )
     expected = study_results(rows)
+    # Keys added after the first two records are compared only where a record has them.
+    expected = {k: v for k, v in expected.items() if k in rec or k not in LATE_KEYS}
     saved = {key: rec[key] for key in expected if key in rec}
     differences = replay_diff(expected, saved, strict_types=True)
     if differences:
@@ -1261,10 +1453,13 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--emit-record")
     ap.add_argument("--check")
+    ap.add_argument("--emit-superseding", metavar="PRIOR_RECORD_ID")
     ap.add_argument("--known-answer", action="store_true")
     args = ap.parse_args(argv)
     if args.emit_record:
         return emit_record(args.emit_record)
+    if args.emit_superseding:
+        return emit_superseding(args.emit_superseding)
     if args.check:
         return check_record(args.check)
     if args.known_answer:
