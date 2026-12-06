@@ -427,21 +427,30 @@ def replay_geometry(record_id: str, emit: bool, supersedes: str | None) -> int:
 
     from evidence_record import mint_behavioral_record
     cb = summary["item4_combine"]
+    f2 = summary["item2_fold"]["fold_f2"]
+    f2_bare = cb["f2_bare_ring_edge_aligned"]
     claim = ("Among the modeled square digital macros (aspect ratio 1.0), "
              f"the lowest fixed-pin-edge estimate is {cb['best_area_mm2']:.6f} "
-             f"mm2. The lowest edge-aligned estimate is "
-             f"{cb['best_edge_aligned_area_mm2']:.6f} mm2 against the "
-             f"{cb['target_mm2']} mm2 target. The fixed-pin-edge folded figures are "
-             "bbox packing bounds (no east routing corridor sized). Both depend on fitting the folded "
-             "Q fanout and use a synthesis-scaled die. F2 also assumes its "
-             "buffers and XOR cells fit beside the grid and its rings "
-             "remain decorrelated.")
+             f"mm2 (F1). The lowest edge-aligned estimate is "
+             f"{cb['best_edge_aligned_area_mm2']:.6f} mm2 (F2, recorded, not "
+             f"recommended) against the {cb['target_mm2']} mm2 target. The "
+             "fixed-pin-edge folded figures are bbox packing bounds (no east "
+             "routing corridor sized). Both depend on fitting the folded "
+             "Q fanout and use a synthesis-scaled die (cross-run scale from "
+             "unconstrained synthesis to rep65 die). F2 reuses "
+             f"ro_array_core's {f2['reused_array_span_um']['width_um']:.3f} x "
+             f"{f2['reused_array_span_um']['height_um']:.3f} um spans as an "
+             "unverified buffer/XOR/routing allowance (bare "
+             f"{f2['ring_master_bbox_um']['height_um']:.3f} um ro_ring5 height "
+             f"gives {f2_bare['area_mm2']:.6f} mm2) and leaves vertical ring "
+             "decorrelation unmeasured.")
     body = (f"## Item 1 — source measurement\n\n"
             f"The [gate record]({record_id}.md) supplies the FIFO-2 synthesis "
             f"area of {variant_area:,.4f} um2 at tt, 25 °C, 1.80 V. "
             f"It contains the functional area attribution and the RTL and gate "
             f"comparisons. This reduction recalculates items 2–4 from that "
             f"measurement and the committed layout geometry. "
+            f"[Area comparison, electrical baseline and market context](../README.md#area-comparison) · "
             f"[Gate and geometry replay revisions](../README.md#reproducing)\n\n"
             + build_geometry_body(summary))
     rid = mint_behavioral_record(
@@ -517,10 +526,12 @@ def build_claim(s: dict, var_resp: dict, base_resp: dict) -> str:
         f"is {cb['best_area_mm2']:.6f} mm2 and {reach} the {cb['target_mm2']} mm2 "
         f"target ({cb['best_area_mm2'] / cb['target_mm2']:.3f}x). Folded "
         f"fixed-pin-edge estimates omit the east routing corridor. The best "
-        f"edge-aligned estimate is {cb['best_edge_aligned_area_mm2']:.6f} mm2. "
-        f"Both assume Q fanout fits and use scaled digital area. F2 buffer and "
-        f"XOR placement and ring decorrelation are unverified. The digital "
-        f"macro is the largest contributor in the best fixed-pin-edge row."
+        f"edge-aligned estimate is {cb['best_edge_aligned_area_mm2']:.6f} mm2 "
+        f"(F2, recorded, not recommended). Both assume Q fanout fits and use "
+        f"scaled digital area. F2 reuses ro_array_core's full spans as an "
+        f"unverified buffer/XOR/routing allowance and leaves vertical ring "
+        f"decorrelation unmeasured. The digital macro is the largest "
+        f"contributor in the best fixed-pin-edge row."
     )
 
 
@@ -717,7 +728,8 @@ def build_geometry_body(s: dict) -> str:
         f"{s['item2_fold']['fold_f2']['height_um']} um = "
         f"{s['item2_fold']['fold_f2']['area_um2']} um2 -- macro area GROWS "
         f"by {s['item2_fold']['fold_f2']['delta_area_um2']} um2 and the "
-        f"vertical ring adjacency is unmeasured. F1 remains the recommended fold. "
+        f"vertical ring adjacency is unmeasured (recorded, not recommended; "
+        f"F1 remains the recommended fold). "
         f"{s['item2_fold']['fold_f2']['placement_assumption']}",
         "",
         *route_tbl,

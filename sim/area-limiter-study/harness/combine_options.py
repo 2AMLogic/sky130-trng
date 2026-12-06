@@ -214,6 +214,7 @@ def main(variant_synth_cells_um2: float | None = None, *,
     aligned_hypo = restack_aligned(aligned_budget, f1["width_um"], f1["height_um"])
     for boundary in (hypo, aligned_hypo):
         assert abs(boundary["area_um2"] - TARGET_MM2 * 1e6) < 0.001
+    f2_bare_aligned = restack_aligned(var_side, f2["width_um"], f2["bare_ring_height_um"])
 
     return {
         "target_mm2": TARGET_MM2,
@@ -232,6 +233,7 @@ def main(variant_synth_cells_um2: float | None = None, *,
         "best_edge_aligned_area_mm2": best_aligned["area_mm2"],
         "best_edge_aligned_reaches_target":
             best_aligned["area_mm2"] < TARGET_MM2,
+        "f2_bare_ring_edge_aligned": f2_bare_aligned,
         "at_best_width_um": w,
         "digital_height_budget_to_reach_target_um": round(dig_budget, 2),
         "edge_aligned_f1_width_um": aligned_w,
@@ -244,7 +246,15 @@ def main(variant_synth_cells_um2: float | None = None, *,
             f"estimates are bbox packing bounds that omit the east routing "
             f"corridor. The lowest edge-aligned "
             f"point estimate is {best_aligned['area_mm2']:.6f} mm2 "
-            f"({best_aligned['option']}). Both footprints and the following F1 "
+            f"({best_aligned['option']}; recorded, not recommended). "
+            f"F2 reuses ro_array_core's {f2['reused_array_span_um']['width_um']:.3f} x "
+            f"{f2['reused_array_span_um']['height_um']:.3f} um spans as an unverified "
+            "routing/support-cell allowance; substituting the bare "
+            f"{f2['ring_master_bbox_um']['height_um']:.3f} um ro_ring5 master height at "
+            f"55.3 um pitch gives {f2['bare_ring_height_um']:.3f} um "
+            f"({f2_bare_aligned['area_mm2']:.6f} mm2 edge-aligned, still "
+            f"{'>' if f2_bare_aligned['area_mm2'] >= TARGET_MM2 else '<'} {TARGET_MM2} mm2). "
+            "Both footprints and the following F1 "
             f"boundaries assume the Q fanout and distinct met5 lanes fit the "
             f"estimated envelopes. With F1 held fixed, a digital square of side "
             f"{dig_budget:.2f} um gives equality at 0.050000 mm2 (a bbox packing bound, no east "

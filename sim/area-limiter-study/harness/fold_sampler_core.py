@@ -36,6 +36,8 @@ SAMPLER_DFF_RESP = json.loads(
     (REPO_ROOT / "layout" / "sampler_dff" / "compose.response.json").read_text())
 ARRAY_RESP = json.loads(
     (REPO_ROOT / "layout" / "ro_array_core" / "compose.response.json").read_text())
+RING5_RESP = json.loads(
+    (REPO_ROOT / "layout" / "ro_ring5" / "compose.response.json").read_text())
 FLOORPLAN = json.loads(
     (REPO_ROOT / "layout" / "trng_whole" / "floorplan.json").read_text())
 
@@ -291,33 +293,52 @@ def fold_f1() -> dict:
 
 
 def fold_f2() -> dict:
-    """Also fold the ring array into a 2x2 grid (risk-flagged secondary).
+    """Also fold the ring array into a 2x2 grid (risk-flagged secondary, not recommended).
 
     The grid uses the committed horizontal ring pitch (55.3 um) in both axes.
-    Its envelope assumes space for the buffers and XOR cells beside the rings.
+    Rather than the bare 41.000 x 5.520 um ro_ring5 master bbox, it reuses
+    ro_array_core's 48.395 x 34.595 um ring4-to-east-edge and full vertical
+    array spans as an unverified routing and support-cell allowance for the
+    four output buffers and three XOR cells, and reports the bare-ring height.
     """
     dff = _bbox(SAMPLER_DFF_RESP)
     arr = _bbox(ARRAY_RESP)
+    ring5 = _bbox(RING5_RESP)
     offset = ARRAY_OFFSET_Y_UM
     ring_pitch = 55.3
-    ring_w = arr["x1"] - 168.09          # committed ring extent in the row
-    ring_h = arr["y1"] - arr["y0"]
-    grid_w = ring_pitch + ring_w
+    ring5_w = round(ring5["x1"] - ring5["x0"], 3)
+    ring5_h = round(ring5["y1"] - ring5["y0"], 3)
+    ring_span_w = arr["x1"] - 168.09          # ring4-to-east-edge span (includes buf4 + east bus)
+    ring_span_h = arr["y1"] - arr["y0"]       # full vertical ro_array_core span (ring + XOR row + buses)
+    grid_w = ring_pitch + ring_span_w
     samplers_w = SAMPLER_ORIGINS[2] + dff["x1"] - min(dff["x0"], 0.0)
     width = max(grid_w, samplers_w)
     # samplers (two rows) then the ring grid above the same committed gap
     row_b_top = offset + dff["y1"]
     committed_gap = offset + arr["y0"] - dff["y1"]   # 13.04 um
     grid_bottom = row_b_top + committed_gap
-    grid_top = grid_bottom + ring_pitch + ring_h
+    grid_top = grid_bottom + ring_pitch + ring_span_h
     y0 = min(dff["y0"], 0.0)
     height = grid_top - y0
+    bare_ring_height = grid_bottom + ring_pitch + ring5_h - y0
     return {
         "description": "samplers 3+3 AND the four rings in a 2x2 grid (equal "
                        "55.3 um pitch both axes)",
-        "placement_assumption": "The estimate assumes four output buffers and "
-                                "three XOR cells fit beside the ring grid. "
-                                "Their placement is unverified.",
+        "ring_master_bbox_um": {"width_um": ring5_w, "height_um": ring5_h},
+        "reused_array_span_um": {
+            "width_um": round(ring_span_w, 3),
+            "height_um": round(ring_span_h, 3),
+        },
+        "bare_ring_height_um": round(bare_ring_height, 3),
+        "placement_assumption": (
+            f"Reuses ro_array_core's {ring_span_w:.3f} x {ring_span_h:.3f} um "
+            f"ring4-to-east-edge and full vertical array spans (rather than "
+            f"the {ring5_w:.3f} x {ring5_h:.3f} um ro_ring5 master alone) as "
+            "an unverified routing and support-cell allowance for the four "
+            "output buffers and three XOR cells; bare ro_ring5 height at "
+            f"55.3 um pitch gives {bare_ring_height:.3f} um. Support-cell "
+            "placement and routing remain unverified."
+        ),
         "width_um": round(width, 3),
         "height_um": round(height, 3),
         "area_um2": round(width * height, 3),

@@ -44,7 +44,7 @@ floorplan request (aspect ratio 1.0). On the rep65 baseline the lowest
 fixed-pin-edge estimate is **0.061219 mm²** for F1 with the FIFO-2 study
 variant, 0.011219 mm² above the target. The estimated digital die occupies
 the most area, followed by F1. The lowest edge-aligned estimate is
-**0.055898 mm²**, for F2. Both assume the three Q-tap pairs reach distinct
+**0.055898 mm²**, for F2 (recorded, not recommended). Both assume the three Q-tap pairs reach distinct
 met5 lanes with at least 7 µm pitch. The fixed-edge estimate omits a new
 escape corridor for the four taps west of the digital east edge at x = 200 µm.
 [Fold geometry and all floorplan rows](records/20261205-031517-1c886990.md)
@@ -128,13 +128,21 @@ klayout-tools#2738. #611 tracks folded whole-block composition.
 [November sampler-core PEX record](../pex-sampler-core/records/20261121-001303-7330672.md) ·
 [Per-corner PEX values](../pex-sampler-core/runs/20261121-001303-7330672/pex-report.json)
 
-F2’s estimated footprint and its 3,208 µm² analog area increase both
-assume four output buffers and three XOR cells fit beside the 2×2 ring
-grid. Their placement is unverified. F1 preserves ring spacing. F2 gives
-each ring a vertical neighbour, with the skew required for decorrelation
-still unmeasured (DR-0003 §8). Injection locking could reduce raw
-min-entropy below the row 3 floor. A drawn F2 needs a decorrelation
-measurement and DR-0009’s tied/float/solo substrate comparison.
+F2 is recorded, not recommended; the study does not recommend F2. Its
+163.98 × 137.24 µm envelope (3,208 µm² analog area increase, 0.055898 mm²
+edge-aligned with a square FIFO-2 macro) reuses `ro_array_core`’s
+48.395 × 34.595 µm `ring4`-to-east-edge and full vertical array spans
+(rather than the 41.000 × 5.520 µm `ro_ring5` master alone) as an
+unverified routing and support-cell allowance for the four output buffers
+and three XOR cells. Substituting the bare 5.520 µm `ro_ring5` child
+height at 55.3 µm pitch reduces F2’s height to 108.165 µm and the
+edge-aligned square-macro estimate to 0.051018 mm², still above the
+< 0.05 mm² target. Support-cell placement and routing remain unverified.
+F1 preserves ring spacing; F2 gives each ring a vertical neighbour, with
+the skew required for decorrelation still unmeasured (DR-0003 §8).
+Injection locking could reduce raw min-entropy below the row 3 floor. A
+drawn F2 needs a decorrelation measurement and DR-0009’s tied/float/solo
+substrate comparison.
 [DR-0009 substrate comparison](../../spec/decision-records/DR-0009-sampler-core-substrate-bracket-and-wstv-decorrelation.md)
 
 ### Market comparison

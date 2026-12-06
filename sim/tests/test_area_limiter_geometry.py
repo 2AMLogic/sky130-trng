@@ -136,6 +136,30 @@ class AreaGeometryTest(unittest.TestCase):
             self.assertIn("corridor", row["risk"], row["option"])
         self.assertIn("bbox packing bound", study["verdict_text"])
 
+    def test_f2_span_basis_and_non_recommendation(self):
+        import importlib.util
+        f2 = fold_sampler_core.fold_f2()
+        self.assertEqual(f2["ring_master_bbox_um"], {"width_um": 41.0, "height_um": 5.52})
+        self.assertEqual(f2["reused_array_span_um"], {"width_um": 48.395, "height_um": 34.595})
+        self.assertAlmostEqual(f2["bare_ring_height_um"], 108.165)
+        self.assertNotIn("fit beside", f2["placement_assumption"])
+        self.assertIn("48.395 x 34.595", f2["placement_assumption"])
+        self.assertIn("41.000 x 5.520", f2["placement_assumption"])
+        self.assertIn("108.165", f2["placement_assumption"])
+
+        study = combine_options.main(16129.2192)
+        self.assertAlmostEqual(study["f2_bare_ring_edge_aligned"]["area_mm2"], 0.051018)
+        self.assertGreater(study["f2_bare_ring_edge_aligned"]["area_mm2"], study["target_mm2"])
+        self.assertIn("recorded, not recommended", study["verdict_text"])
+        self.assertIn("0.051018", study["verdict_text"])
+
+        spec = importlib.util.spec_from_file_location("run_study", HARNESS / "run-study.py")
+        run_study = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(run_study)
+        body = run_study.build_geometry_body(run_study.geometry_summary(16129.2192))
+        self.assertIn("recorded, not recommended", body)
+        self.assertNotIn("fit beside", body)
+
 
 if __name__ == "__main__":
     unittest.main()
