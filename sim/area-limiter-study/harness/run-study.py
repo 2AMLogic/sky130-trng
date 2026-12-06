@@ -427,7 +427,8 @@ def replay_geometry(record_id: str, emit: bool, supersedes: str | None) -> int:
 
     from evidence_record import mint_behavioral_record
     cb = summary["item4_combine"]
-    claim = (f"The lowest fixed-pin-edge estimate is {cb['best_area_mm2']:.6f} "
+    claim = ("Among the modeled square digital macros (aspect ratio 1.0), "
+             f"the lowest fixed-pin-edge estimate is {cb['best_area_mm2']:.6f} "
              f"mm2. The lowest edge-aligned estimate is "
              f"{cb['best_edge_aligned_area_mm2']:.6f} mm2 against the "
              f"{cb['target_mm2']} mm2 target. The fixed-pin-edge folded figures are "
@@ -440,7 +441,8 @@ def replay_geometry(record_id: str, emit: bool, supersedes: str | None) -> int:
             f"area of {variant_area:,.4f} um2 at tt, 25 °C, 1.80 V. "
             f"It contains the functional area attribution and the RTL and gate "
             f"comparisons. This reduction recalculates items 2–4 from that "
-            f"measurement and the committed layout geometry.\n\n"
+            f"measurement and the committed layout geometry. "
+            f"[Gate and geometry replay revisions](../README.md#reproducing)\n\n"
             + build_geometry_body(summary))
     rid = mint_behavioral_record(
         REPO_ROOT, "area-limiter-study", claim, body, summary,
@@ -497,8 +499,7 @@ def build_claim(s: dict, var_resp: dict, base_resp: dict) -> str:
             "winner")
     leader = ("is the largest functional consumer" if margin > 0 else
               "leads the attributable functional consumers")
-    reach = ("a combination reaches 0.05 mm2" if cb["reaches_target"]
-             else "no fixed-pin-edge combination reaches 0.05 mm2")
+    reach = "meets" if cb["reaches_target"] else "misses"
     return (
         f"FIFO storage {leader} of the four-word "
         f"unconstrained trng_digital netlist ({fifo:,.1f} um2 of "
@@ -511,15 +512,15 @@ def build_claim(s: dict, var_resp: dict, base_resp: dict) -> str:
         f"folded sampler_core (F1) estimates {f1['width_um']} x "
         f"{f1['height_um']} um with ring symmetry intact; composition "
         f"overhead is {oh['non_macro_share_pct']}% of the committed whole "
-        f"block and {overhead_share_phrase(oh, cb)}; {reach} -- best "
-        f"fixed-pin-edge estimate {cb['best_area_mm2']:.6f} mm2 "
-        f"({cb['best_area_mm2'] / cb['target_mm2']:.3f}x; folded fixed-pin-edge "
-        f"figures are bbox packing bounds, no east routing corridor sized), best "
-        f"edge-aligned geometric estimate "
-        f"{cb['best_edge_aligned_area_mm2']:.6f} mm2 (both assume Q fanout "
-        f"fits and use scaled digital area; F2 buffer and XOR placement and "
-        f"ring decorrelation are unverified); the "
-        f"digital macro remains the largest limiter"
+        f"block and {overhead_share_phrase(oh, cb)}. With the digital aspect "
+        f"ratio fixed at 1.0 (square macros), the best fixed-pin-edge estimate "
+        f"is {cb['best_area_mm2']:.6f} mm2 and {reach} the {cb['target_mm2']} mm2 "
+        f"target ({cb['best_area_mm2'] / cb['target_mm2']:.3f}x). Folded "
+        f"fixed-pin-edge estimates omit the east routing corridor. The best "
+        f"edge-aligned estimate is {cb['best_edge_aligned_area_mm2']:.6f} mm2. "
+        f"Both assume Q fanout fits and use scaled digital area. F2 buffer and "
+        f"XOR placement and ring decorrelation are unverified. The digital "
+        f"macro is the largest contributor in the best fixed-pin-edge row."
     )
 
 

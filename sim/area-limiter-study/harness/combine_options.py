@@ -15,14 +15,15 @@ Every row is labelled with its confidence:
   estimates. The folded fixed-pin-edge rows (F1 and F2), their paired
   edge-aligned deltas and the digital-height equality boundary are bbox
   packing bounds: no east inter-macro routing corridor is sized. Inputs
-  are the folded analog dry-run bbox and a variant digital die scaled from
-  the rep65 repaired run by the variant's synthesized cell-area ratio and
-  the repaired/unrepaired routed-cell factor, both stated.
+  are the folded analog dry-run bbox and a square digital macro, following
+  the reference floorplans' aspect ratio of 1.0. Scale each reference die
+  area by the variant-to-baseline unconstrained synthesis area ratio.
 
-Inputs: ``layout/trng_whole/report.json`` (committed bboxes),
-``sim/digital-repaired-compaction/records/20261010-105914-824542d.md``
-(rep65 die 194.39 um side, repaired std-cell 23431.2 um2), the committed
-synthesis response (22,203.7952 um2), and this study's measurements.
+The rep65 P&R run used the 50 kHz constrained mapping (22,099.9456 um2).
+The study pairs that die with the separate unconstrained mapping
+(22,203.7952 um2) as a cross-run scaling assumption for the FIFO variant.
+See the September digital-synthesis record and the rep65 routing record
+in digital-repaired-compaction.
 """
 
 from __future__ import annotations
@@ -37,7 +38,6 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 COMMITTED_WHOLE_MM2 = 0.126116
 DIG_BASELINE_SIDE_UM = 245.05          # committed 40% floorplan
 REP65_SIDE_UM = 194.39                 # rep65-slew0531 die (#251, actual)
-REP65_REPAIRED_CELLS_UM2 = 23431.2     # rep65 repaired std-cell area (#251)
 BASELINE_SYNTH_CELLS_UM2 = 22203.7952  # committed unconstrained synthesis
 LANE_BAND_UM = 20.005                  # #226 estimate-B geometry
 PAD_STRIP_UM = 10.14
@@ -96,27 +96,11 @@ def main(variant_synth_cells_um2: float | None = None, *,
     folds = json.loads(json.dumps(__import__("fold_sampler_core").main()))
     f1, f2 = folds["fold_f1"], folds["fold_f2"]
 
-    def variant_die_side(variant_synth_cells_um2: float,
-                         ref_side: float = REP65_SIDE_UM,
-                         ref_cells: float = REP65_REPAIRED_CELLS_UM2
-                         ) -> tuple[float, dict]:
-        routed = variant_synth_cells_um2 * (ref_cells /
-                                            BASELINE_SYNTH_CELLS_UM2)
-        die = ref_side ** 2 * (routed / ref_cells)
-        return math.sqrt(die), {
-            "variant_synth_cells_um2": variant_synth_cells_um2,
-            "variant_routed_cells_est_um2": round(routed, 1),
-            "scaling": "reference die x (variant routed cells / reference "
-                       "repaired cells); routed cells = variant synthesized "
-                       "cells x the committed repaired/unconstrained ratio "
-                       f"({ref_cells:.1f}/"
-                       f"{BASELINE_SYNTH_CELLS_UM2:.4f})",
-        }
-
-    var_side, var_basis = variant_die_side(variant_synth_cells_um2)
-    var40_side, var40_basis = variant_die_side(
-        variant_synth_cells_um2, ref_side=DIG_BASELINE_SIDE_UM,
-        ref_cells=24000.5)  # rep40 repaired std-cell area (#251)
+    # The reference dies routed the constrained mapping. Assume their areas
+    # scale with the ratio of the two unconstrained mappings at fixed shape.
+    side_ratio = math.sqrt(variant_synth_cells_um2 / BASELINE_SYNTH_CELLS_UM2)
+    var_side = REP65_SIDE_UM * side_ratio
+    var40_side = DIG_BASELINE_SIDE_UM * side_ratio
 
     rows = []
     # the whole-block figure each baseline column is compared against
@@ -149,8 +133,9 @@ def main(variant_synth_cells_um2: float | None = None, *,
     R_F2 = ("F2 puts a vertical neighbour on every ring (DR-0003 section 8 "
             "decorrelation caveat, unmeasured) and grows the macro. "
             + f2["placement_assumption"] + " " + q_risk + "; " + corridor)
-    R_VAR = ("variant digital die is scaled from the synthesized cell-area "
-             "ratio of the study RTL. DR-0004 §4.4 adopts two words per path. "
+    R_VAR = ("the square reference die routed the 50 kHz constrained mapping. "
+             "The variant die estimate scales its area by the ratio of the two "
+             "unconstrained mappings. DR-0004 §4.4 adopts two words per path. "
              "Production routing and composition are tracked in #702/#703")
     R_ALIGN = ("west edges aligned; pin access and routing across the "
                "lane band are unchecked")
@@ -253,6 +238,7 @@ def main(variant_synth_cells_um2: float | None = None, *,
         "edge_aligned_f1_digital_height_at_equality_um": round(aligned_budget, 2),
         "hypothetical_restack_at_budget": hypo,
         "verdict_text": (
+            "All rows use square digital macros, following the rep65 aspect ratio of 1.0. "
             f"The smallest fixed-pin-edge estimate is {best['area_mm2']:.6f} "
             f"mm2 ({best['ratio_to_target']}x target); the folded fixed-pin-edge "
             f"estimates are bbox packing bounds that omit the east routing "
@@ -270,14 +256,12 @@ def main(variant_synth_cells_um2: float | None = None, *,
             f"um2 of mapped FIFO-2 cells before routing."
         ),
         "largest_remaining_limiter": (
-            "the routed digital macro: even with the FIFO-2 variant its "
-            f"estimated die is ~{var_side ** 2:.0f} um2 assuming repaired "
-            f"cells occupy {REP65_REPAIRED_CELLS_UM2 / REP65_SIDE_UM ** 2:.2%} "
-            "of die area, as measured on rep65 (#251). It is the largest single "
-            "contributor of the best row; the analog F1 bbox "
-            f"({f1['area_um2']:.0f} um2) is second, the functional "
-            "composition overhead (lane band + pads + escape, scaling with "
-            "width) third"
+            "the square digital macro. The FIFO-2 die estimate is "
+            f"{var_side ** 2:,.0f} um2 using the cross-run scale of "
+            f"{REP65_SIDE_UM ** 2 / BASELINE_SYNTH_CELLS_UM2:.3f} um2 of rep65 die "
+            "per um2 of unconstrained synthesized cells. The F1 analog bbox "
+            f"({f1['area_um2']:.0f} um2) is second in the best fixed-edge row, "
+            "followed by composition overhead (lane band, pads and escape)"
         ),
     }
 

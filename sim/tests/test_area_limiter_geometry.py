@@ -1,10 +1,13 @@
-"""Check the area study against the committed strap and chain geometry."""
+"""Check the area study against the committed geometry and mapping inputs."""
+import json
 from pathlib import Path
 import sys
 import unittest
 
 HARNESS = Path(__file__).resolve().parents[1] / "area-limiter-study" / "harness"
 sys.path.insert(0, str(HARNESS))
+sys.path.insert(0, str(HARNESS.parents[2] / "layout" / "bin"))
+from _hashing import sha256_file
 import combine_options
 import fold_sampler_core
 
@@ -60,7 +63,6 @@ class AreaGeometryTest(unittest.TestCase):
             self.assertGreaterEqual(min(b - a for a, b in zip(xs, xs[1:])), 7)
 
     def test_hardcoded_geometry_matches_committed_recipe(self):
-        import json
         import re
         root = fold_sampler_core.REPO_ROOT
         stages = {s["name"]: s for s in fold_sampler_core.SAMPLER_CORE["stages"]}
@@ -90,6 +92,26 @@ class AreaGeometryTest(unittest.TestCase):
             self.assertAlmostEqual(
                 rows[f"{macro} + folded analog F1, edge-aligned"]["recovered_vs_fixed_um2"],
                 delta)
+
+    def test_square_die_scale_uses_unconstrained_baseline(self):
+        sim = HARNESS.parents[1]
+        synth = sim / "digital-synthesis/runs/20260910-001436-a4c3194"
+        compaction = sim / "digital-repaired-compaction"
+        request = json.loads((compaction / "requests/rep65-slew0531.json").read_text())
+        pnr = json.loads((compaction / "runs/20261010-092825-main/rep65-slew0531"
+                          / "pnr-output.json").read_text())
+        route_input = (compaction / "requests" / request["netlist"]).resolve()
+        self.assertEqual(route_input, synth / "50khz-constrained-trng_digital_synth.v")
+        self.assertEqual(sha256_file(route_input, prefix=True),
+                         pnr["provenance"]["input"]["content_hash"])
+        self.assertEqual(request["floorplan"]["aspect_ratio"], 1.0)
+
+        synth_area = json.loads((synth / "unconstrained-synthesize-output.json")
+                                .read_text())["area_um2"]
+        variant_area = 16129.2192
+        expected_side = (pnr["die_area_um2"] * variant_area / synth_area) ** 0.5
+        self.assertEqual(combine_options.main(variant_area)["variant_die_side_um"],
+                         round(expected_side, 3))
 
     def test_f1_equality_boundaries(self):
         study = combine_options.main(16129.2192)

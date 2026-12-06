@@ -8,7 +8,8 @@ It supersedes the prior December geometry estimates. The November gate
 record supplies the digital synthesis and functional measurements. The gate
 record links its raw artifacts through its committed manifest.
 [Current floorplan estimates](records/20261205-031517-1c886990.md) ·
-[Source gate measurements](records/20261121-082710-14fc78f.md)
+[Source gate measurements](records/20261121-082710-14fc78f.md) ·
+[Historical and current replay revisions](#reproducing)
 
 * **Item 1 (measured, `level: gate`)**: functional area attribution of the
   September four-word unconstrained `trng_digital` netlist — every one of the 2320
@@ -31,16 +32,132 @@ record links its raw artifacts through its committed manifest.
   and the committed 40 % baseline, with confidence labels, the
   reachability verdict and the largest remaining limiter.
 
-Nothing here modifies `digital/rtl/`, any committed `layout/` cell, any
-decision-record option or the `< 0.05 mm2` row. The whole-block figures
-that are not composed-and-verified are labelled estimates, as in #226/#251.
+## Area comparison
+
+The four-word GDS occupies **0.126116 mm²**. Composition overhead accounts
+for 37.1% of that footprint. Two stacking rectangles contain 75.2% of the
+overhead. Aligning the west edges of the same macros increases the bounding
+box by 659 µm² in one pair and saves up to 10,715 µm² in another.
+
+All 18 recorded rows use square digital macros, following the rep65
+floorplan request (aspect ratio 1.0). On the rep65 baseline the lowest
+fixed-pin-edge estimate is **0.061219 mm²** for F1 with the FIFO-2 study
+variant, 0.011219 mm² above the target. The estimated digital die occupies
+the most area, followed by F1. The lowest edge-aligned estimate is
+**0.055898 mm²**, for F2. Both assume the three Q-tap pairs reach distinct
+met5 lanes with at least 7 µm pitch. The fixed-edge estimate omits a new
+escape corridor for the four taps west of the digital east edge at x = 200 µm.
+[Fold geometry and all floorplan rows](records/20261205-031517-1c886990.md)
+
+### Digital area and FIFO depth
+
+At TT, 25 °C, 1.80 V, FIFO storage accounts for 10,542.6 µm² of the
+four-word mapping and 4,722.0 µm² of the 16,129.2 µm² two-word study
+variant. Assigning its 2,939.1 µm² shared and unassigned cells to the
+health tests would put them at 5,713.0 µm², above FIFO storage. The adopted
+two-word production RTL maps to 16,264.3 µm² unconstrained. DR-0004 §4.4
+records its service deadlines and standby leakage estimate.
+[Gate measurements](records/20261121-082710-14fc78f.md) · [Gate replay revisions](#reproducing) ·
+[Production mapping](../digital-synthesis/records/20261203-175028-5587b2ac.md) ·
+[DR-0004](../../spec/decision-records/DR-0004-sky130-digital-section-architecture.md)
+
+Rep65 routed the **50 kHz constrained** September netlist (SHA-256
+`9d2b8aed…`). Its 22,099.9456 µm² of synthesized cells correspond to 58.48%
+of the 37,787.5 µm² die. After repair, 23,431.2 µm² of cells occupy
+62.01% of the die or 69.88% of the 33,532.2 µm² core. The area study
+scales from the **unconstrained** September netlist (`d03e7f46…`),
+which maps to 22,203.7952 µm². Dividing that area by the rep65 die area
+gives 58.76%. Its reciprocal, 1.702, is the assumed die area per unit of
+unconstrained synthesized area across the two runs.
+[September synthesis record](../digital-synthesis/records/20260910-001436-a4c3194.md) ·
+[Rep65 routing record](../digital-repaired-compaction/records/20261010-105914-824542d.md) ·
+[Rep65 netlist provenance](../digital-repaired-compaction/runs/20261010-092825-main/rep65-slew0531/pnr-output.json)
+
+With F1 fixed, a **114.78 µm digital square** gives equality at 0.050000 mm².
+Alignment adds 2.15 µm of escape width and reduces the allowable square side
+to 112.58 µm. At the cross-run scaling above, the fixed-edge square allows
+about **7,741 µm²** of synthesized cells. Reaching equality would require
+cuts of about 8,390 µm² for the study variant or 8,520 µm² for production.
+Removing all 4,722.0 µm² of FIFO storage and 186.4 µm² of FIFO control
+attributed in the study variant would still leave 11,221 µm². Even if
+repaired cells occupied 80% of that square die, using the same cross-run
+conversion would give a synthesized budget of only
+114.78² × 0.80 × (22,203.7952 / 23,431.2) ≈ 9,990 µm².
+
+Aspect ratio matters because F1 already sets the width. For example, giving
+the estimated 27,449.47 µm² FIFO-2 die F1’s full 220.4 µm width would
+reduce its height to 124.544 µm. With the same escape, lanes and pads,
+the aligned bounding box would be 222.55 × (124.544 + 112.085) µm, or
+0.052662 mm². At equality this width would allow about 14,580 µm² of
+synthesized cells under the same scaling. This rectangular sensitivity
+calculation sits outside the 18 rows and has no pin-access or routing check.
+
+The same-tool four-to-two reduction of 6,073.3 µm² includes logic changes.
+There is no synthesis measurement for depths one or zero. Two is the
+minimum depth that can hold a second queued word behind the word being read.
+The sibling study also relates FIFO depth to the area budget, idle power
+and streaming service time.
+[gf180-trng DR-0019](https://github.com/2AMLogic/gf180-trng/blob/13e78e4a/spec/decision-records/DR-0019-area-row-versus-output-fifo-dominated-digital-section.md) ·
+[gf180-trng DR-0020](https://github.com/2AMLogic/gf180-trng/blob/13e78e4a/spec/decision-records/DR-0020-fifo-depth-set-to-two-against-power-area-and-streaming.md)
+
+### Electrical limits of the folds
+
+F1 retains the ring row and folds six samplers into two rows. Including the
+VSS landing gives a 220.400 × 81.940 µm envelope. The met1 rail extensions
+total 110.830 µm. Summing the modeled route polylines adds 280.49 µm gross
+and saves 281.71 µm net, counting overlapping segments separately. The
+array’s internal buffer-to-XOR routing stays in place. On the branches to
+sampler D pins, RO2 and RO3 each lose 166.98 µm, RO1 gains 23.635 µm and
+two via2 transitions, and RO4 gains 27.85 µm. The XOR output (`xo`)
+gains 23.635 µm on its route to the bit sampler, changing the load at
+which the root resolves a pulse.
+
+DR-0003’s schematic measurements give a worst-corner combining ceiling of
+6 and N = 4 edge retention of 0.559–0.678. DR-0006 §1 reports
+0.6996–0.8208 across its extracted **array** grid. For the **unfolded
+sampler core**, the November PEX comparison gives 0.500805 schematic and
+0.550755 extracted at TT, 27 °C, 1.80 V. Extracted retention spans
+0.478407–0.649328 across 12 corners, with the minimum at SS, −40 °C,
+1.98 V. The PEX report measures retention at N = 4. To establish a
+post-layout combining ceiling, #609 needs the resolvable pulse width
+`w_90` and loaded ring period for matched folded and unfolded extractions.
+The met3 bridge and met4 Q taps require the routing roles introduced in
+klayout-tools#2738. #611 tracks folded whole-block composition.
+[DR-0003 schematic measurements](../../spec/decision-records/DR-0003-sky130-trng-operating-point.md) ·
+[DR-0006 array measurements](../../spec/decision-records/DR-0006-array-level-post-layout-and-wstv-decorrelation.md) ·
+[November sampler-core PEX record](../pex-sampler-core/records/20261121-001303-7330672.md) ·
+[Per-corner PEX values](../pex-sampler-core/runs/20261121-001303-7330672/pex-report.json)
+
+F2’s estimated footprint and its 3,208 µm² analog area increase both
+assume four output buffers and three XOR cells fit beside the 2×2 ring
+grid. Their placement is unverified. F1 preserves ring spacing. F2 gives
+each ring a vertical neighbour, with the skew required for decorrelation
+still unmeasured (DR-0003 §8). Injection locking could reduce raw
+min-entropy below the row 3 floor. A drawn F2 needs a decorrelation
+measurement and DR-0009’s tied/float/solo substrate comparison.
+[DR-0009 substrate comparison](../../spec/decision-records/DR-0009-sampler-core-substrate-bracket-and-wstv-decorrelation.md)
+
+### Market comparison
+
+Kote et al. report 0.029 mm² and up to 20 Mb/s for a fabricated 130 nm
+generator with time-multiplexed metastability sources. Its source and
+readout cover a different set of functions from this block’s continuous
+health tests, conditioner and dual output paths. The comparison supplies
+no competitive replacement area for A-2. The production two-word
+footprint awaits routing and composition in #702/#703. The choice between
+A-1 and A-2 remains with the operator.
+[Kote et al., Radioengineering 27(3), pp. 796–805 (2018)](https://www.radioeng.cz/fulltexts/2018/18_03_0796_0805.pdf)
 
 ## Reproducing
 
-For the November gate record’s historical geometry (items 2 and 4), use
+Replay clarification (2026-12-06). For the November gate record’s historical
+geometry (items 2 and 4), use
 the harness at `557b63049fe08d4284f7fcf8cf12be63586e1956`. That revision
-gives an F1 width of 218.675 µm. For current floorplan comparisons, replay
-the December geometry (F1 width 220.400 µm) from the November gate measurement.
+gives an F1 width of 218.675 µm and a fixed-edge minimum of 0.060740 mm²
+with square digital macros. The December geometry includes the VSS landing
+and gives 220.400 µm and 0.061219 mm² respectively. Replay the current
+geometry from the November gate measurement with the following command.
+[December geometry record](records/20261205-031517-1c886990.md)
 
 ```sh
 python3 sim/area-limiter-study/harness/run-study.py --geometry-from 20261121-082710-14fc78f
