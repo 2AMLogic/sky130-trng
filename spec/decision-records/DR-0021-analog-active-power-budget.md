@@ -1,18 +1,27 @@
 ---
 dr: DR-0021-analog-active-power-budget
-title: "Analog active power at ff / 1.98 V -- the 500 uW row is not met at the Ts = 20 us study point; options for the operator"
-status: Proposed
+title: "Analog active power at ff / 1.98 V -- the 500 uW row is not met at the Ts = 20 us study point; operator selected P-C (keep < 500 uW, investigate redesign)"
+status: Accepted (option P-C only; P-A and P-B not adopted)
 date: 2026-11-21
-deciders: unratified — Proposed by the Builder on #604; ratification is an operator/Champion action
+deciders: operator (rjwalters), 2026-12-06, attended /fleet:decide round 20261206-r27 Q3 — option P-C. Study proposed by the Builder on #604.
 supersedes: n/a (this record proposes a disposition for issue #604's design-iteration finding; it amends nothing by itself)
 superseded_by: n/a
-related: "#604 (this study), #597 (formal 12-corner PEX evidence), #174 (whole-block power), #201 (idle/leakage), DR-0003 (the N = 4 / Ts = 20 us operating point that fixes the continuous-current term), DR-0010 row 8 and R3 (the target row and the array-only near-bound already recorded), DR-0018 (the idle half of the Power row, Accepted), sim/post-layout-sampler-core/analysis/active-power-budget.md (this record's evidence base)"
+related: "#604 (this study), #921 (the P-C redesign sizing study), #597 (formal 12-corner PEX evidence), #174 (whole-block power), #201 (idle/leakage), DR-0003 (the N = 4 / Ts = 20 us operating point that fixes the continuous-current term), DR-0010 row 8 and R3 (the target row and the array-only near-bound already recorded), DR-0018 (the idle half of the Power row, Accepted), sim/post-layout-sampler-core/analysis/active-power-budget.md (this record's evidence base)"
 ---
 
 # DR-0021: analog active power at ff / 1.98 V
 
 ## Status
 
+- 2026-12-06: **Operator ruling — P-C selected.** The operator chose
+  option P-C: **keep the `< 500 uW` target and investigate a redesign**
+  (2026-12-06, attended `/fleet:decide` round 20261206-r27, Q3). The
+  `< 650 uW` allocation (P-A) is **not adopted** and no corner exception
+  (P-B) is granted. The sizing study is tracked in issue
+  [#921](https://github.com/2AMLogic/sky130-trng/issues/921), which stays
+  open as the tracker until it reports. The README row and every spec value
+  are unchanged; the four 20 us results remain recorded failures against
+  `< 500 uW`.
 - 2026-11-21: **Proposed.** Not accepted by anyone. This record measures
   nothing itself; it reduces issue #604's measurements into the options the
   operator must choose among. It edits no README row, no spec value and no
@@ -109,14 +118,14 @@ Design constraints at the measured operating point:
 
 ## Decision
 
-**Proposed for ratification.** Record all four 20 us results on open_pdks
+**Operator selected P-C (2026-12-06); P-A and P-B are not adopted and are retained below as the options considered.** Record all four 20 us results on open_pdks
 `f6eeac7d` as failures
 against the README's `< 500 uW` whole-block active-power target. At
 ff / 1.98 V, `sampler_core` alone exceeds that target on both the schematic
-and extracted legs at -40 C and +125 C. A choice among the following
-options requires a separate operator decision.
+and extracted legs at -40 C and +125 C. The operator chose among the following
+options; the selection is P-C.
 
-- **P-A (unvalidated option).** Allocate `< 650 uW` of active power to
+- **P-A (unvalidated option; not adopted).** Allocate `< 650 uW` of active power to
   `sampler_core`. This would give 47.4 uW of headroom above the largest
   extracted value in #597's **100 ns** PEX grid (602.6 uW at
   ff / +125 C / 1.98 V). The cold ff / 1.98 V corner also fails at
@@ -135,22 +144,23 @@ options requires a separate operator decision.
   uncertainty or an independently derived partition budget, and account
   for the remaining whole-block loads in #174. The market review found
   no comparable active-partition benchmark for 650 uW.
-- **P-B (corner exceptions).** Retain `< 500 uW` with exceptions at the
+- **P-B (corner exceptions; not adopted).** Retain `< 500 uW` with exceptions at the
   two measured ff / 1.98 V corners. Both lie inside the stated envelope,
   so an exception needs an independent operating requirement or a
   justified change to that envelope. Even the hot array-only figure
   (473.9 uW) leaves only 26.1 uW for the remaining loads.
-- **P-C: open a re-derivation campaign** (ring/buffer sizing against
+- **P-C (SELECTED 2026-12-06; tracked in #921): open a re-derivation campaign** (ring/buffer sizing against
   DR-0002/DR-0003 bases) targeting recovery of the 19.1-99.6 uW excess. Cost: a
   multi-issue campaign re-opening the DR-0002/DR-0003 basis measurements; no
   guarantee of success (the hot array-only figure leaves 26.1 uW of
   headroom before the remaining loads).
 
-If the operator ratifies P-A, record the analog allocation explicitly in
+P-A was not selected, so the following applies only if a later decision
+reopens it: record the analog allocation explicitly in
 the spec and Chipalooza proposal. Updating the README whole-block figure
 requires the whole-block evidence from #174 and a separate decision.
 
-## Consequences if the operator ratifies P-A
+## Consequences if P-A were ever ratified (not selected; retained for reference)
 
 - Any amended analog figure applies to the sampler_core partition.
 - The two ff / 1.98 V rows of #597's PEX grid and of the committed
@@ -162,6 +172,10 @@ requires the whole-block evidence from #174 and a separate decision.
   lines; the simulation-derived figures stay provisional until then.
 
 ## Follow-up required (not done by this record)
+
+0. Run the redesign sizing study in [#921](https://github.com/2AMLogic/sky130-trng/issues/921)
+   under P-C. The `< 500 uW` target stays in force until that study reports
+   and a separate decision says otherwise.
 
 1. Collect the two short 100 ns fleet controls and regenerate the clock-rate
    comparison for the operator’s choice among P-A / P-B / P-C.
