@@ -11,6 +11,8 @@ Chronological record of recently merged pull requests and closed issues.
 
 ### 2026-12-06
 
+- **Issue #719** (closed): attest-main: an uncaught git error leaves the SHA 'pending' forever instead of 'failure'
+- **Issue #718** (closed): Migrate the 6 open PRs that still carry item-9 attestation diffs (post-DR-0021)
 - **Issue #697** (closed): Committed signoff attestation artifacts serialize every concurrent sim/ PR into a merge-conflict treadmill
 
 ### 2026-12-05
