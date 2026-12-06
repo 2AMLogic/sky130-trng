@@ -55,7 +55,7 @@ Committed inputs (every figure in the record cites one of these):
   sim/ro-ring5-swing-and-current/records/20260825-085{315,402,449,537}-53f1f7a.json
   sim/ro-array-sizing/records/20260825-071619-54f5715.json
   sim/ro-array-core-combining/records/20261008-135357-847b454.json
-  sim/local-mismatch-monte-carlo/records/20261009-111125-e57ad27.json
+  sim/local-mismatch-monte-carlo/records/20261009-{111125,111126,111127}-e57ad27.json
   sim/ro-array-idle-leakage/records/20261106-185750-8deaf42.json
   sim/post-layout-sampler-dff/records/20260907-120320-e82623e.json
 """
@@ -65,6 +65,7 @@ import argparse
 import json
 import math
 import re
+import shutil
 import sys
 from pathlib import Path
 
@@ -107,7 +108,8 @@ RING5_SC_RECORD_IDS = (
 )
 SIZING_RECORD = REPO / "sim" / "ro-array-sizing" / "records" / "20260825-071619-54f5715.json"
 ARRAY125_RECORD = REPO / "sim" / "ro-array-core-combining" / "records" / "20261008-135357-847b454.json"
-MISMATCH_RECORD = REPO / "sim" / "local-mismatch-monte-carlo" / "records" / "20261009-111125-e57ad27.json"
+MISMATCH_RECORDS = REPO / "sim" / "local-mismatch-monte-carlo" / "records"
+MISMATCH_IDS = ("20261009-111125-e57ad27", "20261009-111126-e57ad27", "20261009-111127-e57ad27")
 IDLE_RECORD = REPO / "sim" / "ro-array-idle-leakage" / "records" / "20261106-185750-8deaf42.json"
 SAMPSFF_RECORD = REPO / "sim" / "post-layout-sampler-dff" / "records" / "20260907-120320-e82623e.json"
 
@@ -468,8 +470,32 @@ def jobs_from_responses(chunks) -> list[dict]:
     return rows
 
 
-def verify_netlist_shas(chunks, netlist_path):
-    for name, _plan, resp in chunks:
+def bench_cards(deck):
+    """Top-level SPICE cards, independent of comments and embedded device definitions."""
+    depth = 0
+    cards = []
+    for line in deck.splitlines():
+        tokens = line.lower().split()
+        if not tokens or tokens[0].startswith("*"):
+            continue
+        if tokens[0] == ".subckt":
+            depth += 1
+        elif tokens[0] == ".ends":
+            depth -= 1
+        elif depth == 0:
+            cards.append(tokens)
+    return cards
+
+
+def verify_decks(chunks, netlist_path):
+    families = {**MR.JITTER_POINTS, "sc3": MR.SC_POINTS, "sc5": MR.SC_POINTS}
+    remaining = {(cfg, t, v) for cfg, points in families.items() for t, v in points}
+    for name, plan, resp in chunks:
+        cfg, temp, vdd = plan["config"], plan["pvt"]["temp"], plan["pvt"]["vnom"]
+        point = (cfg, temp, vdd)
+        if point not in remaining:
+            raise ReductionError(f"{name}: unexpected or duplicate plan {point}")
+        remaining.remove(point)
         recorded = (resp.get("environment", {}) or {}).get("netlist_sha256")
         path = netlist_path(name)
         if recorded is None or not path.is_file():
@@ -477,6 +503,42 @@ def verify_netlist_shas(chunks, netlist_path):
         actual = sha256_file(path, prefix=True)
         if recorded != actual and recorded.removeprefix("sha256:") != actual.removeprefix("sha256:"):
             raise ReductionError(f"{name}: response netlist sha {recorded} != deck {path} ({actual})")
+        if bench_cards(path.read_text()) != bench_cards(MR.build_deck(cfg, vdd)):
+            raise ReductionError(f"{name}: executed bench does not match planned {cfg} at {vdd:g} V")
+
+
+def batch_provenance(chunks):
+    """A single provenance summary may describe only jobs with matching inputs."""
+    jobs = set()
+    common = None
+    for name, _plan, resp in chunks:
+        env = resp.get("environment") or {}
+        backend = (env.get("backend") or {}).get("resolved")
+        remote = env.get("remote") or {}
+        job = remote.get("job_id")
+        if backend != "batch" or not isinstance(job, str) or not job.strip() or job in jobs:
+            raise ReductionError(f"{name}: expected a distinct batch job ID, got {backend!r}, {job!r}")
+        jobs.add(job)
+        worker = remote.get("worker_environment") or {}
+        pdk = worker.get("pdk") or {}
+        digest = env.get("models_lib_sha256")
+        source = env.get("netlist_source")
+        if (not re.fullmatch(r"[0-9a-f]{64}", digest or "") or not env.get("models_lib_sha256_scope")
+                or pdk.get("stamp_scope") != "executed" or not pdk.get("stamp_text")):
+            raise ReductionError(f"{name}: missing scoped model digest or executed worker PDK stamp")
+        if source not in ("extracted", "schematic"):
+            raise ReductionError(f"{name}: missing or unknown archived netlist source {source!r}")
+        provenance = {
+            "backend": backend, "netlist_source": "schematic",
+            "archived_netlist_source": source,
+            "models_lib_sha256": digest, "models_lib_sha256_scope": env["models_lib_sha256_scope"],
+            "worker_pdk_stamp": pdk["stamp_text"], "worker_model_inputs": worker.get("model_inputs"),
+            "worker_pdk": {k: v for k, v in pdk.items() if k != "root"},
+        }
+        if common is not None and provenance != common:
+            raise ReductionError(f"{name}: model or worker provenance differs between batch jobs")
+        common = provenance
+    return {"jobs": sorted(jobs), **common}
 
 
 def verify_request_corners(chunks, request_path):
@@ -508,6 +570,13 @@ def verify_request_corners(chunks, request_path):
             raise ReductionError(
                 f"{name}: plan (temp={plan_temp:g}, n={plan.get('n')!r}) != "
                 f"request (temperature_c={req_temps!r}, process={req_procs!r})")
+        if set(req_procs) != set(MR.PROCESSES):
+            raise ReductionError(f"{name}: unexpected requested process corners {req_procs}")
+        planned, _ = MR.request_for(plan["config"], plan_temp, plan["pvt"]["vnom"])
+        if req.get("analysis") != planned["analysis"] or req.get("measurements") != planned["measurements"]:
+            raise ReductionError(f"{name}: request analysis or measurements differ from planned bench")
+        if req.get("netlist_source") != resp["environment"].get("netlist_source"):
+            raise ReductionError(f"{name}: request and response netlist sources differ")
         expected = {(p, req_temp) for p in req_procs}
         corners = resp.get("corners") or []
         actual = set()
@@ -583,7 +652,7 @@ def bench_annotations(chunks, netlist_path, request_path) -> dict:
 def load_verified_rows(chunks, *, netlist_path, request_path) -> list[dict]:
     if len(chunks) != EXPECTED_REQUESTS:
         raise ReductionError(f"expected {EXPECTED_REQUESTS} request responses, got {len(chunks)}")
-    verify_netlist_shas(chunks, netlist_path)
+    verify_decks(chunks, netlist_path)
     verify_request_corners(chunks, request_path)
     rows = jobs_from_responses(chunks)
     if len(rows) != EXPECTED_JOBS:
@@ -690,7 +759,24 @@ def swing_hot_summary(points):
     }
 
 
-def full_reduction(rows: list[dict]) -> dict:
+def load_mismatch_corners():
+    corners = {}
+    for rid in MISMATCH_IDS:
+        record = json.loads((MISMATCH_RECORDS / f"{rid}.json").read_text())
+        point, summary = record["pvt"], record["summary"]
+        span = summary["nominal"]["span"]
+        duty = summary["raw_bit"]["p1_sampler_only"]
+        corners[point["proc"]] = {
+            "record": rid, "temp_c": point["temp"], "vdd_v": point["vnom"],
+            "span": span, "n_at_2pct": 1 + math.floor(math.log(span) / math.log(1.02)),
+            "pooled_sigma_pct": summary["array"]["sigma_T_pct_pooled"],
+            "offset_mv": summary["sampler"]["offset_mv"],
+            "duty_range": [duty["min"], duty["max"]],
+        }
+    return corners
+
+
+def full_reduction(rows: list[dict], mismatch: dict) -> dict:
     op = load_op_record()
     targets = load_control_targets()
     loaded5 = load_ring5_loaded()
@@ -791,11 +877,10 @@ def full_reduction(rows: list[dict]) -> dict:
     for v in idles.values():
         v["total_xt_uw"] = v["analog_uw"] + digital_xt_uw
 
-    span, sigma_pct = 1.1686, 2.74      # committed mismatch record figures
-    n_lock_free = 2
-    while 1.02 ** (n_lock_free - 1) <= span:
-        n_lock_free += 1
-    n_lock_free -= 1
+    # The published unspaced-pair model uses the ff record at its reported precision.
+    span = round(mismatch["ff"]["span"], 4)
+    sigma_pct = round(mismatch["ff"]["pooled_sigma_pct"], 2)
+    n_lock_free = mismatch["ff"]["n_at_2pct"]
     locks = {name: lock_proximity(n, span, sigma_pct)
              for name, n in (("committed_N4", 4), ("S_ring5", n_1mbs_ring5),
                              ("S_ring3", n_1mbs_ring3))}
@@ -899,15 +984,16 @@ HOT_KEY = (125.0, 1.98, "ff")
 
 LATE_KEYS = ("verdicts", "ring3_window_sensitivity", "swing_matched",
              "control_envelope", "idle_two_word", "bench_conditions",
-             "ring3_accumulation_check", "sampler_inventory", "sampling_frequency_range")
+             "ring3_accumulation_check", "sampler_inventory", "sampling_frequency_range", "mismatch_corners")
 _NEWEST_KEYS = frozenset({"ring3_accumulation_check", "sampler_inventory", "sampling_frequency_range"})
 # Fields a historical record format legitimately lacks. Any record not listed
 # here is a current-format record and must carry every LATE_KEY.
 LEGACY_MISSING_KEYS = {
     "20261121-115332-7b5b48ca": frozenset(LATE_KEYS),
     "20261204-041032-571019df": frozenset(LATE_KEYS),
-    "20261206-100557-837fb99c": frozenset({"bench_conditions"}) | _NEWEST_KEYS,
-    "20261206-121126-e04005cb": _NEWEST_KEYS,
+    "20261206-100557-837fb99c": frozenset({"bench_conditions", "mismatch_corners"}) | _NEWEST_KEYS,
+    "20261206-121126-e04005cb": _NEWEST_KEYS | {"mismatch_corners"},
+    "20261206-144929-ab31c663": {"mismatch_corners"},
 }
 
 
@@ -1081,6 +1167,7 @@ def render_body(rows, red, ctrl_j, ctrl_sc, extra) -> str:
     e = red
     V, WS, SM = extra["verdicts"], extra["ring3_window_sensitivity"], extra["swing_matched"]
     CE, I2 = extra["control_envelope"], extra["idle_two_word"]
+    mismatch = extra["mismatch_corners"]
     BC = extra["bench_conditions"]
     AC, SI, FR = extra["ring3_accumulation_check"], extra["sampler_inventory"], extra["sampling_frequency_range"]
     if not BC["buffer_output_open"] or BC["period_crossings_windowed"] \
@@ -1281,7 +1368,7 @@ def render_body(rows, red, ctrl_j, ctrl_sc, extra) -> str:
       f"{e['power']['ring5_worst_point']}, ring3 {e['power']['ring3_worst_per_ring_ua']:.2f} uA at "
       f"{e['power']['ring3_worst_point']}).")
     A("")
-    A("| option | N @ 1 Mbps | modeled raw rate | ring + buffer active power | analog area estimate | idle estimate (four-word digital) | lock-prox pairs < 2% |")
+    A("| option | N @ 1 Mbps | modeled raw rate | ring + buffer active power | analog area estimate | idle estimate (four-word digital) | lock-prox pairs < 2% (ff span) |")
     A("|---|---|---|---|---|---|---|")
     for label, n, area_key, pow_uw in (
         ("S (ring5)", e['committed']['n_min_entropy_1mbps_ring5'], "S_ring5", e['power']['S_uw']),
@@ -1291,9 +1378,10 @@ def render_body(rows, red, ctrl_j, ctrl_sc, extra) -> str:
         idle_uw = e['idle'][f"{area_key}_total_uw"]
         idle_xt = e['idle'][f"{area_key}_total_xt_uw"]
         pairs = e['lock'][f"{area_key}_expected_pairs_within_2pct_unspaced"]
+        adjacent = n - 1 if n > mismatch["ff"]["n_at_2pct"] else 0
         A(f"| {label} | {n} | 1 Mbps | {pow_uw/1e3:.2f} mW ({pow_uw/ROW_ACTIVE_UW:.1f}x row) | "
           f"{area['macro_density_um2']/1e6:.3f} mm2 ({area['macro_density_um2']/ROW_AREA_UM2:.2f}x row) | "
-          f"{idle_uw:.0f} uW ({idle_xt:.0f} uW x-T; two-word {I2[area_key]['two_word_xt_total_uw']:.0f} uW x-T) | ~{pairs:.0f} (unspaced), {n-1} adjacent under equal log spacing |")
+          f"{idle_uw:.0f} uW ({idle_xt:.0f} uW x-T; two-word {I2[area_key]['two_word_xt_total_uw']:.0f} uW x-T) | ~{pairs:.0f} (unspaced), {adjacent} adjacent under equal log spacing |")
     A("")
     RATE_TRIPLET = " / ".join(f"{k:,.0f}" for k in (
         e["ring_power_bound"]["rate_kbps_ring3"],
@@ -1350,11 +1438,12 @@ def render_body(rows, red, ctrl_j, ctrl_sc, extra) -> str:
       f"**{I2['S_ring5']['two_word_xt_total_uw']:.2f} µW for S** extrapolated "
       f"({I2['S_ring3']['two_word_measured_view_total_uw']:.1f} and {I2['S_ring5']['two_word_measured_view_total_uw']:.1f} µW "
       "in the measured view). Whole-block idle compliance is open.")
-    A(f"- **Lock proximity.** A {e['lock']['characterized_span']}x period span fits at "
-      f"most {e['lock']['n_lock_free_max']} rings with every adjacent gap at least 2%. "
-      "Larger arrays must have at least one closer pair. The adjacent-pair counts in "
-      "the table assume equal logarithmic spacing. Applying the characterized "
-      "five-stage span to ring3 assumes the same tuning range. Trim/selection is open in #221.")
+    A(f"- **Lock proximity.** The table uses the nominal five-stage span "
+      f"({mismatch['ff']['span']:.4f}×) and pooled period spread ({mismatch['ff']['pooled_sigma_pct']:.2f}%) "
+      "at ff / −40 °C / 1.98 V. With a minimum 2% gap, the five-stage packing limits are "
+      + ", ".join(f"{mismatch[c]['n_at_2pct']} at {c} / {mismatch[c]['temp_c']:g} °C / "
+                  f"{mismatch[c]['vdd_v']:.2f} V" for c in ("ff", "ss", "tt"))
+      + ". The table counts adjacent gaps assuming equal log spacing. The ring3 tuning span is unmeasured.")
     A("")
     A("### New failure modes of sample-before-combine (stated per acceptance criterion)")
     A("")
@@ -1368,26 +1457,30 @@ def render_body(rows, red, ctrl_j, ctrl_sc, extra) -> str:
       "no committed record measures the metastability resolution time constant "
       "or MTBF -- **unmeasured**. The mechanism is not new (today's single raw "
       "tap is already an async sample of `xo`); its multiplicity scales xN.")
-    A("- **Per-sampler offset**: input-referred offset sigma 16.0 mV, range "
-      "-46..+40 mV (`sim/local-mismatch-monte-carlo/`). Independent per-sampler "
-      "offsets (and independent per-ring duty biases) attenuate in the digital "
-      "parity as |1-2p|^N: at the committed sampler-mismatch-only duty spread "
-      "(p = 0.538-0.544) the parity bias at N = 11-78 is < 1e-7 -- arithmetic, "
-      "not a measurement. **A common-mode duty term driven by a shared clock "
-      "edge or a common ring-duty systematic is unmeasured**; the committed "
-      "duty evidence is at `xo` (post-XOR), where per-ring duties already "
-      "cancel once. The `sc3`/`sc5` decks now measure per-ring duty directly "
-      "(duty_ring in the committed method); it is recorded in the raw responses "
-      "and left for #221's analysis.")
+    A("- **Per-sampler offset.** The five-stage mismatch records vary the sampler threshold and "
+      "measure duty at the analog XOR output. For 11 independent bits with the same duty p, "
+      "the absolute parity bias is |1−2p|¹¹/2. The following examples use the displayed duty endpoints.")
+    for c in ("ff", "ss"):
+        corner = mismatch[c]
+        low, high = (round(p, 4) for p in corner["duty_range"])
+        bias = max(abs(1 - 2 * p) ** 11 / 2 for p in (low, high))
+        A(f"  - {c} / {corner['temp_c']:g} °C / {corner['vdd_v']:.2f} V "
+          f"(`{corner['record']}`) gives offset σ {corner['offset_mv']['sigma']:.1f} mV "
+          f"(range {corner['offset_mv']['min']:.1f} to {corner['offset_mv']['max']:.1f} mV), "
+          f"sampler-only duty {low:.4f}–{high:.4f} and maximum modeled bias {bias:.2e}.")
+    A("  The ff example falls below 10⁻⁷. Both examples use post-XOR duty. "
+      "The proposed per-ring DFF input biases and their correlations remain unmeasured. "
+      "The sc3/sc5 responses contain ring-node duty measurements for #221.")
     A("- **Correlated sampling instants**: one shared `clk` means sample-instant "
       "jitter enters every ring's sampled phase as a common-mode term "
       "(+/- sigma_clk/T_0,i of a period per ring); the entropy law credits each "
       "ring only its own accumulated jitter. The derate is **unmeasured** -- no "
       "committed record characterizes the sample clock's jitter (it is an "
       "off-block input).")
-    A("- **Ring-to-ring lock proximity**: structural at N >= ~9 inside the "
-      "characterized wstv span (above); at the N the entropy law asks for, "
-      "re-spacing alone cannot fix it.")
+    tightest = min(mismatch, key=lambda c: mismatch[c]["n_at_2pct"])
+    A(f"- **Ring-to-ring lock proximity.** The tightest nominal five-stage limit is "
+      f"{mismatch[tightest]['n_at_2pct']} rings at {tightest}. Larger arrays must have at least one "
+      "gap below 2% at that corner. Applying this test to ring3 requires its own tuning span (#221).")
     A("")
 
     A("## The three rows together, and the conclusion")
@@ -1478,7 +1571,8 @@ def load_reqdir(reqdir):
 
 def study_results(rows):
     """The complete set of derived fields saved and verified on replay."""
-    red = full_reduction(rows)
+    mismatch = load_mismatch_corners()
+    red = full_reduction(rows, mismatch)
     ctrl_j = control_gate_jitter(rows, load_control_targets())
     verdicts = derive_verdicts(red)
     return {
@@ -1492,6 +1586,7 @@ def study_results(rows):
         "limiting_quantity": ("per-ring active supply current at the worst measured corner "
                               "(ff / 125 C / 1.98 V) against the < 500 uW active-power row"),
         # keys below postdate the first two records; replay skips keys a record lacks
+        "mismatch_corners": mismatch,
         "verdicts": verdicts,
         "ring3_window_sensitivity": window_sensitivity(rows),
         "swing_matched": swing_matched(rows),
@@ -1510,7 +1605,8 @@ def emit_record(reqdir, author="loom-builder@sky130-trng"):
     red = results["reduction"]
     now, sha, rid = new_record_id(REPO)
     body = render_body(rows, red, results["control_jitter"], results["control_sc"], results)
-    jobs = sorted({r["job_id"] for r in rows if r["job_id"]})
+    provenance = batch_provenance(chunks)
+    jobs = provenance["jobs"]
     header = [
         f"# {rid} -- {SLUG}", "",
         f"**Claim**: {CLAIM}", "",
@@ -1534,13 +1630,15 @@ def emit_record(reqdir, author="loom-builder@sky130-trng"):
         "- Jitter grid for the sigma_1-vs-T_0 fit (`sim/ro-ring-jitter-accumulation/records/`): "
         + ", ".join(f"`{rid}`" for rid in JITTER_RING5_RECORD_IDS),
         "- Array-level 125 C current (`sim/ro-array-core-combining/records/`): `20261008-135357-847b454`",
-        "- Sampler offset, ladder periods, lock model (`sim/local-mismatch-monte-carlo/records/`): `20261009-111125-e57ad27`",
+        "- Sampler offset, ladder periods, lock model (`sim/local-mismatch-monte-carlo/records/`): "
+        + ", ".join(f"`{rid}`" for rid in MISMATCH_IDS),
         "- Standby survey (`sim/ro-array-idle-leakage/records/`): `20261106-185750-8deaf42`",
         "- Post-layout sampler_dff timing (`sim/post-layout-sampler-dff/records/`): `20260907-120320-e82623e`", "",
         "---", "",
     ]
     cdir = REPO / "sim" / SLUG / "corners" / rid
     write_corner_bundle(cdir, reqdir, chunks, records_dir=REPO / "sim" / SLUG / "records", rid=rid)
+    written = None
     try:
         summary = {
             "record_id": rid, "slug": SLUG, "claim": CLAIM,
@@ -1548,17 +1646,16 @@ def emit_record(reqdir, author="loom-builder@sky130-trng"):
             "seed": "1 on jitter decks, fresh ngspice-47 noise streams. Deterministic swing/current decks.",
             "testbench": f"sim/{SLUG}/testbench/ (2 templates, via sim/{SLUG}/make-requests.py)",
             "analysis": f"sim/{SLUG}/reduce.py",
-            "klt_sim": {"jobs": jobs, "backend": "batch", "netlist_source": "schematic",
-                        "responses": f"sim/{SLUG}/corners/{rid}/*.klt-sim.json.gz",
-                        "models_lib_sha256": rows[0].get("models_lib_sha256")},
+            "klt_sim": {**provenance, "responses": f"sim/{SLUG}/corners/{rid}/*.klt-sim.json.gz"},
             **results,
         }
-        mint_record(REPO / "sim" / SLUG / "records", REPO, rid, header, body, summary,
-                    author=author, now=now, sha=sha)
-    except BaseException:
-        import shutil
-        shutil.rmtree(cdir, ignore_errors=True)
-        raise
+        written = mint_record(REPO / "sim" / SLUG / "records", REPO, rid, header, body, summary,
+                              author=author, now=now, sha=sha)
+    finally:
+        if written is None:
+            shutil.rmtree(cdir)
+    if written is None:
+        return 1
     print(f"record {rid} written")
     return 0
 
@@ -1566,44 +1663,40 @@ def emit_record(reqdir, author="loom-builder@sky130-trng"):
 def emit_superseding(prior_rid, author="loom-doctor@sky130-trng"):
     """Mint a corrected interpretation of an existing record from its immutable bundle.
 
-    No simulation runs. The prior record's provenance block is carried forward;
-    the body and every derived field are regenerated by the current reducer.
+    The current reducer regenerates the results and checks the original batch provenance.
     """
     records = HERE / "records"
     prior_json = json.loads((records / f"{prior_rid}.json").read_text())
     prior_md = (records / f"{prior_rid}.md").read_text().splitlines()
     cut = prior_md.index("---")
-    klt = dict(prior_json["klt_sim"])
+    citation = prior_json["klt_sim"]["responses"]
     cdir = HERE / "corners" / re.fullmatch(
         rf"sim/{SLUG}/corners/([0-9]{{8}}-[0-9]{{6}}-[0-9a-f]+)/\*\.klt-sim\.json\.gz",
-        klt["responses"])[1]
+        citation)[1]
     chunks = read_corner_bundle(cdir)
     rows = load_verified_rows(
         chunks, netlist_path=lambda n: cdir / f"{n}.netlist.cir",
         request_path=lambda n: cdir / f"{n}.request.json")
+    klt = {**batch_provenance(chunks), "responses": citation}
     results = study_results(rows)
     now, sha, rid = new_record_id(REPO)
     body = render_body(rows, results["reduction"], results["control_jitter"], results["control_sc"], results)
     header = [f"# {rid} -- Raw-rate options, interpretation tied to computed results", "",
-              f"This record supersedes [{prior_rid}]({prior_rid}.md). It replays the same archived bundle; "
-              "no simulation was run. Verdict text, the swing comparison, the hot-corner window "
-              "sensitivity, the jitter-control provenance and the two-word standby totals are "
-              "regenerated from computed values, and the record's JSON stores those values. "
-              "The archived swing/current decks leave the buffer output open and take the loaded period "
-              "from an early window. This revision therefore treats the loaded currents, swing and rate, and the "
-              "direction of their error, as unknown. It identifies the ~16 % jitter uncertainty as an idealized "
-              "estimate and the 1 us extrapolation as model-conditional, labels the area (N DFFs) and standby "
-              "(N+2 DFFs) rows as distinct scenarios, and derives the metastability frequency ranges from the crossings.", ""]
-    header += [l.replace(prior_rid, rid) for l in prior_md[2:cut + 1] if not l.startswith("This analysis reuses")]
-    header += [""]
+              f"This record supersedes [{prior_rid}]({prior_rid}.md). It reuses the original batch "
+              "measurements and reports five-stage period spacing and sampler offset at their measured corners.", ""]
+    prior_details = [line.replace(prior_rid, rid) for line in prior_md[2:cut + 1]
+                     if not line.startswith(("This analysis reuses", "This record supersedes"))]
+    header += ["\n".join(prior_details).lstrip("\n"), ""]
     summary = {
         "record_id": rid, "slug": SLUG, "claim": CLAIM, "level": "transistor",
         "status": "simulation-derived; provisional until silicon",
         "seed": prior_json["seed"], "testbench": prior_json["testbench"], "analysis": prior_json["analysis"],
         "klt_sim": klt, **results, "supersedes": prior_rid,
     }
-    mint_record(records, REPO, rid, header, body, summary, author=author, now=now, sha=sha,
-                supersedes=prior_rid)
+    written = mint_record(records, REPO, rid, header, body, summary, author=author, now=now, sha=sha,
+                          supersedes=prior_rid)
+    if written is None:
+        return 1
     print(f"record {rid} written")
     return 0
 
@@ -1623,7 +1716,14 @@ def check_record(recpath, *, corners_dir=None):
         netlist_path=lambda n: cdir / f"{n}.netlist.cir",
         request_path=lambda n: cdir / f"{n}.request.json",
     )
-    expected = study_results(rows)
+    provenance = batch_provenance(chunks)
+    if rid == "20261121-115332-7b5b48ca":
+        # The original summary predates publication of digest scope and worker provenance.
+        provenance = {k: provenance[k] for k in ("jobs", "backend", "models_lib_sha256")}
+    elif rid in LEGACY_MISSING_KEYS:
+        # These revisions reported only the worker's executed stamp text.
+        del provenance["worker_pdk"]
+    expected = {"klt_sim": {**provenance, "responses": citation}, **study_results(rows)}
     # Only a historical format may omit a late key, and only the keys it predates.
     exempt = LEGACY_MISSING_KEYS.get(rid, frozenset())
     missing = [k for k in LATE_KEYS if k not in rec and k not in exempt]

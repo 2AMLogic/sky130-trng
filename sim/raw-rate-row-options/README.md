@@ -82,7 +82,9 @@ Proposed DR-0012. The study assumes no particular regulator or filter.
   One 20-period jitter draw gives an estimated **4.02×** ring5’s Q there.
   The gain, ring counts and rates assume that the buffer preserves bare-ring
   jitter and that ring5’s nominal 0.646 ps noise-off floor applies to ring3.
-  Under these assumptions the 1 Mbps model requires 20 rings. The minimum ring-node swing
+  The ss draw spans 46.710 ns and gives raw σ₈ = 4.969 ps against √8·σ₁ = 7.967 ps.
+  Rates at 1 µs and longer assume independent accumulation. Under these assumptions
+  the 1 Mbps model requires 20 rings. The minimum ring-node swing
   is 0.165 x Vdd at ff/125 C/1.98 V for the buffer-loaded `sc3` deck. The matched
   buffer-loaded `sc5` ring5 deck gives 0.782 x Vdd there; DR-0002 §2's 0.809 x Vdd
   is the unloaded jitter vehicle and not a like-for-like value. No bar is applied.
@@ -111,9 +113,16 @@ Proposed DR-0012. The study assumes no particular regulator or filter.
   The combining limit at 125 °C is unmeasured.
 - Lever S removes the combining cap. The entropy model requires N = 78
   (ring5) or 20 (ring3) at 1 Mbps. Rings and buffers alone draw 3.4–10.3×
-  the active-power budget at those counts. The limiting quantity is
+  the active-power budget at those counts with open buffer outputs. The limiting quantity is
   the **per-ring active supply current at ff/125 C/1.98 V against the
-  < 500 uW row**, with lock proximity structural above N ~ 8.
+  < 500 uW row**. At ff / −40 °C / 1.98 V the nominal five-stage period span is
+  1.1686× and the pooled spread is 2.74%. A minimum 2% gap fits eight rings
+  there, six at ss / −40 °C / 1.62 V and nine at tt / 27 °C / 1.80 V.
+  Six is the tightest nominal packing limit studied. The three-stage tuning span is unmeasured.
+  At ff the sampler offset σ is 16.0 mV and sampler-only post-XOR duty spans
+  0.5377–0.5442. At ss these are 30.6 mV and 0.3633–0.3709. For 11 independent
+  bits the modeled bias is below 10⁻⁷ at ff and reaches 3.19×10⁻⁷ using p = 0.3633
+  at ss. The proposed per-ring DFF input biases and correlations remain unmeasured.
 - **Negative result.** Giving all 500 µW to rings and buffers limits S+J to
   five rings and a conditional upper bound of 260 kbps (585 kbps for a 1.5x
   and 1040 kbps for a 2x larger `sigma_1`, the upper end of DR-0002 §6's

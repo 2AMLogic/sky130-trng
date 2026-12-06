@@ -7,6 +7,7 @@ records, and this campaign's own committed corners bundle only.
     python3 sim/tests/test_raw_rate_options.py
 """
 import gzip
+import io
 import json
 import math
 import os
@@ -15,6 +16,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
@@ -365,12 +367,131 @@ class CommittedRecordReplay(unittest.TestCase):
         body = RD.render_body(rows, res["reduction"], res["control_jitter"], res["control_sc"], res)
         self.assertIn("Post-layout `tcq` is 0.138-0.299 ns", body)
         # The latest record reinterprets the same archived run.
-        md_text = (self.record.parent / "20261206-144929-ab31c663.md").read_text()
+        md_text = max(self.record.parent.glob("*.md")).read_text()
         md_body = md_text.split("---\n", 1)[1].rsplit("\n---\n", 1)[0]
         self.assertEqual(body, md_body)
 
     def test_known_answer(self):
         self.assertEqual(RD.known_answer(), 0)
+
+
+class RecordPublication(unittest.TestCase):
+    original = "20261121-115332-7b5b48ca"
+    prior = "20261206-144929-ab31c663"
+    low = "ring3--40C-1.62V"
+    high = "ring3--40C-1.98V"
+
+    def setUp(self):
+        self.tmp = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.study = self.tmp / "sim" / RD.SLUG
+        self.reqdir = self.tmp / "requests"
+        self.records = self.study / "records"
+        self.records.mkdir(parents=True)
+        for rid in (self.original, self.prior):
+            for ext in ("json", "md"):
+                shutil.copy(Path(D, "records", f"{rid}.{ext}"), self.records)
+        self.archive = self.study / "corners" / self.original
+        shutil.copytree(Path(D, "corners", self.original), self.archive)
+        for name, plan, resp in RD.read_corner_bundle(self.archive):
+            job = self.reqdir / name
+            job.mkdir(parents=True)
+            for stem in ("request.json", "netlist.cir"):
+                shutil.copy(self.archive / f"{name}.{stem}", job / stem)
+            (job / "plan.json").write_text(json.dumps(plan))
+            (job / "resp.json").write_text(json.dumps(resp))
+        now, sha, self.rid = RD.new_record_id(RD.REPO)
+        self.enterContext(patch.object(RD, "new_record_id", return_value=(now, sha, self.rid)))
+        self.enterContext(patch.object(RD, "REPO", self.tmp))
+        self.enterContext(patch.object(RD, "HERE", self.study))
+
+    def assert_rejected_on_emit_and_replay(self, message):
+        chunks, missing = RD.load_request_dir(self.reqdir)
+        self.assertFalse(missing)
+        altered = self.tmp / "altered"
+        RD.write_corner_bundle(altered, self.reqdir, chunks, records_dir=self.records, rid="scratch")
+        with self.assertRaisesRegex(RD.ReductionError, message):
+            RD.emit_record(self.reqdir)
+        with self.assertRaisesRegex(RD.ReductionError, message):
+            RD.check_record(self.records / f"{self.prior}.json", corners_dir=altered)
+        self.assertFalse((self.study / "corners" / self.rid).exists())
+        self.assertFalse((self.records / f"{self.rid}.json").exists())
+        shutil.rmtree(altered)
+
+    def test_swapped_voltage_plans(self):
+        a, b = (self.reqdir / slot / "plan.json" for slot in (self.low, self.high))
+        first, second = a.read_bytes(), b.read_bytes()
+        a.write_bytes(second)
+        b.write_bytes(first)
+        self.assert_rejected_on_emit_and_replay("executed bench")
+
+    def test_five_stage_measurement_in_three_stage_slot(self):
+        for fname in ("resp.json", "netlist.cir", "request.json"):
+            shutil.copy(self.reqdir / "ctrl5--40C-1.62V" / fname, self.reqdir / self.low / fname)
+        self.assert_rejected_on_emit_and_replay("executed bench")
+
+    def test_reject_unidentified_or_inconsistent_batch(self):
+        path = self.reqdir / self.low / "resp.json"
+        original = path.read_text()
+        peer = json.loads((self.reqdir / self.high / "resp.json").read_text())["environment"]
+        for case, message in (("local", "batch job ID"), ("missing", "batch job ID"),
+                              ("duplicate", "batch job ID"), ("digest", "provenance differs"),
+                              ("scope", "provenance differs"), ("worker", "provenance differs")):
+            with self.subTest(case=case):
+                resp = json.loads(original)
+                env = resp["environment"]
+                if case == "local":
+                    env["backend"]["resolved"] = "local"
+                    del env["remote"]
+                elif case == "missing":
+                    del env["remote"]["job_id"]
+                elif case == "duplicate":
+                    env["remote"]["job_id"] = peer["remote"]["job_id"]
+                elif case == "digest":
+                    env["models_lib_sha256"] = "0" * 64
+                elif case == "scope":
+                    env["models_lib_sha256_scope"] = "worker"
+                else:
+                    env["remote"]["worker_environment"]["pdk"]["stamp_text"] = "another installation"
+                path.write_text(json.dumps(resp))
+                self.assert_rejected_on_emit_and_replay(message)
+
+    def test_fresh_record_provenance_replays(self):
+        self.assertEqual(RD.emit_record(self.reqdir), 0)
+        path = self.records / f"{self.rid}.json"
+        saved = json.loads(path.read_text())
+        prior = json.loads((self.records / f"{self.prior}.json").read_text())
+        fields = ("jobs", "backend", "models_lib_sha256", "models_lib_sha256_scope",
+                  "worker_pdk_stamp", "worker_model_inputs", "archived_netlist_source")
+        for key in fields:
+            self.assertEqual(saved["klt_sim"][key], prior["klt_sim"][key])
+        worker = saved["klt_sim"]["worker_pdk"]
+        self.assertEqual(worker["stamp_scope"], "executed")
+        self.assertEqual(worker["stamp_text"], saved["klt_sim"]["worker_pdk_stamp"])
+        self.assertEqual(RD.check_record(path), 0)
+        saved["klt_sim"]["jobs"].pop()
+        path.write_text(json.dumps(saved))
+        with self.assertRaisesRegex(RD.ReductionError, "jobs"):
+            RD.check_record(path)
+
+    def test_fresh_collision_releases_only_its_bundle(self):
+        existing = self.records / f"{self.rid}.md"
+        existing.write_text("existing record")
+        with redirect_stdout(io.StringIO()) as output:
+            self.assertNotEqual(RD.emit_record(self.reqdir), 0)
+        self.assertNotIn("written", output.getvalue())
+        self.assertEqual(existing.read_text(), "existing record")
+        self.assertFalse((self.study / "corners" / self.rid).exists())
+        self.assertFalse((self.records / f"{self.rid}.json").exists())
+
+    def test_superseding_collision_preserves_first_parent(self):
+        self.assertEqual(RD.emit_superseding(self.prior), 0)
+        path = self.records / f"{self.rid}.json"
+        first = path.read_bytes()
+        with redirect_stdout(io.StringIO()) as output:
+            self.assertNotEqual(RD.emit_superseding(self.original), 0)
+        self.assertNotIn("written", output.getvalue())
+        self.assertEqual(path.read_bytes(), first)
+        self.assertEqual(json.loads(first)["supersedes"], self.prior)
 
 
 class DerivedNarrative(unittest.TestCase):
@@ -402,6 +523,18 @@ class DerivedNarrative(unittest.TestCase):
         text = self.body(self.red())
         self.assertIn("1040 kbps for a 2x `sigma_1` (5 rings needed; crosses 1 Mbps)", text)
         self.assertIn("260 / 585 / 1,040 kbps bounds", text)
+
+    def test_mismatch_examples_and_adjacent_gaps(self):
+        corners = self.res["mismatch_corners"]
+        self.assertEqual({c: d["n_at_2pct"] for c, d in corners.items()}, {"ff": 8, "ss": 6, "tt": 9})
+        red = self.red()
+        for n, expected in ((8, 0), (9, 8)):
+            red["ring3"]["n_min_entropy_1mbps"] = n
+            text = self.body(red)
+            row = next(line for line in text.splitlines() if line.startswith("| S+J (ring3) |"))
+            self.assertIn(f"{expected} adjacent under equal log spacing", row)
+        self.assertIn("0.3633–0.3709 and maximum modeled bias 3.19e-07", text)
+        self.assertIn("0.5377–0.5442", text)
 
     def test_2x_below_threshold_is_not_reported_as_crossing(self):
         red = self.red()
@@ -442,10 +575,10 @@ class DerivedNarrative(unittest.TestCase):
         self.assertAlmostEqual(i2["S_ring5"]["two_word_xt_total_uw"], 233.83, places=2)
 
     def test_latest_record_carries_new_fields(self):
-        rec = json.loads(Path(D, "records", "20261206-144929-ab31c663.json").read_text())
+        rec = json.loads(max(Path(D, "records").glob("*.json")).read_text())
         for key in RD.LATE_KEYS:
             self.assertIn(key, rec)
-        self.assertEqual(rec["supersedes"], "20261206-121126-e04005cb")
+        self.assertTrue(Path(D, "records", rec["supersedes"] + ".json").is_file())
 
     def test_earlier_record_still_replays_without_bench_conditions(self):
         rec = Path(D, "records", "20261206-100557-837fb99c.json")
@@ -519,7 +652,7 @@ class DerivedNarrative(unittest.TestCase):
     def test_current_record_missing_any_late_key_fails_replay(self):
         for key in RD.LATE_KEYS:
             with self.subTest(key=key):
-                path = self._record_copy("20261206-144929-ab31c663", drop=(key,))
+                path = self._record_copy(max(Path(D, "records").glob("*.json")).stem, drop=(key,))
                 with self.assertRaisesRegex(RD.ReductionError, key):
                     RD.check_record(path)
 

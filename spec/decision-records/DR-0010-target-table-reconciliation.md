@@ -118,15 +118,19 @@ The 39 schematic-level corner results include two controls. The five-stage
 jitter control reproduces the committed period to 0.02%, and the deterministic
 swing/current control agrees within 0.5% at every point. Sampling each ring
 before digital XOR removes the analog combining limit. At 1 Mbps the
-five-stage entropy model requires 78 rings. These rings and buffers draw an
-estimated 5.2 mW at ff / 125 °C / 1.98 V. With one DFF per ring their estimated
-area is 5.2× the whole-block target. At most eight rings fit the characterized
-five-stage period span with every adjacent gap at least 2%. For the
+five-stage entropy model requires 78 rings. The rings and buffers with open outputs draw
+an estimated 5.2 mW at ff / 125 °C / 1.98 V. With one DFF per ring their estimated
+area is 5.2× the whole-block target. A minimum 2% gap fits eight five-stage
+rings at ff / −40 °C / 1.98 V (nominal period span 1.1686×, pooled spread 2.74%),
+six at ss / −40 °C / 1.62 V and nine at tt / 27 °C / 1.80 V. Six is the
+tightest nominal limit measured. The three-stage tuning span is unmeasured. For the
 three-stage option, ss / −40 °C / 1.62 V gives the lowest modeled Q of the
 12 points studied. One 20-period bare-ring jitter draw and the buffer-loaded
 period give an estimated **4.02×** ring5’s per-ring Q there. This gain and
 all derived ring counts and rates assume that loading preserves jitter and
 that ring5’s 0.646 ps noise-off floor at tt / 27 °C / 1.80 V applies to ring3.
+The ss draw spans 46.710 ns and gives raw σ₈ = 4.969 ps against √8·σ₁ = 7.967 ps.
+Extrapolating to sampling intervals of 1 µs and longer assumes independent jitter accumulation.
 The ring3 jitter draw is window-sensitive: at ff / 125 °C / 1.98 V the first
 counted period is 440.77 ps against a 449.6 ps mean, and omitting the first
 three periods moves raw σ from 2.50 to 1.50 ps, so the 49.05× Q ratio at that
@@ -156,7 +160,9 @@ power bounds and rates below hold for an open buffer output only. The loaded per
 early-window estimate: its crossings fall before the 20 ns settling bound the
 swing and current averages use (10 of 12 points), and it was not re-measured
 after settling. Allocating the full 500 µW budget to them permits five rings
-and yields a conditional bound of 260 kbps. Scaling jitter by 1.5× and 2×
+and yields a conditional bound of 260 kbps. This rate and the sensitivity estimates
+assume independent jitter accumulation from the 46.710 ns draw to 1 µs and longer.
+Scaling jitter by 1.5× and 2×
 (DR-0002 §6) gives 585 and 1,040 kbps at five rings, or nine and five rings
 for 1 Mbps. The five-ring analog area estimate is 0.013888 mm². The existing
 digital macro alone occupies 0.06005 mm² against the 0.05 mm² target.
