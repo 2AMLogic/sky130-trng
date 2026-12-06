@@ -9,8 +9,33 @@ Chronological record of recently merged pull requests and closed issues.
 
 ## Entries
 
+### 2026-12-06
+
+- **Issue #697** (closed): Committed signoff attestation artifacts serialize every concurrent sim/ PR into a merge-conflict treadmill
+
+### 2026-12-05
+
+- **PR #919**: docs: correct FIFO depth to 2 in digital-section campaign docstring
+- **PR #711**: feat(digital): two-word FIFOs with RTL and mapped-netlist equivalence evidence
+- **PR #918**: docs(signoff): drop the stale re-mint date from the item-10 note
+- **PR #524**: docs(signoff): pin the t1-report regeneration command to klayout-tools 0.8.0
+- **PR #917**: refactor(sim): pass lag-count synthesis parameters through klt synthesize
+- **Issue #854** (closed): Residual depth-4 artifacts after the two-word FIFO change: RTL reset-loop bound, a stale harness docstring, and the klt-version gap in the synthesis harness
+- **Issue #714** (closed): Follow-up from #711: fix 'single-word-FIFO' wording in retired 7.digital notes and consider reset-loop bound cleanup
+- **Issue #701** (closed): Adopt two-word raw and conditioned FIFOs in DR-0004 and prove the production RTL and mapped netlists
+- **Issue #636** (closed): signoff/README.md CI paragraph: orphaned close-paren and a re-mint date that is not when the committed bytes were minted
+- **Issue #514** (closed): signoff/README.md's t1-report regeneration command carries no klt version pin, so a host klt silently renders a wrong build block
+- **Issue #916** (closed): Retire the regex-specialised RTL copies in synthesize-lagcount-prototype.py (klt 0.8.0 has a parameters override)
+
+### 2026-12-04
+
+- **PR #915**: Install Repo Skills 0.27.8
+- **PR #914**: fix(sim): look up the Liberty deck map exactly in pvt_deck_map
+- **Issue #913** (closed): Remove PVT lookup rounding that aliases off-grid probes to a mapped request name
+
 ### 2026-12-03
 
+- **PR #895**: fix(signoff): publish verifiable SDF evidence for the digital tier grade
 - **PR #907**: feat(signoff): generate the item-9 aggregate instead of committing it
 - **PR #905**: refactor(sim): pin each mapped Liberty deck sha256 once in pvt_deck_map
 - **PR #901**: feat(signoff): render item-9 evidence into an effective manifest
@@ -664,16 +689,4 @@ Chronological record of recently merged pull requests and closed issues.
 - **Issue #181** (closed): Regenerate sampler_core analog cells to clear 5664 licon1.ongrid.1 violations on the current klt sky130 deck
 - **PR #182**: docs: reconcile Challenge #4 scorecard against whole-block composition (Part of #18)
 - **Issue #175** (closed): pdk-nightly is red
-
-### 2026-10-05
-
-- **PR #179**: fix(ci): pdk-nightly tracker discovery independent of loom:triage
-- **PR #177**: fix(ci): authenticate volare PDK downloads in pdk-nightly
-- **PR #176**: Whole-block composition: interface reference, routed GDS and supply distribution (#172)
-- **Issue #178** (closed): pdk-nightly failure tracker matches existing trackers only by loom:triage label
-- **Issue #172** (closed): Whole-block composition: interface reference, routed GDS and supply distribution
-
-### 2026-10-04
-
-- **PR #171**: docs: Challenge #4 proposal scorecard after #166 (Part of #18)
 

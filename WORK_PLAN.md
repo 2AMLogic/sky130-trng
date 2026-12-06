@@ -3,15 +3,12 @@
 This roadmap is generated from the current GitHub label state.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-03T18:11:26Z (snapshot; compare against live labels)_
+_Generated: 2026-12-06T07:02:53Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
-- **#612**: sim/area-limiter-study: measure the area row's structural options (FIFO storage leads at 47.5%, best combination 0.0607 mm2) *(held: champion ratification hold)*
-- **#620**: feat(sim): raw-rate row options evidence -- sample-before-combine and 3-inversion ring study *(held: champion ratification hold)*
-- **#628**: sim: measured sampler_core active-power budget at Ts=20us; DR-0021 corrected to measured values *(held: The two 100 ns controls for #604 need a fleet worker provisioned with the batch-runner-submit AWS profile.)*
-- **#709**: feat(signoff): regenerate item-9 attestation aggregate on main (DR-0021) *(held: champion critical-file hold)*
+_None._
 
 ## Very Important
 
@@ -52,17 +49,13 @@ Issues currently being built (`loom:building`).
 - **#314**: Re-pin open_pdks to f6eeac7 (ciel) — fleet retires volare c6d73a3
 - **#371**: Regenerate composite layout cells, trng_digital/trng_whole and pex libraries under klayout-tools 0.8.0
 - **#381**: verify-whole: adapt the whole-block harness to klayout-tools 0.8.0 VNB handling
-- **#514**: signoff/README.md's t1-report regeneration command carries no klt version pin, so a host klt silently renders a wrong build block
 - **#599**: Area row (< 0.05 mm2): measure each structural option DR-0010 names, starting from the repaired 65 % floorplan, and find what limits the layout
 - **#600**: Raw rate row (> 1 Mbps): evidence study of sample-before-combine and higher-jitter ring options against the rate, power and area rows
 - **#604**: Design iteration: sampler_core analog active power exceeds the 500 uW target at ff/high-Vdd corners (pre-layout already; post-layout adds +6-13%)
 - **#679**: Two more stale klt-pin/verb-availability prose claims survive #674 (pdk-nightly.yml comment, signoff/README.md attest note)
 - **#692**: corner-run repo_state() reports dirty: false when git status cannot run, and mint_record has no working-tree disclosure
-- **#697**: Committed signoff attestation artifacts serialize every concurrent sim/ PR into a merge-conflict treadmill
-- **#701**: Adopt two-word raw and conditioned FIFOs in DR-0004 and prove the production RTL and mapped netlists
 - **#749**: ro_array_core recipe no longer rebuilds: 0.8.0 leaf regens moved the taps its declared ports name (compose-cell --check red)
 - **#767**: Remove the unconditional equivalence claim from RTL-cosim reports
-- **#771**: 7.digital SDF evidence re-mint is blocked: empty-artifact staging and the post-#347 citation scheme
 - **#862**: Re-realise the gate model so a d_genlut cannot lose a transition under the coupled solver (follow-up of #853)
 - **#909**: Always-ready streaming receiver loses words when the selected FIFO starts empty
 
@@ -70,7 +63,7 @@ Issues currently being built (`loom:building`).
 
 PRs waiting on Judge (`loom:review-requested`).
 
-- **#895**: fix(signoff): publish verifiable SDF evidence for the digital tier grade
+- **#628**: sim: measured sampler_core active-power budget at Ts=20us; DR-0021 corrected to measured values *(held)*
 - **#903**: feat(signoff): make routine item-7 freshness drift advisory between milestones *(held)*
 
 ## Approved (Awaiting Merge)
@@ -78,12 +71,9 @@ PRs waiting on Judge (`loom:review-requested`).
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
 - **#388**: fix(verify): strip klt 0.8.0 VNB from abstracted stubs, regenerate whole-block evidence
-- **#524**: docs(signoff): pin the t1-report regeneration command to klayout-tools 0.8.0 — closes #514
-- **#612**: sim/area-limiter-study: measure the area row's structural options (FIFO storage leads at 47.5%, best combination 0.0607 mm2) — closes #599 *(held: champion ratification hold)*
-- **#620**: feat(sim): raw-rate row options evidence -- sample-before-combine and 3-inversion ring study — closes #600 *(held: champion ratification hold)*
-- **#628**: sim: measured sampler_core active-power budget at Ts=20us; DR-0021 corrected to measured values *(held: The two 100 ns controls for #604 need a fleet worker provisioned with the batch-runner-submit AWS profile.)*
+- **#612**: sim/area-limiter-study: measure FIFO storage and compare whole-block floorplans — closes #599
+- **#620**: feat(sim): raw-rate row options evidence -- sample-before-combine and 3-inversion ring study — closes #600
 - **#684**: docs(signoff): drop the rottable grader-pin value from the pdk-nightly.yml cross-reference — closes #679
-- **#709**: feat(signoff): regenerate item-9 attestation aggregate on main (DR-0021) — closes #697 *(held: champion critical-file hold)*
 
 ## Proposed
 
@@ -99,18 +89,15 @@ Issues carrying `loom:curated`.
 - **#347**: Adopt the common artifact store for sim evidence (manifests in git, bytes via klt artifact) *(curated)* *(held)*
 - **#371**: Regenerate composite layout cells, trng_digital/trng_whole and pex libraries under klayout-tools 0.8.0 *(curated)*
 - **#381**: verify-whole: adapt the whole-block harness to klayout-tools 0.8.0 VNB handling *(curated)*
-- **#514**: signoff/README.md's t1-report regeneration command carries no klt version pin, so a host klt silently renders a wrong build block *(curated)*
 - **#596**: Whole-block PVT (DR-0017 option b): build the coupled analog + gate-model deck and measure one fleet run to size the 12-point matrix *(curated)* *(held)*
 - **#599**: Area row (< 0.05 mm2): measure each structural option DR-0010 names, starting from the repaired 65 % floorplan, and find what limits the layout *(curated)*
 - **#600**: Raw rate row (> 1 Mbps): evidence study of sample-before-combine and higher-jitter ring options against the rate, power and area rows *(curated)*
 - **#604**: Design iteration: sampler_core analog active power exceeds the 500 uW target at ff/high-Vdd corners (pre-layout already; post-layout adds +6-13%) *(curated)*
 - **#679**: Two more stale klt-pin/verb-availability prose claims survive #674 (pdk-nightly.yml comment, signoff/README.md attest note) *(curated)*
 - **#692**: corner-run repo_state() reports dirty: false when git status cannot run, and mint_record has no working-tree disclosure *(curated)*
-- **#697**: Committed signoff attestation artifacts serialize every concurrent sim/ PR into a merge-conflict treadmill *(curated)*
-- **#701**: Adopt two-word raw and conditioned FIFOs in DR-0004 and prove the production RTL and mapped netlists *(curated)*
 - **#749**: ro_array_core recipe no longer rebuilds: 0.8.0 leaf regens moved the taps its declared ports name (compose-cell --check red) *(curated)*
 - **#767**: Remove the unconditional equivalence claim from RTL-cosim reports *(curated)*
-- **#771**: 7.digital SDF evidence re-mint is blocked: empty-artifact staging and the post-#347 citation scheme *(curated)*
+- **#771**: 7.digital SDF evidence re-mint is blocked: empty-artifact staging and the post-#347 citation scheme *(curated)* *(held)*
 - **#773**: Infra: host defaults.json (208 KB) breaks loom_resolve_config's jq merge with E2BIG *(curated)* *(held)*
 - **#857**: Resolve scoped netlist paths in synthesize-and-verify.py with the host klt *(curated)* *(held)*
 - **#862**: Re-realise the gate model so a d_genlut cannot lose a transition under the coupled solver (follow-up of #853) *(curated)*
@@ -132,15 +119,15 @@ Issues carrying `loom:curated`.
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 4 |
+| Operator merge-risk holds | 0 |
 | Very important | 1 |
 | Important | 7 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 18 |
-| Held, no other bucket | 19 |
+| In Progress (`loom:building`) | 14 |
+| Held, no other bucket | 16 |
 | PRs awaiting review | 2 |
-| Approved PRs awaiting merge | 7 |
-| Curated | 26 |
+| Approved PRs awaiting merge | 4 |
+| Curated | 23 |
 | Architect / Hermit proposals | 4 |
 | Active epics | 2 |
 <!-- guide:plan-body:end -->

@@ -28,8 +28,8 @@
     "                    deliberately: a kind-independent item is graded",
     "                    only for the partition whose evidence actually",
     "                    backs it, so `3.analog` does not paint a `met` on",
-    "                    the digital partition: `3.digital`/`4.digital` cite the",
-    "                    separate layout/trng_digital/ envelopes (issue #211).",
+    "                    the digital partition. The four-word digital DRC/LVS/ERC",
+    "                    citations are retired pending the #702 two-word route.",
     "  generated_evidence item id -> producer, for a row derived from the tree",
     "                    instead of pinned (issue #900). The fleet roll-up and",
     "                    `python3 signoff/attest.py --render` run the producer",
@@ -37,8 +37,8 @@
     "                    a temporary copy of this file; the tracked copy never",
     "                    carries evidence[\"9\"].",
     "",
-    "Cited for the digital partition (issue #211, 2026-10-09; the P&R macro",
-    "layout/trng_digital/ delivered by #166):",
+    "Historical four-word digital evidence (#211, #223), retired by #701:",
+    "#166 delivered the layout/trng_digital/ macro these checks used.",
     "  3.digital          layout/trng_digital/drc.json: `klt drc` status clean,",
     "                    0 violations, curated sky130 deck, pinned to",
     "                    provenance.input.content_hash (sha256 of the committed",
@@ -171,7 +171,7 @@
     "                    layout-regeneration chain (#371/#372) changes the",
     "                    GDS. Signoff CI compares the working GDS digest with",
     "                    the cited PEX input even for a failing report.",
-    "  7.digital          (issue #227) CITED: a native, SDF-annotated `klt",
+    "  7.digital          (issue #227) RETIRED by #701 (citation removed; the record below is kept as append-only history and describes the pre-#701 four-word-FIFO design). Was CITED: a native, SDF-annotated `klt",
     "                    functional-verification` report",
     "                    (sim/digital-sdf-timed-verification/runs/20261203-173259-cf660393/timed-declared.report.json):",
     "                    environment.sdf.annotated true, 13/13 tests, routed",
@@ -203,9 +203,9 @@
     "                    `status` is `pass` only when the report's `overall` is",
     "                    `pass`; `fail` and `incomplete` both render `fail`, and",
     "                    `metrics` carries the real `overall`, the verdict",
-    "                    counts and the open rows. At the time of citing,",
-    "                    overall is `fail`: Raw rate, Raw min-entropy per bit and",
-    "                    Area are unmet and Power is not measured, so item 8",
+    "                    counts and the open rows. For the two-word design,",
+    "                    overall is `fail`: Raw rate, Raw min-entropy per bit and Interface",
+    "                    are unmet. Area and Power are not measured. Item 8",
     "                    renders `unmet` (the envelope's own failing status), not",
     "                    `no_evidence`. Cited UNPINNED: the envelope carries no",
     "                    provenance block, so freshness is the",
@@ -248,9 +248,9 @@
     "                    mechanical verdict and the alias-joined-rows",
     "                    pairing gap is filed upstream (friction protocol;",
     "                    see signoff/README.md's item-11 section for the",
-    "                    issue link and the local follow-up). The",
-    "                    The digital column is cited separately as",
-    "                    11.digital (issue #223); see above.",
+    "                    issue link and the local follow-up).",
+    "                    The four-word digital citation for",
+    "                    11.digital (#223) is retired pending #702.",
     "",
     "Freshness pinning (`content_hash`): pinned wherever the cited",
     "envelope's own shape records one. `layout/sampler_core/drc.json`",
@@ -290,14 +290,6 @@
       "file": "layout/sampler_core/lvs.json",
       "content_hash": "sha256:bb9c7902922861cf8a246b12a37aef63f6c0ca33ff3cdb063eddac081e57999c"
     },
-    "3.digital": {
-      "file": "layout/trng_digital/drc.json",
-      "content_hash": "sha256:c65e15818ebb0bf3fb2f59cab63563e88c1acebe32f0e83040c43c9ad87fa750"
-    },
-    "4.digital": {
-      "file": "layout/trng_digital/lvs.json",
-      "content_hash": "sha256:93fdea0485c580a02ea38c30d35bd0b7b68127b563fe405830df33a1681c591e"
-    },
     "11.analog": [
       {
         "file": "layout/sampler_core/erc.json",
@@ -308,30 +300,13 @@
         "content_hash": "sha256:bb9c7902922861cf8a246b12a37aef63f6c0ca33ff3cdb063eddac081e57999c"
       }
     ],
-    "11.digital": [
-      {
-        "file": "layout/trng_digital/erc.json",
-        "content_hash": "sha256:c65e15818ebb0bf3fb2f59cab63563e88c1acebe32f0e83040c43c9ad87fa750"
-      },
-      {
-        "file": "layout/trng_digital/pnr.json",
-        "content_hash": "sha256:9d2b8aed1cd057bd7985ca77e7394921a005846934a4b9c01921c56dade83126"
-      },
-      {
-        "file": "layout/trng_digital/lvs.json",
-        "content_hash": "sha256:93fdea0485c580a02ea38c30d35bd0b7b68127b563fe405830df33a1681c591e"
-      }
-    ],
-    "7.digital": {
-      "file": "sim/digital-sdf-timed-verification/runs/20261203-173259-cf660393/timed-declared.report.json"
-    },
     "1.analog": {
       "file": "signoff/attest/1.analog.json",
       "content_hash": "sha256:cebcaa4f70b6a069924aaffe49d334bf6aa2754cf2007dcdcadd5649ff877a68"
     },
     "1.digital": {
       "file": "signoff/attest/1.digital.json",
-      "content_hash": "sha256:7bb5440af41388d8aa1fe2b1378f8bdfbab9d22b32fc91928d249012e0ec60d8"
+      "content_hash": "sha256:125b123ddedab6a1ab73abb796dc50c96077561f3a3dffefd95bd1e37d8d42da"
     },
     "2.analog": {
       "file": "signoff/attest/2.analog.json",
@@ -343,7 +318,7 @@
     },
     "10": {
       "file": "signoff/attest/10.json",
-      "content_hash": "sha256:5e741aee41972e5840ec8566065630adf3c5dbc7a181963c5e8317fd38a2aef8"
+      "content_hash": "sha256:f13768478cceb769d71f38a24910529e38e587aef485f0d96c3217a10a0734f7"
     },
     "8.analog": {
       "file": "signoff/characterization-envelope.json"
