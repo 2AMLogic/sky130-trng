@@ -113,7 +113,7 @@ device area. This variant therefore does not change the evidence in this
 packet. It is evidence only: the rate row, the options above and this record's
 Proposed / operator-owned status are unchanged.
 
-Structural-lever evidence for R-B (#600, [corrected study record](../../sim/raw-rate-row-options/records/20261206-151231-aeffcf4e.md)).
+Structural-lever evidence for R-B (#600, [corrected study record](../../sim/raw-rate-row-options/records/20261206-160812-be7616d7.md)).
 The 39 schematic-level corner results include two controls. The five-stage
 jitter control reproduces the committed period to 0.02%, and the deterministic
 swing/current control agrees within 0.5% at every point. Sampling each ring
@@ -123,7 +123,9 @@ an estimated 5.2 mW at ff / 125 °C / 1.98 V. With one DFF per ring their estima
 area is 5.2× the whole-block target. A minimum 2% gap fits eight five-stage
 rings at ff / −40 °C / 1.98 V (nominal period span 1.1686×, pooled spread 2.74%),
 six at ss / −40 °C / 1.62 V and nine at tt / 27 °C / 1.80 V. Six is the
-tightest nominal limit measured. The three-stage tuning span is unmeasured. For the
+tightest nominal packing limit studied. At ff, 14 of 30 simulated four-ring mismatch
+draws had an adjacent period ratio below 1.02. Physical injection locking remains
+undetermined. Three-stage tuning span and mismatch spread are unmeasured. For the
 three-stage option, ss / −40 °C / 1.62 V gives the lowest modeled Q of the
 12 points studied. One 20-period bare-ring jitter draw and the buffer-loaded
 period give an estimated **4.02×** ring5’s per-ring Q there. This gain and
@@ -152,8 +154,9 @@ sustained oscillation: that margin was not swept and is open.
 The ring3 buffer reaches 0.95 × Vdd at eight of the nine −40 °C and 27 °C
 points and spans 0.51–0.85 × Vdd at 125 °C. Under the jitter assumptions,
 the combined option needs 20 rings at 1 Mbps. Their rings and buffers alone
-draw 1.69 mW. These currents and the buffered swings come from decks whose
-buffer output is open (no DFF load). The sampler input connects through clocked
+draw 1.69 mW at ff / 125 °C / 1.98 V, where power per ring and buffer peaks at
+84.36 µW. Five draw 421.80 µW under the strict 500 µW limit. These currents
+and the buffered swings come from decks whose buffer output is open (no DFF load). The sampler input connects through clocked
 transistors, and the archive has no matched measurement with them, so the loaded
 currents, swing and rate, and the direction of their error, are unknown; the
 power bounds and rates below hold for an open buffer output only. The loaded period is an

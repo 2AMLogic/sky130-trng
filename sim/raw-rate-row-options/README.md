@@ -24,8 +24,10 @@ supersedes it. It treats the loaded currents, swing and rate, and the direction 
 (the buffer output is open, so the archive has no DFF-loaded measurement), identifies the ~16 % jitter
 uncertainty as an idealized figure and the 1 us extrapolation as model-conditional, labels the area (N DFFs) and
 standby (N+2 DFFs) rows as distinct scenarios, and derives the metastability frequency ranges from the crossings
-(early window). The [current record](records/20261206-151231-aeffcf4e.md) verifies the original batch provenance
-and reports the spacing limits and sampler-offset examples at their measured corners.
+(early window). The [batch provenance revision](records/20261206-151231-aeffcf4e.md) verifies the original batch provenance
+and reports the spacing limits and sampler-offset examples at their measured corners. The
+[current record](records/20261206-160812-be7616d7.md) compares active power across the measured corners
+and labels the three-stage spacing estimates as hypothetical transfers from the five-stage ring.
 
 | Config | Deck | Role |
 |---|---|---|
@@ -64,8 +66,8 @@ sim pin remains 0.8.0 -- see the friction ledger.
 Reduction (`reduce.py`), inheriting every law unchanged from the committed
 records: `Q_ring = sigma_1^2 T_s / T_0^3` (quadrature-corrected `sigma_1`,
 floor 0.646 ps), `Q_array >= M*Q_H0` = 5.946e-3, `N_max_combine =
-floor(T_0_loaded / (2 w_90))`, per-ring active current from the sc decks'
-worst point, area from two anchors (DR-0003 Sec 7 device-count floor; the
+floor(T_0_loaded / (2 w_90))`, peak per-ring active power from the maximum of
+`Vdd × (I_ring + I_buf)` over each topology’s swing/current grid, area from two anchors (DR-0003 Sec 7 device-count floor; the
 `sampler_core` macro's um2/device), idle scaled from the standby survey, lock
 proximity from the committed mismatch model's figures plus the wstv-span
 spacing arithmetic. Two baseline controls run before any new number is
@@ -115,11 +117,13 @@ Proposed DR-0012. The study assumes no particular regulator or filter.
 - Lever S removes the combining cap. The entropy model requires N = 78
   (ring5) or 20 (ring3) at 1 Mbps. Rings and buffers alone draw 3.4–10.3×
   the active-power budget at those counts with open buffer outputs. The limiting quantity is
-  the **per-ring active supply current at ff/125 C/1.98 V against the
-  < 500 uW row**. At ff / −40 °C / 1.98 V the nominal five-stage period span is
+  the **peak power per ring and buffer**. At ff / 125 °C / 1.98 V the archive gives
+  66.31 µW for ring5 and 84.36 µW for ring3. The ring count must keep the total below 500 µW. At ff / −40 °C / 1.98 V the nominal five-stage period span is
   1.1686× and the pooled spread is 2.74%. A minimum 2% gap fits eight rings
   there, six at ss / −40 °C / 1.62 V and nine at tt / 27 °C / 1.80 V.
-  Six is the tightest nominal packing limit studied. The three-stage tuning span is unmeasured.
+  Six is the tightest nominal packing limit studied. At ff, 14 of 30 four-ring
+  mismatch draws had an adjacent period ratio below 1.02. Physical injection locking
+  remains undetermined. Both the three-stage tuning span and mismatch spread are unmeasured.
   At ff the sampler offset σ is 16.0 mV and sampler-only post-XOR duty spans
   0.5377–0.5442. At ss these are 30.6 mV and 0.3633–0.3709. For 11 independent
   bits the modeled bias is below 10⁻⁷ at ff and reaches 3.19×10⁻⁷ using p = 0.3633
