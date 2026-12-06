@@ -113,6 +113,75 @@ device area. This variant therefore does not change the evidence in this
 packet. It is evidence only: the rate row, the options above and this record's
 Proposed / operator-owned status are unchanged.
 
+Structural-lever evidence for R-B (#600, [corrected study record](../../sim/raw-rate-row-options/records/20261206-170338-12774016.md)).
+The 39 schematic-level corner results include two controls. The five-stage
+jitter control reproduces the committed period to 0.02%, and the deterministic
+swing/current control agrees within 0.5% at every point. The ~78 kbps ceiling
+and 78-ring sizing above apply to the committed five-stage design. Sampling
+each ring before digital XOR removes the analog combining limit. Across the
+12 matched jitter and loaded-period points, the five-stage rate is lowest at
+tt / −40 °C / 1.62 V. The model gives 89.84 kbps for seven rings with the full
+active-power budget allocated to rings and buffers. At 1 Mbps it requires
+78 rings. The rings and buffers with open outputs draw
+an estimated 5.2 mW at ff / 125 °C / 1.98 V. With one DFF per ring their estimated
+area is 5.2× the whole-block target. A minimum 2% gap fits eight five-stage
+rings at ff / −40 °C / 1.98 V (nominal period span 1.1686×, pooled spread 2.74%),
+six at ss / −40 °C / 1.62 V and nine at tt / 27 °C / 1.80 V. Six is the
+tightest nominal packing limit studied. At ff, 14 of 30 simulated four-ring mismatch
+draws had an adjacent period ratio below 1.02. Physical injection locking remains
+undetermined. Three-stage tuning span and mismatch spread are unmeasured. For the
+three-stage option, ss / −40 °C / 1.62 V gives the lowest modeled Q of the
+12 points studied. One 20-period bare-ring jitter draw and the buffer-loaded
+period give an estimated **4.02×** ring5’s per-ring Q there. This gain and
+all derived ring counts and rates assume that loading preserves jitter and
+that ring5’s 0.646 ps noise-off floor at tt / 27 °C / 1.80 V applies to ring3.
+The ss draw spans 46.710 ns and gives raw σ₈ = 4.969 ps against √8·σ₁ = 7.967 ps.
+Extrapolating to sampling intervals of 1 µs and longer assumes independent jitter accumulation.
+The ring3 jitter draw is window-sensitive: at ff / 125 °C / 1.98 V the first
+counted period is 440.77 ps against a 449.6 ps mean, and omitting the first
+three periods moves raw σ from 2.50 to 1.50 ps, so the 49.05× Q ratio at that
+point is not settled and was not re-drawn after settling. The ring5 control is
+one archived draw per process; the cross-run envelope also uses probe values
+hard-coded in `reduce.py` (`CONTROL_PROBE_PS`) and pads its extrema by 10 %.
+The control therefore supports replay of the archived draw within that padded
+gate, not an independent multi-draw confirmation.
+The XOR width bench uses rail-to-rail pulses with 8 ps edges. Keeping that
+analog XOR and changing only the ring from five stages to three raises the
+modeled ceiling to 104 kbps (two rings) over the nine matched width points.
+The 125 °C points lack matching widths. Sustained whole-block throughput
+above 1 Mbps remains open. At ff / 125 °C / 1.98 V the loaded period is
+429 ps, the ring-node swing is 0.165 × Vdd and the buffer swing is 0.511 × Vdd
+(buffer-loaded `sc3` deck, forced initial condition). The matched
+buffer-loaded `sc5` deck at the same point gives 0.782 × Vdd (EE-key replay of
+the archived corner data); that, not DR-0002 §2's 0.809 × Vdd (the unloaded
+`ring5` jitter vehicle), is the like-for-like stage-count comparison. The
+swing measurement shows reduced swing only. It gives no distance to loss of
+sustained oscillation: that margin was not swept and is open.
+The ring3 buffer reaches 0.95 × Vdd at eight of the nine −40 °C and 27 °C
+points and spans 0.51–0.85 × Vdd at 125 °C. Under the jitter assumptions,
+the combined option needs 20 rings at 1 Mbps. Their rings and buffers alone
+draw 1.69 mW at ff / 125 °C / 1.98 V, where power per ring and buffer peaks at
+84.36 µW. Five draw 421.80 µW under the strict 500 µW limit. These currents
+and the buffered swings come from decks whose buffer output is open (no DFF load). The sampler input connects through clocked
+transistors, and the archive has no matched measurement with them, so the loaded
+currents, swing and rate, and the direction of their error, are unknown; the
+power bounds and rates below hold for an open buffer output only. The loaded period is an
+early-window estimate: its crossings fall before the 20 ns settling bound the
+swing and current averages use (10 of 12 points), and it was not re-measured
+after settling. Allocating the full 500 µW budget to them permits five rings
+and yields a conditional bound of 260 kbps. This rate and the sensitivity estimates
+assume independent jitter accumulation from the 46.710 ns draw to 1 µs and longer.
+Scaling jitter by 1.5× and 2×
+(DR-0002 §6) gives 585 and 1,040 kbps at five rings, or nine and five rings
+for 1 Mbps. The five-ring analog area estimate is 0.013888 mm². The existing
+digital macro alone occupies 0.06005 mm² against the 0.05 mm² target.
+The 20-ring idle estimate of 147 µW uses the four-word digital estimate
+extrapolated to 125 °C; with the two-word estimate (73.8013 µW) and the same
+analog assumptions the S+J total is 117.08 µW (S: 233.83 µW). Using ring5’s 0.255 µA stopped current in place of ring3’s
+0.128 µA adds 5.0 µW at that corner. Whole-block power, sustained rate and
+a composed floorplan remain open. The study fixes device width and length
+and uses ideal DC rails.
+
 ## Operator options: area (not pre-decided)
 
 Option A-1 — **hold `< 0.05 mm²` and name the work needed.** In the four-word

@@ -1,0 +1,155 @@
+# raw-rate-row-options
+
+Issue #600. Evidence study for the README's `> 1 Mbps` raw-rate row: the two
+structural levers the XOR width-scaling experiment (#282,
+`sim/xor-combining-alternatives/`) did not touch, each and combined, against the
+unchanged rate, power, area and idle rows. Everything here is
+**simulation-derived and provisional until silicon**. It chooses nothing:
+no target, schematic, layout or DR status is amended, and no implementation
+issue is filed from it.
+
+| Lever | Definition |
+|---|---|
+| `S` (sample-before-combine) | one `sampler_dff` per ring (the `ring_bit` taps `sampler_core.spice` already instantiates), XOR taken digitally after sampling, so `N_max_combine` no longer applies. Not drawn anywhere: adopting it is a topology decision needing its own ratified record (README row 1 says "XOR-combined ahead of a single sampler"). |
+| `J` (higher-Q ring) | Three inversions (`ro_nand2` + 2 `ro_stage`) compared with five at fixed device widths and lengths. The 27-point five-stage jitter fit varies only process, voltage and temperature. The direction of a width or length change remains unknown. |
+
+Four schematic-level configurations cover 39 corner results in 13 batch requests.
+The November 21 requests and responses mislabel these decks as `extracted`.
+The [corrected interpretation](records/20261204-041032-571019df.md) identifies the
+source and the model revision recorded by the runner. The
+[December 6 interpretation](records/20261206-100557-837fb99c.md) supersedes it and derives every verdict
+sentence from computed values. The [December 6 revised interpretation](records/20261206-121126-e04005cb.md) supersedes that and states two
+bench conditions of the swing/current decks. The [following revision](records/20261206-144929-ab31c663.md)
+supersedes it. It treats the loaded currents, swing and rate, and the direction of their error, as unknown
+(the buffer output is open, so the archive has no DFF-loaded measurement), identifies the ~16 % jitter
+uncertainty as an idealized figure and the 1 us extrapolation as model-conditional, labels the area (N DFFs) and
+standby (N+2 DFFs) rows as distinct scenarios, and derives the metastability frequency ranges from the crossings
+(early window). The [batch provenance revision](records/20261206-151231-aeffcf4e.md) verifies the original batch provenance
+and reports the spacing limits and sampler-offset examples at their measured corners. The
+[power and spacing revision](records/20261206-160812-be7616d7.md) compares active power across the measured corners
+and labels the three-stage spacing estimates as hypothetical transfers from the five-stage ring.
+The [current record](records/20261206-170338-12774016.md) uses the lowest modeled five-stage
+rate across the 12 matched jitter and loaded-period points for option S.
+
+| Config | Deck | Role |
+|---|---|---|
+| `ctrl5` | `tb_ring_jitter_klt.spice` | the committed 5-stage transient-noise jitter vehicle itself at ss/tt/ff, -40 C, 1.62 V -- baseline control vs committed record `20260825-060208-54f5715`. Two-tier gate: `tbar` +-(1/2)% (deterministic), `sigma_1` statistical (+-(35)% at the historical operating point’s binding corner `ss`, +-(60)% coarse elsewhere, plus a same-build draw-envelope check) because ngspice-47 `trnoise` is not same-seed replayable. |
+| `ring3` | `tb_ring_jitter_klt.spice` | the 3-inversion ring's jitter + swing on the noise vehicle, 4 (T,V) x {tt,ss,ff}. |
+| `sc5` | `tb_ring_swing_current_klt.spice` | the committed deterministic swing/current deck (`sim/ro-ring5-swing-and-current/`'s own method) re-run on its own 4 x 3 grid -- deterministic baseline control: loaded `tbar`/swing +-(2)%, currents +-(5)% vs the four committed records. |
+| `sc3` | `tb_ring_swing_current_klt.spice` | the same measurement on the 3-inversion ring: its own LOADED period (no ratio estimate), its own per-ring supply current for the power row, and the buffered-output swing that answers DR-0002 Sec 2's sub-five-stage question. |
+
+| File | Role |
+|---|---|
+| `testbench/tb_ring_jitter_klt.spice` | transient-noise jitter vehicle template, method-derived byte-for-byte from `sim/ro-ring-jitter-accumulation/testbench/tb_ro_ring5_jitter.spice` (same trnoise calibration NA=2.0e-3/NT=2e-10, same `.option seed=1`, same tstop/TMAX); the `.control` estimator is re-expressed as `.meas` cards because the klt sim runner owns the deck's single `.control` block |
+| `testbench/tb_ring_swing_current_klt.spice` | deterministic swing/current template, derived likewise from `sim/ro-ring5-swing-and-current/testbench/tb_ro_ring5_swing_current.spice` |
+| `make-requests.py` | builds the decks and the 13 `klt sim` requests; asserts 39 jobs |
+| `reduce.py` | fail-closed reduction; `--emit-record REQDIR`, `--check RECORD` (replay from committed raw responses), `--known-answer` |
+| `records/<id>.{md,json}` | append-only record |
+| `corners/<id>/` | per request: `*.klt-sim.json.gz` (raw response, job id inside), `*.request.json`, `*.netlist.cir`, `*.plan.json` |
+| `../tests/test_raw_rate_options.py` | unit tests (no simulator) |
+
+```bash
+python3 sim/raw-rate-row-options/make-requests.py REQDIR                     # 13 requests = 39 jobs
+uvx --from "klayout-tools==0.9.1" klt sim REQDIR/<d>/request.json -o REQDIR/<d>/out \
+    --format json --wait-for-capacity 600 > REQDIR/<d>/resp.json            # KLT_SIM_BACKEND=batch
+python3 sim/raw-rate-row-options/reduce.py --emit-record REQDIR
+python3 sim/raw-rate-row-options/reduce.py --check sim/raw-rate-row-options/records/<id>.json
+python3 sim/raw-rate-row-options/reduce.py --known-answer
+python3 sim/tests/test_raw_rate_options.py
+```
+
+Client note: the fleet runner (klt 0.9.0) refuses 0.8.0 clients
+(`batch_runner_version_mismatch`), so submissions use `klayout-tools==0.9.1`
+(the version this repo's pdk-nightly workflow already pins) even though CI's
+sim pin remains 0.8.0 -- see the friction ledger.
+
+## Method
+
+Reduction (`reduce.py`), inheriting every law unchanged from the committed
+records: `Q_ring = sigma_1^2 T_s / T_0^3` (quadrature-corrected `sigma_1`,
+floor 0.646 ps), `Q_array >= M*Q_H0` = 5.946e-3, `N_max_combine =
+floor(T_0_loaded / (2 w_90))`, peak per-ring active power from the maximum of
+`Vdd × (I_ring + I_buf)` over each topology’s swing/current grid, area from two anchors (DR-0003 Sec 7 device-count floor; the
+`sampler_core` macro's um2/device), idle scaled from the standby survey, lock
+proximity from the committed mismatch model's figures plus the wstv-span
+spacing arithmetic. Two baseline controls run before any new number is
+trusted; replay compares all saved reduction and control fields. The decks
+use ideal DC rails. Applying the stage-count result to hardware requires
+pin-level droop and ripple evidence at the new ring frequencies under
+Proposed DR-0012. The study assumes no particular regulator or filter.
+
+## Findings
+
+- `sc5` reproduces the committed deterministic grid to <0.5% at every point
+  (tbar to 1e-3); `ctrl5`'s `tbar` to +-(0.02)% with `sigma_1` inside the
+  statistical gates.
+- For J, the lowest modeled Q among the 12 ring3 points occurs at ss / −40 °C / 1.62 V.
+  One 20-period jitter draw gives an estimated **4.02×** ring5’s Q there.
+  The gain, ring counts and rates assume that the buffer preserves bare-ring
+  jitter and that ring5’s nominal 0.646 ps noise-off floor applies to ring3.
+  The ss draw spans 46.710 ns and gives raw σ₈ = 4.969 ps against √8·σ₁ = 7.967 ps.
+  Rates at 1 µs and longer assume independent accumulation. Under these assumptions
+  the 1 Mbps model requires 20 rings. The minimum ring-node swing
+  is 0.165 x Vdd at ff/125 C/1.98 V for the buffer-loaded `sc3` deck. The matched
+  buffer-loaded `sc5` ring5 deck gives 0.782 x Vdd there; DR-0002 §2's 0.809 x Vdd
+  is the unloaded jitter vehicle and not a like-for-like value. No bar is applied.
+  The deck forces an initial condition and sweeps nothing toward loss of
+  oscillation, so that margin is open.
+  Two bench conditions sit under the power and loaded-period figures. In all
+  24 `sc3`/`sc5` decks the buffer output (`robA`) drives no other element: `i_buf`,
+  the buffered swing and every power bound derived from them (`N_power`, 260 / 585 /
+  1,040 kbps) are for an unloaded buffer. The proposed sampler connects its input to the
+  master latch through clocked transistors; the loaded values and the direction of the
+  error are unknown, so applying them needs a matched measurement with the clocked DFF. The loaded
+  period uses `tc3`/`tc11` with no window (ff/125 C/1.98 V: 2.001-5.433 ns), while
+  swing and current average from 20 ns; 10 of 12 `sc3` points finish the period
+  measurement before 20 ns. Loaded `T_0`, the Q ratios, `N_min_entropy` and
+  `N_max_combine` are early-window estimates. This is the committed method's own
+  window, inherited, not introduced here.
+  The 49.05x hot-corner Q ratio is window-sensitive: raw σ is 2.499 ps over all
+  20 periods and 1.496 ps after dropping the first three. The ring5 control is
+  one archived draw per process; its envelope also uses typed `CONTROL_PROBE_PS`
+  values (not replayed) padded by 10 %. The buffered output is at or above
+  0.95 x Vdd at 8 of the 9 -40 C / 27 C points (exception ff/27 C/1.80 V,
+  0.947235) and falls to 0.51-0.85 at 125 C. `N_max_combine`
+  is 2 (104 kbps) over the nine points shared with the XOR width bench.
+  Its 8 ps rail-to-rail edges exclude the hot buffered waveform. At ff /
+  125 °C / 1.98 V the loaded period is 429 ps and buffer swing is 0.511 × Vdd.
+  The combining limit at 125 °C is unmeasured.
+- Lever S removes the combining cap. The entropy model requires N = 78
+  (ring5) or 20 (ring3) at 1 Mbps. Rings and buffers alone draw 3.4–10.3×
+  the active-power budget at those counts with open buffer outputs. The limiting quantity is
+  the **peak power per ring and buffer**. At ff / 125 °C / 1.98 V the archive gives
+  66.31 µW for ring5 and 84.36 µW for ring3. The strict 500 µW budget permits
+  seven five-stage rings and buffers. Their conditional rate bound is 89.84 kbps
+  at tt / −40 °C / 1.62 V. The historical ss control reproduces the 77.66 kbps
+  analog-combining ceiling at six rings. At ff / −40 °C / 1.98 V the nominal five-stage period span is
+  1.1686× and the pooled spread is 2.74%. A minimum 2% gap fits eight rings
+  there, six at ss / −40 °C / 1.62 V and nine at tt / 27 °C / 1.80 V.
+  Six is the tightest nominal packing limit studied. At ff, 14 of 30 four-ring
+  mismatch draws had an adjacent period ratio below 1.02. Physical injection locking
+  remains undetermined. Both the three-stage tuning span and mismatch spread are unmeasured.
+  At ff the sampler offset σ is 16.0 mV and sampler-only post-XOR duty spans
+  0.5377–0.5442. At ss these are 30.6 mV and 0.3633–0.3709. For 11 independent
+  bits the modeled bias is below 10⁻⁷ at ff and reaches 3.19×10⁻⁷ using p = 0.3633
+  at ss. The proposed per-ring DFF input biases and correlations remain unmeasured.
+- **Negative result.** Giving all 500 µW to rings and buffers limits S+J to
+  five rings and a conditional upper bound of 260 kbps (585 kbps for a 1.5x
+  and 1040 kbps for a 2x larger `sigma_1`, the upper end of DR-0002 §6's
+  1.5-2x range; 20, 9 and 5 rings are needed at 1 Mbps). The power shortfall
+  follows from those jitter assumptions. At the 2x endpoint the
+  rings-and-buffers model crosses 1 Mbps, while whole-block power, swing and
+  usable rate still need evidence. Five rings, buffers and DFFs occupy an estimated
+  0.013888 mm². The committed digital macro alone occupies 0.06005 mm²
+  against the 0.05 mm² whole-block target. Whole-block feasibility remains
+  unestablished given the missing floorplan, unmeasured block overhead and
+  observed ring3 swing.
+
+The idle model uses ring5’s stopped current (0.255 µA) for both topologies.
+At ff / 125 °C / 1.98 V the ring3 deck gives 0.128 µA, so the substitution
+adds 5.0 µW to the 20-ring estimate. The 0.762 µA allocated per DFF also
+includes residual buffer and XOR leakage. With the four-word digital term extrapolated
+to 125 °C the estimates are 264 µW for S and 147 µW for S+J. With the two-word
+digital estimate (73.8013 µW, `sim/ro-array-idle-leakage/records/20261203-170822-4eb71307`)
+and the same analog assumptions they are 233.83 µW and 117.08 µW. Whole-block
+idle compliance remains open.
