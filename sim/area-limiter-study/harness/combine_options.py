@@ -150,8 +150,8 @@ def main(variant_synth_cells_um2: float | None = None, *,
             "decorrelation caveat, unmeasured) and grows the macro. " + q_risk +
             "; " + corridor)
     R_VAR = ("variant digital die is scaled from the synthesized cell-area "
-             "ratio, not routed; adoption needs the DR-0004 4.4 depth "
-             "decision (#610)")
+             "ratio of the study RTL. DR-0004 §4.4 adopts two words per path. "
+             "Production routing and composition are tracked in #702/#703")
     R_ALIGN = ("west edges aligned; pin access and routing across the "
                "lane band are unchecked")
 

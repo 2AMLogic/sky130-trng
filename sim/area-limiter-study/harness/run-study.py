@@ -10,12 +10,10 @@ Steps, in the order the issue numbers them:
    netlist (baseline attribution) and over this host's baseline-control and
    variant netlists (same attribution rule, as cross-checks);
 3. item 1 -- ``klt synthesize`` twice through the installed ``klt``: a
-   baseline control (committed RTL, for an apples-to-apples same-tool
-   baseline) and the depth-2 FIFO variant
+   baseline control (four-word RTL from the September synthesis record) and the depth-2 FIFO variant
    (``harness/variant_fifo2.v``);
 4. item 1 -- the functional suite against the normative model: the exact
-   directed program of ``sim/digital-rtl-equivalence/`` (``build_program`` /
-   ``model_trace`` via ``sim/tests/loadmod.py``) run against the variant RTL
+   directed program of ``sim/digital-rtl-equivalence/`` (``build_program``) run against the variant RTL
    and against the variant mapped netlist (Icarus, FUNCTIONAL +
    UNIT_DELAY), with per-phase match/divergence classification;
 5. item 2 -- ``fold_sampler_core`` (placement dry run);
@@ -66,7 +64,7 @@ rtl_cosim = load_module(
     "rtl_cosim", REPO_ROOT / "sim" / "digital-rtl-equivalence" / "harness" /
     "rtl-cosim.py")
 build_program = rtl_cosim.build_program
-model_trace = rtl_cosim.model_trace
+FOUR_WORD_REV = "a4c3194f38b9a13225ad6ebd0c70d82ec73df90c"
 
 SEED = 20260905  # the committed suite's seed (digital-rtl-equivalence)
 DECK_BASENAME = "sky130_fd_sc_hd__tt_025C_1v80.lib"
@@ -110,15 +108,21 @@ def run_klt_synthesize(request: dict, workdir: Path, label: str) -> dict:
             "netlist": netlist, "stderr_log": workdir / f"{label}-stderr.log"}
 
 
-def synthesize_request(rtl_path: Path) -> dict:
-    return {
-        "schema": "klt.synthesize.request/1",
-        "engine": "yosys",
-        "sources": [str(rtl_path)],
-        "hdl_toplevel": "trng_digital",
-        "pdk": {"cell_library": "sky130_fd_sc_hd", "corner": "tt_025C_1v80"},
-        "constraints": {"clock_period_ns": None},
-    }
+def four_word_control(workdir: Path) -> Path:
+    """Materialise the RTL input identified by the four-word mapping record."""
+    path = workdir / "four-word-control.v"
+    path.write_bytes(subprocess.check_output(
+        ["git", "show", f"{FOUR_WORD_REV}:digital/rtl/trng_digital.v"], cwd=REPO_ROOT))
+    provenance = json.loads(ada.COMMITTED_RESPONSE.read_text())["provenance"]
+    if sha256_file(path, prefix=True) != provenance["input"]["content_hash"]:
+        raise SystemExit("four-word control differs from the recorded synthesis input")
+    return path
+
+
+def synthesize_request(template: str, rtl_path: Path) -> dict:
+    request = json.loads((HARNESS / "requests" / template).read_text())
+    request["sources"] = [str(rtl_path)]
+    return request
 
 
 def rtl_trace_rtl(cycles, workdir: Path, rtl: Path) -> list[str]:
@@ -160,12 +164,10 @@ def suite_vs_model(actual: list[str], expected: list[str],
     }
 
 
-def model_trace_depth2(cycles) -> list[str]:
-    """The normative model's own trace with its ``fifo_depth`` parameter set
-    to 2 (``TrngDigital(fifo_depth=2)`` -- the model already parameterises
-    depth; nothing in ``digital/model/`` is modified)."""
+def model_trace(cycles, fifo_depth: int) -> list[str]:
+    """Run the normative model at the depth under comparison."""
     import digital.model as dm
-    dut = dm.TrngDigital(fifo_depth=2)
+    dut = dm.TrngDigital(fifo_depth=fifo_depth)
     out = []
     for (raw_bit, raw_valid, addr, we, re, wdata, ready) in cycles:
         obs = dut.cycle(raw_bit=raw_bit, raw_valid=raw_valid, addr=addr,
@@ -216,10 +218,10 @@ def main(argv: list[str] | None = None) -> int:
 
     # ---- item 1b: syntheses through klt ----------------------------------
     base = run_klt_synthesize(
-        synthesize_request(REPO_ROOT / "digital" / "rtl" / "trng_digital.v"),
+        synthesize_request("baseline-control.json", four_word_control(workdir)),
         workdir / "synthesize", "baseline-control")
     var = run_klt_synthesize(
-        synthesize_request(HARNESS / "variant_fifo2.v"),
+        synthesize_request("variant-fifo2.json", HARNESS / "variant_fifo2.v"),
         workdir / "synthesize", "variant-fifo2")
 
     # attribution of the same-tool baseline control (cross-check) and the
@@ -240,7 +242,9 @@ def main(argv: list[str] | None = None) -> int:
                    "--netlist", str(base["netlist"]),
                    "--response", str(ctrl_counts_path),
                    "--out", str(attr_ctrl_out)])
-    attr_ctrl = json.loads(attr_ctrl_out.read_text()) if rc == 0 else None
+    if rc != 0:
+        return rc
+    attr_ctrl = json.loads(attr_ctrl_out.read_text())
 
     var_counts_path = workdir / "variant-fifo2-counts.json"
     var_counts_path.write_text(json.dumps({
@@ -261,7 +265,7 @@ def main(argv: list[str] | None = None) -> int:
 
     # ---- item 1c: functional suite vs the normative model ----------------
     cycles, phases = build_program(SEED)
-    expected = model_trace(cycles)
+    expected = model_trace(cycles, fifo_depth=4)
     var_rtl_obs = rtl_trace_rtl(cycles, workdir / "suite-rtl",
                                 HARNESS / "variant_fifo2.v")
     suite_rtl = suite_vs_model(var_rtl_obs, expected, phases)
@@ -273,7 +277,7 @@ def main(argv: list[str] | None = None) -> int:
     suite_gate["gate_matches_rtl"] = var_gate_obs == var_rtl_obs
     # the meaningful functional check: the variant vs the normative model
     # with the model's OWN fifo_depth parameter set to 2
-    expected_d2 = model_trace_depth2(cycles)
+    expected_d2 = model_trace(cycles, fifo_depth=2)
     suite_rtl_d2 = suite_vs_model(var_rtl_obs, expected_d2, phases)
     suite_gate_d2 = suite_vs_model(var_gate_obs, expected_d2, phases)
     suite_gate_d2["gate_matches_rtl"] = var_gate_obs == var_rtl_obs
@@ -297,7 +301,7 @@ def main(argv: list[str] | None = None) -> int:
                 "instance_count": base_resp["instance_count"],
                 "area_um2": base_resp["area_um2"],
                 "attribution_reconciles":
-                    attr_ctrl["reconciliation"] if attr_ctrl else None,
+                    attr_ctrl["reconciliation"],
             },
             "variant_fifo2": {
                 "instance_count": var_resp["instance_count"],
@@ -336,9 +340,21 @@ def main(argv: list[str] | None = None) -> int:
             "area_um2": var_resp["area_um2"]},
         "suite_rtl_pass": suite_rtl["pass"],
         "suite_gate_pass": suite_gate["pass"],
+        "rtl_vs_four_word_first_mismatch": suite_rtl["first_mismatch_cycle"],
+        "gate_vs_four_word_first_mismatch": suite_gate["first_mismatch_cycle"],
+        "rtl_vs_two_word_pass": suite_rtl_d2["pass"],
+        "gate_vs_two_word_pass": suite_gate_d2["pass"],
         "best_combined_mm2": combine["best_area_mm2"],
         "reaches_target": combine["reaches_target"],
     }, indent=2))
+
+    # The study variant must agree at depth two and expose the depth change
+    # under the historical four-word comparison on the same stimulus.
+    if not (suite_rtl_d2["pass"] and suite_gate_d2["pass"]
+            and suite_gate["gate_matches_rtl"] and suite_rtl["length_ok"]
+            and suite_rtl["mismatch_count"] > 0):
+        print("error: FIFO-depth comparisons did not reproduce", file=sys.stderr)
+        return 1
 
     if not args.emit_record:
         print("dry run (no record minted); rerun with --emit-record",
@@ -375,18 +391,6 @@ def main(argv: list[str] | None = None) -> int:
                  suite_copy_gate)
     artifacts.append(suite_copy_gate)
 
-    # the success claim is only publishable when this run's own comparisons
-    # support it; the expected depth-4 divergence is reported, not gated
-    d2_ok = (suite_rtl_d2["pass"] and suite_gate_d2["pass"]
-             and suite_gate["gate_matches_rtl"])
-    if not d2_ok:
-        print("error: the depth-2 variant does not match the normative "
-              "model's fifo_depth=2 trace in this run (rtl mismatches "
-              f"{suite_rtl_d2['mismatch_count']}, gate mismatches "
-              f"{suite_gate_d2['mismatch_count']}, gate==rtl "
-              f"{suite_gate['gate_matches_rtl']}); no record minted",
-              file=sys.stderr)
-        return 1
     body = build_record_body(summary, var_resp, base_resp)
     claim = build_claim(summary, var_resp, base_resp)
     rid = mint_behavioral_record(
@@ -495,7 +499,7 @@ def build_claim(s: dict, var_resp: dict, base_resp: dict) -> str:
     reach = ("a combination reaches 0.05 mm2" if cb["reaches_target"]
              else "no fixed-pin-edge combination reaches 0.05 mm2")
     return (
-        f"FIFO storage {leader} of the committed "
+        f"FIFO storage {leader} of the four-word "
         f"unconstrained trng_digital netlist ({fifo:,.1f} um2 of "
         f"{total:,.1f}, {100.0 * fifo / total:.1f}%, {lead}); a depth-2 FIFO variant synthesizes at "
         f"{var_resp['area_um2']:,.1f} um2 ({delta_pct:+.1f}% vs same-tool "
@@ -557,7 +561,7 @@ def build_record_body(s: dict, var_resp: dict, base_resp: dict) -> str:
                      else f"mismatches @ {g['first_mismatch'] if g else '?'}")
         ph_tbl.append(f"| {p['phase']} | {rtl_cell} | {gate_cell} |")
     return "\n".join([
-        "## Item 1 -- digital area by function (measured)",
+        "## Item 1 -- four-word digital area by function (measured)",
         "",
         f"Attribution rule, anchors and reconciliation: "
         f"`harness/attribute_digital_area.py` docstring. Every one of the "
@@ -588,7 +592,7 @@ def build_record_body(s: dict, var_resp: dict, base_resp: dict) -> str:
         f"netlist reconciles identically.",
         "",
         f"Variant (depth-2 FIFO per path, `harness/variant_fifo2.v`, exact "
-        f"diff vs `digital/rtl/trng_digital.v` in the PR): "
+        f"diff vs the four-word RTL at a4c3194): "
         f"{var_resp['instance_count']} instances, {var_resp['area_um2']} "
         f"um2, sequential {var_resp['sequential_area_um2']} um2 = "
         f"{s['item1_attribution']['variant_fifo2']['delta_pct']}% vs the "
@@ -618,7 +622,7 @@ def build_record_body(s: dict, var_resp: dict, base_resp: dict) -> str:
         "STATUS inherits the occupancy difference; the phases that never "
         "observe a full FIFO match the model. "
         "The variant is intentionally NOT sequentially equivalent to the "
-        "normative model at its default depth 4 (observable FIFO depth), "
+        "normative model at the historical depth 4 (observable FIFO depth), "
         "so `klt equiv` is not run against it. Against the normative "
         "model's OWN `fifo_depth=2` parameterisation "
         "(`TrngDigital(fifo_depth=2)` -- the model already parameterises "
@@ -628,11 +632,9 @@ def build_record_body(s: dict, var_resp: dict, base_resp: dict) -> str:
         f"({s['item1_functional_suite']['rtl_vs_model_depth2']['mismatch_count']} "
         "mismatches), and the mapped netlist "
         f"{'matches too' if s['item1_functional_suite']['gate_vs_model_depth2']['pass'] else 'does not'}. "
-        "Adoption is a DR-0004 section 4.4 change: depth 4 -> 2, STATUS "
-        "level-field semantics saturate at 2, overflow trips two words "
-        "earlier, and the normative model plus the directed programs would "
-        "pin the same depth parameter before any equivalence chain could "
-        "be re-established (tracked in #610).",
+        "DR-0004 §4.4 now specifies two words per path (#610/#701). "
+        "This experiment uses the study RTL. The production two-word mapping "
+        "and equivalence evidence is in the digital-synthesis study.",
         "",
         build_geometry_body(s),
     ])
@@ -751,7 +753,7 @@ def build_geometry_body(s: dict) -> str:
         "",
         f"Largest remaining limiter: {s['item4_combine']['largest_remaining_limiter']}.",
         "",
-        "Whole-block figures: committed baseline column = the composed "
+        "Whole-block figures: the four-word baseline column contains the composed "
         "0.126116 mm2 (verified) and the committed-40% rows of the table; "
         "rep65-slew0531 column = #251's estimate B 0.093609 mm2 and this "
         "study's rows on top of it (see `item4_combine.rows` in the JSON "
@@ -760,9 +762,8 @@ def build_geometry_body(s: dict) -> str:
         "## Item 6 -- follow-ups",
         "",
         "The study tracks #609 (fold-F1 "
-        "implementation + re-verification), #610 (the DR-0004 section 4.4 "
-        "FIFO-depth decision request), #611 (the composed-and-verified "
-        "whole block on rep65 + F1, + the variant once #610 is decided). "
+        "implementation and re-verification), #610 (the adopted two-word FIFOs), "
+        "#702/#703 (production route and composition), and #611 (folded whole block). "
         "The F1 fold has not been dry-run through `klt gen-compose`. Its "
         "`met3` RO1 bridge and `met4` Q-tap jogs need the `layer_role` "
         "values `\"metal4\"` (met3) and `\"metal5\"` (met4, then to "
