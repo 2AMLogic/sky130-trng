@@ -599,6 +599,9 @@ def test_record_replay() -> None:
     recs = sorted((HERE / "records").glob("*.json"))
     check(len(recs) == 1, f"exactly one reduction record is committed under records/ ({[r.name for r in recs]})")
     for r in recs:
+        rec = json.loads(r.read_text())
+        check(rec.get("record_id") == r.stem and rec.get("repo_dirty") is False,
+              f"{r.name}: the JSON carries its own id and was minted on a clean tree")
         check(R.main(["--check", str(r)]) == 0, f"replays {r.name}")
 
 

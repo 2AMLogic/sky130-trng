@@ -284,8 +284,9 @@ def check_pr628(fleet: dict) -> dict[str, float]:
                 raise EvidenceError(f"{name} [{p}]: study base differs from PR #628's report by "
                                     f"{delta:+.6f} uW")
             # quantized: two sum() orders of the same cards differ by ~1e-13 uW, and
-            # replay_equal reads 0.0 versus any non-zero float as a difference (DR-0020)
-            out[f"{tag}-{p}_uw"] = round(delta, 9)
+            # replay_equal reads 0.0 versus any non-zero float as a difference (DR-0020).
+            # "+ 0.0" turns a rounded -0.0 into 0.0.
+            out[f"{tag}-{p}_uw"] = round(delta, 9) + 0.0
     return out
 
 
@@ -917,7 +918,8 @@ def main(argv: list[str] | None = None) -> int:
         print(body)
         return 0
     now, sha, rid = new_record_id(REPO)
-    summary = {"record_id": rid, **summary, "author": args.author,
+    # `summary` carries record_id = None from build(): the real id must come last
+    summary = {**summary, "record_id": rid, "author": args.author,
                "timestamp_utc": now.isoformat(), "repo_sha": sha}
     header = [f"# {rid} -- sampler-core-sizing-study (issue #921 sizing-study reduction)", "",
               f"**Claim**: {CLAIM}", "",
