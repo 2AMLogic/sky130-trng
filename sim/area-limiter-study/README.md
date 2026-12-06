@@ -37,7 +37,10 @@ that are not composed-and-verified are labelled estimates, as in #226/#251.
 
 ## Reproducing
 
-Replay the current geometry record from the committed gate measurement with Python:
+For the November gate record’s historical geometry (items 2 and 4), use
+the harness at `557b63049fe08d4284f7fcf8cf12be63586e1956`. That revision
+gives an F1 width of 218.675 µm. For current floorplan comparisons, replay
+the December geometry (F1 width 220.400 µm) from the November gate measurement.
 
 ```sh
 python3 sim/area-limiter-study/harness/run-study.py --geometry-from 20261121-082710-14fc78f
@@ -60,6 +63,7 @@ python3 sim/area-limiter-study/harness/run-study.py --emit-record   # + record
 
 Per-piece reruns: `attribute_digital_area.py --liberty <deck> --out …`,
 `fold_sampler_core.py`, `composition_overhead.py`, `combine_options.py`
-(each is stdlib-only and prints its own JSON). The synthesis requests the
-runner copies into its workdir are the committed templates in
-`harness/requests/`.
+(each is stdlib-only and prints its own JSON). For synthesis, use
+`run-study.py` with the templates in `harness/requests/`. The runner
+creates `four-word-control.v` in its workdir and fills in the source
+path in `baseline-control.json` before submitting the request.

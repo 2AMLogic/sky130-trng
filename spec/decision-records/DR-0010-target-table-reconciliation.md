@@ -166,21 +166,32 @@ the smallest fixed-pin-edge packing bound is **0.061219 mm²**. The four
 shared taps land west of the digital east edge at x = 200 µm. The estimate
 omits a replacement escape corridor and assumes the three coincident Q-tap
 pairs can reach distinct met5 lanes. The digital macro is the largest
-contributor. Edge-aligned F2 gives **0.055898 mm²** under the same
-synthesis scaling and additional pin-access assumptions. F2 grows the
-analog macro by 3,208 µm² and gives every ring a new vertical neighbour.
-Its decorrelating skew would need a drawn F2 and DR-0009’s tied/float/solo
-substrate comparison. Neither estimate establishes an integration footprint.
-[Fold geometry, overhead and paired floorplan estimates](../../sim/area-limiter-study/records/20261205-031517-1c886990.md)
+contributor.
+
+The study records a packing estimate of **0.055898 mm²** for edge-aligned F2
+under the same synthesis scaling and additional pin-access assumptions.
+It does not recommend F2. The analog macro grows by 3,208 µm² and every ring
+gains a vertical neighbour. DR-0003 §8 leaves the skew needed for inter-ring
+decorrelation unmeasured. Injection locking could correlate the rings’ jitter
+and reduce raw min-entropy below the row 3 floor. A drawn F2 would need
+both a decorrelation measurement and DR-0009’s tied/float/solo substrate
+comparison.
+[Fold geometry, overhead and paired floorplan estimates](../../sim/area-limiter-study/records/20261205-031517-1c886990.md) ·
+[DR-0003](DR-0003-sky130-trng-operating-point.md) ·
+[DR-0009](DR-0009-sampler-core-substrate-bracket-and-wstv-decorrelation.md)
 
 **FIFO depth and reachability.** With F1 fixed, a 114.78 µm digital square
 gives equality at 0.050000 mm². Alignment adds 2.15 µm of escape width and
-reduces the allowable side to 112.58 µm. Using the study’s rep65 conversion
-(194.39² µm² of die per 22,203.7952 µm² of synthesized cells, a factor of
-1.702), the larger square holds about 7,741 µm² of synthesized cells.
-The two-word variant would need to shed about 8,389 µm². Even removing all
-4,722.0 µm² of attributed FIFO storage and 186.4 µm² of FIFO control would
-leave 11,221 µm². The same-tool four-to-two reduction of 6,073.3 µm²
+reduces the allowable side to 112.58 µm. At rep65’s achieved 62% utilisation,
+the study scales 22,203.7952 µm² of synthesized cells to 194.39² µm² of die,
+a factor of 1.702. The larger square therefore allows about 7,741 µm² of
+synthesized cells. Meeting that budget would require a reduction of
+8,388 µm² for the study variant or 8,523 µm² for the production mapping.
+Even removing all 4,722.0 µm² of FIFO storage and 186.4 µm² of FIFO
+control attributed in the study variant would leave 11,221 µm². At a
+hypothetical 80% utilisation, scaling the same budget by 80/62 gives
+about 9,990 µm², still below that remainder.
+The same-tool four-to-two reduction of 6,073.3 µm²
 includes logic changes and supplies no per-entry bound for depth one or
 zero. Neither was synthesized. Two is the minimum depth that can hold a
 second queued word behind the word being read. The sibling area study likewise converts cell
@@ -188,13 +199,23 @@ area to a floorplan budget and weighs depth against idle power and streaming.
 [gf180-trng DR-0019](https://github.com/2AMLogic/gf180-trng/blob/13e78e4a/spec/decision-records/DR-0019-area-row-versus-output-fifo-dominated-digital-section.md) ·
 [gf180-trng DR-0020](https://github.com/2AMLogic/gf180-trng/blob/13e78e4a/spec/decision-records/DR-0020-fifo-depth-set-to-two-against-power-area-and-streaming.md)
 
-F1 changes the buffer-to-XOR routes asymmetrically (ro2/ro3 −166.98 µm,
-ro1/ro4/xo +23.6 to +27.9 µm) and adds two via2 transitions on RO1.
-For the drawn fold, #609 must remeasure pulse width `w_90`, the derived
-`N_max_combine` ceiling and edge retention at N = 4 across the DR-0003
-corners. The reference layout gives a ceiling of 6 and retention of
-0.559–0.678. The met3 bridge and met4 Q taps also need routing roles
-introduced in klayout-tools#2738. #611 owns folded whole-block composition.
+F1 retains the array’s internal buffer-to-XOR routing. On the branches
+from the buffered ring outputs to sampler D pins, RO2 and RO3 each lose
+166.98 µm, RO1 gains 23.635 µm and two via2 transitions, and RO4 gains
+27.85 µm. The XOR output (`xo`) gains 23.635 µm on its route to the bit
+sampler, changing the load at which the root resolves a pulse. For #609,
+compare folded and unfolded sampler-core extractions at matched loads and
+DR-0003 corners. Measure the resolvable pulse width `w_90` and loaded ring
+period to derive `N_max_combine`, and compare edge retention at N = 4.
+
+DR-0003’s schematic measurements give a worst-corner ceiling of 6 and
+N = 4 retention of 0.559–0.678. DR-0006 §1 reports 0.6996–0.8208 across
+its extracted array grid. The extracted unfolded sampler core measures
+0.550821 at TT, 27 °C, 1.80 V. A post-layout ceiling still needs measurement.
+The met3 bridge and met4 Q taps also need routing roles introduced in
+klayout-tools#2738. #611 owns folded whole-block composition.
+[DR-0006 array measurements](DR-0006-array-level-post-layout-and-wstv-decorrelation.md) ·
+[Unfolded sampler-core measurement](../../sim/post-layout-sampler-core/records/20260908-035408-ef0db50.md)
 
 For scale, Kote et al. report 0.029 mm² and up to 20 Mb/s for a fabricated
 130 nm generator with time-multiplexed metastability sources. That area
