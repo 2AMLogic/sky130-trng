@@ -173,21 +173,37 @@ def model_trace(cycles: list[Cycle]) -> list[str]:
     return out
 
 
-def rtl_trace(cycles: list[Cycle], workdir: Path, *, receiver=False) -> tuple[list[str], str]:
-    stim = workdir / "stimulus.txt"
-    obs = workdir / "rtl-observations.txt"
+def transcribe(cycles: list[Cycle], exe: Path, observation_name: str, *,
+               receiver=False) -> tuple[list[str], str]:
+    """Run tb_trng_digital and require one fresh observation per input cycle."""
+    stim = exe.parent / "stimulus.txt"
+    obs = exe.parent / observation_name
     stim.write_text("".join(
         f"{c[0]} {c[1]} {c[2]} {c[3]} {c[4]} {c[5]:08x} {c[6]}\n" for c in cycles))
 
-    exe = workdir / "tb.vvp"
-    subprocess.run(["iverilog", "-g2005", "-Wall", "-o", str(exe), str(RTL), str(TB)],
-                   check=True, capture_output=True, text=True)
-    args = ["vvp", str(exe), f"+stim={stim}", f"+obs={obs}"]
+    # The Verilog bench stores filenames in 128-byte registers. Pass basenames
+    # even when the caller keeps artifacts in a deeply nested directory.
+    obs.unlink(missing_ok=True)
+    args = ["vvp", exe.name, f"+stim={stim.name}", f"+obs={obs.name}"]
     if receiver:
         args.append("+receiver")
-    run = subprocess.run(args, check=True, capture_output=True, text=True)
+    run = subprocess.run(args, cwd=exe.parent, check=True, capture_output=True, text=True)
+    completed = f"tb_trng_digital: {len(cycles)} cycles transcribed"
+    if completed not in run.stdout.splitlines():
+        raise RuntimeError(f"{exe.name} did not report '{completed}': {run.stdout}{run.stderr}")
+
     lines = obs.read_text().splitlines()
+    if len(lines) != len(cycles):
+        raise RuntimeError(f"{obs} contains {len(lines)} observations for {len(cycles)} cycles")
     return lines, run.stdout.strip()
+
+
+def rtl_trace(cycles: list[Cycle], workdir: Path, *, receiver=False,
+              rtl: Path = RTL) -> tuple[list[str], str]:
+    exe = workdir / "tb.vvp"
+    subprocess.run(["iverilog", "-g2005", "-Wall", "-o", str(exe), str(rtl), str(TB)],
+                   check=True, capture_output=True, text=True)
+    return transcribe(cycles, exe, "rtl-observations.txt", receiver=receiver)
 
 
 def iverilog_version() -> str:
