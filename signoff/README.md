@@ -28,17 +28,16 @@ target is unmet (`incomplete` while any is unmeasured, `pass` only if all are
 met). A row rests on every committed source that bears on it, so one failing
 source makes it unmet (e.g. Raw min-entropy per bit is unmet on the `tt`
 local-mismatch Monte Carlo record, consistent with DR-0010 row 3 holding it
-open on #221). Four spec rows were unmapped when the report landed (Entropy source,
-Quality, Operating envelope, Interface); issue #321 mapped each to committed
-records, so only Power is `not measured` now (it waits on whole-block
-characterization, #174, and idle/leakage across PVT, #201). The new
-mappings compare what the records contain and no more: Operating envelope
-passes on the combining deck's `overall == PASS` at the six supply/temperature
-points run (the -40 … +125 °C span is the union of those PVT labels, not a
-scalar any record asserts), and Quality compares raw-access and RCT/APT-trip
-behaviour only (the entropy-source model and any validation stay deferred to
-silicon). The report's `overall` is `fail`: Raw rate, Raw min-entropy per bit
-and Area are `unmet`, Power is `not measured`.
+open on #221).
+
+The two-word design meets five of the ten characterization targets. Raw rate,
+Raw min-entropy per bit and Interface are unmet. An always-ready receiver
+transferred 0 of 3 expected words on each path (#909). Area awaits two-word
+routing and composition (#702/#703). Power awaits whole-block active power
+(#308), although the estimated standby draw meets DR-0018. Operating envelope
+covers the six combining-deck supply/temperature points. Quality covers raw
+access and RCT/APT trips. Entropy validation still requires silicon.
+[Generated characterization report](characterization-report.md)
 
 **Item 8 is cited** (issue #321): `8.analog` and `8.digital` both cite
 `characterization-envelope.json`, a `generic` envelope that the report
@@ -50,14 +49,20 @@ no_evidence`) and stays that way until every row is met. The citation is
 unpinned (no provenance block); the `characterization-report-check` CI job
 guards freshness by byte-diffing the envelope with the report.
 
-**Current state (measured 2026-11-23 off the then-committed
+**Two-word FIFO status (#701).** The four-word route supplied the digital DRC,
+LVS, power-delivery and SDF results. Those four citations are retired. Digital
+items 1 and 2 also fail because the synthesis/P&R inventories describe the
+older RTL. The pinned 0.8.0 grader reports **9 of 22 T1 rows met**. The
+two-word route and its physical checks are tracked in #702.
+
+**Four-word baseline (measured 2026-11-23 off the then-committed
 `t1-report.json`; the report is rendered on demand since issue #900, so
 re-render it for the ground truth):** that report was rendered on the tagged
 `klayout-tools==0.8.0` grader — its `build` block records `version`
 `0.8.0`, `git_tag` `v0.8.0`, `is_release: true` — and reads: **22 T1 rows
 (11 checklist items × 2 partitions), 15 met — items 1, 2, 3, 4, 9, 10 and
 11 on both partitions, plus item 7 (post-layout verification) on the
-digital partition — so this block is 15/22 of the way to T1.** The unmet
+digital partition — 15/22 at four-word depth.** The unmet
 T1 rows are items 5, 6 and 8 on both partitions plus item 7 on the analog
 partition. `tier` is `null` until every rendered item is `met`; three
 placeholder rows for T2/T3/T4 render `unmet / tier_not_supported` after
@@ -414,17 +419,19 @@ artifacts only):
 
 | Row | Decision | Why |
 |---|---|---|
-| `3.digital` | **cited** `drc.json`, pin `sha256:c65e1581…` | `klt drc` `status: clean`, 0 violations, deck `sky130` (`sha256:ef7800eb…`). The pin is `provenance.input.content_hash`, the sha256 of the committed `trng_digital.gds`. |
-| `4.digital` | **cited** `lvs.json`, pin `sha256:93fdea04…` | `status: match`, engine `klayout` 0.30.12, `power_connectivity.status: match`. The pin is the sha256 of the extracted `trng_digital.layout.abstract.spice` that was compared (`environment.layout_sha256`). |
-| `5.digital` | **not cited** | `sta.json` (16 Liberty corners, all `constrained`, non-negative setup/hold, SPEF-annotated) would grade `met` on its own, but item 5's digital rule is multi-corner STA *plus* a bit-exact functional suite. Native `klt functional-verification` reports now exist (issue #222, `sim/digital-functional-verification/records/20261009-120511-d9f51a4`; functional/unit-delay on the RTL and the routed netlist, not SDF-timed), so both halves of the evidence are present. The row is **still not cited**: item 5's note requires a ratified specification and DR-0004 (the digital section) is `Proposed`; that condition is unmet and stays explicitly unmet. |
-| `7.digital` | **cited** `sim/digital-sdf-timed-verification/runs/20261203-173259-cf660393/timed-declared.report.json`, unpinned | Issue #227: native `klt functional-verification` run of the routed netlist with the post-route SDF back-annotated (`environment.sdf.annotated: true`, 13/13 tests, harness verified the DUT trace byte-for-byte against the independent oracle). The CI-pinned 0.8.0 grader renders the new #771 report `met` (15 items met overall). **Disclosures that travel with the citation (the grader does not grade them):** `sdf.partial: true` -- Icarus 13.0 drops all 456 SDF `TIMINGCHECK` sections, so setup/hold are *not* simulated; 39 zero-delay bit-selected-input `INTERCONNECT` entries were removed before annotation (the tool cannot resolve them under Icarus); one SDF corner only (`tt_025C_1v80`), **not a PVT sweep**; the SDF carries zero wire delay; DR-0004 is `Proposed`, so the result is provisional; the 16-corner STA (item 5 evidence) is neither replaced nor superseded. Cited unpinned because a pin renders `unverifiable_provenance` (the envelope records no input hash); every input is hashed in the record's `input-hashes.json`. The record reports detection of the mistargeted and removed SDF, +137 ps and +15000 ns shifts, and 5 ns clock controls. Rechecking the DUT trace and raw control outputs requires a verified download of the private archive. |
-| `11.digital` | **cited** `[erc.json, pnr.json, lvs.json]`, pins `sha256:c65e1581…` (GDS) / `9d2b8aed…` (P&R input netlist) / `93fdea04…` | Native `klt erc --findings-only` (klt 0.7.0 at audit time) on the committed routed GDS: VPWR and VGND one island each, zero findings, stackup covers every PDN strap layer (met1/met4/met5) and DEF special-net layer (met1–met5), drawn-nwell tie (43 wells, 704 tapcells) and a 704-box native-substrate tie both `checked`, nothing `skipped`; `pnr.json` `power.pdn` true with tapcell `sky130_fd_sc_hd__tapvpwrvgnd_1`; `lvs.json` `power_connectivity: match`. Five isolated negative controls plus a clean baseline (disconnection, short, missing well tie, missing substrate tie, wrong-net tie) are all detected. Spec, generator, controls, reproduction and limits: `layout/trng_digital/ERC.md`. |
+| `3.digital` | **four-word citation retired** `drc.json`, historical pin `sha256:c65e1581…` | `klt drc` `status: clean`, 0 violations, deck `sky130` (`sha256:ef7800eb…`). The pin is `provenance.input.content_hash`, the sha256 of the committed `trng_digital.gds`. |
+| `4.digital` | **four-word citation retired** `lvs.json`, historical pin `sha256:93fdea04…` | `status: match`, engine `klayout` 0.30.12, `power_connectivity.status: match`. The pin is the sha256 of the extracted `trng_digital.layout.abstract.spice` that was compared (`environment.layout_sha256`). |
+| `5.digital` | **not cited** | `sta.json` (16 Liberty corners, all `constrained`, non-negative setup/hold, SPEF-annotated) would grade `met` on its own, but item 5's digital rule is multi-corner STA *plus* a bit-exact functional suite. Native `klt functional-verification` reports now exist (issue #222, `sim/digital-functional-verification/records/20261009-120511-d9f51a4`; functional/unit-delay on the RTL and the routed netlist, not SDF-timed), so both halves were measured for the four-word RTL and four-word route. Two-word routed functional and timing checks await #702. The row is **still not cited**: item 5's note requires a ratified specification and DR-0004 (the digital section) is `Proposed`; that condition is unmet and stays explicitly unmet. |
+| `7.digital` | **not cited** (retired by #701) | The #227 run and its #771 successor (`sim/digital-sdf-timed-verification/runs/20261203-173259-cf660393`) were measured on the routed netlist and oracle of the pre-#701 four-word-FIFO design. #701 changed `FIFO_DEPTH` to 2 (`digital/model/params.py`) and the RTL memories (`digital/rtl/trng_digital.v`) without re-running place-and-route, so that record no longer describes the current design and is **not re-pinned**: re-pinning would claim a 13/13 SDF-timed result that was never measured at depth 2. The record stays in `sim/` unedited (append-only history). The row renders `unmet`/`no_evidence` until place-and-route and the SDF-timed run are repeated on the two-word design (#702). |
+| `11.digital` | **four-word citations retired** `[erc.json, pnr.json, lvs.json]`, historical pins `sha256:c65e1581…` (GDS) / `9d2b8aed…` (P&R input netlist) / `93fdea04…` | Native `klt erc --findings-only` (klt 0.7.0 at audit time) on the committed routed GDS: VPWR and VGND one island each, zero findings, stackup covers every PDN strap layer (met1/met4/met5) and DEF special-net layer (met1–met5), drawn-nwell tie (43 wells, 704 tapcells) and a 704-box native-substrate tie both `checked`, nothing `skipped`; `pnr.json` `power.pdn` true with tapcell `sky130_fd_sc_hd__tapvpwrvgnd_1`; `lvs.json` `power_connectivity: match`. Five isolated negative controls plus a clean baseline (disconnection, short, missing well tie, missing substrate tie, wrong-net tie) are all detected. Spec, generator, controls, reproduction and limits: `layout/trng_digital/ERC.md`. |
 | `pnr.json` | not a citation | No T1 row grades a `place-and-route` envelope by itself; it is the PDN provenance for 11.digital and the layout provenance for item 2. |
 | `1, 2, 6, 8, 9, 10` | unchanged | No klt verb / no aggregated artifact, as before. |
 
-**Freshness of the unpinned `7.digital` citation (issue #285).** CI's
-`signoff-check` job runs `python3 sim/bin/check_signoff_sim_freshness.py`,
-which follows the manifest citation to its run directory, requires the
+**Freshness of digital item 7 (#285).** The four-word SDF citation was
+retired at depth two. Ordinary CI reports no active digital item 7 evidence.
+Milestone signoff needs a two-word routed record from #702. When a citation
+is active, `sim/bin/check_signoff_sim_freshness.py` follows it to the run
+directory, requires the
 matching `sim/<slug>/records/<id>.json`, and re-hashes the local inputs in the
 run's `input-hashes.json` (routed netlist, SDF and its decompressed form,
 STA report, P&R request, cocotb testbench, timing harness, shared simulator runner,
@@ -434,18 +441,15 @@ the four public run files authorized in #771. The private archive contains the
 remaining evidence, including the DUT trace, control diagnostics and SDF
 diffs. At a milestone, `--require` reads the retained public request matching
 the archive member's SHA-256 and validates the DUT, testbench, sources and SDF.
-The oracle includes PR #772's RTL harness at `336dbfde`. A further edit to
-that file requires checking the citation against the new digest. The private manifest and public
+The four-word oracle included PR #772's RTL harness at `336dbfde`. The private manifest and public
 record share the run ID. [DR-0016](../spec/decision-records/DR-0016-evidence-bytes-in-artifact-store.md#public-evidence-for-digital-item-7)
 
 Pins for the PDK Verilog and the three fault-injected derived SDFs cannot be
 revalidated from the public checkout; they are checked for
-presence and digest shape only and printed as `note:` lines. On drift, mint a
-**new** record and update the citation; or drop the citation with a reason
-and re-render the report ("Rendering the report"). Never edit an old record's hashes.
+presence and digest shape only and printed as `note:` lines. Ordinary CI reports input drift. At a milestone, a required row needs
+a current citation. Records retain the hashes of their original inputs.
 
-**Disclosures that travel with the two new `met` rows (quoted from the
-envelopes, not re-derived):**
+**Coverage of the retired four-word DRC and LVS citations**
 
 - *Item 3 digital.* Curated deck, not the foundry DRC: it transcribes
   `cap2m, capm, ct, difftap, li, licon, m1, m2, m3, m4, m5, nwell, poly,
@@ -509,9 +513,9 @@ graded and never committed (issue #900, see "Rendering the report"):
 
 | Row | Envelope | Verdict | What the mechanical check establishes |
 |---|---|---|---|
-| `1.digital` | `attest/1.digital.json` | `met` | RTL sha256 equals the input hash pinned by both synthesis outputs and by `tool-pins.json`; the committed 50 kHz synthesized netlist matches the P&R input pin. |
+| `1.digital` | `attest/1.digital.json` | `unmet` | The synthesis outputs inventoried for P&R and its tool pins still reference four-word RTL. |
 | `2.analog` | `attest/2.analog.json` | `met` | `sampler_core.gds` is the exact GDS the `3.analog` DRC pin names; `compose` request/response, cell spec and README are committed (documented provenance); the harness's `layout/bin` helper closure is inventoried (issue #650). |
-| `2.digital` | `attest/2.digital.json` | `met` | `trng_digital.gds` is the `3.digital` pinned GDS; the P&R request, tool pins and record are committed and the record's RTL/netlist hashes match the current tree; the harness's `layout/bin` helper closure is inventoried (issue #650). |
+| `2.digital` | `attest/2.digital.json` | `unmet` | The committed GDS and P&R input belong to the four-word design. The two-word route and its DRC citation await #702. |
 | `10` | `attest/10.json` | `met` | README points to `REPRODUCE.md` and has the spec section; LICENSE is Apache-2.0; `ci.yml` runs the reproduce checker, the append-only rule and this gate. |
 | `1.analog` | `attest/1.analog.json` | `met` | Not built by `attest.py` (issue #360). `attest/1.analog.inventory.json` is a klt-format inventory (19 `.sch`/`.sym` sources plus the four derived `design/*.spice`, each declaring `python3 design/netlist.py --check --top <cell>` as its freshness check). `klt signoff --attest 1` (klayout-tools 0.9.1, needs xschem and `klt netlist`) runs only in `pdk-nightly.yml` `netlist-check`, which mints the envelope (uploaded as the `attest-1-analog` artifact) and re-attests the committed `attest/1.analog.json` with `--check`, failing on drift. After a deliberate schematic change, dispatch `pdk-nightly` and commit the artifact as `attest/1.analog.json`; then **copy the new envelope's `provenance.input.content_hash` into `block-manifest.json`'s `evidence["1.analog"].content_hash` by hand** — `attest.py` does not own this row, so neither `--write` nor `--check` updates that pin, and a stale pin grades the item `unmet` / `stale_evidence` — then run `attest.py --write` for the rows it does own and re-render the report. |
 | `9` | generated (`attest.py --render`), not committed | `met` | Every record-bearing `sim/` family has a committed testbench/harness/script outside `records/`, `runs/`, `corners/` (`sim/ro-ring-timestep-convergence` via `harness/run-convergence.py`), the three `pdk.json` pins agree, and `REPRODUCE.md` states the pin. The envelope is rebuilt from the tree at every check and render; `block-manifest.json` declares the producer under `generated_evidence` instead of pinning `evidence["9"]`. |

@@ -108,8 +108,9 @@
   "Target specification (DRAFT)" table: every row, with the current README
   value, the measured/derived sky130 value cited to a committed file, and a
   proposed disposition. Carries DR-0003's 50 kbps / ~78 kbps rate amendment
-  with its cost stated; presents area and power as operator options without
-  pre-deciding them (power pending #174/#201); routes min-entropy to #221.
+  with its cost stated. Two-word drawn area awaits #702/#703, whole-block
+  active power awaits #308 under #174, and DR-0018 sets the standby limit.
+  Routes min-entropy to #221 and the unmet streaming requirement to #909.
   Does not edit the README table.
 
 - [`decision-records/DR-0011-external-interface-vs-assumed-challenge-4-pin-budget.md`](decision-records/DR-0011-external-interface-vs-assumed-challenge-4-pin-budget.md)
@@ -158,7 +159,8 @@
 - [`decision-records/DR-0018-idle-power-target.md`](decision-records/DR-0018-idle-power-target.md)
   — **Accepted**. Issue #446: idle power of `sampler_core` <= 200 uW as a
   worst-corner envelope, 125 C digital term counted as the labelled
-  extrapolation (114.9 uW); the 1.5x margin is a stated choice. Simulation-
+  extrapolation (114.9 uW in the original four-word survey, 84.87 uW
+  with two-word FIFOs). The original 1.5x margin was an operator choice. Simulation-
   derived, provisional until silicon.
 
 - [`decision-records/DR-0017-whole-block-reduced-work-pvt.md`](decision-records/DR-0017-whole-block-reduced-work-pvt.md)

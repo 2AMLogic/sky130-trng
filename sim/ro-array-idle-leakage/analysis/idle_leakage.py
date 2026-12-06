@@ -3,8 +3,7 @@
 
 Everything here is **simulation-derived and provisional until silicon**. This is a *survey*: it
 measures and reports a standby figure per PVT corner and *recommends* an idle target. It ratifies
-nothing, makes no claim that any README target "holds" for idle (README.md says the idle target is
-unset pending this survey), and edits no spec.
+nothing. DR-0018 used the original survey to set the provisional standby target.
 
 Inputs
 ------
@@ -42,7 +41,7 @@ Worst-leakage corners are reported by analog alone, digital alone and combined.
 
 Usage
 -----
-    python3 sim/ro-array-idle-leakage/analysis/idle_leakage.py --emit-record REQDIR
+    python3 sim/ro-array-idle-leakage/analysis/idle_leakage.py --emit-record REQDIR --synth-output MAPPING.json
     python3 sim/ro-array-idle-leakage/analysis/idle_leakage.py --check sim/ro-array-idle-leakage/records/<rid>.json
 
 `REQDIR` holds `<leg>-<process>/{request.json,plan.json,netlist.cir,resp.json}` (make-requests.py
@@ -63,7 +62,7 @@ REPO = HERE.parent.parent
 SLUG = "ro-array-idle-leakage"
 sys.path.insert(0, str(REPO / "sim" / "bin"))
 sys.path.insert(0, str(REPO / "layout" / "bin"))
-from _hashing import sha256_file  # noqa: E402
+from _hashing import sha256_bytes, sha256_file  # noqa: E402
 from loadmod import load_module  # noqa: E402
 from replay_equal import replay_equal  # noqa: E402  (issue #519/#659: one shared replay equality)
 from request_dir import load_request_dir  # noqa: E402
@@ -274,12 +273,26 @@ def default_liberty_dir():
     raise SystemExit("error: no sky130_fd_sc_hd Liberty directory (set SKY130_LIBERTY_DIR or pass --liberty-dir)")
 
 
-def load_counts():
-    return json.load(open(SYNTH_OUTPUT))["instance_counts_by_type"]
+def read_mapping(path):
+    path = Path(path).resolve()
+    raw = path.read_bytes()
+    synth = json.loads(raw)
+    counts = synth.get("instance_counts_by_type")
+    if (synth.get("status") != "ok" or synth.get("hdl_toplevel") != "trng_digital"
+            or (synth.get("timing") or {}).get("delay_target_ps") != 20_000_000):
+        raise SystemExit("error: expected a successful 50 kHz trng_digital synthesis output")
+    if (not isinstance(counts, dict) or not counts
+            or any(type(n) is not int or n <= 0 for n in counts.values())
+            or sum(counts.values()) != synth.get("instance_count")):
+        raise SystemExit("error: synthesis cell counts disagree with the mapped instance count")
+    return {"instance_counts_from": str(path.relative_to(REPO)) if path.is_relative_to(REPO) else path.name,
+            "synthesis_output_sha256": sha256_bytes(raw),
+            "synthesis_input_hash": synth["provenance"]["input"]["content_hash"],
+            "instance_count": synth["instance_count"], "instance_counts_by_type": counts}
 
 
-def reduce_all(chunks, liberty_dir):
-    p_by_view, lib_sha = digital_leakage_by_view(liberty_dir, load_counts())
+def reduce_all(chunks, liberty_dir, counts):
+    p_by_view, lib_sha = digital_leakage_by_view(liberty_dir, counts)
     units, bad = collect_units(chunks)
     rows = build_rows(units, p_by_view)
     return rows, flags(rows), worst(rows), p_by_view, lib_sha, bad
@@ -297,7 +310,7 @@ def fmt_i(a):
     return f"{a * 1e9:.4g}"
 
 
-def markdown(rid, rows, fl, wst, rec, p_by_view, jobs, backend, rep):
+def markdown(rid, rows, fl, wst, rec, digital, jobs, backend):
     L = [f"# {rid} -- {SLUG}", "", f"**Claim**: {CLAIM}", "", "**Level**: circuit (pre-layout, `.op`)",
          "**Seed**: N/A (deterministic `.op`; every row is one unit of a `klt sim` corners request).",
          "**Supersedes**: (none)", "", "---", "", "## Configuration", "",
@@ -307,8 +320,8 @@ def markdown(rid, rows, fl, wst, rec, p_by_view, jobs, backend, rep):
          "(3 x 2 requests, 27 units each, `analysis.kind = op`, currents as `expr` measurements)",
          f"- Backend: {backend}; fleet jobs: {', '.join(jobs) if jobs else '(none)'}",
          f"- Digital leakage: `sky130_fd_sc_hd` Liberty `cell_leakage_power` summed over `instance_counts_by_type` of "
-         f"`sim/digital-synthesis/runs/20260910-001436-a4c3194/50khz-constrained-synthesize-output.json` (record `{SYNTH_RECORD}`, "
-         f"`trng_digital` at its own 50 kHz period, 2320 instances), via `sim/digital-synthesis/harness/liberty_leakage.py`. "
+         f"`{digital['instance_counts_from']}` "
+         f"(`trng_digital` at 50 kHz, {sum(digital['instance_counts_by_type'].values())} instances), via `sim/digital-synthesis/harness/liberty_leakage.py`. "
          "Liberty leakage is a flat, state-independent per-cell figure: a state-averaged estimate, not a worst-state figure. "
          "(The issue text cites record 20261015-214950-df2fc8b for the counts; that record is the lag-count prototype study and has "
          "no `trng_digital` instance list, so the `trng_digital` synthesis record is used instead.)",
@@ -378,10 +391,8 @@ def markdown(rid, rows, fl, wst, rec, p_by_view, jobs, backend, rep):
                  "It is a worst-corner ENVELOPE (ff / 125 C / 1.98 V), where the digital term is a labelled extrapolation beyond the library's hottest "
                  "view; the typical point (tt / 27 C / 1.8 V) is orders of magnitude lower (see the table), so a typical-condition idle figure is a "
                  "separate choice for the decision record.")
-    L += ["- This record makes **no** claim that any README target holds for idle. README.md:75 reads \"< 500 uW active; idle target set after a "
-          "sky130 leakage survey\": the idle target is unset, and the 500 uW active figure is not an idle limit. It is context only: the "
-          "worst combined standby estimate is a small fraction of it, but that is not a comparison against an idle requirement.",
-          "- Any adoption of the recommended value, or any violation of an existing budget, goes to a separate decision-record issue; no `README.md` / `spec/` edit is made here.",
+    L += ["- DR-0018 sets the provisional standby envelope at 200 uW using the original four-word survey. "
+          "Its comparison uses the combined estimate with the 125 C digital extrapolation.",
           "", "## What this record does and does not establish", "",
           "- Establishes: pre-layout `.op` standby supply current of the assembled analog block with its enable low, per PVT corner, and a combined estimate with the library's digital leakage.",
           "- Does not establish: any silicon figure; post-layout leakage (parasitic and well/substrate leakage not in the pre-layout netlist); a worst-state digital figure; "
@@ -390,13 +401,14 @@ def markdown(rid, rows, fl, wst, rec, p_by_view, jobs, backend, rep):
     return "\n".join(L) + "\n"
 
 
-def emit_record(reqdir, liberty_dir):
+def emit_record(reqdir, liberty_dir, synth_output=None):
     from evidence_record import mint_record, new_record_id, write_corner_bundle
     chunks, missing = load_request_dir(reqdir, pattern="*")
     if missing:
         detail = "; ".join(f"{nm}: {why}" for nm, _, why in missing)
         raise SystemExit(f"error: {len(missing)} request(s) have no usable response ({detail}); run the grid first")
-    rows, fl, wst, p_by_view, lib_sha, bad = reduce_all(chunks, liberty_dir)
+    mapping = read_mapping(synth_output or SYNTH_OUTPUT)
+    rows, fl, wst, p_by_view, lib_sha, bad = reduce_all(chunks, liberty_dir, mapping["instance_counts_by_type"])
     fatal = [b for b in bad if not b[1].startswith("('leaf'")]
     if fatal:
         raise SystemExit(f"error: assembled-deck units without a valid result: {fatal}")
@@ -410,14 +422,16 @@ def emit_record(reqdir, liberty_dir):
         backend = "batch" if all((rs["environment"].get("remote")) for _, _, rs in chunks) else "local (single-unit debug probe)"
         rec_val = recommend_idle_target_uw((wst.get("combined_with_hot_extrapolation") or wst["combined"])["value_uw"])
         env = chunks[0][2]["environment"]
-        md = markdown(rid, rows, fl, wst, rec_val, p_by_view, jobs, backend, None)
+        digital = {**mapping, "leakage_nw_by_view": p_by_view, "liberty_sha256": lib_sha}
+        if synth_output is None or Path(synth_output).resolve() == SYNTH_OUTPUT:
+            digital["source"] = SYNTH_RECORD
+        md = markdown(rid, rows, fl, wst, rec_val, digital, jobs, backend)
         summary = {
             "record_id": rid, "slug": SLUG, "level": "circuit", "claim": CLAIM, "seeds": "N/A (deterministic .op)",
             "supersedes": "(none)", "author": "loom-builder@sky130-trng", "timestamp_utc": now.isoformat(), "repo_sha": sha,
             "pdk": "sky130A", "rows": rows, "flags": fl, "worst": wst, "recommended_idle_target_uw": rec_val,
             "recommendation_rule": f"{RECOMMEND_MARGIN}x the worst combined standby (with the 125 C digital extrapolation), rounded up to the next 1-2-5 value; recommendation only",
-            "digital": {"source": SYNTH_RECORD, "instance_counts_from": str(SYNTH_OUTPUT.relative_to(REPO)),
-                        "leakage_nw_by_view": p_by_view, "liberty_sha256": lib_sha},
+            "digital": digital,
             "mapping_rule": "analysis/idle_leakage.py module docstring; VIEWS table",
             "thresholds": {"leaf_ratio_flag": LEAF_RATIO_FLAG, "clamp_share_flag": CLAMP_SHARE_FLAG, "idle_level_frac": IDLE_LEVEL_FRAC},
             "klt_sim": {"jobs": jobs, "backend": backend, "engine_version": env["engine_version"],
@@ -433,30 +447,42 @@ def emit_record(reqdir, liberty_dir):
     except BaseException:
         shutil.rmtree(cdir, ignore_errors=True)
         raise
-    print(rid, "worst combined:", wst["combined"], "recommended <=", rec_val, "uW")
+    print(rid, mapping["instance_count"], "mapped cells from", mapping["instance_counts_from"],
+          "worst combined:", wst["combined"], "recommended <=", rec_val, "uW")
 
 
 def check(record_json, liberty_dir):
-    rec = json.load(open(record_json))
-    rows, fl, wst, *_ = reduce_all(read_stored(rec["corners_dir"]), liberty_dir)
-    if not replay_equal(json.loads(json.dumps(rows)), rec["rows"]):
-        raise SystemExit("MISMATCH: recomputed rows differ from the record")
-    print("OK: recomputed rows match", record_json)
+    rec = json.loads(Path(record_json).read_bytes())
+    # The original survey references the committed four-word synthesis output.
+    # Later digital remaps record the cell inventory used with the same analog corners.
+    digital = rec["digital"]
+    counts = digital.get("instance_counts_by_type")
+    if counts is None:
+        counts = read_mapping(SYNTH_OUTPUT)["instance_counts_by_type"]
+    rows, _, wst, _, lib_sha, _ = reduce_all(read_stored(rec["corners_dir"]), liberty_dir, counts)
+    if lib_sha != digital["liberty_sha256"]:
+        raise SystemExit("MISMATCH: Liberty files differ from the record")
+    if not replay_equal(json.loads(json.dumps(rows)), rec["rows"]) or not replay_equal(wst, rec["worst"]):
+        raise SystemExit("MISMATCH: recomputed rows or worst corner differ from the record")
+    print("OK: recomputed rows and worst corner match", record_json)
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--emit-record", metavar="REQDIR")
-    ap.add_argument("--check", metavar="RECORD_JSON")
+    mode = ap.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--emit-record", metavar="REQDIR")
+    mode.add_argument("--check", metavar="RECORD_JSON")
+    ap.add_argument("--synth-output", type=Path, metavar="JSON",
+                    help="50 kHz klt synthesize output for --emit-record (default: historical four-word mapping)")
     ap.add_argument("--liberty-dir")
     a = ap.parse_args()
+    if a.check and a.synth_output:
+        ap.error("--synth-output applies only to --emit-record")
     lib = Path(a.liberty_dir) if a.liberty_dir else default_liberty_dir()
     if a.emit_record:
-        emit_record(a.emit_record, lib)
-    elif a.check:
-        check(a.check, lib)
+        emit_record(a.emit_record, lib, a.synth_output)
     else:
-        ap.error("one of --emit-record / --check is required")
+        check(a.check, lib)
 
 
 if __name__ == "__main__":
