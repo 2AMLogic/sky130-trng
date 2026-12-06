@@ -414,7 +414,7 @@ def _raw_measurements(c0, name, proc):
     return raw
 
 
-def _numeric_temp(val) -> bool:
+def _finite_number(val) -> bool:
     return isinstance(val, (int, float)) and not isinstance(val, bool) and math.isfinite(float(val))
 
 
@@ -440,7 +440,7 @@ def jobs_from_responses(chunks) -> list[dict]:
                 raise ReductionError(f"{name}: duplicate process corner {proc!r}")
             seen_procs.add(proc)
             ct = c0.get("temperature_c")
-            if not _numeric_temp(ct) or round(float(ct), 6) != round(t, 6):
+            if not _finite_number(ct) or round(float(ct), 6) != round(t, 6):
                 raise ReductionError(
                     f"{name}/{proc}: response temperature_c {ct!r} != planned {t:g}")
             temp_c = float(ct)
@@ -452,6 +452,10 @@ def jobs_from_responses(chunks) -> list[dict]:
             missing = [n for n in need if raw.get(n) is None]
             if missing:
                 raise ReductionError(f"{name}/{proc}: missing measurement(s) {missing}")
+            invalid = [(n, raw[n]) for n in need if not _finite_number(raw[n])]
+            if invalid:
+                raise ReductionError(
+                    f"{name}/{proc}: non-numeric or non-finite measurement(s) {invalid}")
             base = {
                 "config": cfg, "temp_c": temp_c, "vdd_v": v, "corner": proc,
                 "models_lib_sha256": env.get("models_lib_sha256"),
@@ -563,7 +567,7 @@ def verify_request_corners(chunks, request_path):
                 or len(set(req_procs)) != len(req_procs)):
             raise ReductionError(f"{name}: invalid requested process list {req_procs!r}")
         if (not isinstance(req_temps, list) or len(req_temps) != 1
-                or not _numeric_temp(req_temps[0])):
+                or not _finite_number(req_temps[0])):
             raise ReductionError(f"{name}: invalid requested temperature_c list {req_temps!r}")
         req_temp = round(float(req_temps[0]), 6)
         plan_temp = round(float(plan["pvt"]["temp"]), 6)
@@ -584,7 +588,7 @@ def verify_request_corners(chunks, request_path):
         for c0 in corners:
             proc = c0.get("process")
             ct = c0.get("temperature_c")
-            if not isinstance(proc, str) or not proc or not _numeric_temp(ct):
+            if not isinstance(proc, str) or not proc or not _finite_number(ct):
                 raise ReductionError(
                     f"{name}: response unit missing valid process/temperature_c "
                     f"(process={proc!r}, temperature_c={ct!r})")
@@ -1456,10 +1460,10 @@ def render_body(rows, red, ctrl_j, ctrl_sc, extra) -> str:
       "um2/device. Giving these devices the entire area target would allow "
       f"{e['area']['n_analog_only_ring5']} ring5 or {e['area']['n_analog_only_ring3']} "
       "ring3 instances. At the ring3 power cap, the analog estimate is "
-      f"{e['area']['ring3_analog_um2_at_power_cap']/1e6:.6f} mm². The committed "
-      f"digital macro alone occupies {DIGITAL_MACRO_MM2:.5f} mm² against the "
+      f"{e['area']['ring3_analog_um2_at_power_cap']/1e6:.6f} mm². The "
+      f"four-word digital macro alone occupies {DIGITAL_MACRO_MM2:.5f} mm² against the "
       "0.05 mm² whole-block target (`layout/trng_whole/report.json` at "
-      "`7b5b48ca`). Additional digital parity, clock and supply routing, and "
+      "`7b5b48ca`); the drawn two-word footprint has not been measured. Additional digital parity, clock and supply routing, and "
       "pad area have no floorplan for either S option.")
     ring3_idle_ua = next(r["i_ring_stop_a"] * 1e6 for r in rows if r["config"] == "sc3"
                       and (r["corner"], r["temp_c"], r["vdd_v"]) == ("ff", 125, 1.98))
@@ -1536,10 +1540,10 @@ def render_body(rows, red, ctrl_j, ctrl_sc, extra) -> str:
     A("|---|---|---|---|---|")
     A(f"| committed (ring5, analog XOR) | combining prevents 1 Mbps | "
       f"{power['array125_anchor_uw']:.0f} uW array alone at N = 4 | unmet "
-      f"({COMMITTED_WHOLE_MM2:.6f} mm² placed) | {e['committed']['ceiling_kbps']:.1f} kbps "
+      f"(four-word block, {COMMITTED_WHOLE_MM2:.6f} mm² placed; two-word footprint unmeasured) | {e['committed']['ceiling_kbps']:.1f} kbps "
       f"at the combining limit (N = 6), 50 kbps chosen at N = 4 |")
     A(f"| J only (ring3, analog XOR) | combining prevents 1 Mbps | whole-block power "
-      f"unmeasured | current digital macro exceeds target | {e['ring3']['ceiling_kbps']:.0f} "
+      f"unmeasured | four-word digital macro exceeds target; two-word footprint unmeasured | {e['ring3']['ceiling_kbps']:.0f} "
       f"kbps over the nine matched width points (N = {e['ring3']['n_max_combine']}) |")
     for label, n, active_uw, analog, rate, n_power in (
         ("S only (ring5)", ring5['n_min_entropy_1mbps'], power['S_uw'],

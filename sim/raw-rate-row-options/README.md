@@ -28,7 +28,7 @@ standby (N+2 DFFs) rows as distinct scenarios, and derives the metastability fre
 and reports the spacing limits and sampler-offset examples at their measured corners. The
 [power and spacing revision](records/20261206-160812-be7616d7.md) compares active power across the measured corners
 and labels the three-stage spacing estimates as hypothetical transfers from the five-stage ring.
-The [current record](records/20261206-170338-12774016.md) uses the lowest modeled five-stage
+The [current record](records/20261206-174846-d0dbaaec.md) uses the lowest modeled five-stage
 rate across the 12 matched jitter and loaded-period points for option S.
 
 | Config | Deck | Role |
@@ -140,8 +140,8 @@ Proposed DR-0012. The study assumes no particular regulator or filter.
   follows from those jitter assumptions. At the 2x endpoint the
   rings-and-buffers model crosses 1 Mbps, while whole-block power, swing and
   usable rate still need evidence. Five rings, buffers and DFFs occupy an estimated
-  0.013888 mm². The committed digital macro alone occupies 0.06005 mm²
-  against the 0.05 mm² whole-block target. Whole-block feasibility remains
+  0.013888 mm². The committed four-word digital macro alone occupies 0.06005 mm²
+  against the 0.05 mm² whole-block target; the drawn two-word footprint is unmeasured. Whole-block feasibility remains
   unestablished given the missing floorplan, unmeasured block overhead and
   observed ring3 swing.
 

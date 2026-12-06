@@ -434,6 +434,25 @@ class RecordPublication(unittest.TestCase):
             shutil.copy(self.reqdir / "ctrl5--40C-1.62V" / fname, self.reqdir / self.low / fname)
         self.assert_rejected_on_emit_and_replay("executed bench")
 
+    def test_required_measurements_must_be_finite_numbers(self):
+        families = (("sc3-125C-1.98V", "iddr_run"), (self.low, "vmax_ss"))
+        for slot, meas in families:
+            path = self.reqdir / slot / "resp.json"
+            original = path.read_text()
+            for bad in (False, True, "NaN", "1.0", float("nan"), float("inf")):
+                with self.subTest(slot=slot, meas=meas, bad=repr(bad)):
+                    resp = json.loads(original)
+                    hit = 0
+                    for unit in resp["corners"]:
+                        for m in unit["measurements"]:
+                            if m["name"] == meas:
+                                m["value"] = bad
+                                hit += 1
+                    self.assertGreater(hit, 0)
+                    path.write_text(json.dumps(resp))
+                    self.assert_rejected_on_emit_and_replay("non-numeric or non-finite")
+            path.write_text(original)
+
     def test_reject_unidentified_or_inconsistent_batch(self):
         path = self.reqdir / self.low / "resp.json"
         original = path.read_text()
