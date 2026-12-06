@@ -931,8 +931,13 @@ def check(recpath):
     for nm, pl, rs in chunks:
         info = pl["info"]
         nl = (cdir / f"{nm}.netlist.cir").read_text()
-        ok_gen &= aging.sha256_text(nl) == info["netlist_sha256"] == rs["provenance"]["input"]["content_hash"].split(":")[-1] or \
-            aging.sha256_text(nl) == info["netlist_sha256"]
+        nl_sha = aging.sha256_text(nl)
+        resp_sha = ((rs.get("provenance") or {}).get("input") or {}).get("content_hash")
+        resp_sha = resp_sha.split(":")[-1] if isinstance(resp_sha, str) else None
+        if not (resp_sha == nl_sha == info["netlist_sha256"]):
+            ok_gen = False
+            print(f"response input digest mismatch for {nm}: response={resp_sha}, "
+                  f"stored netlist={nl_sha}, plan={info['netlist_sha256']}", file=sys.stderr)
         regen, _meas, rinfo = C.build_deck(pl["deck"], pl["vdd_v"], stop=info["stop"])
         ok_gen &= regen == nl
     prov_ok = rec["provenance"]["generator_sha256"] == aging.sha256_file(SLUGDIR / "campaign.py") and \

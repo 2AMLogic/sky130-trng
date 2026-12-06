@@ -88,7 +88,11 @@ not numerical noise). The
 integrity pins stay hash-exact: the committed
 `.calibration.json`'s own sha256 and all 216 `source_rows.*.row_sha256` pins (under its
 `entries`) are compared with `==` on a SHA-256 against the record's own committed rows; no
-tolerance bridges a hash, and a tampered artifact or row still fails closed.
+tolerance bridges a hash, and a tampered artifact or row still fails closed. Each response's
+own input digest is gated the same way (issue #796): `provenance.input.content_hash` must
+equal the sha256 of the committed netlist *and* the plan's `netlist_sha256` — all three, no
+fallback — so a response filed against another deck fails `--check` even when the stored
+netlist still regenerates byte-identically; the request and all three digests go to stderr.
 
 `--emit-record` refuses to mint a grid record unless a PASSing controls record exists, the generator
 hashes match it, every one of the 222 keys is present exactly once, every row is usable, and every
