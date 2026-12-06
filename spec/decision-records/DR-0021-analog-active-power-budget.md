@@ -4,7 +4,7 @@ title: "Analog active power at ff / 1.98 V -- the 500 uW row is not met at the T
 status: Accepted
 date: 2026-11-21
 deciders: operator (rjwalters), 2026-12-06, attended /fleet:decide round 20261206-r27 Q3 — option P-C. Study proposed by the Builder on #604.
-supersedes: n/a (this record proposes a disposition for issue #604's design-iteration finding; it amends nothing by itself)
+supersedes: n/a (the operator retained the existing whole-block target)
 superseded_by: n/a
 related: "#604 (this study), #921 (the P-C redesign sizing study), #597 (formal 12-corner PEX evidence), #174 (whole-block power), #201 (idle/leakage), DR-0003 (the N = 4 / Ts = 20 us operating point that fixes the continuous-current term), DR-0010 row 8 and R3 (the target row and the array-only near-bound already recorded), DR-0018 (the idle half of the Power row, Accepted), sim/post-layout-sampler-core/analysis/active-power-budget.md (this record's evidence base)"
 ---
@@ -13,10 +13,8 @@ related: "#604 (this study), #921 (the P-C redesign sizing study), #597 (formal 
 
 ## Status
 
-- 2026-11-21: **Proposed.** Not accepted by anyone. This record measures
-  nothing itself; it reduces issue #604's measurements into the options the
-  operator must choose among. It edits no README row, no spec value and no
-  historical verdict.
+- 2026-11-21: **Proposed.** The original study used the measurements
+  from #604 to present three options to the operator.
 - 2026-12-06: **Accepted** (option P-C only; P-A and P-B are not adopted).
   Operator ruling: the operator chose
   option P-C: **keep the `< 500 uW` target and investigate a redesign**
@@ -58,11 +56,12 @@ that pin requires verifying model equivalence or rerunning both corners there.
 | ff / +125 C / 1.98 V | schematic | 569.1 uW | 69.1 uW |
 | ff / +125 C / 1.98 V | extracted | 599.6 uW | 99.6 uW |
 
-The September 100 ns records used PEX SHA-256 `2bad455e…`, ngspice 46,
-and a 5 ps transient step. The 20 us runs used the re-extraction
-`2aad0267…`, ngspice 47, and a 50 ps step. Reset-held totals agree within
-0.54% across these configurations. This check covers only the 50–250 ns
-reset window. Section 1 retains the historical budgets. Section 3 reports
+The September 100 ns records used open_pdks `c6d73a35`, PEX SHA-256
+`2bad455e…`, ngspice 46 and a 5 ps transient step. The 20 us runs used
+open_pdks `f6eeac7d`, the re-extraction `2aad0267…`, ngspice 47 and a
+50 ps step. Across these configurations the reset-held totals differ by
+0.02–0.54% in the 50–250 ns window. Section 1 retains the historical
+budgets. Section 3 reports
 a clock-rate delta only when a 100 ns fleet report at the same temperature
 matches the 20 us design, PEX, model library, simulator build and requested
 settings. Both 20 us reports omit the effective ngspice initialization
@@ -78,10 +77,10 @@ P-A's 47.4 uW figure comes from the separate 602.6 uW maximum in #597's
 100 ns extracted grid.
 
 The snapshot has no voltage limit, so the runner reported `pass` even
-at logic LOW. If the sampler lost state during the hold, it failed at
-this operating point. A defect in the extracted deck could also affect
-the power reading. Issue #865 tracks the cause. Until it is resolved,
-the 599.616 uW measurement cannot establish a functioning worst case.
+at logic LOW. Issue #865 tracks the waveform and a limit on the
+deterministic output. Whether the hot extracted circuit captured and
+held the expected value remains open. Its power reading alone cannot
+establish a functioning worst case.
 
 All four totals exceed 500 uW at the proposed cadence. The six DFFs share
 VDD with the buffers and the XOR tree (`design/sampler_core.spice`), and
@@ -105,17 +104,13 @@ Design constraints at the measured operating point:
   is `status: Proposed`) records 1.62-1.98 V and -40...+125 C as the
   envelope; ff / 1.98 V cannot be declared out of scope without amending
   that row.
-- **The array-only figure already sits at 94.8 % of the budget at the hot
-  corner** (DR-0010 R3: 473.9 uW array-only, ff / 125 C / 1.98 V), leaving
-  26.1 uW before the remaining loads of the composed cell. (The
-  array-only decks and these decks are different configurations; the
-  difference between them is not a measurement of the sampler bank's
-  power.) The four 20 us legs exceed 500 uW by 19.1-99.6 uW. A re-sizing
-  campaign (ring stage W/L, buffer strength) that recovers that excess
-  while re-clearing DR-0002's jitter basis and DR-0003's combining and
-  entropy bounds is a re-derivation of the operating point, not a
-  "smallest supported iteration", and no issue currently owns it. These
-  numbers do not by themselves rule out a periphery-only redesign.
+- **Redesign baseline.** At ff / +125 C / 1.98 V the standalone array
+  averaged 473.9 uW over 60–200 ns (DR-0010 R3). Its distance to 500 uW
+  was 26.1 uW. The assembled `sampler_core` presents different loads.
+  Its five schematic rails averaged 569.072 uW over 20.32–40.32 us at
+  the same corner, giving a margin of −69.072 uW before digital power.
+  The assembled schematic and extracted measurements at both temperatures
+  are the baselines for the sizing study in #921.
 
 ## Decision
 
@@ -140,21 +135,20 @@ options; the selection is P-C.
 
   The **20 us** runs used extracted netlist `2aad0267…` and measured
   599.6 uW at the hot corner. Only two corners have been measured at
-  20 us. To support P-A, establish the maximum across the operating envelope by
-  measurement or a validated bound. Justify the allowance with quantified
-  uncertainty or an independently derived partition budget, and account
-  for the remaining whole-block loads in #174. The market review found
-  no comparable active-partition benchmark for 650 uW.
+  20 us. P-A lacked a functioning envelope maximum at 20 us and an
+  independently justified allowance for the analog partition. The market
+  review found no comparable active-partition benchmark for 650 uW. The
+  gf180 port also retained the whole-block target after a measured miss.
+  [gf180-trng DR-0023](https://github.com/2AMLogic/gf180-trng/blob/4d5276a113023880af973ca4394e21f33d2f50ad/spec/decision-records/DR-0023-power-rollup-digital-term-becomes-measured-gate-level-power.md)
 - **P-B (corner exceptions; not adopted).** Retain `< 500 uW` with exceptions at the
   two measured ff / 1.98 V corners. Both lie inside the stated envelope,
-  so an exception needs an independent operating requirement or a
-  justified change to that envelope. Even the hot array-only figure
-  (473.9 uW) leaves only 26.1 uW for the remaining loads.
-- **P-C (SELECTED 2026-12-06; tracked in #921): open a re-derivation campaign** (ring/buffer sizing against
-  DR-0002/DR-0003 bases) targeting recovery of the 19.1-99.6 uW excess. Cost: a
-  multi-issue campaign re-opening the DR-0002/DR-0003 basis measurements; no
-  guarantee of success (the hot array-only figure leaves 26.1 uW of
-  headroom before the remaining loads).
+  and the operator retained both in the power requirement.
+- **P-C (selected 2026-12-06).** Use the assembled core's rail measurements
+  to size redesign candidates. The extracted core alone exceeds 500 uW by
+  77.157 uW at −40 C and 99.616 uW at +125 C. A whole-block pass must also
+  cover the remaining loads. The sizing study will check candidate power,
+  DR-0002 jitter and DR-0003 combining and entropy at the relevant corners.
+  [Sizing study #921](https://github.com/2AMLogic/sky130-trng/issues/921)
 
 P-A was not selected, so the following applies only if a later decision
 reopens it: record the analog allocation explicitly in
@@ -174,14 +168,11 @@ requires the whole-block evidence from #174 and a separate decision.
 
 ## Follow-up required (not done by this record)
 
-0. Run the redesign sizing study in [#921](https://github.com/2AMLogic/sky130-trng/issues/921)
-   under P-C. The `< 500 uW` target stays in force until that study reports
-   and a separate decision says otherwise.
-
-1. Collect the two short 100 ns fleet controls and regenerate the clock-rate
-   comparison for the operator’s choice among P-A / P-B / P-C.
-2. On P-A: document the scope and basis of the analog allocation. Revisit
-   whole-block power when #174 lands.
+1. Run the P-C sizing study against the strict `< 500 uW` whole-block
+   target in [#921](https://github.com/2AMLogic/sky130-trng/issues/921).
+2. Collect the two matched 100 ns controls at ff / 1.98 V, −40 C and
+   +125 C, and regenerate the clock-rate deltas for
+   [#604](https://github.com/2AMLogic/sky130-trng/issues/604).
 3. Resolve the `x_snap_valid` anomaly (#865) before relying on 599.6 uW.
 4. #597 keeps ownership of the formal 12-corner PEX table this study's
    ff / 1.98 V rows slot into.

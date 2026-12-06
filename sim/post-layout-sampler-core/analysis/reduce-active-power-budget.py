@@ -12,7 +12,7 @@ Output: ``analysis/active-power-budget.md`` -- the per-rail budget at both
 ff temperatures (ring rails vs shared VDD, schematic vs extracted leg,
 signed headroom to the README's < 500 uW row), the 100 ns-vs-20 us
 sampling-rate comparison with the reset-window cross-run anchor, and the
-disposition recommendation.
+operator's decision.
 
 Level of every number here: transistor-level transient simulation of the
 committed pre-layout netlist and the flat-extracted parasitic netlist,
@@ -312,7 +312,9 @@ def main(argv: list[str] | None = None) -> int:
         a("")
     a("### Historical reset-window comparison (W_RST, 50-250 ns)")
     a("")
-    a("These differences describe reset-held operation across extractions.")
+    a("The September 100 ns records used open_pdks `c6d73a35` and the 20 us fleet")
+    a("runs used `f6eeac7d`. The PEX netlist, ngspice build and transient step also")
+    a("changed. The percentages below compare only the reset-held window.")
     a("")
     a("| T | schematic total (uW) | extracted total (uW) |")
     a("|---|---:|---:|")
