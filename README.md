@@ -6,11 +6,15 @@ open PDK — designed by AI agents driving
 [klayout-tools](https://github.com/2AMLogic/klayout-tools) and the
 open-source xschem + ngspice flow.
 
-**Status: whole-block composed and verified within stated coverage; foundry sign-off not claimed.**
+**The two-word FIFO design has passed RTL and mapped-netlist equivalence checks.**
+Routing and electrical verification of the two-word digital macro are tracked in
+[#702](https://github.com/2AMLogic/sky130-trng/issues/702). Whole-block
+composition and drawn-area measurement follow in
+[#703](https://github.com/2AMLogic/sky130-trng/issues/703).
 The analog chain has transistor-level PVT and post-layout evidence, and the
-digital section has been synthesized, placed and routed. Both sections are
-composed into [`layout/trng_whole/`](layout/trng_whole/). Whole-block DRC and
-mixed-level LVS now pass within their stated coverage, with isolated fault
+earlier four-word digital macro was placed, routed and composed with it in
+[`layout/trng_whole/`](layout/trng_whole/). That layout passed whole-block DRC and
+mixed-level LVS within their stated coverage, with isolated fault
 controls ([`layout/trng_whole/verify/`](layout/trng_whole/verify/README.md),
 issue #173; curated-deck project verification, not foundry sign-off), and the
 analog cells were regenerated clean on the current deck (#181). That coverage
@@ -19,8 +23,8 @@ antenna/density/seal-ring/latch-up) and an LVS at a declared mixed-level
 boundary (analog at transistor level, digital at standard-cell level with
 cell internals not compared); see the
 [verification coverage and limitations](layout/trng_whole/verify/README.md).
-The remaining gap is whole-block post-layout characterization (PVT, dynamic
-power, IR drop; #174, open), and the composed block is 0.126 mm² against the
+Whole-block post-layout characterization (PVT, dynamic power and IR drop)
+remains open in #174. The four-word layout measured 0.126 mm² against the
 < 0.05 mm² area target (unmet; the raw-rate target is likewise unmet at the
 50 kbps operating point). Entropy claims remain provisional until silicon: the
 health-test cutoffs have been replayed over simulated raw streams from a
@@ -84,9 +88,9 @@ seed source.
 
 Maturity ladder: spec ratified → schematic simulated across PVT → layout
 DRC/LVS-clean → post-layout re-verification → shuttle seat → measured
-silicon. **Current position: composed layout with section-level evidence and
-whole-block curated-deck DRC and mixed-level LVS; whole-block post-layout
-characterization (#174) pending, not foundry sign-off.** The specification and decision-record
+silicon. **The current two-word design has reached digital synthesis.**
+The four-word layout supplies the historical whole-block DRC and LVS evidence.
+The specification and decision-record
 status is documented in [`spec/`](spec/).
 
 ## Repo layout
