@@ -113,7 +113,7 @@ device area. This variant therefore does not change the evidence in this
 packet. It is evidence only: the rate row, the options above and this record's
 Proposed / operator-owned status are unchanged.
 
-Structural-lever evidence for R-B (#600, [corrected study record](../../sim/raw-rate-row-options/records/20261206-121126-e04005cb.md)).
+Structural-lever evidence for R-B (#600, [corrected study record](../../sim/raw-rate-row-options/records/20261206-144929-ab31c663.md)).
 The 39 schematic-level corner results include two controls. The five-stage
 jitter control reproduces the committed period to 0.02%, and the deterministic
 swing/current control agrees within 0.5% at every point. Sampling each ring
@@ -149,9 +149,10 @@ The ring3 buffer reaches 0.95 × Vdd at eight of the nine −40 °C and 27 °C
 points and spans 0.51–0.85 × Vdd at 125 °C. Under the jitter assumptions,
 the combined option needs 20 rings at 1 Mbps. Their rings and buffers alone
 draw 1.69 mW. These currents and the buffered swings come from decks whose
-buffer output is open (no DFF load); a real sampler load raises the current and
-lowers the swing, so the power bounds and rates below are optimistic for the
-proposed circuit and need a DFF-loaded measurement. The loaded period is an
+buffer output is open (no DFF load). The sampler input connects through clocked
+transistors, and the archive has no matched measurement with them, so the loaded
+currents, swing and rate, and the direction of their error, are unknown; the
+power bounds and rates below hold for an open buffer output only. The loaded period is an
 early-window estimate: its crossings fall before the 20 ns settling bound the
 swing and current averages use (10 of 12 points), and it was not re-measured
 after settling. Allocating the full 500 µW budget to them permits five rings

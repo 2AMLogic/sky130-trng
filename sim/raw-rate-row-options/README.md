@@ -18,11 +18,13 @@ The November 21 requests and responses mislabel these decks as `extracted`.
 The [corrected interpretation](records/20261204-041032-571019df.md) identifies the
 source and the model revision recorded by the runner. The
 [December 6 interpretation](records/20261206-100557-837fb99c.md) supersedes it and derives every verdict
-sentence from computed values. The [latest interpretation](records/20261206-121126-e04005cb.md) supersedes that and states two
-bench conditions of the swing/current decks beside the figures that depend on them: the buffer output is
-open (no DFF load, so currents, power bounds and buffered swing are optimistic for the proposed circuit)
-and the loaded period is an early-window estimate (crossings taken before the 20 ns settling bound the
-swing and current averages use).
+sentence from computed values. The [December 6 revised interpretation](records/20261206-121126-e04005cb.md) supersedes that and states two
+bench conditions of the swing/current decks. The [latest interpretation](records/20261206-144929-ab31c663.md)
+supersedes it. It treats the loaded currents, swing and rate, and the direction of their error, as unknown
+(the buffer output is open, so the archive has no DFF-loaded measurement), identifies the ~16 % jitter
+uncertainty as an idealized figure and the 1 us extrapolation as model-conditional, labels the area (N DFFs) and
+standby (N+2 DFFs) rows as distinct scenarios, and derives the metastability frequency ranges from the crossings
+(early window).
 
 | Config | Deck | Role |
 |---|---|---|
@@ -89,8 +91,9 @@ Proposed DR-0012. The study assumes no particular regulator or filter.
   Two bench conditions sit under the power and loaded-period figures. In all
   24 `sc3`/`sc5` decks the buffer output (`robA`) drives no other element: `i_buf`,
   the buffered swing and every power bound derived from them (`N_power`, 260 / 585 /
-  1,040 kbps) are for an unloaded buffer, and a DFF load makes them optimistic, so
-  applying them to the proposed circuit needs a DFF-loaded measurement. The loaded
+  1,040 kbps) are for an unloaded buffer. The proposed sampler connects its input to the
+  master latch through clocked transistors; the loaded values and the direction of the
+  error are unknown, so applying them needs a matched measurement with the clocked DFF. The loaded
   period uses `tc3`/`tc11` with no window (ff/125 C/1.98 V: 2.001-5.433 ns), while
   swing and current average from 20 ns; 10 of 12 `sc3` points finish the period
   measurement before 20 ns. Loaded `T_0`, the Q ratios, `N_min_entropy` and

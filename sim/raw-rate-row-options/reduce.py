@@ -149,7 +149,8 @@ COMMITTED_WHOLE_MM2 = 0.126116
 # (-40 C / 1.62 V), local single-corner debug probes, sigma_1 raw in ps. The
 # tt seed-2 deck was run three times byte-identical: 2.7063 / 2.8331 /
 # 2.9630 ps -- trnoise streams do not replay on this build, so every run is a
-# fresh draw from the estimator's ~16 %-1sigma, 20-sample distribution.
+# fresh draw. (~16 % is the idealized 1-sigma error for 20 independent Gaussian
+# period errors; the real noise statistics are not established by these draws.)
 # Reproduce from corners/<rid>/ctrl5--40C-1.62V.netlist.cir, `.option seed=n`.
 CONTROL_PROBE_PS = {
     "tt": {"committed_46_seed1": 2.5543, "draws": [2.7063, 2.8331, 2.9630, 2.5169, 3.6596]},
@@ -803,7 +804,7 @@ def full_reduction(rows: list[dict]) -> dict:
 
     s_power_uw = n_1mbs_ring5 * pr5_uA * pr5_key[1]
     sj_power_uw = n_1mbs_ring3 * pr3_uA * pr3_key[1]
-    # draw sensitivity: sigma_1 is a single ~16 %-1sigma estimator draw; show
+    # draw sensitivity: sigma_1 is one draw (idealized ~16 % 1-sigma error); show
     # the rate bound at the same ring+buffer power cap for each draw
     draw_sens = {}
     for scale in (0.7, 1.0, 1.5, 2.0):
@@ -897,13 +898,16 @@ HOT_KEY = (125.0, 1.98, "ff")
 
 
 LATE_KEYS = ("verdicts", "ring3_window_sensitivity", "swing_matched",
-             "control_envelope", "idle_two_word", "bench_conditions")
+             "control_envelope", "idle_two_word", "bench_conditions",
+             "ring3_accumulation_check", "sampler_inventory", "sampling_frequency_range")
+_NEWEST_KEYS = frozenset({"ring3_accumulation_check", "sampler_inventory", "sampling_frequency_range"})
 # Fields a historical record format legitimately lacks. Any record not listed
 # here is a current-format record and must carry every LATE_KEY.
 LEGACY_MISSING_KEYS = {
     "20261121-115332-7b5b48ca": frozenset(LATE_KEYS),
     "20261204-041032-571019df": frozenset(LATE_KEYS),
-    "20261206-100557-837fb99c": frozenset({"bench_conditions"}),
+    "20261206-100557-837fb99c": frozenset({"bench_conditions"}) | _NEWEST_KEYS,
+    "20261206-121126-e04005cb": _NEWEST_KEYS,
 }
 
 
@@ -1018,6 +1022,45 @@ def control_envelope(ctrl_j: dict) -> dict:
     return out
 
 
+def ring3_accumulation_check(rows: list[dict]) -> dict:
+    """What the one archived ring3 draw at the binding corner can and cannot support."""
+    r = next(r for r in rows if r["config"] == "ring3"
+             and (r["temp_c"], r["vdd_v"], r["corner"]) == (-40.0, 1.62, "ss"))
+    tc = r["tc_s"]
+    n = len(tc) - 1
+    return {
+        "point": [-40.0, 1.62, "ss"], "n_periods": n, "span_s": tc[-1] - tc[0],
+        "sigma_1_raw_s": r["sigma_1"], "sigma_8_raw_s": r["sigma_8"],
+        "sqrt8_sigma_1_s": math.sqrt(8.0) * r["sigma_1"],
+        # relative 1-sigma error of a standard deviation from n independent Gaussian errors
+        "idealized_rel_1sd": 1.0 / math.sqrt(2.0 * (n - 1)),
+    }
+
+
+def sampler_inventory(red: dict) -> dict:
+    """The two DFF counts the area and standby rows use, and the cost of their difference."""
+    extra = 2
+    per_dff_ua, vdd = red["idle"]["per_dff_ua_125c"], 1.98
+    per_dev = red["area"]["macro_um2_per_device"]
+    return {
+        "area_row_dffs": "N", "standby_row_dffs": "N+2", "extra_dffs": extra,
+        "extra_dff_standby_uw": extra * per_dff_ua * vdd,
+        "extra_dff_area_um2": extra * DEVICES_DFF * per_dev,
+    }
+
+
+def sampling_frequency_range(rows: list[dict]) -> dict:
+    """1/T_0 over the 12 archived points per ring, from the tc3 / tc11 crossings (early window)."""
+    out = {}
+    for cfg in ("sc3", "sc5"):
+        pts = [(8.0 / (r["tc11_s"] - r["tc3_s"]), r) for r in rows if r["config"] == cfg]
+        lo, hi = min(pts, key=lambda p: p[0]), max(pts, key=lambda p: p[0])
+        out[cfg] = {"n_points": len(pts), "min_hz": lo[0], "max_hz": hi[0],
+                    "min_point": [lo[1]["temp_c"], lo[1]["vdd_v"], lo[1]["corner"]],
+                    "max_point": [hi[1]["temp_c"], hi[1]["vdd_v"], hi[1]["corner"]]}
+    return out
+
+
 def idle_two_word(red: dict) -> dict:
     """Comparable two-word digital totals next to the four-word estimates."""
     out = {}
@@ -1039,6 +1082,7 @@ def render_body(rows, red, ctrl_j, ctrl_sc, extra) -> str:
     V, WS, SM = extra["verdicts"], extra["ring3_window_sensitivity"], extra["swing_matched"]
     CE, I2 = extra["control_envelope"], extra["idle_two_word"]
     BC = extra["bench_conditions"]
+    AC, SI, FR = extra["ring3_accumulation_check"], extra["sampler_inventory"], extra["sampling_frequency_range"]
     if not BC["buffer_output_open"] or BC["period_crossings_windowed"] \
             or not BC["sc3_points_period_ends_before_settle"]:
         # the prose below states these three bench conditions as facts
@@ -1058,8 +1102,8 @@ def render_body(rows, red, ctrl_j, ctrl_sc, extra) -> str:
     A(f"against committed record `{e['control_targets_record']}`. The control is")
     A("two-tier, because ngspice-47's `trnoise` is **not same-seed replayable**:")
     A("three byte-identical decks at `seed=2` (tt) measured 2.7063 / 2.8331 /")
-    A("2.9630 ps, i.e. every run is a fresh draw from the estimator's ~16 %")
-    A("one-sigma, 20-sample distribution (the committed campaign's own re-run")
+    A("2.9630 ps, i.e. every run is a fresh draw (the idealized one-sigma error of a")
+    A("20-sample estimate of independent Gaussian errors is ~16 %; the committed campaign's own re-run")
     A("scatter was ~31 %). So **`tbar` is the deterministic anchor** -- gate")
     A(f"+-{TOL_TBAR_JITTER:.1%} at every corner -- and `sigma_1` is gated statistically:")
     A(f"+-{TOL_SIGMA_BINDING:.0%} at the entropy-binding corner `ss` (every `Q` below")
@@ -1086,9 +1130,10 @@ def render_body(rows, red, ctrl_j, ctrl_sc, extra) -> str:
                   for c in ("tt", "ss", "ff")) + f". The committed value falls inside the padded envelope at {len(inside)} of 3 corners. "
       "The control therefore supports replay of the archived draw within a padded gate, "
       "not an independent multi-draw confirmation. Every")
-    A("`sigma_1` in this record is a single draw carrying the estimator's")
-    A("~16 % (1 sigma) statistical error on top of DR-0002 Sec 6's ~1.5-2x")
-    A("injected-level systematic.")
+    A("`sigma_1` in this record is a single draw. The idealized estimate for 20")
+    A("independent Gaussian period errors is a ~16 % (1 sigma) statistical error;")
+    A("one draw cannot calibrate that uncertainty. DR-0002 Sec 6's ~1.5-2x")
+    A("injected-level systematic is separate.")
     A("")
 
     A("## Baseline control 2: the committed swing/current deck re-run (deterministic)")
@@ -1264,10 +1309,17 @@ def render_body(rows, red, ctrl_j, ctrl_sc, extra) -> str:
       f"**Open buffer output.** In all {BC['buffer_output_decks_checked']} `sc3`/`sc5` decks the buffer "
       "output node drives no other element (no load capacitance, no sampler), so `i_buf` "
       "and the buffered swing are those of an unloaded buffer. The proposed topology puts a `sampler_dff` "
-      "input on that node. A real DFF load raises the buffer's switching current and lowers its swing, so "
-      f"the ring+buffer currents, every figure derived from them (`N_power`, the {RATE_TRIPLET} kbps bounds, "
-      "the S and S+J power totals) and the buffered-swing counts are optimistic for that circuit. The "
-      "negative result stands; applying any of these numbers to the proposed circuit needs a DFF-loaded measurement.")
+      "input on that node through clocked transistors. The archive measures only the open-output case, so the "
+      "loaded currents, swing and rate, and the direction of their error, are **unknown**: "
+      f"the ring+buffer currents and every figure derived from them (`N_power`, the {RATE_TRIPLET} kbps bounds, "
+      "the S and S+J power totals) and the buffered-swing counts hold for an open buffer output only. "
+      "Applying any of these numbers to the proposed circuit needs a matched measurement with the clocked DFF.")
+    A(f"- **Sampler inventory.** The area rows below count N sampler DFFs; the standby rows count "
+      f"N+2, because the committed core has two further DFFs that sample the analog XOR and generate "
+      f"`raw_valid` (`design/sampler_core.spice:26-27`). These are distinct scenarios: which of the two "
+      f"functions survive digital combining is not decided here. The difference is "
+      f"{SI['extra_dff_standby_uw']:.3f} µW of standby or {SI['extra_dff_area_um2']/1e6:.6f} mm² of "
+      "estimated area under this study's coefficients.")
     A(f"- **Area.** The estimates count a ring, buffer and sampler DFF per ring "
       f"at the sampler-core density of {e['area']['macro_um2_per_device']:.1f} "
       "um2/device. Giving these devices the entire area target would allow "
@@ -1308,8 +1360,11 @@ def render_body(rows, red, ctrl_j, ctrl_sc, extra) -> str:
     A("")
     tcq_lo, tcq_hi = e["anchors"]["tcq_pex_range_s"]
     A("- **Per-sampler metastability**: each ring is sampled asynchronously at "
-      "1 MHz against a 1/T_0 ~ 0.4-2.6 GHz (ring3) / 0.2-0.6 GHz (ring5, loaded) "
-      f"node. Post-layout `tcq` is {tcq_lo*1e9:.3f}-{tcq_hi*1e9:.3f} ns (`sim/post-layout-sampler-dff/`); "
+      "1 MHz against a 1/T_0 of "
+      f"{FR['sc3']['min_hz']/1e9:.3f}-{FR['sc3']['max_hz']/1e9:.3f} GHz (ring3) / "
+      f"{FR['sc5']['min_hz']/1e9:.3f}-{FR['sc5']['max_hz']/1e9:.3f} GHz (ring5), "
+      f"each over {FR['sc3']['n_points']} archived points as 8/(tc11 - tc3), an early-window measurement "
+      f"of the ring node. Post-layout `tcq` is {tcq_lo*1e9:.3f}-{tcq_hi*1e9:.3f} ns (`sim/post-layout-sampler-dff/`); "
       "no committed record measures the metastability resolution time constant "
       "or MTBF -- **unmeasured**. The mechanism is not new (today's single raw "
       "tap is already an async sample of `xo`); its multiplicity scales xN.")
@@ -1386,15 +1441,21 @@ def render_body(rows, red, ctrl_j, ctrl_sc, extra) -> str:
       f"{SM['sc5_ring_loaded']:.3f} x Vdd at the same point) and "
       f"{sw['swing_buf_min']:.2f} x Vdd (buffered output). Margin to loss of oscillation is unswept. "
       "Two bench conditions sit under these figures: the buffer output is open in the swing/current decks "
-      "(currents and buffered swing are for an unloaded buffer, so the power bounds and rates are optimistic "
-      "for a DFF-loaded buffer), and the loaded period is an early-window estimate ("
+      "(currents and buffered swing are for an unloaded buffer; the loaded values and the direction of the "
+      "error are unknown), and the loaded period is an early-window estimate ("
       f"{BC['sc3_points_period_ends_before_settle']} of {BC['sc3_points']} `sc3` points end their crossings before the "
       f"{ns(BC['settle_from_s'])} settling bound used for swing and current).")
     A("")
     A("Every entropy figure here is simulation-derived and provisional until "
-      "silicon; every `sigma_1` is a single ~16 %-1sigma draw on top of DR-0002 "
+      "silicon; every `sigma_1` is a single draw (idealized ~16 % 1-sigma error for 20 "
+      "independent Gaussian period errors, not a calibrated figure) beside DR-0002 "
       "Sec 6's ~1.5-2x injected-level systematic, so every N and rate ceiling "
-      "inherits both.")
+      "inherits both. The 1 us Q and every longer-window rate assume independent accumulation "
+      "from the 20-period draw. "
+      f"At {pt({'point': AC['point']})}, the 20 periods span {ns(AC['span_s'])}; raw sigma_1 is "
+      f"{AC['sigma_1_raw_s']*1e12:.3f} ps and sigma_8 is {AC['sigma_8_raw_s']*1e12:.3f} ps, against "
+      f"sqrt(8) x sigma_1 = {AC['sqrt8_sigma_1_s']*1e12:.3f} ps for independent accumulation. "
+      "One draw cannot calibrate the accumulation law out to 1 us, so the rate figures are conditional on that model.")
     A("")
     return "\n".join(L)
 
@@ -1437,6 +1498,9 @@ def study_results(rows):
         "control_envelope": control_envelope(ctrl_j),
         "bench_conditions": bench_conditions(rows, red),
         "idle_two_word": idle_two_word(red),
+        "ring3_accumulation_check": ring3_accumulation_check(rows),
+        "sampler_inventory": sampler_inventory(red),
+        "sampling_frequency_range": sampling_frequency_range(rows),
     }
 
 
@@ -1525,8 +1589,11 @@ def emit_superseding(prior_rid, author="loom-doctor@sky130-trng"):
               "no simulation was run. Verdict text, the swing comparison, the hot-corner window "
               "sensitivity, the jitter-control provenance and the two-word standby totals are "
               "regenerated from computed values, and the record's JSON stores those values. "
-              "This revision also states two bench conditions read from the archived decks: the "
-              "buffer output is open (no DFF load) and the loaded period is an early-window estimate.", ""]
+              "The archived swing/current decks leave the buffer output open and take the loaded period "
+              "from an early window. This revision therefore treats the loaded currents, swing and rate, and the "
+              "direction of their error, as unknown. It identifies the ~16 % jitter uncertainty as an idealized "
+              "estimate and the 1 us extrapolation as model-conditional, labels the area (N DFFs) and standby "
+              "(N+2 DFFs) rows as distinct scenarios, and derives the metastability frequency ranges from the crossings.", ""]
     header += [l.replace(prior_rid, rid) for l in prior_md[2:cut + 1] if not l.startswith("This analysis reuses")]
     header += [""]
     summary = {

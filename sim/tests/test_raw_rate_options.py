@@ -365,7 +365,7 @@ class CommittedRecordReplay(unittest.TestCase):
         body = RD.render_body(rows, res["reduction"], res["control_jitter"], res["control_sc"], res)
         self.assertIn("Post-layout `tcq` is 0.138-0.299 ns", body)
         # The latest record reinterprets the same archived run.
-        md_text = (self.record.parent / "20261206-121126-e04005cb.md").read_text()
+        md_text = (self.record.parent / "20261206-144929-ab31c663.md").read_text()
         md_body = md_text.split("---\n", 1)[1].rsplit("\n---\n", 1)[0]
         self.assertEqual(body, md_body)
 
@@ -442,15 +442,40 @@ class DerivedNarrative(unittest.TestCase):
         self.assertAlmostEqual(i2["S_ring5"]["two_word_xt_total_uw"], 233.83, places=2)
 
     def test_latest_record_carries_new_fields(self):
-        rec = json.loads(Path(D, "records", "20261206-121126-e04005cb.json").read_text())
+        rec = json.loads(Path(D, "records", "20261206-144929-ab31c663.json").read_text())
         for key in RD.LATE_KEYS:
             self.assertIn(key, rec)
-        self.assertEqual(rec["supersedes"], "20261206-100557-837fb99c")
+        self.assertEqual(rec["supersedes"], "20261206-121126-e04005cb")
 
     def test_earlier_record_still_replays_without_bench_conditions(self):
         rec = Path(D, "records", "20261206-100557-837fb99c.json")
         self.assertNotIn("bench_conditions", json.loads(rec.read_text()))
         self.assertEqual(RD.check_record(rec), 0)
+
+    def test_review_findings_are_derived_from_archived_crossings(self):
+        ac, si, fr = (self.res["ring3_accumulation_check"], self.res["sampler_inventory"],
+                      self.res["sampling_frequency_range"])
+        self.assertAlmostEqual(ac["span_s"] * 1e9, 46.71, places=2)
+        self.assertAlmostEqual(ac["sigma_1_raw_s"] * 1e12, 2.817, places=3)
+        self.assertAlmostEqual(ac["sigma_8_raw_s"] * 1e12, 4.969, places=3)
+        self.assertAlmostEqual(ac["sqrt8_sigma_1_s"] * 1e12, 7.967, places=3)
+        self.assertAlmostEqual(ac["idealized_rel_1sd"], 0.162, places=3)
+        self.assertAlmostEqual(si["extra_dff_standby_uw"], 3.016, places=3)
+        self.assertAlmostEqual(si["extra_dff_area_um2"] / 1e6, 0.003216, places=6)
+        self.assertEqual((si["area_row_dffs"], si["standby_row_dffs"]), ("N", "N+2"))
+        for cfg, lo, hi in (("sc3", 0.345, 2.331), ("sc5", 0.183, 0.619)):
+            self.assertAlmostEqual(fr[cfg]["min_hz"] / 1e9, lo, places=3)
+            self.assertAlmostEqual(fr[cfg]["max_hz"] / 1e9, hi, places=3)
+
+    def test_prose_states_loaded_values_unknown_and_no_direction(self):
+        body = RD.render_body(self.rows, self.res["reduction"], self.res["control_jitter"],
+                              self.res["control_sc"], self.res)
+        self.assertNotIn("optimistic", body)
+        self.assertNotIn("raises the buffer", body)
+        self.assertIn("are **unknown**", body)
+        self.assertIn("0.345-2.331 GHz (ring3) / 0.183-0.619 GHz (ring5)", body)
+        self.assertNotIn("0.4-2.6", body)
+        self.assertIn("idealized", body)
 
     def test_bench_conditions_match_reviewed_figures(self):
         bc = self.res["bench_conditions"]
@@ -494,7 +519,7 @@ class DerivedNarrative(unittest.TestCase):
     def test_current_record_missing_any_late_key_fails_replay(self):
         for key in RD.LATE_KEYS:
             with self.subTest(key=key):
-                path = self._record_copy("20261206-121126-e04005cb", drop=(key,))
+                path = self._record_copy("20261206-144929-ab31c663", drop=(key,))
                 with self.assertRaisesRegex(RD.ReductionError, key):
                     RD.check_record(path)
 
@@ -515,6 +540,7 @@ class DerivedNarrative(unittest.TestCase):
         for rid in RD.LEGACY_MISSING_KEYS:
             self.assertEqual(RD.check_record(Path(D, "records", f"{rid}.json")), 0)
         self.assertEqual(RD.check_record(Path(D, "records", "20261206-121126-e04005cb.json")), 0)
+        self.assertEqual(RD.check_record(Path(D, "records", "20261206-144929-ab31c663.json")), 0)
 
     def _annotate(self, edit_deck=None, edit_request=None):
         cdir = Path(D, "corners", self.rid)
