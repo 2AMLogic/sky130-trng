@@ -318,7 +318,7 @@
     },
     "10": {
       "file": "signoff/attest/10.json",
-      "content_hash": "sha256:83d038da4a13853ec1718a767adccf533a9a1ae8db3d40780730e71a7078132b"
+      "content_hash": "sha256:f13768478cceb769d71f38a24910529e38e587aef485f0d96c3217a10a0734f7"
     },
     "8.analog": {
       "file": "signoff/characterization-envelope.json"
