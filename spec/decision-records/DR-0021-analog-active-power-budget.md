@@ -1,7 +1,7 @@
 ---
 dr: DR-0021-analog-active-power-budget
 title: "Analog active power at ff / 1.98 V -- the 500 uW row is not met at the Ts = 20 us study point; operator selected P-C (keep < 500 uW, investigate redesign)"
-status: Accepted (option P-C only; P-A and P-B not adopted)
+status: Accepted
 date: 2026-11-21
 deciders: operator (rjwalters), 2026-12-06, attended /fleet:decide round 20261206-r27 Q3 — option P-C. Study proposed by the Builder on #604.
 supersedes: n/a (this record proposes a disposition for issue #604's design-iteration finding; it amends nothing by itself)
@@ -13,7 +13,12 @@ related: "#604 (this study), #921 (the P-C redesign sizing study), #597 (formal 
 
 ## Status
 
-- 2026-12-06: **Operator ruling — P-C selected.** The operator chose
+- 2026-11-21: **Proposed.** Not accepted by anyone. This record measures
+  nothing itself; it reduces issue #604's measurements into the options the
+  operator must choose among. It edits no README row, no spec value and no
+  historical verdict.
+- 2026-12-06: **Accepted** (option P-C only; P-A and P-B are not adopted).
+  Operator ruling: the operator chose
   option P-C: **keep the `< 500 uW` target and investigate a redesign**
   (2026-12-06, attended `/fleet:decide` round 20261206-r27, Q3). The
   `< 650 uW` allocation (P-A) is **not adopted** and no corner exception
@@ -22,10 +27,6 @@ related: "#604 (this study), #921 (the P-C redesign sizing study), #597 (formal 
   open as the tracker until it reports. The README row and every spec value
   are unchanged; the four 20 us results remain recorded failures against
   `< 500 uW`.
-- 2026-11-21: **Proposed.** Not accepted by anyone. This record measures
-  nothing itself; it reduces issue #604's measurements into the options the
-  operator must choose among. It edits no README row, no spec value and no
-  historical verdict.
 
 ## Context
 

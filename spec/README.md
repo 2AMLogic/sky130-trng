@@ -197,7 +197,7 @@
   DIFFERS), and no record is re-minted or edited.
 
 - [`decision-records/DR-0021-analog-active-power-budget.md`](decision-records/DR-0021-analog-active-power-budget.md)
-  — **Accepted (P-C only)**. Issue #604: the measured disposition of the ff / 1.98 V
+  — **Accepted**. Issue #604: the measured disposition of the ff / 1.98 V
   analog active-power overrun. Both measured legs at each temperature
   exceed 500 uW at Ts = 20 us. The September 100 ns records used an
   earlier extraction. The budget reports clock-rate deltas only from the
