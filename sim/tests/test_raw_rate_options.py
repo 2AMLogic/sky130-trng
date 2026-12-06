@@ -399,7 +399,9 @@ class DerivedNarrative(unittest.TestCase):
         self.assertEqual(self.res["conclusion"], "negative_result")
         self.assertTrue(v["scales"]["sigma_x2"]["crosses_1mbps_at_power_cap"])
         self.assertFalse(v["scales"]["sigma_x1.5"]["crosses_1mbps_at_power_cap"])
-        self.assertIn("1040 kbps for a 2x `sigma_1` (5 rings needed; crosses 1 Mbps)", self.body(self.red()))
+        text = self.body(self.red())
+        self.assertIn("1040 kbps for a 2x `sigma_1` (5 rings needed; crosses 1 Mbps)", text)
+        self.assertIn("260 / 585 / 1,040 kbps bounds", text)
 
     def test_2x_below_threshold_is_not_reported_as_crossing(self):
         red = self.red()
@@ -409,6 +411,9 @@ class DerivedNarrative(unittest.TestCase):
         self.assertIn("(6 rings needed; stays below 1 Mbps)", text)
         self.assertIn("even at the 2x endpoint the rings-and-buffers model stays below 1 Mbps", text)
         self.assertNotIn("crosses 1 Mbps", text)
+        # the active-power paragraph must agree with the sensitivity values, not a literal
+        self.assertIn("260 / 585 / 933 kbps bounds", text)
+        self.assertNotIn("1,040 kbps", text)
 
     def test_power_within_budget_stops_generation(self):
         red = self.red()
@@ -474,6 +479,75 @@ class DerivedNarrative(unittest.TestCase):
             ann = RD.bench_annotations(
                 chunks, lambda n: tmp / f"{n}.netlist.cir", lambda n: tmp / f"{n}.request.json")
         self.assertEqual(sorted({a["buf_out_other_elements"] for a in ann.values()}), [0, 1])
+
+    def _record_copy(self, rid, drop=()):
+        src = Path(D, "records", f"{rid}.json")
+        rec = json.loads(src.read_text())
+        for k in drop:
+            rec.pop(k, None)
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp, True)
+        out = tmp / f"{rid}.json"
+        out.write_text(json.dumps(rec))
+        return out
+
+    def test_current_record_missing_any_late_key_fails_replay(self):
+        for key in RD.LATE_KEYS:
+            with self.subTest(key=key):
+                path = self._record_copy("20261206-121126-e04005cb", drop=(key,))
+                with self.assertRaisesRegex(RD.ReductionError, key):
+                    RD.check_record(path)
+
+    def test_legacy_exemptions_are_per_format(self):
+        # the third record predates only bench_conditions; dropping another key still fails
+        path = self._record_copy("20261206-100557-837fb99c", drop=("verdicts",))
+        with self.assertRaisesRegex(RD.ReductionError, "verdicts"):
+            RD.check_record(path)
+        # an unlisted record id gets no exemption
+        rec = json.loads(Path(D, "records", "20261206-100557-837fb99c.json").read_text())
+        rec["record_id"] = "20261299-000000-feedface"
+        tmp = Path(tempfile.mkdtemp()); self.addCleanup(shutil.rmtree, tmp, True)
+        (tmp / "r.json").write_text(json.dumps(rec))
+        with self.assertRaises(RD.ReductionError):
+            RD.check_record(tmp / "r.json")
+
+    def test_intact_records_still_replay(self):
+        for rid in RD.LEGACY_MISSING_KEYS:
+            self.assertEqual(RD.check_record(Path(D, "records", f"{rid}.json")), 0)
+        self.assertEqual(RD.check_record(Path(D, "records", "20261206-121126-e04005cb.json")), 0)
+
+    def _annotate(self, edit_deck=None, edit_request=None):
+        cdir = Path(D, "corners", self.rid)
+        chunks = RD.read_corner_bundle(cdir)
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            for f in cdir.iterdir():
+                (tmp / f.name).write_bytes(f.read_bytes())
+            sc3 = [n for n, plan, _ in chunks if plan["config"] == "sc3"][0]
+            if edit_deck:
+                deck = tmp / f"{sc3}.netlist.cir"
+                deck.write_text(edit_deck(deck.read_text()))
+            if edit_request:
+                req = tmp / f"{sc3}.request.json"
+                data = json.loads(req.read_text())
+                for m in data["measurements"]:
+                    if m["name"] in ("tc3", "tc11"):
+                        m["spice"] = edit_request(m["spice"])
+                req.write_text(json.dumps(data))
+            return RD.bench_annotations(
+                chunks, lambda n: tmp / f"{n}.netlist.cir", lambda n: tmp / f"{n}.request.json")
+
+    def test_loaded_buffer_output_node_case_is_ignored(self):
+        for spelling in ("robA", "ROBA", "RoBa"):
+            with self.subTest(spelling=spelling):
+                ann = self._annotate(lambda t: t + f"\nCsample {spelling} 0 5f\n")
+                self.assertEqual(sorted({a["buf_out_other_elements"] for a in ann.values()}), [0, 1])
+
+    def test_delayed_or_windowed_crossings_fail_closed(self):
+        for suffix in (" td=20n", " from=20n", " cross=1"):
+            with self.subTest(suffix=suffix):
+                with self.assertRaisesRegex(RD.ReductionError, "unsupported period-crossing"):
+                    self._annotate(edit_request=lambda sp: sp + suffix)
 
     def test_narrative_refuses_if_bench_conditions_change(self):
         red = json.loads(json.dumps(self.res))

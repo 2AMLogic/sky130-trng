@@ -536,6 +536,18 @@ def _from_window_s(spice: str):
     return None if m is None else float(m[1]) * _SPICE_SUFFIX[m[2]]
 
 
+_CROSSING_CARD = re.compile(r"\.meas\s+tran\s+\w+\s+when\s+v\(\w+\)=[0-9.]+\s+rise=[0-9]+", re.I)
+
+
+def _require_unwindowed_crossing(name: str, spice: str) -> None:
+    """Accept only `.meas tran <n> when v(<node>)=<lvl> rise=<k>` (no from/td/cross options);
+    any other card fails closed rather than being classified."""
+    if _CROSSING_CARD.fullmatch(spice.strip()) is None:
+        raise ReductionError(
+            f"{name}: unsupported period-crossing card {spice!r}; the bench parser only "
+            "certifies an undelayed, unwindowed `when v(node)=level rise=k` crossing")
+
+
 def bench_annotations(chunks, netlist_path, request_path) -> dict:
     """Bench conditions of the swing/current decks, read from the verified deck and request card.
 
@@ -554,14 +566,15 @@ def bench_annotations(chunks, netlist_path, request_path) -> dict:
         node = buf[0][2]
         others = [ln for ln in deck
                   if ln.strip() and ln.strip()[0] not in "*.+" and not re.match(r"xbA\s", ln, re.I)
-                  and node in ln.split()[1:]]
+                  and node.lower() in (t.lower() for t in ln.split()[1:])]
         meas = {m["name"]: m["spice"] for m in json.loads(request_path(name).read_text())["measurements"]}
+        _require_unwindowed_crossing(f"{name} tc3", meas["tc3"])
+        _require_unwindowed_crossing(f"{name} tc11", meas["tc11"])
         out[(plan["config"], float(plan["pvt"]["temp"]), float(plan["pvt"]["vnom"]))] = {
             "buf_out_node": node,
             "buf_out_other_elements": len(others),
             "settle_from_s": _from_window_s(meas["vmax_ring"]),
-            "period_crossings_windowed": (_from_window_s(meas["tc3"]) is not None
-                                          or _from_window_s(meas["tc11"]) is not None),
+            "period_crossings_windowed": False,  # guaranteed by the fail-closed checks above
         }
     return out
 
@@ -885,6 +898,13 @@ HOT_KEY = (125.0, 1.98, "ff")
 
 LATE_KEYS = ("verdicts", "ring3_window_sensitivity", "swing_matched",
              "control_envelope", "idle_two_word", "bench_conditions")
+# Fields a historical record format legitimately lacks. Any record not listed
+# here is a current-format record and must carry every LATE_KEY.
+LEGACY_MISSING_KEYS = {
+    "20261121-115332-7b5b48ca": frozenset(LATE_KEYS),
+    "20261204-041032-571019df": frozenset(LATE_KEYS),
+    "20261206-100557-837fb99c": frozenset({"bench_conditions"}),
+}
 
 
 def derive_verdicts(red: dict) -> dict:
@@ -1230,6 +1250,10 @@ def render_body(rows, red, ctrl_j, ctrl_sc, extra) -> str:
           f"{area['macro_density_um2']/1e6:.3f} mm2 ({area['macro_density_um2']/ROW_AREA_UM2:.2f}x row) | "
           f"{idle_uw:.0f} uW ({idle_xt:.0f} uW x-T; two-word {I2[area_key]['two_word_xt_total_uw']:.0f} uW x-T) | ~{pairs:.0f} (unspaced), {n-1} adjacent under equal log spacing |")
     A("")
+    RATE_TRIPLET = " / ".join(f"{k:,.0f}" for k in (
+        e["ring_power_bound"]["rate_kbps_ring3"],
+        e["draw_sensitivity"]["sigma_x1.5"]["ring_power_bound_kbps"],
+        e["draw_sensitivity"]["sigma_x2"]["ring_power_bound_kbps"]))
     A(f"- **Active power.** Allocating the full budget to rings and buffers permits "
       f"`N_power` = {e['power']['n_power_row_ring5']} rings (ring5) / "
       f"{e['power']['n_power_row_ring3']} (ring3) under the 500 uW row "
@@ -1241,7 +1265,7 @@ def render_body(rows, red, ctrl_j, ctrl_sc, extra) -> str:
       "output node drives no other element (no load capacitance, no sampler), so `i_buf` "
       "and the buffered swing are those of an unloaded buffer. The proposed topology puts a `sampler_dff` "
       "input on that node. A real DFF load raises the buffer's switching current and lowers its swing, so "
-      "the ring+buffer currents, every figure derived from them (`N_power`, the 260 / 585 / 1,040 kbps bounds, "
+      f"the ring+buffer currents, every figure derived from them (`N_power`, the {RATE_TRIPLET} kbps bounds, "
       "the S and S+J power totals) and the buffered-swing counts are optimistic for that circuit. The "
       "negative result stands; applying any of these numbers to the proposed circuit needs a DFF-loaded measurement.")
     A(f"- **Area.** The estimates count a ring, buffer and sampler DFF per ring "
@@ -1533,7 +1557,11 @@ def check_record(recpath, *, corners_dir=None):
         request_path=lambda n: cdir / f"{n}.request.json",
     )
     expected = study_results(rows)
-    # Keys added after the first two records are compared only where a record has them.
+    # Only a historical format may omit a late key, and only the keys it predates.
+    exempt = LEGACY_MISSING_KEYS.get(rid, frozenset())
+    missing = [k for k in LATE_KEYS if k not in rec and k not in exempt]
+    if missing:
+        raise ReductionError(f"record {rid} lacks required field(s): {', '.join(missing)}")
     expected = {k: v for k, v in expected.items() if k in rec or k not in LATE_KEYS}
     saved = {key: rec[key] for key in expected if key in rec}
     differences = replay_diff(expected, saved, strict_types=True)
