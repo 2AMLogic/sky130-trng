@@ -113,7 +113,7 @@ device area. This variant therefore does not change the evidence in this
 packet. It is evidence only: the rate row, the options above and this record's
 Proposed / operator-owned status are unchanged.
 
-Structural-lever evidence for R-B (#600, [corrected study record](../../sim/raw-rate-row-options/records/20261206-144929-ab31c663.md)).
+Structural-lever evidence for R-B (#600, [corrected study record](../../sim/raw-rate-row-options/records/20261206-151231-aeffcf4e.md)).
 The 39 schematic-level corner results include two controls. The five-stage
 jitter control reproduces the committed period to 0.02%, and the deterministic
 swing/current control agrees within 0.5% at every point. Sampling each ring

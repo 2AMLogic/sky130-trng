@@ -19,12 +19,13 @@ The [corrected interpretation](records/20261204-041032-571019df.md) identifies t
 source and the model revision recorded by the runner. The
 [December 6 interpretation](records/20261206-100557-837fb99c.md) supersedes it and derives every verdict
 sentence from computed values. The [December 6 revised interpretation](records/20261206-121126-e04005cb.md) supersedes that and states two
-bench conditions of the swing/current decks. The [latest interpretation](records/20261206-144929-ab31c663.md)
+bench conditions of the swing/current decks. The [following revision](records/20261206-144929-ab31c663.md)
 supersedes it. It treats the loaded currents, swing and rate, and the direction of their error, as unknown
 (the buffer output is open, so the archive has no DFF-loaded measurement), identifies the ~16 % jitter
 uncertainty as an idealized figure and the 1 us extrapolation as model-conditional, labels the area (N DFFs) and
 standby (N+2 DFFs) rows as distinct scenarios, and derives the metastability frequency ranges from the crossings
-(early window).
+(early window). The [current record](records/20261206-151231-aeffcf4e.md) verifies the original batch provenance
+and reports the spacing limits and sampler-offset examples at their measured corners.
 
 | Config | Deck | Role |
 |---|---|---|
