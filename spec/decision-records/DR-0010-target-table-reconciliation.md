@@ -113,12 +113,16 @@ device area. This variant therefore does not change the evidence in this
 packet. It is evidence only: the rate row, the options above and this record's
 Proposed / operator-owned status are unchanged.
 
-Structural-lever evidence for R-B (#600, [corrected study record](../../sim/raw-rate-row-options/records/20261206-160812-be7616d7.md)).
+Structural-lever evidence for R-B (#600, [corrected study record](../../sim/raw-rate-row-options/records/20261206-170338-12774016.md)).
 The 39 schematic-level corner results include two controls. The five-stage
 jitter control reproduces the committed period to 0.02%, and the deterministic
-swing/current control agrees within 0.5% at every point. Sampling each ring
-before digital XOR removes the analog combining limit. At 1 Mbps the
-five-stage entropy model requires 78 rings. The rings and buffers with open outputs draw
+swing/current control agrees within 0.5% at every point. The ~78 kbps ceiling
+and 78-ring sizing above apply to the committed five-stage design. Sampling
+each ring before digital XOR removes the analog combining limit. Across the
+12 matched jitter and loaded-period points, the five-stage rate is lowest at
+tt / −40 °C / 1.62 V. The model gives 89.84 kbps for seven rings with the full
+active-power budget allocated to rings and buffers. At 1 Mbps it requires
+78 rings. The rings and buffers with open outputs draw
 an estimated 5.2 mW at ff / 125 °C / 1.98 V. With one DFF per ring their estimated
 area is 5.2× the whole-block target. A minimum 2% gap fits eight five-stage
 rings at ff / −40 °C / 1.98 V (nominal period span 1.1686×, pooled spread 2.74%),
@@ -141,9 +145,11 @@ one archived draw per process; the cross-run envelope also uses probe values
 hard-coded in `reduce.py` (`CONTROL_PROBE_PS`) and pads its extrema by 10 %.
 The control therefore supports replay of the archived draw within that padded
 gate, not an independent multi-draw confirmation.
-The XOR width bench uses rail-to-rail pulses with 8 ps edges. Over the nine
-matched points the J-only model allows two rings (104 kbps). The 125 °C
-points lack matching widths. At ff / 125 °C / 1.98 V the loaded period is
+The XOR width bench uses rail-to-rail pulses with 8 ps edges. Keeping that
+analog XOR and changing only the ring from five stages to three raises the
+modeled ceiling to 104 kbps (two rings) over the nine matched width points.
+The 125 °C points lack matching widths. Sustained whole-block throughput
+above 1 Mbps remains open. At ff / 125 °C / 1.98 V the loaded period is
 429 ps, the ring-node swing is 0.165 × Vdd and the buffer swing is 0.511 × Vdd
 (buffer-loaded `sc3` deck, forced initial condition). The matched
 buffer-loaded `sc5` deck at the same point gives 0.782 × Vdd (EE-key replay of

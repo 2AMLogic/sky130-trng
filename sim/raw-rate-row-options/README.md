@@ -26,12 +26,14 @@ uncertainty as an idealized figure and the 1 us extrapolation as model-condition
 standby (N+2 DFFs) rows as distinct scenarios, and derives the metastability frequency ranges from the crossings
 (early window). The [batch provenance revision](records/20261206-151231-aeffcf4e.md) verifies the original batch provenance
 and reports the spacing limits and sampler-offset examples at their measured corners. The
-[current record](records/20261206-160812-be7616d7.md) compares active power across the measured corners
+[power and spacing revision](records/20261206-160812-be7616d7.md) compares active power across the measured corners
 and labels the three-stage spacing estimates as hypothetical transfers from the five-stage ring.
+The [current record](records/20261206-170338-12774016.md) uses the lowest modeled five-stage
+rate across the 12 matched jitter and loaded-period points for option S.
 
 | Config | Deck | Role |
 |---|---|---|
-| `ctrl5` | `tb_ring_jitter_klt.spice` | the committed 5-stage transient-noise jitter vehicle itself at ss/tt/ff, -40 C, 1.62 V -- baseline control vs committed record `20260825-060208-54f5715`. Two-tier gate: `tbar` +-(1/2)% (deterministic), `sigma_1` statistical (+-(35)% at the binding corner `ss`, +-(60)% coarse elsewhere, plus a same-build draw-envelope check) because ngspice-47 `trnoise` is not same-seed replayable. |
+| `ctrl5` | `tb_ring_jitter_klt.spice` | the committed 5-stage transient-noise jitter vehicle itself at ss/tt/ff, -40 C, 1.62 V -- baseline control vs committed record `20260825-060208-54f5715`. Two-tier gate: `tbar` +-(1/2)% (deterministic), `sigma_1` statistical (+-(35)% at the historical operating point’s binding corner `ss`, +-(60)% coarse elsewhere, plus a same-build draw-envelope check) because ngspice-47 `trnoise` is not same-seed replayable. |
 | `ring3` | `tb_ring_jitter_klt.spice` | the 3-inversion ring's jitter + swing on the noise vehicle, 4 (T,V) x {tt,ss,ff}. |
 | `sc5` | `tb_ring_swing_current_klt.spice` | the committed deterministic swing/current deck (`sim/ro-ring5-swing-and-current/`'s own method) re-run on its own 4 x 3 grid -- deterministic baseline control: loaded `tbar`/swing +-(2)%, currents +-(5)% vs the four committed records. |
 | `sc3` | `tb_ring_swing_current_klt.spice` | the same measurement on the 3-inversion ring: its own LOADED period (no ratio estimate), its own per-ring supply current for the power row, and the buffered-output swing that answers DR-0002 Sec 2's sub-five-stage question. |
@@ -118,7 +120,10 @@ Proposed DR-0012. The study assumes no particular regulator or filter.
   (ring5) or 20 (ring3) at 1 Mbps. Rings and buffers alone draw 3.4–10.3×
   the active-power budget at those counts with open buffer outputs. The limiting quantity is
   the **peak power per ring and buffer**. At ff / 125 °C / 1.98 V the archive gives
-  66.31 µW for ring5 and 84.36 µW for ring3. The ring count must keep the total below 500 µW. At ff / −40 °C / 1.98 V the nominal five-stage period span is
+  66.31 µW for ring5 and 84.36 µW for ring3. The strict 500 µW budget permits
+  seven five-stage rings and buffers. Their conditional rate bound is 89.84 kbps
+  at tt / −40 °C / 1.62 V. The historical ss control reproduces the 77.66 kbps
+  analog-combining ceiling at six rings. At ff / −40 °C / 1.98 V the nominal five-stage period span is
   1.1686× and the pooled spread is 2.74%. A minimum 2% gap fits eight rings
   there, six at ss / −40 °C / 1.62 V and nine at tt / 27 °C / 1.80 V.
   Six is the tightest nominal packing limit studied. At ff, 14 of 30 four-ring
