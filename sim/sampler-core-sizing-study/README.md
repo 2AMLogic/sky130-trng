@@ -5,9 +5,29 @@ the two corners that miss it, ff / 1.98 V at -40 C and +125 C, to a bounded
 sizing study. This directory is that study. Everything here is
 simulation-derived and provisional until silicon.
 
-The evidence is the record under `records/` (`analysis/study.py --emit-record`
-mints it; `--check` replays it). This page says what is in the directory and
-how to regenerate it.
+The evidence is record `20261206-235526-47c5c47d` under `records/`
+(`analysis/study.py --emit-record` mints it; `--check` replays it). This
+page says what is in the directory, what the record found, and how to
+regenerate it.
+
+## Result in one table
+
+Extracted leg, whole `sampler_core` core, strict `< 500 uW`:
+
+| | -40 C | +125 C | level |
+|---|---:|---:|---|
+| `base` (PR #628's deck) | 577.2 uW | 599.6 uW | measured |
+| `gate`, candidate G | 507.5 uW | 527.0 uW | measured |
+| `gatex`, candidates G + X | 455.5 uW | 481.9 uW | projected, not extracted |
+
+G saves 69.6 / 72.6 uW and still misses the core-only bound by 7.5 / 27.0 uW.
+G+X clears the core-only bound on a projection and leaves 44.5 / 18.1 uW for
+the digital section and every other load; at +125 C that is below the digital
+section's standby leakage alone on DR-0018's survey. Neither outcome the
+issue names as done is reached, so the record goes back to the operator with
+these limits. Sample validity on the extracted circuit is unverified for
+every variant until the PEX library's sampler-output wiring is corrected
+(#865); see the second rule below.
 
 ## What was measured
 
@@ -39,7 +59,7 @@ both legs of the #604 control deck:
 | `make-ts20u-requests.py` | the three Ts = 20 us deck variants and their graded cards |
 | `submit-ts20u.py` | submit, status and collect for the fleet jobs (`--wait-for-capacity 600`, never a hand-launched grid) |
 | `corners/<name>/` | per request: `request.json`, `plan.json`, the collected `report.json`; the deck itself is regenerated, not committed |
-| `records/` | the append-only reduction record (`<id>.md`, `<id>.json`) |
+| `records/` | the append-only reduction record (`20261206-235526-47c5c47d.md`, `.json`) |
 | `test_study.py` | stdlib-only unit test; wired into CI |
 
 ## Reproduce
@@ -50,7 +70,7 @@ python3 sim/sampler-core-sizing-study/analysis/study.py
 
 # replay the committed record
 python3 sim/sampler-core-sizing-study/analysis/study.py --check \
-    sim/sampler-core-sizing-study/records/<id>.json
+    sim/sampler-core-sizing-study/records/20261206-235526-47c5c47d.json
 
 # regenerate the probe requests and re-run them locally, one corner at a time
 python3 sim/sampler-core-sizing-study/make-probe-requests.py \
