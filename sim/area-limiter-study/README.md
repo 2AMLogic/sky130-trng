@@ -7,7 +7,7 @@ an RO1 bridge on met3, and gives candidate output lanes for both folds.
 It supersedes the prior December geometry estimates. The November gate
 record supplies the digital synthesis and functional measurements. The gate
 record links its raw artifacts through its committed manifest.
-[Current floorplan estimates](records/20261205-031517-1c886990.md) ·
+[Current floorplan estimates](records/20261206-151929-59a79273.md) ·
 [Source gate measurements](records/20261121-082710-14fc78f.md) ·
 [Historical and current replay revisions](#reproducing)
 
@@ -47,7 +47,7 @@ the most area, followed by F1. The lowest edge-aligned estimate is
 **0.055898 mm²**, for F2 (recorded, not recommended). Both assume the three Q-tap pairs reach distinct
 met5 lanes with at least 7 µm pitch. The fixed-edge estimate omits a new
 escape corridor for the four taps west of the digital east edge at x = 200 µm.
-[Fold geometry and all floorplan rows](records/20261205-031517-1c886990.md)
+[Fold geometry and all floorplan rows](records/20261206-151929-59a79273.md)
 
 ### Digital area and FIFO depth
 
@@ -165,7 +165,7 @@ gives an F1 width of 218.675 µm and a fixed-edge minimum of 0.060740 mm²
 with square digital macros. The December geometry includes the VSS landing
 and gives 220.400 µm and 0.061219 mm² respectively. Replay the current
 geometry from the November gate measurement with the following command.
-[December geometry record](records/20261205-031517-1c886990.md)
+[December geometry record](records/20261206-151929-59a79273.md)
 
 ```sh
 python3 sim/area-limiter-study/harness/run-study.py --geometry-from 20261121-082710-14fc78f

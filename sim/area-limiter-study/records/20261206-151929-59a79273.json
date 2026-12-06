@@ -1,0 +1,608 @@
+{
+  "record_id": "20261206-151929-59a79273",
+  "slug": "area-limiter-study",
+  "level": "geometric estimate",
+  "claim": "Among the modeled square digital macros (aspect ratio 1.0), the lowest fixed-pin-edge estimate is 0.061219 mm2 (F1). The lowest edge-aligned estimate is 0.055898 mm2 (F2, recorded, not recommended) against the 0.05 mm2 target. The fixed-pin-edge folded figures are bbox packing bounds (no east routing corridor sized). Both depend on fitting the folded Q fanout and use a synthesis-scaled die (cross-run scale from unconstrained synthesis to rep65 die). F2 reuses ro_array_core's 48.395 x 34.595 um spans as an unverified buffer/XOR/routing allowance (bare 5.520 um ro_ring5 height gives 0.051018 mm2) and leaves vertical ring decorrelation unmeasured.",
+  "seeds": {},
+  "supersedes": "20261205-031517-1c886990",
+  "author": "loom-builder@sky130-trng",
+  "timestamp_utc": "2026-12-06T15:19:29.344913+00:00",
+  "repo_sha": "59a79273",
+  "repo_dirty": false,
+  "tools": {
+    "python": "3.12.3",
+    "platform": "Linux-7.0.0-43-generic-x86_64-with-glibc2.39"
+  },
+  "artifacts": [],
+  "artifact_manifest": null,
+  "item2_fold": {
+    "committed_sampler_core": {
+      "sampler_dff_bbox": {
+        "x0": -2.19,
+        "y0": -3.585,
+        "x1": 50.47,
+        "y1": 7.085
+      },
+      "ro_array_core_bbox": {
+        "x0": -0.585,
+        "y0": -3.5100000000000002,
+        "x1": 216.485,
+        "y1": 31.085
+      },
+      "sampler_core_bbox": {
+        "x0": -2.19,
+        "y0": -3.585,
+        "x1": 328.77,
+        "y1": 54.72
+      },
+      "width_um": 330.96,
+      "height_um": 58.305,
+      "area_um2": 19296.623
+    },
+    "fold_f1": {
+      "description": "six samplers folded into two rows of three; ro_array_core ring row geometry unchanged (all four rings in one committed row, 55.3 um pitch)",
+      "width_um": 220.4,
+      "height_um": 81.94,
+      "area_um2": 18059.576,
+      "row_a_x1": 161.79,
+      "x0_um": -2.19,
+      "x1_um": 218.21,
+      "strap_landing_x1_um": 218.21,
+      "array_offset_y_um": 47.27,
+      "routing": {
+        "model": "per-net Manhattan length between the folded endpoints (committed port coordinates; sampler row B moved to the row-A x origins one row offset up, array one more row offset up), the committed polyline's own detour excess, and an RO1 met3 bridge to the original met2 haul. Chain lengths count each recipe polyline independently, including shared segments.",
+        "nets": [
+          {
+            "net": "ro1",
+            "unfolded_um": 129.485,
+            "unfolded_vertical_um": 11.0,
+            "unfolded_horizontal_um": 118.485,
+            "folded_vertical_um": 34.635,
+            "folded_horizontal_um": 118.485,
+            "retained_detour_excess_um": 0.0,
+            "met3_bridge_waypoints_um": [
+              [
+                -0.5,
+                40.635
+              ],
+              [
+                -0.5,
+                17.0
+              ]
+            ],
+            "met2_waypoints_um": [
+              [
+                -0.5,
+                17.0
+              ],
+              [
+                117.985,
+                17.0
+              ],
+              [
+                117.985,
+                6.0
+              ]
+            ],
+            "assumed_detour_um": 0.0,
+            "folded_um": 153.12,
+            "delta_um": 23.635
+          },
+          {
+            "net": "ro2",
+            "unfolded_um": 199.48,
+            "unfolded_vertical_um": 26.135,
+            "unfolded_horizontal_um": 173.345,
+            "folded_vertical_um": 26.135,
+            "folded_horizontal_um": 6.365,
+            "retained_detour_excess_um": 0.0,
+            "assumed_detour_um": 0.0,
+            "folded_um": 32.5,
+            "delta_um": -166.98
+          },
+          {
+            "net": "ro3",
+            "unfolded_um": 254.64,
+            "unfolded_vertical_um": 26.635,
+            "unfolded_horizontal_um": 228.005,
+            "folded_vertical_um": 26.635,
+            "folded_horizontal_um": 61.025,
+            "retained_detour_excess_um": 0.0,
+            "assumed_detour_um": 0.0,
+            "folded_um": 87.66,
+            "delta_um": -166.98
+          },
+          {
+            "net": "ro4",
+            "unfolded_um": 78.565,
+            "unfolded_vertical_um": 9.0,
+            "unfolded_horizontal_um": 69.565,
+            "folded_vertical_um": 9.0,
+            "folded_horizontal_um": 97.415,
+            "retained_detour_excess_um": 0.0,
+            "assumed_detour_um": 0.0,
+            "folded_um": 106.415,
+            "delta_um": 27.85
+          },
+          {
+            "net": "xo",
+            "unfolded_um": 94.665,
+            "unfolded_vertical_um": 46.5,
+            "unfolded_horizontal_um": 29.835,
+            "folded_vertical_um": 70.135,
+            "folded_horizontal_um": 29.835,
+            "retained_detour_excess_um": 18.33,
+            "assumed_detour_um": 0.0,
+            "folded_um": 118.3,
+            "delta_um": 23.635
+          }
+        ],
+        "data_nets_net_delta_um": -258.84,
+        "supply_extensions": {
+          "vdd": {
+            "rail_end_x_um": 160.435,
+            "strap_x_um": 213.7,
+            "length_um": 53.265
+          },
+          "vss": {
+            "rail_end_x_um": 160.435,
+            "strap_x_um": 218.0,
+            "length_um": 57.565
+          }
+        },
+        "supply_strap_horizontal_extension_um": 110.83,
+        "row_risers_um": 94.54,
+        "omitted_chain_legs_um": {
+          "vdd": 55.66,
+          "vss": 55.66,
+          "clk": 55.66,
+          "rst_n": 61.26
+        },
+        "rail_and_control_chain_saving_um": -228.24,
+        "gross_added_um": 280.49,
+        "net_total_um": -281.71,
+        "assumed_detours": [
+          "RO1 rises from its met1 escape through met2 to met3 at (-0.5, 40.635) um and drops to met2 at (-0.5, 17.0) um. Both via2 landings are east of XO's met2 descent at x = -1.5 um. The vertical bridge adds no in-plane detour and requires two extra via2 transitions",
+          "row B's met1 rails extend east to the retained supply straps"
+        ],
+        "not_modelled": "via enclosure and parasitics, the separate whole-block Q-pin escapes in the internal length total, track congestion in the new row-A/row-B gap, and timing/coupling effects of the shorter or longer data hauls"
+      },
+      "q_access": [
+        {
+          "row_a": "raw_bit",
+          "row_b": "ring_bit2",
+          "common_tap_x_um": 44.9,
+          "row_b_lane_x_um": 36.9
+        },
+        {
+          "row_a": "raw_valid",
+          "row_b": "ring_bit3",
+          "common_tap_x_um": 100.56,
+          "row_b_lane_x_um": 92.56
+        },
+        {
+          "row_a": "ring_bit1",
+          "row_b": "ring_bit4",
+          "common_tap_x_um": 156.22,
+          "row_b_lane_x_um": 164.22
+        }
+      ],
+      "ring_row_unchanged": true,
+      "symmetry_verdict": "survives by construction: the four rings keep their committed single-row arrangement, pitch and per-ring vddr1..vddr4 rails byte-for-byte",
+      "supply_verdict": "vddr1..vddr4 per-ring rails unchanged; the shared vdd/vss straps and the clk/rst_n lanes need one riser per net between sampler rows, with the two supply rails extended to the retained strap columns",
+      "added_routing_estimate": "see routing (recomputed from the folded endpoints)",
+      "delta_area_um2": -1237.047,
+      "delta_width_um": -110.56,
+      "delta_height_um": 23.635,
+      "area_mm2": 0.01806
+    },
+    "fold_f2": {
+      "description": "samplers 3+3 AND the four rings in a 2x2 grid (equal 55.3 um pitch both axes)",
+      "ring_master_bbox_um": {
+        "width_um": 41.0,
+        "height_um": 5.52
+      },
+      "reused_array_span_um": {
+        "width_um": 48.395,
+        "height_um": 34.595
+      },
+      "bare_ring_height_um": 108.165,
+      "placement_assumption": "Reuses ro_array_core's 48.395 x 34.595 um ring4-to-east-edge and full vertical array spans (rather than the 41.000 x 5.520 um ro_ring5 master alone) as an unverified routing and support-cell allowance for the four output buffers and three XOR cells; bare ro_ring5 height at 55.3 um pitch gives 108.165 um. Support-cell placement and routing remain unverified.",
+      "width_um": 163.98,
+      "height_um": 137.24,
+      "area_um2": 22504.615,
+      "ring_row_unchanged": false,
+      "q_access": [
+        {
+          "row_a": "raw_bit",
+          "row_b": "ring_bit2",
+          "common_tap_x_um": 44.9,
+          "row_b_lane_x_um": 36.9
+        },
+        {
+          "row_a": "raw_valid",
+          "row_b": "ring_bit3",
+          "common_tap_x_um": 100.56,
+          "row_b_lane_x_um": 92.56
+        },
+        {
+          "row_a": "ring_bit1",
+          "row_b": "ring_bit4",
+          "common_tap_x_um": 156.22,
+          "row_b_lane_x_um": 148.22
+        }
+      ],
+      "symmetry_verdict": "does NOT survive verbatim: every ring gains a vertical neighbour no committed record measures; DR-0003 section 8's decorrelation caveat applies to the new adjacency",
+      "supply_verdict": "vddr rails per ring unchanged, but the rail routing and the well/strap pattern between grid rows are new geometry",
+      "added_routing_estimate": "strap/lane doubling as F1 plus re-plumbed ring-to-xor routes; not derived further -- recorded as the wider/lower-confidence alternative",
+      "delta_area_um2": 3207.992,
+      "delta_width_um": -166.98,
+      "delta_height_um": 78.935,
+      "area_mm2": 0.022505
+    },
+    "basis": "placement dry run: bbox arithmetic over the committed compose geometry (cell.json origins, compose.response.json bboxes); no GDS composed, no DRC/LVS run"
+  },
+  "item3_composition_overhead": {
+    "basis": "axis-aligned decomposition of the committed whole-block bbox (layout/trng_whole/report.json), cut on the committed macro bboxes; measured inputs, exact rectangle arithmetic",
+    "whole_area_um2": 126116.36,
+    "macro_areas_um2": {
+      "trng_digital": 60049.503,
+      "sampler_core": 19296.623,
+      "sum": 79346.125
+    },
+    "non_macro_um2": 46770.235,
+    "non_macro_share_pct": 37.08,
+    "rectangles_um2": {
+      "west_escape_corridor": 717.025,
+      "south_east_corridor": 32091.748,
+      "inter_macro_lane_band": 7522.08,
+      "west_of_analog_strip": 3083.447,
+      "pad_row_strip": 3355.934
+    },
+    "rectangle_sum_um2": 46770.234,
+    "reconciliation_ok": true,
+    "dimensions_um": {
+      "lane_band_gap": 20.005,
+      "pad_strip_height": 10.14,
+      "west_escape_width": 2.15,
+      "analog_overhang_east_of_digital_pins": 130.96
+    },
+    "removable_by_tighter_floorplan": {
+      "rectangles": [
+        "south_east_corridor",
+        "west_of_analog_strip"
+      ],
+      "area_um2": 35175.195,
+      "share_of_non_macro_pct": 75.21,
+      "interpretation": "occupancy share of the overhead sitting in the two named stacking-artifact rectangles; NOT a recovered area -- recovery depends on the before/after floorplan (see item4_combine fixed-vs-edge-aligned rows)",
+      "condition": "for each macro pair, alignment saves area when its modeled bounding box is smaller than the fixed-pin-edge bounding box; see the paired recovered_vs_fixed_um2 values in item4_combine"
+    },
+    "functional_overhead": {
+      "rectangles": [
+        "inter_macro_lane_band",
+        "pad_row_strip",
+        "west_escape_corridor"
+      ],
+      "area_um2": 11595.039,
+      "note": "lanes, boundary pads and the supply escape are contractual composition structure; they scale with width/height rather than vanish"
+    }
+  },
+  "item4_combine": {
+    "target_mm2": 0.05,
+    "variant_synth_cells_um2": 16129.2192,
+    "variant_synth_source": "20261121-082710-14fc78f",
+    "variant_die_side_um": 165.679,
+    "variant_die_side_40pct_um": 208.856,
+    "restack_assertion": {
+      "width_um": 378.16,
+      "height_um": 333.5,
+      "area_um2": 126116.36,
+      "area_mm2": 0.126116
+    },
+    "rows": [
+      {
+        "option": "committed composition",
+        "on_baseline": "committed 40%",
+        "area_mm2": 0.126116,
+        "topology": "fixed pin edge",
+        "confidence": "composed, verified",
+        "note": "layout/trng_whole/report.json; the only non-estimate row",
+        "risk": "none beyond the committed composition",
+        "delta_vs_baseline_mm2": 0.0,
+        "ratio_to_target": 2.522,
+        "gap_mm2": 0.076116
+      },
+      {
+        "option": "rep65-slew0531 digital, committed analog (estimate B of #251)",
+        "on_baseline": "rep65",
+        "width_um": 330.96,
+        "height_um": 282.84,
+        "area_um2": 93608.726,
+        "area_mm2": 0.093609,
+        "topology": "fixed pin edge",
+        "confidence": "measured inputs, estimated composition",
+        "note": "reproduces #251's 0.093609 mm2",
+        "risk": "promotion requires composition and a whole-block electrical audit (#251)",
+        "delta_vs_baseline_mm2": 0.0,
+        "ratio_to_target": 1.872,
+        "gap_mm2": 0.043609
+      },
+      {
+        "option": "rep65 digital + folded analog F1",
+        "on_baseline": "rep65",
+        "width_um": 220.4,
+        "height_um": 306.475,
+        "area_um2": 67547.09,
+        "area_mm2": 0.067547,
+        "topology": "fixed pin edge",
+        "confidence": "estimated",
+        "note": "fold F1 dry-run bbox 220.4 x 81.94 um",
+        "risk": "F1 re-routes data, supplies and controls. Q fanout must fit the envelope with at least 7 um between all 18 met5 lane centres; fixed-pin-edge folded rows are bbox packing bounds, not routable floorplans: with the digital east pin edge held at x = 200 um, the narrowed analog macro leaves 20.4 um (F1) or 0 um (F2) east of it, so the four shared/inter-macro taps (raw_bit, raw_valid, clk, rst_n) land west of x = 200 um over the digital macro and cannot use the committed nested-L east met5 corridor; a different inter-macro escape topology is required and its area is not included",
+        "delta_vs_baseline_mm2": -0.026062,
+        "ratio_to_target": 1.351,
+        "gap_mm2": 0.017547
+      },
+      {
+        "option": "rep65 digital + folded analog F2 (2x2 rings)",
+        "on_baseline": "rep65",
+        "width_um": 200.0,
+        "height_um": 361.775,
+        "area_um2": 72355.0,
+        "area_mm2": 0.072355,
+        "topology": "fixed pin edge",
+        "confidence": "estimated",
+        "note": "fold F2 dry-run bbox 163.98 x 137.24 um: narrower row, taller macro",
+        "risk": "F2 puts a vertical neighbour on every ring (DR-0003 section 8 decorrelation caveat, unmeasured) and grows the macro. Reuses ro_array_core's 48.395 x 34.595 um ring4-to-east-edge and full vertical array spans (rather than the 41.000 x 5.520 um ro_ring5 master alone) as an unverified routing and support-cell allowance for the four output buffers and three XOR cells; bare ro_ring5 height at 55.3 um pitch gives 108.165 um. Support-cell placement and routing remain unverified. Q fanout must fit the envelope with at least 7 um between all 18 met5 lane centres; fixed-pin-edge folded rows are bbox packing bounds, not routable floorplans: with the digital east pin edge held at x = 200 um, the narrowed analog macro leaves 20.4 um (F1) or 0 um (F2) east of it, so the four shared/inter-macro taps (raw_bit, raw_valid, clk, rst_n) land west of x = 200 um over the digital macro and cannot use the committed nested-L east met5 corridor; a different inter-macro escape topology is required and its area is not included",
+        "delta_vs_baseline_mm2": -0.021254,
+        "ratio_to_target": 1.447,
+        "gap_mm2": 0.022355
+      },
+      {
+        "option": "variant FIFO-2 digital (die est) + folded analog F1",
+        "on_baseline": "rep65",
+        "width_um": 220.4,
+        "height_um": 277.764,
+        "area_um2": 61219.145,
+        "area_mm2": 0.061219,
+        "topology": "fixed pin edge",
+        "confidence": "estimated",
+        "note": "fold F1 dry-run bbox 220.4 x 81.94 um; die side 165.68 um",
+        "risk": "F1 re-routes data, supplies and controls. Q fanout must fit the envelope with at least 7 um between all 18 met5 lane centres; fixed-pin-edge folded rows are bbox packing bounds, not routable floorplans: with the digital east pin edge held at x = 200 um, the narrowed analog macro leaves 20.4 um (F1) or 0 um (F2) east of it, so the four shared/inter-macro taps (raw_bit, raw_valid, clk, rst_n) land west of x = 200 um over the digital macro and cannot use the committed nested-L east met5 corridor; a different inter-macro escape topology is required and its area is not included; the square reference die routed the 50 kHz constrained mapping. The variant die estimate scales its area by the ratio of the two unconstrained mappings. DR-0004 \u00a74.4 adopts two words per path. Production routing and composition are tracked in #702/#703",
+        "delta_vs_baseline_mm2": -0.03239,
+        "ratio_to_target": 1.224,
+        "gap_mm2": 0.011219
+      },
+      {
+        "option": "variant FIFO-2 digital (die est) + folded analog F2 (2x2 rings)",
+        "on_baseline": "rep65",
+        "width_um": 200.0,
+        "height_um": 333.064,
+        "area_um2": 66612.763,
+        "area_mm2": 0.066613,
+        "topology": "fixed pin edge",
+        "confidence": "estimated",
+        "note": "fold F2 dry-run bbox 163.98 x 137.24 um: narrower row, taller macro; die side 165.68 um",
+        "risk": "F2 puts a vertical neighbour on every ring (DR-0003 section 8 decorrelation caveat, unmeasured) and grows the macro. Reuses ro_array_core's 48.395 x 34.595 um ring4-to-east-edge and full vertical array spans (rather than the 41.000 x 5.520 um ro_ring5 master alone) as an unverified routing and support-cell allowance for the four output buffers and three XOR cells; bare ro_ring5 height at 55.3 um pitch gives 108.165 um. Support-cell placement and routing remain unverified. Q fanout must fit the envelope with at least 7 um between all 18 met5 lane centres; fixed-pin-edge folded rows are bbox packing bounds, not routable floorplans: with the digital east pin edge held at x = 200 um, the narrowed analog macro leaves 20.4 um (F1) or 0 um (F2) east of it, so the four shared/inter-macro taps (raw_bit, raw_valid, clk, rst_n) land west of x = 200 um over the digital macro and cannot use the committed nested-L east met5 corridor; a different inter-macro escape topology is required and its area is not included; the square reference die routed the 50 kHz constrained mapping. The variant die estimate scales its area by the ratio of the two unconstrained mappings. DR-0004 \u00a74.4 adopts two words per path. Production routing and composition are tracked in #702/#703",
+        "delta_vs_baseline_mm2": -0.026996,
+        "ratio_to_target": 1.332,
+        "gap_mm2": 0.016613
+      },
+      {
+        "option": "committed 40% digital + folded analog F1",
+        "on_baseline": "committed 40%",
+        "width_um": 267.6,
+        "height_um": 357.135,
+        "area_um2": 95569.326,
+        "area_mm2": 0.095569,
+        "topology": "fixed pin edge",
+        "confidence": "estimated",
+        "note": "fold F1 dry-run bbox 220.4 x 81.94 um",
+        "risk": "F1 re-routes data, supplies and controls. Q fanout must fit the envelope with at least 7 um between all 18 met5 lane centres; fixed-pin-edge folded rows are bbox packing bounds, not routable floorplans: with the digital east pin edge held at x = 200 um, the narrowed analog macro leaves 20.4 um (F1) or 0 um (F2) east of it, so the four shared/inter-macro taps (raw_bit, raw_valid, clk, rst_n) land west of x = 200 um over the digital macro and cannot use the committed nested-L east met5 corridor; a different inter-macro escape topology is required and its area is not included",
+        "delta_vs_baseline_mm2": -0.030547,
+        "ratio_to_target": 1.911,
+        "gap_mm2": 0.045569
+      },
+      {
+        "option": "committed 40% digital + folded analog F2 (2x2 rings)",
+        "on_baseline": "committed 40%",
+        "width_um": 247.2,
+        "height_um": 412.435,
+        "area_um2": 101953.932,
+        "area_mm2": 0.101954,
+        "topology": "fixed pin edge",
+        "confidence": "estimated",
+        "note": "fold F2 dry-run bbox 163.98 x 137.24 um: narrower row, taller macro",
+        "risk": "F2 puts a vertical neighbour on every ring (DR-0003 section 8 decorrelation caveat, unmeasured) and grows the macro. Reuses ro_array_core's 48.395 x 34.595 um ring4-to-east-edge and full vertical array spans (rather than the 41.000 x 5.520 um ro_ring5 master alone) as an unverified routing and support-cell allowance for the four output buffers and three XOR cells; bare ro_ring5 height at 55.3 um pitch gives 108.165 um. Support-cell placement and routing remain unverified. Q fanout must fit the envelope with at least 7 um between all 18 met5 lane centres; fixed-pin-edge folded rows are bbox packing bounds, not routable floorplans: with the digital east pin edge held at x = 200 um, the narrowed analog macro leaves 20.4 um (F1) or 0 um (F2) east of it, so the four shared/inter-macro taps (raw_bit, raw_valid, clk, rst_n) land west of x = 200 um over the digital macro and cannot use the committed nested-L east met5 corridor; a different inter-macro escape topology is required and its area is not included",
+        "delta_vs_baseline_mm2": -0.024162,
+        "ratio_to_target": 2.039,
+        "gap_mm2": 0.051954
+      },
+      {
+        "option": "variant FIFO-2 digital (40% die est) + folded analog F1",
+        "on_baseline": "committed 40%",
+        "width_um": 231.406,
+        "height_um": 320.941,
+        "area_um2": 74267.89,
+        "area_mm2": 0.074268,
+        "topology": "fixed pin edge",
+        "confidence": "estimated",
+        "note": "fold F1 dry-run bbox 220.4 x 81.94 um; die side 208.86 um",
+        "risk": "F1 re-routes data, supplies and controls. Q fanout must fit the envelope with at least 7 um between all 18 met5 lane centres; fixed-pin-edge folded rows are bbox packing bounds, not routable floorplans: with the digital east pin edge held at x = 200 um, the narrowed analog macro leaves 20.4 um (F1) or 0 um (F2) east of it, so the four shared/inter-macro taps (raw_bit, raw_valid, clk, rst_n) land west of x = 200 um over the digital macro and cannot use the committed nested-L east met5 corridor; a different inter-macro escape topology is required and its area is not included; the square reference die routed the 50 kHz constrained mapping. The variant die estimate scales its area by the ratio of the two unconstrained mappings. DR-0004 \u00a74.4 adopts two words per path. Production routing and composition are tracked in #702/#703",
+        "delta_vs_baseline_mm2": -0.051848,
+        "ratio_to_target": 1.485,
+        "gap_mm2": 0.024268
+      },
+      {
+        "option": "variant FIFO-2 digital (40% die est) + folded analog F2 (2x2 rings)",
+        "on_baseline": "committed 40%",
+        "width_um": 211.006,
+        "height_um": 376.241,
+        "area_um2": 79389.339,
+        "area_mm2": 0.079389,
+        "topology": "fixed pin edge",
+        "confidence": "estimated",
+        "note": "fold F2 dry-run bbox 163.98 x 137.24 um: narrower row, taller macro; die side 208.86 um",
+        "risk": "F2 puts a vertical neighbour on every ring (DR-0003 section 8 decorrelation caveat, unmeasured) and grows the macro. Reuses ro_array_core's 48.395 x 34.595 um ring4-to-east-edge and full vertical array spans (rather than the 41.000 x 5.520 um ro_ring5 master alone) as an unverified routing and support-cell allowance for the four output buffers and three XOR cells; bare ro_ring5 height at 55.3 um pitch gives 108.165 um. Support-cell placement and routing remain unverified. Q fanout must fit the envelope with at least 7 um between all 18 met5 lane centres; fixed-pin-edge folded rows are bbox packing bounds, not routable floorplans: with the digital east pin edge held at x = 200 um, the narrowed analog macro leaves 20.4 um (F1) or 0 um (F2) east of it, so the four shared/inter-macro taps (raw_bit, raw_valid, clk, rst_n) land west of x = 200 um over the digital macro and cannot use the committed nested-L east met5 corridor; a different inter-macro escape topology is required and its area is not included; the square reference die routed the 50 kHz constrained mapping. The variant die estimate scales its area by the ratio of the two unconstrained mappings. DR-0004 \u00a74.4 adopts two words per path. Production routing and composition are tracked in #702/#703",
+        "delta_vs_baseline_mm2": -0.046727,
+        "ratio_to_target": 1.588,
+        "gap_mm2": 0.029389
+      },
+      {
+        "option": "rep65 digital + folded analog F1, edge-aligned",
+        "on_baseline": "rep65",
+        "width_um": 222.55,
+        "height_um": 306.475,
+        "area_um2": 68206.011,
+        "area_mm2": 0.068206,
+        "topology": "edge-aligned",
+        "confidence": "geometric estimate (floorplan change)",
+        "note": "west edges aligned; lane band, pad strip and west escape kept",
+        "risk": "west edges aligned; pin access and routing across the lane band are unchecked; F1 re-routes data, supplies and controls. Q fanout must fit the envelope with at least 7 um between all 18 met5 lane centres; fixed-pin-edge folded rows are bbox packing bounds, not routable floorplans: with the digital east pin edge held at x = 200 um, the narrowed analog macro leaves 20.4 um (F1) or 0 um (F2) east of it, so the four shared/inter-macro taps (raw_bit, raw_valid, clk, rst_n) land west of x = 200 um over the digital macro and cannot use the committed nested-L east met5 corridor; a different inter-macro escape topology is required and its area is not included",
+        "delta_vs_baseline_mm2": -0.025403,
+        "ratio_to_target": 1.364,
+        "gap_mm2": 0.018206,
+        "recovered_vs_fixed_um2": -658.921
+      },
+      {
+        "option": "rep65 digital + folded analog F2 (2x2 rings), edge-aligned",
+        "on_baseline": "rep65",
+        "width_um": 196.54,
+        "height_um": 361.775,
+        "area_um2": 71103.258,
+        "area_mm2": 0.071103,
+        "topology": "edge-aligned",
+        "confidence": "geometric estimate (floorplan change)",
+        "note": "west edges aligned; lane band, pad strip and west escape kept",
+        "risk": "west edges aligned; pin access and routing across the lane band are unchecked; F2 puts a vertical neighbour on every ring (DR-0003 section 8 decorrelation caveat, unmeasured) and grows the macro. Reuses ro_array_core's 48.395 x 34.595 um ring4-to-east-edge and full vertical array spans (rather than the 41.000 x 5.520 um ro_ring5 master alone) as an unverified routing and support-cell allowance for the four output buffers and three XOR cells; bare ro_ring5 height at 55.3 um pitch gives 108.165 um. Support-cell placement and routing remain unverified. Q fanout must fit the envelope with at least 7 um between all 18 met5 lane centres; fixed-pin-edge folded rows are bbox packing bounds, not routable floorplans: with the digital east pin edge held at x = 200 um, the narrowed analog macro leaves 20.4 um (F1) or 0 um (F2) east of it, so the four shared/inter-macro taps (raw_bit, raw_valid, clk, rst_n) land west of x = 200 um over the digital macro and cannot use the committed nested-L east met5 corridor; a different inter-macro escape topology is required and its area is not included",
+        "delta_vs_baseline_mm2": -0.022506,
+        "ratio_to_target": 1.422,
+        "gap_mm2": 0.021103,
+        "recovered_vs_fixed_um2": 1251.742
+      },
+      {
+        "option": "variant FIFO-2 digital (die est) + folded analog F1, edge-aligned",
+        "on_baseline": "rep65",
+        "width_um": 222.55,
+        "height_um": 277.764,
+        "area_um2": 61816.338,
+        "area_mm2": 0.061816,
+        "topology": "edge-aligned",
+        "confidence": "geometric estimate (floorplan change)",
+        "note": "west edges aligned; lane band, pad strip and west escape kept",
+        "risk": "west edges aligned; pin access and routing across the lane band are unchecked; F1 re-routes data, supplies and controls. Q fanout must fit the envelope with at least 7 um between all 18 met5 lane centres; fixed-pin-edge folded rows are bbox packing bounds, not routable floorplans: with the digital east pin edge held at x = 200 um, the narrowed analog macro leaves 20.4 um (F1) or 0 um (F2) east of it, so the four shared/inter-macro taps (raw_bit, raw_valid, clk, rst_n) land west of x = 200 um over the digital macro and cannot use the committed nested-L east met5 corridor; a different inter-macro escape topology is required and its area is not included; the square reference die routed the 50 kHz constrained mapping. The variant die estimate scales its area by the ratio of the two unconstrained mappings. DR-0004 \u00a74.4 adopts two words per path. Production routing and composition are tracked in #702/#703",
+        "delta_vs_baseline_mm2": -0.031793,
+        "ratio_to_target": 1.236,
+        "gap_mm2": 0.011816,
+        "recovered_vs_fixed_um2": -597.193
+      },
+      {
+        "option": "variant FIFO-2 digital (die est) + folded analog F2 (2x2 rings), edge-aligned",
+        "on_baseline": "rep65",
+        "width_um": 167.829,
+        "height_um": 333.064,
+        "area_um2": 55897.706,
+        "area_mm2": 0.055898,
+        "topology": "edge-aligned",
+        "confidence": "geometric estimate (floorplan change)",
+        "note": "west edges aligned; lane band, pad strip and west escape kept",
+        "risk": "west edges aligned; pin access and routing across the lane band are unchecked; F2 puts a vertical neighbour on every ring (DR-0003 section 8 decorrelation caveat, unmeasured) and grows the macro. Reuses ro_array_core's 48.395 x 34.595 um ring4-to-east-edge and full vertical array spans (rather than the 41.000 x 5.520 um ro_ring5 master alone) as an unverified routing and support-cell allowance for the four output buffers and three XOR cells; bare ro_ring5 height at 55.3 um pitch gives 108.165 um. Support-cell placement and routing remain unverified. Q fanout must fit the envelope with at least 7 um between all 18 met5 lane centres; fixed-pin-edge folded rows are bbox packing bounds, not routable floorplans: with the digital east pin edge held at x = 200 um, the narrowed analog macro leaves 20.4 um (F1) or 0 um (F2) east of it, so the four shared/inter-macro taps (raw_bit, raw_valid, clk, rst_n) land west of x = 200 um over the digital macro and cannot use the committed nested-L east met5 corridor; a different inter-macro escape topology is required and its area is not included; the square reference die routed the 50 kHz constrained mapping. The variant die estimate scales its area by the ratio of the two unconstrained mappings. DR-0004 \u00a74.4 adopts two words per path. Production routing and composition are tracked in #702/#703",
+        "delta_vs_baseline_mm2": -0.037711,
+        "ratio_to_target": 1.118,
+        "gap_mm2": 0.005898,
+        "recovered_vs_fixed_um2": 10715.057
+      },
+      {
+        "option": "committed 40% digital + folded analog F1, edge-aligned",
+        "on_baseline": "committed 40%",
+        "width_um": 247.2,
+        "height_um": 357.135,
+        "area_um2": 88283.772,
+        "area_mm2": 0.088284,
+        "topology": "edge-aligned",
+        "confidence": "geometric estimate (floorplan change)",
+        "note": "west edges aligned; lane band, pad strip and west escape kept",
+        "risk": "west edges aligned; pin access and routing across the lane band are unchecked; F1 re-routes data, supplies and controls. Q fanout must fit the envelope with at least 7 um between all 18 met5 lane centres; fixed-pin-edge folded rows are bbox packing bounds, not routable floorplans: with the digital east pin edge held at x = 200 um, the narrowed analog macro leaves 20.4 um (F1) or 0 um (F2) east of it, so the four shared/inter-macro taps (raw_bit, raw_valid, clk, rst_n) land west of x = 200 um over the digital macro and cannot use the committed nested-L east met5 corridor; a different inter-macro escape topology is required and its area is not included",
+        "delta_vs_baseline_mm2": -0.037832,
+        "ratio_to_target": 1.766,
+        "gap_mm2": 0.038284,
+        "recovered_vs_fixed_um2": 7285.554
+      },
+      {
+        "option": "committed 40% digital + folded analog F2 (2x2 rings), edge-aligned",
+        "on_baseline": "committed 40%",
+        "width_um": 247.2,
+        "height_um": 412.435,
+        "area_um2": 101953.932,
+        "area_mm2": 0.101954,
+        "topology": "edge-aligned",
+        "confidence": "geometric estimate (floorplan change)",
+        "note": "west edges aligned; lane band, pad strip and west escape kept",
+        "risk": "west edges aligned; pin access and routing across the lane band are unchecked; F2 puts a vertical neighbour on every ring (DR-0003 section 8 decorrelation caveat, unmeasured) and grows the macro. Reuses ro_array_core's 48.395 x 34.595 um ring4-to-east-edge and full vertical array spans (rather than the 41.000 x 5.520 um ro_ring5 master alone) as an unverified routing and support-cell allowance for the four output buffers and three XOR cells; bare ro_ring5 height at 55.3 um pitch gives 108.165 um. Support-cell placement and routing remain unverified. Q fanout must fit the envelope with at least 7 um between all 18 met5 lane centres; fixed-pin-edge folded rows are bbox packing bounds, not routable floorplans: with the digital east pin edge held at x = 200 um, the narrowed analog macro leaves 20.4 um (F1) or 0 um (F2) east of it, so the four shared/inter-macro taps (raw_bit, raw_valid, clk, rst_n) land west of x = 200 um over the digital macro and cannot use the committed nested-L east met5 corridor; a different inter-macro escape topology is required and its area is not included",
+        "delta_vs_baseline_mm2": -0.024162,
+        "ratio_to_target": 2.039,
+        "gap_mm2": 0.051954,
+        "recovered_vs_fixed_um2": 0.0
+      },
+      {
+        "option": "variant FIFO-2 digital (40% die est) + folded analog F1, edge-aligned",
+        "on_baseline": "committed 40%",
+        "width_um": 222.55,
+        "height_um": 320.941,
+        "area_um2": 71425.507,
+        "area_mm2": 0.071426,
+        "topology": "edge-aligned",
+        "confidence": "geometric estimate (floorplan change)",
+        "note": "west edges aligned; lane band, pad strip and west escape kept",
+        "risk": "west edges aligned; pin access and routing across the lane band are unchecked; F1 re-routes data, supplies and controls. Q fanout must fit the envelope with at least 7 um between all 18 met5 lane centres; fixed-pin-edge folded rows are bbox packing bounds, not routable floorplans: with the digital east pin edge held at x = 200 um, the narrowed analog macro leaves 20.4 um (F1) or 0 um (F2) east of it, so the four shared/inter-macro taps (raw_bit, raw_valid, clk, rst_n) land west of x = 200 um over the digital macro and cannot use the committed nested-L east met5 corridor; a different inter-macro escape topology is required and its area is not included; the square reference die routed the 50 kHz constrained mapping. The variant die estimate scales its area by the ratio of the two unconstrained mappings. DR-0004 \u00a74.4 adopts two words per path. Production routing and composition are tracked in #702/#703",
+        "delta_vs_baseline_mm2": -0.05469,
+        "ratio_to_target": 1.429,
+        "gap_mm2": 0.021426,
+        "recovered_vs_fixed_um2": 2842.383
+      },
+      {
+        "option": "variant FIFO-2 digital (40% die est) + folded analog F2 (2x2 rings), edge-aligned",
+        "on_baseline": "committed 40%",
+        "width_um": 211.006,
+        "height_um": 376.241,
+        "area_um2": 79389.339,
+        "area_mm2": 0.079389,
+        "topology": "edge-aligned",
+        "confidence": "geometric estimate (floorplan change)",
+        "note": "west edges aligned; lane band, pad strip and west escape kept",
+        "risk": "west edges aligned; pin access and routing across the lane band are unchecked; F2 puts a vertical neighbour on every ring (DR-0003 section 8 decorrelation caveat, unmeasured) and grows the macro. Reuses ro_array_core's 48.395 x 34.595 um ring4-to-east-edge and full vertical array spans (rather than the 41.000 x 5.520 um ro_ring5 master alone) as an unverified routing and support-cell allowance for the four output buffers and three XOR cells; bare ro_ring5 height at 55.3 um pitch gives 108.165 um. Support-cell placement and routing remain unverified. Q fanout must fit the envelope with at least 7 um between all 18 met5 lane centres; fixed-pin-edge folded rows are bbox packing bounds, not routable floorplans: with the digital east pin edge held at x = 200 um, the narrowed analog macro leaves 20.4 um (F1) or 0 um (F2) east of it, so the four shared/inter-macro taps (raw_bit, raw_valid, clk, rst_n) land west of x = 200 um over the digital macro and cannot use the committed nested-L east met5 corridor; a different inter-macro escape topology is required and its area is not included; the square reference die routed the 50 kHz constrained mapping. The variant die estimate scales its area by the ratio of the two unconstrained mappings. DR-0004 \u00a74.4 adopts two words per path. Production routing and composition are tracked in #702/#703",
+        "delta_vs_baseline_mm2": -0.046727,
+        "ratio_to_target": 1.588,
+        "gap_mm2": 0.029389,
+        "recovered_vs_fixed_um2": 0.0
+      }
+    ],
+    "best_option": "variant FIFO-2 digital (die est) + folded analog F1",
+    "best_area_mm2": 0.061219,
+    "best_topology": "fixed pin edge",
+    "best_shortfall_mm2": 0.011219,
+    "reaches_target": false,
+    "best_edge_aligned_option": "variant FIFO-2 digital (die est) + folded analog F2 (2x2 rings), edge-aligned",
+    "best_edge_aligned_area_mm2": 0.055898,
+    "best_edge_aligned_reaches_target": false,
+    "f2_bare_ring_edge_aligned": {
+      "width_um": 167.829,
+      "height_um": 303.989,
+      "area_um2": 51018.084,
+      "area_mm2": 0.051018
+    },
+    "at_best_width_um": 220.4,
+    "digital_height_budget_to_reach_target_um": 114.78,
+    "edge_aligned_f1_width_um": 222.55,
+    "edge_aligned_f1_digital_height_at_equality_um": 112.58,
+    "hypothetical_restack_at_budget": {
+      "width_um": 220.4,
+      "height_um": 226.86,
+      "area_um2": 50000.0,
+      "area_mm2": 0.05
+    },
+    "verdict_text": "All rows use square digital macros, following the rep65 aspect ratio of 1.0. The smallest fixed-pin-edge estimate is 0.061219 mm2 (1.224x target); the folded fixed-pin-edge estimates are bbox packing bounds that omit the east routing corridor. The lowest edge-aligned point estimate is 0.055898 mm2 (variant FIFO-2 digital (die est) + folded analog F2 (2x2 rings), edge-aligned; recorded, not recommended). F2 reuses ro_array_core's 48.395 x 34.595 um spans as an unverified routing/support-cell allowance; substituting the bare 5.520 um ro_ring5 master height at 55.3 um pitch gives 108.165 um (0.051018 mm2 edge-aligned, still > 0.05 mm2). Both footprints and the following F1 boundaries assume the Q fanout and distinct met5 lanes fit the estimated envelopes. With F1 held fixed, a digital square of side 114.78 um gives equality at 0.050000 mm2 (a bbox packing bound, no east corridor sized). Alignment adds 2.15 um of escape width and tightens that boundary to 112.58 um. The strict target needs a smaller square in each topology. The larger square has 13,173 um2, compared with 16,129 um2 of mapped FIFO-2 cells before routing.",
+    "largest_remaining_limiter": "the square digital macro. The FIFO-2 die estimate is 27,449 um2 using the cross-run scale of 1.702 um2 of rep65 die per um2 of unconstrained synthesized cells. The F1 analog bbox (18060 um2) is second in the best fixed-edge row, followed by composition overhead (lane band, pads and escape)"
+  },
+  "source_gate_record": "20261121-082710-14fc78f",
+  "source_artifact_manifest": "manifests/artifacts/area-limiter-study-20261121-082710-14fc78f.manifest.json"
+}
