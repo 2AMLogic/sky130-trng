@@ -311,7 +311,7 @@ def w90_body(xor: str, vdd: float) -> str:
     h: list[str] = []
     a = h.append
     a("* issue #921 sizing study: the xor-combining-bandwidth w_90 sweep")
-    a(f"* (sim/xor-combining-bandwidth/testbench/tb_xor2_pulse_width.spice) on")
+    a("* (sim/xor-combining-bandwidth/testbench/tb_xor2_pulse_width.spice) on")
     a(f"* {gate}. Nine identical gates, each driven by a 50 % duty PULSE whose")
     a("* high time is 8 ps longer than the swept half-period w, each output")
     a("* loaded by one further gate input -- the committed deck's own method.")

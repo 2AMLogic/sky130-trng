@@ -17,16 +17,24 @@ rotted:
   sweep uses the committed pulse rule;
 * per-leg power is the signed rail sum times VDD; the verdict is strict;
 * `load_ts20u` refuses a non-done job, an errored measurement, a helper that
-  disagrees with the rail sum, and a deck whose hashes disagree;
+  disagrees with the rail sum, and a deck whose hashes disagree; a job that
+  ended in klt's verdict exit (3) loads and names the graded card that
+  missed its limit, because a failing candidate is evidence, not an error;
 * `check_matched` refuses a fleet mismatched in runner, engine, models, PDK
   or PEX library, and a baseline that is not PR #628's deck;
+* `sampler_output_aliases` compares the PEX descriptor's six sampler-output
+  aliases with the LVS record and refuses a missing alias or a non-match;
 * `entropy_margin` is the cube of the period ratio; `min_h` reads the Ts =
   20 us rows and refuses their absence; `w90_of` is the committed
   interpolation and refuses a sweep that never crosses 0.90;
 * the full reduction over the COMMITTED probes runs, marks the fleet section
-  pending, and reproduces the committed 121.99 ps w_90 control.
+  pending, and reproduces the committed 121.99 ps w_90 control;
+* the full reduction over the COMMITTED fleet reports pins the baseline to
+  PR #628's figures, pins both finalists, grades the core-only bound, and
+  replays the committed record.
 
-No klt, no PDK, no ngspice: synthetic reports exercise the fleet paths.
+No klt, no PDK, no ngspice: synthetic reports exercise the fleet paths; the
+committed reports and probes are read as files.
 """
 from __future__ import annotations
 
@@ -36,6 +44,7 @@ import importlib.util
 import json
 import math
 import re
+import shutil
 import tempfile
 from pathlib import Path
 
@@ -207,9 +216,6 @@ def test_ts20u_decks() -> None:
 def test_probe_deck() -> None:
     print("probe deck")
     body = P.deck_body("gate", "min", 1.98)
-    lines = body.splitlines()
-    srcs = [l.split()[0] for l in lines if l[:1] == "V" and l.split()[0][1:3] in RAIL_PREFIXES]
-    req_meas = P.measurements("gate", 1.98)
     check(".subckt xor2_min a b y vdd vss" in body and "xa3 t1 t2 xo vddx3 vss xor2_min" in body,
           "xor=min defines xor2_min and instantiates it in all three tree gates")
     check("Vclk clk 0 PULSE(0 1.98 320n 100p 100p 99n 100n)" in body, "clk=gate: 1 ns low per 100 ns, first edge 320 ns")
@@ -224,14 +230,11 @@ def test_probe_deck() -> None:
                     if l.startswith("V") and l.split()[0] in {s for s, _ in P.RAILS}}
         check(keys == body_src == {s for s, _ in P.RAILS}, "supply_v keys are exactly the deck's voltage-source names")
         check(req["backend"] == "local" and len(req["corners"]["process"]) == 1, "single-corner, local backend")
-        w = P.make_w90_request(Path(tmp) / "w", corner="ff", temp_c=-40.0, vdd=1.98, xor="min")
+        P.make_w90_request(Path(tmp) / "w", corner="ff", temp_c=-40.0, vdd=1.98, xor="min")
     wtext = P.w90_body("std", 1.98).splitlines()
     va = [l for l in wtext if l.startswith("Va")]
     check(va[0] == "Va1 a1 0 PULSE(0 1.98 2n 8p 8p 492p 1000p)" and va[-1] == "Va9 a9 0 PULSE(0 1.98 2n 8p 8p 17p 50p)",
           "w_90 sweep: committed pulse rule (high = w - 8 ps, period = 2w) at both ends")
-
-
-RAIL_PREFIXES = {"r1", "r2", "r3", "r4", "b", "x1", "x3", "sb", "sr", "sv"}
 
 
 # ------------------------------------------------------------- reducer pieces
@@ -303,6 +306,8 @@ def synth_vals(p: str, i_rings=-1e-5, i_block=-2e-4, helper=None) -> dict:
         v[f"{p}_xo_{t}"] = 1.0
     v[f"{p}_snap_valid"] = 1.98
     v[f"{p}_snap_bit"] = 0.0
+    for i in (1, 2, 3, 4):
+        v[f"{p}_snap_bit{i}"] = 1.0
     if helper is not None:
         v[f"{p}_pwr_act"] = helper
     return v
@@ -373,6 +378,91 @@ def test_load_ts20u() -> None:
             R.CORNERS = saved
 
 
+def verdict_failed_report(vals: dict, failed=("x_snap_valid",), state="failed", code="3",
+                          status="fail", engine_exit=0, signal=None) -> dict:
+    rep = synth_report(vals, status="pass")
+    for m in rep["corners"][0]["measurements"]:
+        if m["name"] in failed:
+            m["status"] = "fail"
+    rep["status"] = status
+    rep["corners"][0]["engine_exit_code"] = engine_exit
+    rep["corners"][0]["engine_killed_by_signal"] = signal
+    rep["environment"]["remote"].update(state=state, exit_code=code)
+    return rep
+
+
+def test_verdict_failed_job() -> None:
+    print("verdict-failed job")
+    with tempfile.TemporaryDirectory() as tmp:
+        saved = R.CORNERS
+        R.CORNERS = Path(tmp)
+        try:
+            vals = {**synth_vals("x", i_block=-2.2e-4), **synth_vals("s")}
+            d = Path(tmp) / "base-ts20u-125C-1.98V"
+            write_ts20u_dir(d, "base", "125C", vals, "d" * 64,
+                            report=verdict_failed_report(vals))
+            r = R.load_ts20u("base", "125C")
+            check(r["job_outcome"] == "completed; verdict fail (klt exit 3)"
+                  and r["failed_limits"] == ["x_snap_valid"],
+                  "a job that ended in klt's verdict exit loads, and names the card that missed its limit")
+            check(math.isclose(r["legs"]["x"]["total_uw"], (4 * 1e-5 + 2.2e-4) * 1.98 * 1e6),
+                  "its measurements are reduced, not discarded")
+            rep = verdict_failed_report(vals, state="failed", code="3", status="fail", engine_exit=1)
+            (d / "report.json").write_text(json.dumps(rep))
+            check(raises(R.load_ts20u, R.EvidenceError, "base", "125C"), "exit 3 with a non-zero engine exit refuses")
+            rep = verdict_failed_report(vals, signal="KILL")
+            (d / "report.json").write_text(json.dumps(rep))
+            check(raises(R.load_ts20u, R.EvidenceError, "base", "125C"), "exit 3 with an engine signal refuses")
+            rep = verdict_failed_report(vals, state="timeout", code="124", status="fail")
+            (d / "report.json").write_text(json.dumps(rep))
+            check(raises(R.load_ts20u, R.EvidenceError, "base", "125C"), "a ceiling kill (exit 124) refuses")
+            rep = verdict_failed_report(vals, state="failed", code="3", status="pass")
+            (d / "report.json").write_text(json.dumps(rep))
+            check(raises(R.load_ts20u, R.EvidenceError, "base", "125C"), "a failed job whose report says pass refuses")
+        finally:
+            R.CORNERS = saved
+
+
+def _alias_files(root: Path, aliases: dict, lvs_ref: dict) -> None:
+    desc, lvs = root / "pex.json", root / "lvs.json"
+    desc.write_text(json.dumps({"cells": [{"net_aliases": aliases}]}))
+    lvs.write_text(json.dumps({"status": "match",
+                               "net_correspondence": [{"layout": k, "reference": v} for k, v in lvs_ref.items()]}))
+    return desc, lvs
+
+
+def test_sampler_output_aliases() -> None:
+    print("sampler output aliases")
+    # design port -> the extractor net LVS puts it on
+    nets = {p: f"q|y${i}" for i, p in enumerate(R.OUTPUT_PORTS)}
+    lvs = {net: port for port, net in nets.items()}           # layout net -> reference port
+    with tempfile.TemporaryDirectory() as tmp:
+        saved = R.PEX_DESCRIPTOR, R.LVS_RECORD
+        try:
+            R.PEX_DESCRIPTOR, R.LVS_RECORD = _alias_files(Path(tmp), dict(lvs), lvs)
+            al = R.sampler_output_aliases()
+            check(set(al) == set(R.OUTPUT_PORTS) and all(v["agrees"] for v in al.values()),
+                  "a descriptor that agrees with the LVS record on all six outputs passes")
+            # library port -> the net its alias keys it to: four outputs rotated
+            rot = {"raw_bit": nets["ring_bit2"], "raw_valid": nets["raw_bit"],
+                   "ring_bit1": nets["raw_valid"], "ring_bit2": nets["ring_bit1"],
+                   "ring_bit3": nets["ring_bit3"], "ring_bit4": nets["ring_bit4"]}
+            R.PEX_DESCRIPTOR, R.LVS_RECORD = _alias_files(Path(tmp), {n: p for p, n in rot.items()}, lvs)
+            al = R.sampler_output_aliases()
+            check(sum(not v["agrees"] for v in al.values()) == 4 and al["raw_valid"]["lvs_reference"] == "raw_bit"
+                  and al["ring_bit3"]["agrees"], "a rotated four-of-six alias table reports exactly those four")
+            R.PEX_DESCRIPTOR, R.LVS_RECORD = _alias_files(
+                Path(tmp), {n: p for p, n in rot.items() if p != "ring_bit4"}, lvs)
+            check(raises(R.sampler_output_aliases, R.EvidenceError), "a descriptor missing an output alias refuses")
+            R.PEX_DESCRIPTOR, R.LVS_RECORD = _alias_files(Path(tmp), rot, nets)
+            lvs = json.loads(R.LVS_RECORD.read_text())
+            lvs["status"] = "mismatch"
+            R.LVS_RECORD.write_text(json.dumps(lvs))
+            check(raises(R.sampler_output_aliases, R.EvidenceError), "an LVS record that is not a match refuses")
+        finally:
+            R.PEX_DESCRIPTOR, R.LVS_RECORD = saved
+
+
 def test_check_matched() -> None:
     print("check_matched")
     def one(v, tag, **over):
@@ -424,7 +514,92 @@ def test_committed_probes() -> None:
     check(math.isclose(summary["refuted_by_dr0003"]["duty_floor"],
                        1 / summary["dr0003_inputs"]["margin_ratio"]), "duty floor is the reciprocal of the margin")
     check(summary.get("ts20u") is None, "probes-only summary carries no fleet block")
-    check(raises(R.build, R.EvidenceError), "the full build refuses while a fleet report is missing")
+    check("sampler_output_aliases" not in summary and "pr628_agreement_uw" not in summary,
+          "probes-only summary carries nothing that needs a fleet report")
+
+
+def test_missing_fleet_report() -> None:
+    print("missing fleet report")
+    with tempfile.TemporaryDirectory() as tmp:
+        dst = Path(tmp) / "corners"
+        shutil.copytree(R.CORNERS, dst, ignore=shutil.ignore_patterns(
+            "netlist.cir", ".klt", "__pycache__", "*.log", "submit.json", "report-attempt*"))
+        (dst / "gatex-ts20u-125C-1.98V" / "report.json").unlink()
+        saved = R.CORNERS
+        R.CORNERS = dst
+        try:
+            try:
+                R.build()
+                check(False, "the full build refuses while a fleet report is missing")
+            except R.EvidenceError as exc:
+                check("missing input" in str(exc) and "gatex-ts20u-125C-1.98V" in str(exc),
+                      "the full build refuses while a fleet report is missing, naming it")
+        finally:
+            R.CORNERS = saved
+
+
+def test_committed_fleet() -> None:
+    print("committed fleet reports")
+    summary, body = R.build()
+    t = summary["ts20u"]
+    x = {v: {tag: t[v][tag]["legs"]["x"]["total_uw"] for tag, _ in R.TEMPS} for v in R.TS20U_VARIANTS}
+    check((round(x["base"]["m40C"], 3), round(x["base"]["125C"], 3)) == (577.157, 599.616),
+          "the base control reads 577.157 / 599.616 uW on the extracted leg (PR #628's figures)")
+    check((round(x["gate"]["m40C"], 3), round(x["gate"]["125C"], 3)) == (507.538, 527.037),
+          "candidate G reads 507.538 / 527.037 uW extracted: a real saving that still misses 500 uW")
+    check((round(x["gatex"]["m40C"], 3), round(x["gatex"]["125C"], 3)) == (455.529, 481.920),
+          "candidate G+X projects 455.529 / 481.920 uW extracted")
+    for tag in ("m40C", "125C"):
+        check(R.verdict(x["base"][tag]) == "FAIL" and R.verdict(x["gate"][tag]) == "FAIL"
+              and R.verdict(x["gatex"][tag]) == "PASS",
+              f"{tag}: base and G fail the core-only bound, the G+X projection passes it")
+    level = {v: json.loads((R.CORNERS / f"{v}-ts20u-m40C-1.98V" / "plan.json").read_text())["level"]
+             for v in R.TS20U_VARIANTS}
+    check(level["base"].startswith("measured") and level["gate"].startswith("measured")
+          and level["gatex"].startswith("projected"),
+          "only base and G are labelled measured; G+X is labelled projected")
+    check(t["base"]["m40C"]["job_outcome"] == "completed (klt exit 0)"
+          and t["gate"]["m40C"]["job_outcome"] == "completed; verdict fail (klt exit 3)"
+          and t["base"]["125C"]["failed_limits"] == ["x_snap_valid"]
+          and t["gate"]["m40C"]["failed_limits"] == ["x_snap_valid", "x_pwr_act"]
+          and t["gatex"]["125C"]["failed_limits"] == [],
+          "job outcomes and the graded cards that missed their limit are recorded per deck")
+    check(all(v == 0.0 for v in summary["pr628_agreement_uw"].values()) and set(summary["pr628_agreement_uw"]) == {
+        "m40C-x_uw", "m40C-s_uw", "125C-x_uw", "125C-s_uw"},
+          "the base control reproduces PR #628's four committed legs, quantized to exactly 0")
+    sv = {p: [t[v][tag]["legs"][p]["snap_valid_v"] for v in R.TS20U_VARIANTS for tag, _ in R.TEMPS]
+          for p in ("x", "s")}
+    check(all(v >= R.RAW_VALID_MIN_V for v in sv["s"]), "the schematic leg asserts raw_valid in all six decks")
+    check(sum(v < R.RAW_VALID_MIN_V for v in sv["x"]) == 3, "the extracted leg reads raw_valid low in three decks")
+    al = summary["sampler_output_aliases"]
+    check(set(al) == set(R.OUTPUT_PORTS) and all(v["agrees"] == (v["lvs_reference"] == p) for p, v in al.items()),
+          "the six output aliases are compared with lvs.json, port by port")
+    bad = sorted(p for p, v in al.items() if not v["agrees"])
+    print(f"      (committed descriptor: {len(bad)} of 6 output aliases disagree with lvs.json: {bad})")
+    if bad:
+        check("**None of the extracted-leg readings is a sample-validity result" in body,
+              "with a disagreeing descriptor, the record says the extracted-leg readings are no validity result")
+        check(all(f"| `{p}` | `{al[p]['lvs_reference']}` |" in body for p in bad),
+              "the record tabulates each mis-wired port against the sampler it carries")
+    else:
+        check("wires the six sampler outputs as the design does" in body,
+              "with an agreeing descriptor, the record says the library is wired as designed")
+    dg = summary["digital_leakage_125c_uw"]
+    check(math.isclose(dg["liberty_100c_view_uw"], 19.3287, abs_tol=1e-4)
+          and math.isclose(dg["extrapolated_125c_uw"], 73.8013, abs_tol=1e-4),
+          "the digital leakage figures are read from DR-0018's standby record")
+    check(R.TARGET_UW - x["gatex"]["125C"] < dg["liberty_100c_view_uw"],
+          "the projected G+X headroom at +125 C is below the digital leakage lower bound")
+    check("## 7. Result" in body and "Neither outcome the issue names as done is reached" in body,
+          "the record states that neither done-when outcome is reached")
+
+
+def test_record_replay() -> None:
+    print("record replay")
+    recs = sorted((HERE / "records").glob("*.json"))
+    check(len(recs) == 1, f"exactly one reduction record is committed under records/ ({[r.name for r in recs]})")
+    for r in recs:
+        check(R.main(["--check", str(r)]) == 0, f"replays {r.name}")
 
 
 def main() -> int:
@@ -434,8 +609,13 @@ def main() -> int:
     test_probe_deck()
     test_arithmetic()
     test_load_ts20u()
+    test_verdict_failed_job()
+    test_sampler_output_aliases()
     test_check_matched()
     test_committed_probes()
+    test_missing_fleet_report()
+    test_committed_fleet()
+    test_record_replay()
     if FAILURES:
         print(f"\n{len(FAILURES)} FAILED:")
         for f in FAILURES:

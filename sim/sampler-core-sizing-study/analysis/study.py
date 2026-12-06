@@ -24,7 +24,15 @@ Arithmetic that would silently lie if it rotted:
   where a report carries the helper card, it must agree with that sum;
 * the verdict grades the unrounded total against the strict < 500 uW bound;
 * a candidate's saving is measured only against a baseline whose fleet
-  runner, engine, model library and PEX library hash all match its own;
+  runner, engine, model library and PDK revision all match its own;
+* a job that ended in klt's verdict exit (3: a graded measurement missed its
+  limit) is a COMPLETED run whose failure the tables must show -- refusing it
+  would hide a failing candidate; any other non-done state refuses;
+* the study's `base` control must reproduce PR #628's own committed reports;
+* the six sampler-output aliases of the committed PEX descriptor are compared
+  with the LVS record they claim to come from, because the graded
+  `raw_valid` check on the extracted leg is a validity result only if that
+  library wires the port the way the design does;
 * the entropy-binding recheck scales DR-0003's `Q_array` by the cube of the
   measured ring-1 period ratio at ss / -40 C / 1.62 V (sigma_1 is a property
   of the untouched starved stages) and, for a gated ring, by T_on / T_s;
@@ -39,10 +47,10 @@ partial table. No klt, no PDK, no ngspice runs here.
 from __future__ import annotations
 
 import argparse
-import datetime as _dt
 import hashlib
 import json
 import math
+import re
 import sys
 from pathlib import Path
 
@@ -64,6 +72,13 @@ RECORDS = SLUG_DIR / "records"
 OPERATING_POINT_RECORD = REPO / "sim" / "ro-array-operating-point" / "records" / "20260825-093740-53f1f7a.json"
 BATTERY_RECORD = REPO / "sim" / "raw-bit-min-entropy" / "records" / "20261010-102516-3966094.json"
 VOLUME_RECORD = REPO / "sim" / "raw-bit-volume-campaign" / "records" / "20261010-095913-3966094.json"
+#: PR #628's own Ts = 20 us reports (the same deck this study re-measures as `base`)
+PR628_REPORTS = REPO / "sim" / "post-layout-sampler-core" / "corners"
+#: the committed PEX descriptor and the LVS record its sampler-output aliases cite
+PEX_DESCRIPTOR = REPO / "layout" / "pex-sampler-core" / "pex.json"
+LVS_RECORD = REPO / "layout" / "sampler_core" / "lvs.json"
+#: DR-0018's two-word standby record: the digital section's leakage at ff / 125 C / 1.98 V
+IDLE_LEAKAGE_RECORD = REPO / "sim" / "ro-array-idle-leakage" / "records" / "20261203-170822-4eb71307.md"
 
 CLAIM = ("sampler_core sizing study (issue #921): where the ff / 1.98 V active power goes, which "
          "candidates save what against their cost in jitter and entropy, and the measured Ts = 20 us "
@@ -86,6 +101,16 @@ RAILS_PROBE = ("vddr1", "vddr2", "vddr3", "vddr4", "vddb", "vddx12", "vddx3",
                "vddsb", "vddsr", "vddsv")
 TS20U_VARIANTS = ("base", "gate", "gatex")
 TEMPS = (("m40C", -40.0), ("125C", 125.0))
+#: the six sampler outputs as the deck names them (raw_bit, raw_valid, ring_bit1..4)
+SNAP_OUTS = ("bit", "valid", "bit1", "bit2", "bit3", "bit4")
+#: logic-high limit the requests grade `raw_valid` against (make-ts20u-requests.py)
+RAW_VALID_MIN_V = gen.RAW_VALID_MIN_V
+OUTPUT_PORTS = ("raw_bit", "raw_valid", "ring_bit1", "ring_bit2", "ring_bit3", "ring_bit4")
+#: `base` must reproduce PR #628's committed reports to here (uW per leg)
+PR628_AGREEMENT_UW = 1e-6
+_DIGITAL_RE = re.compile(
+    r"The digital contribution is ([0-9.]+) .W using the ff / 100 .C / [0-9.]+ V\s+view and "
+    r"([0-9.]+) .W with the survey's exponential temperature extrapolation")
 
 
 class EvidenceError(RuntimeError):
@@ -154,6 +179,33 @@ def load_w90(name: str) -> dict[str, float]:
     return out
 
 
+def job_outcome(report: dict, name: str) -> str:
+    """How the fleet job ended, from the report alone.
+
+    klt exits 3 when a graded measurement misses its limit: the engine still
+    ran to completion and the report is usable evidence -- of a FAILURE the
+    tables must show. Only that state and a clean exit are accepted; a crash,
+    a ceiling kill or an errored corner refuses.
+    """
+    remote = report.get("environment", {}).get("remote") or {}
+    corner = (report.get("corners") or [{}])[0]
+    state, code, status = remote.get("state"), str(remote.get("exit_code")), report.get("status")
+    engine_ran = (corner.get("engine_exit_code") == 0
+                  and corner.get("engine_killed_by_signal") is None)
+    if (state, code, status) == ("done", "0", "pass"):
+        return "completed (klt exit 0)"
+    if (state, code, status) == ("failed", "3", "fail") and engine_ran:
+        return "completed; verdict fail (klt exit 3)"
+    raise EvidenceError(f"{name}: job {remote.get('job_id')} state {state} exit {code} "
+                        f"(report {status}, engine exit {corner.get('engine_exit_code')})")
+
+
+def failed_limits(report: dict) -> list[str]:
+    """The graded measurements that missed their limit, in report order."""
+    return [mm["name"] for mm in (report["corners"][0].get("measurements") or [])
+            if mm.get("status") == "fail"]
+
+
 def load_ts20u(variant: str, tag: str) -> dict:
     d = CORNERS / f"{variant}-ts20u-{tag}-1.98V"
     name = d.name
@@ -168,9 +220,7 @@ def load_ts20u(variant: str, tag: str) -> dict:
     if env.get("netlist_sha256") != plan["netlist_sha256"]:
         raise EvidenceError(f"{name}: reported deck {env.get('netlist_sha256')} != planned "
                             f"deck {plan['netlist_sha256']}")
-    if remote.get("state") != "done" or str(remote.get("exit_code")) not in ("0", "3"):
-        raise EvidenceError(f"{name}: job {remote.get('job_id')} state {remote.get('state')} "
-                            f"exit {remote.get('exit_code')}")
+    outcome = job_outcome(report, name)
     legs = {}
     for p in ("x", "s"):
         rails = [m[f"{p}_ir{i}_act"] for i in (1, 2, 3, 4)]
@@ -182,6 +232,7 @@ def load_ts20u(variant: str, tag: str) -> dict:
             "periods_ns": [(m[f"{p}_r{i}b"] - m[f"{p}_r{i}a"]) * 1e9 / 10 for i in (1, 2, 3, 4)],
             "xo_max_v": m[f"{p}_xo_max"], "xo_min_v": m[f"{p}_xo_min"], "xo_avg_v": m[f"{p}_xo_avg"],
             "snap_valid_v": m[f"{p}_snap_valid"], "snap_bit_v": m[f"{p}_snap_bit"],
+            "snap_v": {out: m[f"{p}_snap_{out}"] for out in SNAP_OUTS},
         }
         leg["total_uw"] = leg["rings_uw"] + leg["block_uw"]
         if f"{p}_pwr_act" in m:
@@ -202,10 +253,71 @@ def load_ts20u(variant: str, tag: str) -> dict:
         "pdk_version": (report.get("provenance", {}).get("pdk") or {}).get("version"),
         "elapsed_s": remote.get("elapsed_seconds"),
         "report_status": report.get("status"),
+        "job_outcome": outcome,
+        "failed_limits": failed_limits(report),
         "snap_valid_status": {mm["name"]: mm["status"] for mm in
                               (report["corners"][0].get("measurements") or [])
                               if mm["name"].endswith("_snap_valid")},
     }
+
+
+def leg_total_uw(m: dict[str, float], p: str) -> float:
+    """A leg's whole-core power from its five `.meas AVG` rail cards."""
+    return -(sum(m[f"{p}_ir{i}_act"] for i in (1, 2, 3, 4)) + m[f"{p}_ib_act"]) * VDD * 1e6
+
+
+def check_pr628(fleet: dict) -> dict[str, float]:
+    """`base` must reproduce PR #628's own committed reports (same deck, other fleet jobs).
+
+    Returns the signed difference per leg in uW; refuses beyond PR628_AGREEMENT_UW.
+    """
+    out: dict[str, float] = {}
+    for tag, _ in TEMPS:
+        name = f"ts20u-{tag}-1.98V"
+        rep = read_json(PR628_REPORTS / name / "report.json")
+        if rep.get("environment", {}).get("netlist_sha256") != gen.PR628_NETLIST_SHA256:
+            raise EvidenceError(f"PR #628 {name}: not the deck this study calls `base`")
+        m = corner_measurements(rep, f"PR #628 {name}")
+        for p in ("x", "s"):
+            delta = fleet["base"][tag]["legs"][p]["total_uw"] - leg_total_uw(m, p)
+            if abs(delta) > PR628_AGREEMENT_UW:
+                raise EvidenceError(f"{name} [{p}]: study base differs from PR #628's report by "
+                                    f"{delta:+.6f} uW")
+            # quantized: two sum() orders of the same cards differ by ~1e-13 uW, and
+            # replay_equal reads 0.0 versus any non-zero float as a difference (DR-0020)
+            out[f"{tag}-{p}_uw"] = round(delta, 9)
+    return out
+
+
+def sampler_output_aliases() -> dict[str, dict]:
+    """The committed PEX descriptor's six sampler-output aliases against the LVS record.
+
+    `layout/pex-sampler-core/pex.json` states its `net_aliases` were built from
+    `layout/sampler_core/lvs.json`'s `net_correspondence`. Each of the six
+    output ports must map the same extractor net in both, or the extracted
+    library wires that port to a different sampler than the design does.
+    """
+    lvs = read_json(LVS_RECORD)
+    if lvs.get("status") != "match":
+        raise EvidenceError("layout/sampler_core/lvs.json is not a match; nothing to compare against")
+    ref = {e["layout"].lower(): e["reference"].lower() for e in lvs.get("net_correspondence") or []}
+    al = read_json(PEX_DESCRIPTOR)["cells"][0]["net_aliases"]
+    out: dict[str, dict] = {}
+    for key, value in al.items():
+        if value in OUTPUT_PORTS:
+            r = ref.get(key.lower())
+            out[value] = {"lvs_reference": r, "agrees": r == value}
+    if set(out) != set(OUTPUT_PORTS) or any(v["lvs_reference"] is None for v in out.values()):
+        raise EvidenceError("pex.json does not alias all six sampler outputs to nets lvs.json names")
+    return out
+
+
+def digital_leakage_125c_uw() -> dict[str, float]:
+    """DR-0018's digital standby figures at ff / 125 C / 1.98 V, from the cited record."""
+    mt = _DIGITAL_RE.search(IDLE_LEAKAGE_RECORD.read_text())
+    if not mt:
+        raise EvidenceError(f"no digital-contribution sentence in {IDLE_LEAKAGE_RECORD.name}")
+    return {"liberty_100c_view_uw": float(mt.group(1)), "extrapolated_125c_uw": float(mt.group(2))}
 
 
 # ------------------------------------------------------------------ derived
@@ -240,8 +352,8 @@ def w90_of(sw: dict[str, float]) -> float:
 
 
 def build(*, probes_only: bool = False) -> tuple[dict, str]:
-    """Reduce every committed input; `probes_only` prints sections 1-3 and 5-6
-    with the fleet section marked pending (no record may be minted that way)."""
+    """Reduce every committed input; `probes_only` prints the sections that need no fleet
+    report and marks the rest pending (no record may be minted that way)."""
     op = read_json(OPERATING_POINT_RECORD)
     q_required = op["entropy"]["q_required"]
     q_array = op["chosen"]["q_array_chosen"]
@@ -259,10 +371,18 @@ def build(*, probes_only: bool = False) -> tuple[dict, str]:
         raise EvidenceError(f"committed-gate w_90 control {w90_s[('std', '1.98V')] * 1e12:.2f} ps "
                             f"is outside {W90_CONTROL_TOL:.0%} of the committed 121.99 ps")
 
-    # ---- entropy-binding recheck (ss / -40 C / 1.62 V, ring 1)
+    # ---- entropy-binding recheck (ss / -40 C / 1.62 V). DR-0003 sizes on one loaded
+    # period (the wstv = 0.42 ring), so ring 1 carries the scaling; all four rings
+    # are read to show the resized gate moves them together.
     t0_base = ring1_ns(ent[("base", "std")])
+    base_periods = ring_periods_ns(ent[("base", "std")])
     margin = {key: entropy_margin(t0_base, ring1_ns(ent[key]), q_array, q_required, t_s_min)
               for key in ent}
+    for key, v in ent.items():
+        margin[key]["t0_all_rings_ns"] = ring_periods_ns(v)
+        margin[key]["t0_shift_all_rings_pct"] = [
+            (a / b - 1) * 100 for a, b in zip(ring_periods_ns(v), base_periods)]
+        margin[key]["dr0003_t0_loaded_ns"] = op["entropy"]["t0_loaded_s"] * 1e9
 
     # ---- combining bound per XOR variant (ff / -40 C / 1.98 V)
     comb = {}
@@ -300,8 +420,12 @@ def build(*, probes_only: bool = False) -> tuple[dict, str]:
 
     fleet = None if probes_only else {v: {tag: load_ts20u(v, tag) for tag, _ in TEMPS}
                                       for v in TS20U_VARIANTS}
+    pr628 = aliases = digital = None
     if fleet is not None:
         check_matched(fleet)
+        pr628 = check_pr628(fleet)
+        aliases = sampler_output_aliases()
+        digital = digital_leakage_125c_uw()
 
     summary = {
         "record_id": None, "slug": "sampler-core-sizing-study", "claim": CLAIM,
@@ -312,7 +436,8 @@ def build(*, probes_only: bool = False) -> tuple[dict, str]:
         "target_uw": TARGET_UW, "vdd_v": VDD,
         "dr0003_inputs": {"operating_point_record": OPERATING_POINT_RECORD.name,
                           "q_required": q_required, "q_array_chosen": q_array,
-                          "t_s_min_s": t_s_min, "margin_ratio": q_margin_ratio},
+                          "t_s_min_s": t_s_min, "margin_ratio": q_margin_ratio,
+                          "t0_loaded_s": op["entropy"]["t0_loaded_s"]},
         "probes": {
             f"split-{c}-{x}-{tag}": {
                 "netlist_sha256": read_json(
@@ -329,13 +454,22 @@ def build(*, probes_only: bool = False) -> tuple[dict, str]:
         "refuted_by_dr0003": refuted,
     }
     if fleet is not None:
+        summary["pr628_agreement_uw"] = pr628
+        summary["sampler_output_aliases"] = aliases
+        summary["digital_leakage_125c_uw"] = digital
         summary["ts20u"] = {
             v: {tag: {k: r[k] for k in ("name", "job_id", "runner_klt_version", "engine_version",
                                         "models_lib_sha256", "netlist_sha256", "pdk_version",
-                                        "elapsed_s", "report_status", "snap_valid_status")}
+                                        "elapsed_s", "report_status", "job_outcome", "failed_limits",
+                                        "snap_valid_status")}
                       | {"legs": r["legs"]} for tag, r in d.items()}
             for v, d in fleet.items()}
     return summary, render(summary, fleet, probes, split, ent, w90_s)
+
+
+def ring_periods_ns(m: dict[str, float]) -> list[float]:
+    """All four loaded-ring periods of a probe, the control deck's own estimator."""
+    return [(m[f"r{i}b"] - m[f"r{i}a"]) * 1e9 / 10 for i in (1, 2, 3, 4)]
 
 
 def entropy_margin(t0_base_ns: float, t0_ns: float, q_array: float, q_required: float,
@@ -407,18 +541,20 @@ def render(S: dict, fleet: dict, probes, split, ent, w90_s) -> str:
     rf = S["refuted_by_dr0003"]
     cb = S["combining_bound"]
     a(f"| G | sampler clock gating: masters transparent {gen.GATE_LOW_S * 1e9:.0f} ns per 20 us "
-      f"instead of 10.04 us; capture edges unchanged | none (a pulse former, < 1 uW, is a follow-up) "
+      f"instead of 10.04 us; capture edges unchanged | no analog devices; the 200 ns window needs a "
+      f"one-shot per period that is not sized here "
       f"| {cd['G']['m40C']['total_uw']:.1f} uW | {cd['G']['125C']['total_uw']:.1f} uW "
-      f"| none: rings untouched, ring-1 period at the entropy corner identical "
-      f"({S['entropy_corner']['gate-std']['t0_shift_pct']:+.3f} %) | finalist (measured, section 4) |")
+      f"| none by construction: rings, loads and capture instants unchanged; the gated deck reproduces "
+      f"the control's four ring periods at the entropy corner (ring 1 "
+      f"{S['entropy_corner']['gate-std']['t0_shift_pct']:+.3f} %) | finalist, measured in section 4 |")
     a(f"| X | xor2 main structure halved to the minimum width (0.84/0.42 um) | yes: `layout/xor2/` "
       f"and every parent composition re-route | {cd['X']['m40C']['total_uw']:.1f} uW "
       f"| {cd['X']['125C']['total_uw']:.1f} uW | w_90 {cb['std']['w90_ps']:.1f} -> {cb['min']['w90_ps']:.1f} ps "
       f"at ff / -40 C / 1.98 V; N_max_combine {math.floor(cb['std']['n_max_ring1'])} -> "
       f"{math.floor(cb['min']['n_max_ring1'])} (ring 1) / {math.floor(cb['std']['n_max_fastest'])} -> "
       f"{math.floor(cb['min']['n_max_fastest'])} (fastest ring) against N = 4; ring-1 period at the "
-      f"entropy corner {S['entropy_corner']['base-min']['t0_shift_pct']:+.3f} % | ranked second: "
-      f"only projectable here (no resized layout) |")
+      f"entropy corner {S['entropy_corner']['base-min']['t0_shift_pct']:+.3f} %; raw-bit entropy "
+      f"result open | finalist, projected only: no resized layout exists |")
     a(f"| G+X | both | yes (X) | {cd['GX']['m40C']['total_uw']:.1f} uW | {cd['GX']['125C']['total_uw']:.1f} uW "
       f"| as X | projected (PEX-annotated) in section 4 |")
     a(f"| R2 | ring enable gating between samples | none | <= {rf['ring_gate_max_save_uw']['m40C']:.1f} uW "
@@ -470,13 +606,14 @@ def render(S: dict, fleet: dict, probes, split, ent, w90_s) -> str:
         a("**Pending**: the six Ts = 20 us fleet reports are not collected yet "
           "(run submit-ts20u.py collect).")
         a("")
-        return "\n".join(L) + "\n" + render_tail(S)
+        return "\n".join(L) + "\n" + render_tail(S, None)
     a("Per leg: ring rails and shared VDD from the `.meas AVG` rail cards over W_ACT = 20.32-40.32 us "
-      "(one complete clk period), uW = current x 1.98 V. Verdict: strict < 500 uW on the unrounded total. "
-      "A core-only PASS is necessary, not sufficient: the target is whole-block, and the digital share "
-      "is #308's.")
+      "(one complete clk period), uW = current x 1.98 V. Verdict: strict < 500 uW on the unrounded "
+      "core-only total. A core-only PASS is necessary, not sufficient: the target is whole-block, and "
+      "the digital share is #308's.")
     a("")
-    a("| T | variant | level | leg | ring rails | shared VDD | whole core | headroom | verdict | raw_valid (V) |")
+    a("| T | variant | level | leg | ring rails | shared VDD | whole core | headroom | core-only verdict | "
+      "raw_valid at 35.3 us (V) |")
     a("|---|---|---|---|---:|---:|---:|---:|---|---:|")
     for tag, t in TEMPS:
         for v in TS20U_VARIANTS:
@@ -488,7 +625,7 @@ def render(S: dict, fleet: dict, probes, split, ent, w90_s) -> str:
                   f"{g['total_uw']:.1f} | {TARGET_UW - g['total_uw']:+.1f} | {verdict(g['total_uw'])} | "
                   f"{g['snap_valid_v']:.4f} |")
     a("")
-    a("### Measured saving against the matched baseline (same fleet, runner, engine, models, PEX)")
+    a("### Measured saving against the matched baseline (same fleet, runner, engine, models, PDK)")
     a("")
     a("| T | candidate | level | leg | baseline | candidate | saving | candidate verdict |")
     a("|---|---|---|---|---:|---:|---:|---|")
@@ -500,6 +637,41 @@ def render(S: dict, fleet: dict, probes, split, ent, w90_s) -> str:
                 c = fleet[v][tag]["legs"][p]["total_uw"]
                 a(f"| {t:+g} C | {v} | {level} | {legname} | {b:.1f} | {c:.1f} | {b - c:+.1f} "
                   f"({(b - c) / b * 100:.1f} %) | {verdict(c)} |")
+    a("")
+    a("### What each finalist establishes (extracted leg)")
+    a("")
+    a("| candidate | level | -40 C | +125 C | meets < 500 uW core-only at both? |")
+    a("|---|---|---:|---:|---|")
+    rows = {v: {tag: fleet[v][tag]["legs"]["x"]["total_uw"] for tag, _ in TEMPS} for v in ("gate", "gatex")}
+    for v, label in (("gate", "G"), ("gatex", "G+X")):
+        level = fleet[v]["m40C"]["plan"]["level"].split(" (")[0]
+        over = [TARGET_UW - rows[v][tag] for tag, _ in TEMPS]
+        if all(o < 0 for o in over):
+            verdict_txt = (f"no: {-over[0]:.1f} / {-over[1]:.1f} uW over the bound")
+        else:
+            verdict_txt = f"projected only: {over[0]:.1f} / {over[1]:.1f} uW left for every other load"
+        a(f"| {label} | {level} | {rows[v]['m40C']:.1f} uW ({verdict(rows[v]['m40C'])}) | "
+          f"{rows[v]['125C']:.1f} uW ({verdict(rows[v]['125C'])}) | {verdict_txt} |")
+    a("")
+    a("Candidate G's saving is a measurement of the extracted circuit. Candidate X has no layout: the "
+      "`gatex` extracted leg is the committed library with 24 device cards halved and every wire kept, "
+      "so its saving is a projection and its extraction is not evidence about a real cell.")
+    a("")
+    a("### Budget left for the other loads")
+    a("")
+    dig = S["digital_leakage_125c_uw"]
+    hot = TARGET_UW - rows["gatex"]["125C"]
+    for tag, t in TEMPS:
+        a(f"- {t:+g} C: G is {rows['gate'][tag] - TARGET_UW:.1f} uW over the 500 uW bound on the "
+          f"extracted core alone; G+X (projected) leaves {TARGET_UW - rows['gatex'][tag]:.1f} uW of "
+          f"the whole-block bound for the digital section and every other load.")
+    a("")
+    a(f"No digital switching power is measured (#308). For scale only, not as a measurement of the "
+      f"whole block: on DR-0018's two-word standby survey the digital section's leakage alone at "
+      f"ff / +125 C / 1.98 V is {dig['liberty_100c_view_uw']:.2f} uW on the hottest available Liberty "
+      f"view (a lower bound) and {dig['extrapolated_125c_uw']:.2f} uW extrapolated to 125 C "
+      f"(`{IDLE_LEAKAGE_RECORD.parent.name}/{IDLE_LEAKAGE_RECORD.name}`; pre-layout). Either figure "
+      f"exceeds the {hot:.1f} uW G+X projects to leave at +125 C, before any switching.")
     a("")
     a("### Sampler bank inside the gated window (shared-VDD current)")
     a("")
@@ -513,58 +685,190 @@ def render(S: dict, fleet: dict, probes, split, ent, w90_s) -> str:
                 a(f"| {t:+g} C | {v} | {legname} | {g['pregate_uw']:.1f} uW | {g['gate_window_uw']:.1f} uW | "
                   f"{share:+.2f} uW |")
     a("")
+    a("### Every sampler output at the snapshot (V, at 35.3 us)")
+    a("")
+    a("Both decks capture at the 20.32 us rising edge. `raw_valid` is the one output with a "
+      "deterministic expected value: its `d` pin is tied to VDD.")
+    a("")
+    a("| T | variant | leg | raw_bit | raw_valid | ring_bit1 | ring_bit2 | ring_bit3 | ring_bit4 |")
+    a("|---|---|---|---:|---:|---:|---:|---:|---:|")
+    for tag, t in TEMPS:
+        for v in TS20U_VARIANTS:
+            for p, legname in (("x", "extracted"), ("s", "schematic")):
+                s = fleet[v][tag]["legs"][p]["snap_v"]
+                a(f"| {t:+g} C | {v} | {legname} | " + " | ".join(f"{s[o]:.4f}" for o in SNAP_OUTS) + " |")
+    a("")
+    a("### Sample validity")
+    a("")
+    hi = RAW_VALID_MIN_V
+    sch = [(v, tag) for v in TS20U_VARIANTS for tag, _ in TEMPS
+           if fleet[v][tag]["legs"]["s"]["snap_valid_v"] < hi]
+    if sch:
+        a(f"On the schematic leg `raw_valid` reads below {hi:.2f} V at the snapshot in "
+          f"{len(sch)} of {len(TS20U_VARIANTS) * 2} decks ({', '.join(f'{v} {tag}' for v, tag in sch)}).")
+    else:
+        a(f"On the schematic leg `raw_valid` reads VDD at the snapshot in all "
+          f"{len(TS20U_VARIANTS) * 2} decks: at both temperatures the 20.32 us capture asserts for "
+          f"the baseline and for both candidates, and the value holds to 35.3 us.")
+        a("")
+    ext = [(v, tag) for v in TS20U_VARIANTS for tag, _ in TEMPS
+           if fleet[v][tag]["legs"]["x"]["snap_valid_v"] < hi]
+    al = S["sampler_output_aliases"]
+    bad = {p: e for p, e in al.items() if not e["agrees"]}
+    x_r1_high = all(fleet[v][tag]["legs"]["x"]["snap_v"]["bit1"] >= hi
+                    for v in TS20U_VARIANTS for tag, _ in TEMPS)
+    if not bad:
+        a(f"On the extracted leg it reads VDD in {len(TS20U_VARIANTS) * 2 - len(ext)} of "
+          f"{len(TS20U_VARIANTS) * 2} decks, and the committed PEX library wires the six sampler "
+          f"outputs as the design does (every `pex.json` output alias agrees with `lvs.json`).")
+    else:
+        a(f"On the extracted leg it reads logic LOW in {len(ext)} of {len(TS20U_VARIANTS) * 2} decks "
+          f"({', '.join(f'{v} {tag}' for v, tag in ext)}). **None of the extracted-leg readings is a "
+          f"sample-validity result.** The committed PEX descriptor "
+          f"`{PEX_DESCRIPTOR.relative_to(REPO).as_posix()}` keys {len(bad)} of its six "
+          f"sampler-output aliases to extractor nets that "
+          f"`{LVS_RECORD.relative_to(REPO).as_posix()}` (status `match`) assigns to other ports:")
+        a("")
+        a("| port, as the extracted library wires it | carries the sampler whose designed output is | "
+          "designed source of that sampler |")
+        a("|---|---|---|")
+        for p in OUTPUT_PORTS:
+            if p in bad:
+                a(f"| `{p}` | `{bad[p]['lvs_reference']}` | {DESIGN_SOURCE[bad[p]['lvs_reference']]} |")
+        a("")
+        a("Every netlist renamed with that descriptor, the committed "
+          "`layout/pex-sampler-core/sampler_core_pex.spice` included, therefore wires those ports to "
+          "different samplers than `design/sampler_core.spice` does. The graded `raw_valid` card on "
+          "the extracted leg samples a combining node, which is why it reads high or low from deck "
+          "to deck" + (", and `ring_bit1` reads VDD in every extracted deck above"
+                        if x_r1_high else "") + ". The readings are "
+          "reported as recorded. Sample validity on the extracted circuit is unverified for every "
+          "variant here, the baseline included, until the library is corrected (#865). Rail currents "
+          "do not depend on which port a sampler drives, so the power tables are unaffected.")
+    a("")
     a("### Provenance")
     a("")
-    a("| variant | T | job | runner klt | ngspice | elapsed | report |")
-    a("|---|---|---|---|---|---:|---|")
+    a("| variant | T | job | how it ended | graded cards that missed their limit | elapsed |")
+    a("|---|---|---|---|---|---:|")
     for tag, t in TEMPS:
         for v in TS20U_VARIANTS:
             r = fleet[v][tag]
-            a(f"| {v} | {t:+g} C | `{r['job_id']}` | {r['runner_klt_version']} | {r['engine_version']} | "
-              f"{r['elapsed_s']} s | {r['report_status']} |")
+            a(f"| {v} | {t:+g} C | `{r['job_id']}` | {r['job_outcome']} | "
+              f"{', '.join(r['failed_limits']) or 'none'} | {r['elapsed_s']} s |")
     a("")
-    a(f"The `base` deck is PR #628's, byte for byte (sha256 `{gen.PR628_NETLIST_SHA256[:16]}...`); "
-      f"model library sha256 `{fleet['base']['m40C']['models_lib_sha256'][:16]}...`, "
-      f"open_pdks `{fleet['base']['m40C']['pdk_version']}`.")
+    agree = max(abs(x) for x in S["pr628_agreement_uw"].values())
+    agree_txt = "identically" if agree == 0.0 else f"to within {agree:.1e} uW"
+    a(f"All six jobs: runner klt {fleet['base']['m40C']['runner_klt_version']}, ngspice "
+      f"{fleet['base']['m40C']['engine_version']}, model library sha256 "
+      f"`{fleet['base']['m40C']['models_lib_sha256'][:16]}...`, open_pdks "
+      f"`{fleet['base']['m40C']['pdk_version'].split()[-1]}`. The `base` deck is PR #628's, byte for "
+      f"byte (sha256 `{gen.PR628_NETLIST_SHA256[:16]}...`), and reproduces PR #628's own committed "
+      f"reports on other fleet jobs {agree_txt} on all four legs.")
     a("")
-    return "\n".join(L) + "\n" + render_tail(S)
+    return "\n".join(L) + "\n" + render_tail(S, fleet)
 
 
-def render_tail(S: dict) -> str:
-    """Sections 5-6: the entropy-binding recheck and the raw-bit entropy status."""
+def render_tail(S: dict, fleet: dict | None) -> str:
+    """Sections 5-7: the entropy-binding recheck, the raw-bit entropy status and the result."""
     L: list[str] = []
     a = L.append
     op = S["dr0003_inputs"]
-    a("## 5. Entropy-binding recheck (ss / -40 C / 1.62 V, ring 1, projected schematic)")
+    ec = S["entropy_corner"]
+    a("## 5. Entropy-binding recheck (ss / -40 C / 1.62 V, projected schematic)")
     a("")
-    a("Q_array scales with the cube of the ring-1 period ratio (sigma_1 belongs to the untouched "
-      "starved stages). DR-0003: Q_array = "
+    a("DR-0003 sizes the array on one loaded ring period, the `wstv` = 0.42 ring's "
+      f"({op['t0_loaded_s'] * 1e9:.4f} ns in `{OPERATING_POINT_RECORD.parent.parent.name}/`), with "
+      "Q_ring = sigma_1^2 T_s / T_0^3 and sigma_1 a property of the starved stages no candidate here "
+      "touches. Each deck's ring-1 period therefore rescales DR-0003's Q_array by the cube of its "
+      "ratio to the control's. The probes read 5.4122 ns against DR-0003's 5.4686 ns: a different "
+      "deck (the assembled core, not the array testbench), so only ratios between candidates are "
+      "used. The period is read with the sampler masters transparent, the state at every capture "
+      "edge. DR-0003: Q_array = "
       f"{op['q_array_chosen']:.4g} against the requirement {op['q_required']:.4g} "
       f"({op['margin_ratio']:.3f}x).")
     a("")
-    a("| variant | ring-1 period | shift | Q_array | x requirement | smallest T_s for N = 4 |")
-    a("|---|---:|---:|---:|---:|---:|")
+    a("| variant | ring-1 period | shift vs control | all four rings' shift | Q_array | x requirement | "
+      "smallest T_s for N = 4 |")
+    a("|---|---:|---:|---|---:|---:|---:|")
     for key in (("base", "std"), ("gate", "std"), ("base", "min"), ("gate", "min")):
-        e = S["entropy_corner"][f"{key[0]}-{key[1]}"]
-        a(f"| clk={key[0]} xor={key[1]} | {e['t0_ns']:.4f} ns | {e['t0_shift_pct']:+.3f} % | "
+        e = ec[f"{key[0]}-{key[1]}"]
+        shifts = "/".join(f"{x:+.3f}" for x in e["t0_shift_all_rings_pct"])
+        a(f"| clk={key[0]} xor={key[1]} | {e['t0_ns']:.4f} ns | {e['t0_shift_pct']:+.3f} % | {shifts} % | "
           f"{e['q_array']:.4g} | {e['q_ratio']:.3f}x | {e['t_s_min_us']:.2f} us |")
+    a("")
+    a("Candidate G costs nothing here by construction: its deck differs from the control's only in "
+      "the clk source, and reproduces the control's four periods to every printed digit. That reading "
+      "is a deck-equivalence control, taken before the first clock edge; it is not a jitter "
+      "measurement. Gating changes how long each sampler state lasts, not what the rings do in that "
+      "state, and the load on each ring tap at the capture edge is the control's. Candidate X makes "
+      "every ring slower by 0.06-0.07 %, which lowers Q_array by 0.3 % as 1/T_0^3: the margin over the "
+      "requirement goes from 3.6 % to 3.3 %.")
     a("")
     a("## 6. Raw-bit entropy at Ts = 20 us")
     a("")
     bat = read_json(BATTERY_RECORD)
-    a(f"The transistor-level raw-bit deck costs ~2400 s per bit at Ts = 20 us "
-      f"(`sim/raw-bit-volume-campaign/README.md`), so no transistor-level stream at the design period "
-      f"exists. The Ts = 20 us evidence is the calibrated behavioural model's "
-      f"{BATTERY_RECORD.name} over `{VOLUME_RECORD.name}` (2^20 bits per corner, 18 corners): "
-      f"it samples with an ideal edge, which is exactly the capture-edge abstraction both the "
-      f"49.8 %-duty circuit and the gated one implement, and its calibration inputs -- the ring "
-      f"periods, jitter and combining fidelity of an untouched array -- do not change under "
-      f"candidate G. Its minimum H over the 18 corners is {min_h(bat):.4f} bit/sample against the "
-      f"0.5 bit/sample design target, with that record's standing caveats (behavioural, "
-      f"simulation-derived, no conditioner). Candidate X changes the combining gate, so its edge "
-      f"retention is not re-measured here and its entropy result stays open.")
+    vol = read_json(VOLUME_RECORD)
+    rows = bat["ts20us_min_entropy"]
+    n_bits = sorted({s["n"] for s in vol["streams"] if s.get("ts_name") == "Ts20us"})
+    a(f"No transistor-level bitstream exists at the design period: the committed transistor-level "
+      f"raw-bit deck costs about 2400 s per bit at Ts = 20 us (`sim/raw-bit-volume-campaign/README.md`), "
+      f"so this study adds **0** transistor-level samples at 20 us for any candidate. The Ts = 20 us "
+      f"evidence is the calibrated behavioural model's `{BATTERY_RECORD.name}` over "
+      f"`{VOLUME_RECORD.name}`: {len(rows)} corners, "
+      f"{'/'.join(str(n) for n in n_bits)} bits each, minimum min-H "
+      f"{min_h(bat):.4f} bit/sample against the 0.5 bit/sample design target, with that record's "
+      f"standing caveats (behavioural, simulation-derived, no conditioner).")
+    a("")
+    a("That evidence transfers to candidate G by argument, not by a new measurement. The model "
+      "samples four free-running jittered rings with an ideal edge; G keeps the rings, their loads "
+      "and every capture instant, and only stops the sampler masters tracking between edges. X "
+      "changes the combining gate, so the model's combining calibration no longer describes the "
+      "circuit: its edge retention is re-bounded in section 3 (N = 4 still clears) and its "
+      "raw-bit entropy result stays **open**.")
+    a("")
+    a("## 7. Result")
+    a("")
+    if fleet is None:
+        a("**Pending**: the fleet section above.")
+        a("")
+        return "\n".join(L)
+    x = {v: {tag: fleet[v][tag]["legs"]["x"]["total_uw"] for tag, _ in TEMPS} for v in TS20U_VARIANTS}
+    g_saving = {tag: x["base"][tag] - x["gate"][tag] for tag, _ in TEMPS}
+    g_over = {tag: x["gate"][tag] - TARGET_UW for tag, _ in TEMPS}
+    gx_left = {tag: TARGET_UW - x["gatex"][tag] for tag, _ in TEMPS}
+    al_bad = [p for p, e in S["sampler_output_aliases"].items() if not e["agrees"]]
+    a("Neither outcome the issue names as done is reached.")
+    a("")
+    a(f"1. **No candidate is shown to meet the target.** Candidate G, the only finalist measured on "
+      f"its own extracted circuit, saves {g_saving['m40C']:.1f} uW at -40 C and {g_saving['125C']:.1f} uW "
+      f"at +125 C and leaves the extracted core {g_over['m40C']:.1f} and {g_over['125C']:.1f} uW over "
+      f"500 uW, before the digital section draws anything. It adds no analog device in this deck; the "
+      f"one-shot that generates its window is not sized here. Its cost in jitter and entropy is nil "
+      f"by construction.")
+    a(f"2. **The fit is a projection, and core-only.** G+X projects {gx_left['m40C']:.1f} / "
+      f"{gx_left['125C']:.1f} uW of headroom at -40 / +125 C. X has no layout, its entropy result is "
+      f"open, and the projected headroom at +125 C is below the digital section's standby leakage "
+      f"alone on DR-0018's survey. Whole-block < 500 uW is not demonstrated at +125 C by any "
+      f"candidate in this study.")
+    if al_bad:
+        a(f"3. **Sample validity on the extracted circuit is unverified** for every variant, the "
+          f"baseline included: the committed PEX library mis-wires {len(al_bad)} of the six sampler "
+          f"outputs (#865). Every extracted-leg `raw_valid` reading in this record is reported as a "
+          f"measurement of the committed library, not as a validity pass or fail.")
+    a("")
+    a("What goes back to the operator, with its evidence: the measured saving and shortfall of G "
+      "(section 4), the projected headroom of G+X and the layout increment X needs (section 2), and "
+      "the digital leakage that competes for that headroom (section 4). The power tables do not "
+      "depend on the PEX library's port wiring; every extracted-leg functional check does, until "
+      "the library is corrected (#865).")
     a("")
     return "\n".join(L)
+
+
+#: what each designed sampler output samples (design/sampler_core.spice, `.subckt sampler_core`)
+DESIGN_SOURCE = {"raw_bit": "the combining node `xo`", "raw_valid": "VDD (the `d` pin is tied)",
+                 "ring_bit1": "the `ro1` tap", "ring_bit2": "the `ro2` tap",
+                 "ring_bit3": "the `ro3` tap", "ring_bit4": "the `ro4` tap"}
 
 
 def min_h(battery: dict) -> float:
@@ -619,7 +923,7 @@ def main(argv: list[str] | None = None) -> int:
               f"**Claim**: {CLAIM}", "",
               f"**Level**: {summary['level']}",
               "**Seed**: N/A (deterministic reduction over the cited klt sim reports)", "",
-              f"**Analysis**: `sim/sampler-core-sizing-study/analysis/study.py`", "",
+              "**Analysis**: `sim/sampler-core-sizing-study/analysis/study.py`", "",
               "## Replay", "",
               "- `python3 sim/sampler-core-sizing-study/analysis/study.py --check "
               f"sim/sampler-core-sizing-study/records/{rid}.json`", "",
