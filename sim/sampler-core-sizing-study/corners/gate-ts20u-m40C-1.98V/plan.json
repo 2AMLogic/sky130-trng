@@ -60,9 +60,10 @@
   "graded": {
     "note": "the power bound is the whole-BLOCK target applied to the core alone: necessary, not sufficient. The reducer grades all three variants' totals from the rail cards; only the candidates carry the in-report helper (base stays PR #628's deck byte for byte)",
     "pwr_act": {
-      "exclusive": true,
       "in_report": true,
-      "max_w": 0.0005
+      "in_report_bound": "inclusive (runner klt 0.9.0)",
+      "max_w": 0.0005,
+      "strict_rule_in_reducer": true
     },
     "snap_valid": {
       "min_v": 1.782

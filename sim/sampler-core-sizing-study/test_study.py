@@ -1,0 +1,449 @@
+#!/usr/bin/env python3
+"""stdlib-only unit test of the issue #921 sizing-study generators and reducer.
+
+Covers the arithmetic and the deck rewrites that would silently lie if they
+rotted:
+
+* `pex_resize` rewrites exactly the 24 XOR main-structure cards of the
+  committed extracted library and nothing else, with W and AS/AD halved and
+  PS/PD reduced by twice the width lost; a text without exactly 24 refuses;
+* `xor2_min_subckt` turns the eight main-structure devices of the committed
+  `xor2` into the committed minimum-width geometry, token for token, and
+  refuses a committed width it does not key on;
+* the `base` Ts = 20 us deck is PR #628's byte for byte; `gate` differs from
+  it only in the clk cards, the header and the graded helper; `gatex`
+  additionally in the XOR cards;
+* the probe deck's supply keys are the voltage-source names, and the w_90
+  sweep uses the committed pulse rule;
+* per-leg power is the signed rail sum times VDD; the verdict is strict;
+* `load_ts20u` refuses a non-done job, an errored measurement, a helper that
+  disagrees with the rail sum, and a deck whose hashes disagree;
+* `check_matched` refuses a fleet mismatched in runner, engine, models, PDK
+  or PEX library, and a baseline that is not PR #628's deck;
+* `entropy_margin` is the cube of the period ratio; `min_h` reads the Ts =
+  20 us rows and refuses their absence; `w90_of` is the committed
+  interpolation and refuses a sweep that never crosses 0.90;
+* the full reduction over the COMMITTED probes runs, marks the fleet section
+  pending, and reproduces the committed 121.99 ps w_90 control.
+
+No klt, no PDK, no ngspice: synthetic reports exercise the fleet paths.
+"""
+from __future__ import annotations
+
+import copy
+import hashlib
+import importlib.util
+import json
+import math
+import re
+import tempfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parents[1]
+
+
+def _load(name: str, path: Path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+R = _load("study", HERE / "analysis" / "study.py")
+G = _load("make_ts20u_requests", HERE / "make-ts20u-requests.py")
+P = _load("make_probe_requests", HERE / "make-probe-requests.py")
+
+FAILURES: list[str] = []
+
+
+def check(cond: bool, msg: str) -> None:
+    print(f"  {'ok' if cond else 'FAIL'}: {msg}")
+    if not cond:
+        FAILURES.append(msg)
+
+
+def raises(fn, exc, *a, **k) -> bool:
+    try:
+        fn(*a, **k)
+    except exc:
+        return True
+    except Exception as e:  # noqa: BLE001
+        print(f"      (wrong exception {type(e).__name__}: {e})")
+        return False
+    return False
+
+
+def sha(text: str) -> str:
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+# --------------------------------------------------------------- PEX resize
+def test_pex_resize() -> None:
+    print("pex_resize")
+    text = G.PEX_LIB.read_text()
+    out, n = G.pex_resize(text)
+    a, b = text.splitlines(), out.splitlines()
+    check(n == 24 and len(a) == len(b), "rewrites exactly 24 cards, line count unchanged")
+    changed = [(x, y) for x, y in zip(a, b) if x != y]
+    check(len(changed) == 24, "exactly 24 lines differ")
+    new_re = re.compile(r"^Xn\d+ (\S+ \S+ \S+ \S+) sky130_fd_pr__([pn])fet_01v8 L=0\.15"
+                        r" W=([0-9.]+) AS=([0-9.]+) AD=([0-9.]+) PS=([0-9.]+) PD=([0-9.]+)$")
+    ok_geom = True
+    for x, y in changed:
+        mx, my = G._PEX_MAIN.match(x), new_re.match(y)
+        if not mx or not my or my.group(3) not in ("0.84", "0.42"):
+            ok_geom = False
+            continue
+        dw = float(mx["w"]) - float(my.group(3))
+        ok_geom &= (float(my.group(3)) * 2 == float(mx["w"])
+                    and math.isclose(float(my.group(4)) * 2, float(mx["as"]))
+                    and math.isclose(float(my.group(5)) * 2, float(mx["ad"]))
+                    and math.isclose(float(my.group(6)), float(mx["ps"]) - 2 * dw)
+                    and math.isclose(float(my.group(7)), float(mx["pd"]) - 2 * dw)
+                    and my.group(1) == mx.group("nodes") and my.group(2) == mx["dev"])
+    check(ok_geom, "every rewritten card: W, AS, AD halve; PS, PD lose 2 dW; nodes and type kept")
+    p = sum(1 for x, _ in changed if "pfet" in x and "W=1.68" in x)
+    nn = sum(1 for x, _ in changed if "nfet" in x and "W=0.84" in x)
+    check(p == 12 and nn == 12, "12 pfet (W = 1.68) and 12 nfet (W = 0.84) cards, the three gates' eight each")
+    gates = {x.split()[2].split("__")[0].rstrip("0123456789") for x, _ in changed}
+    check(gates == {"ro", "t", "xor_an", "xor_bn"}, f"gate nodes are combining nets only: {sorted(gates)}")
+    # a W=1.68 pfet whose gate is not a combining net is NOT rewritten
+    lines = text.splitlines()
+    idx = next(i for i, l in enumerate(lines) if "W=1.68" in l)
+    lines[idx] = lines[idx].replace(" ro1__t0 ", " someothernet__t0 ", 1)
+    check(raises(G.pex_resize, ValueError, "\n".join(lines) + "\n"),
+          "a library with only 23 selectable cards refuses (ValueError)")
+
+
+# ------------------------------------------------------------ xor2_min_subckt
+def test_xor2_min_subckt() -> None:
+    print("xor2_min_subckt")
+    out = P.xor2_min_subckt()
+    lines = out.splitlines()
+    check(lines[0].startswith(".subckt xor2_min a b y vdd vss"), "subckt renamed to xor2_min, same ports")
+    main_p = [l for l in lines if l.startswith(("XMp1 ", "XMp2 ", "XMp3 ", "XMp4 "))]
+    main_n = [l for l in lines if l.startswith(("XMn1 ", "XMn2 ", "XMn3 ", "XMn4 "))]
+    check(len(main_p) == 4 and len(main_n) == 4, "eight main-structure devices present")
+    ptxt = P.DESIGN_LIB.read_text()
+    inv_p = next(l for l in ptxt.splitlines() if l.startswith("XMpiA "))
+    inv_n = next(l for l in ptxt.splitlines() if l.startswith("XMniA "))
+    geom = lambda l: l.split("sky130_fd_pr__")[1].split(" ", 1)[1]  # noqa: E731
+    check(all(geom(l) == geom(inv_p) for l in main_p), "halved PMOS carry the committed minimum PMOS geometry")
+    check(all(geom(l) == geom(inv_n) for l in main_n), "halved NMOS carry the committed minimum NMOS geometry")
+    inv_out = [l for l in lines if l.startswith(("XMpiA ", "XMniA ", "XMpiB ", "XMniB "))]
+    inv_src = [l for l in ptxt.splitlines() if l.startswith(("XMpiA ", "XMniA ", "XMpiB ", "XMniB "))]
+    check(inv_out == inv_src, "the four input inverters are byte-identical to the committed ones")
+    check(sum(1 for l in lines if l.startswith("+ nrs=")) == 12, "twelve continuation cards")
+    # a committed xor2 whose main width changed refuses
+    bad = ptxt.replace("L=0.15 W=1.68 nf=1 ad=0.4872", "L=0.15 W=2.0 nf=1 ad=0.4872", 1)
+    with tempfile.TemporaryDirectory() as tmp:
+        lib = Path(tmp) / "sampler_core.spice"
+        lib.write_text(bad)
+        saved = P.DESIGN_LIB
+        P.DESIGN_LIB = lib
+        try:
+            check(raises(P.xor2_min_subckt, ValueError), "a committed main width this rewrite does not key on refuses")
+        finally:
+            P.DESIGN_LIB = saved
+
+
+# ------------------------------------------------------------ Ts = 20 us decks
+def test_ts20u_decks() -> None:
+    print("Ts = 20 us decks")
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        dirs = G.emit(root, "m40")
+        by = {d.name.split("-ts20u")[0]: d for d in dirs}
+        base = (by["base"] / "netlist.cir").read_text()
+        check(sha(base) == G.PR628_NETLIST_SHA256, "base deck hashes to PR #628's recorded sha256")
+        check(sha(base) == json.loads((by["base"] / "plan.json").read_text())["netlist_sha256"],
+              "base plan.json records that hash")
+        gate = (by["gate"] / "netlist.cir").read_text()
+        gatex = (by["gatex"] / "netlist.cir").read_text()
+        bl, gl, xl = base.splitlines(), gate.splitlines(), gatex.splitlines()
+        removed = [l for l in gl if l not in bl and not l.startswith("Vclk")]
+        check(all(l.startswith(("*", "Bxpw ", "Bspw ", ".save v(xpwr)")) for l in removed),
+              "gate adds only header comments, the two helpers and their .save (beyond the clk cards)")
+        check(all(l in gl for l in bl if not l.startswith("*") and not l.startswith("Vclk")),
+              "every non-comment, non-clk base card is in gate unchanged")
+        clk = [l for l in gl if l.startswith("Vclk")]
+        check(clk == ["Vclkp pclk 0 PULSE(0 1.98 320n 100p 100p 19.8u 20u)",
+                      "Vclk clk 0 PULSE(0 1.98 320n 100p 100p 19.8u 20u)"],
+              "gate clock: same first rising edge, 19.8 us high / 200 ns low")
+        xdiff = [l for l in xl if l not in gl and not l.startswith("*")]
+        xgone = [l for l in gl if l not in xl and not l.startswith("*")]
+        # 24 extracted cards + 8 schematic device lines; the schematic cards' nrs
+        # continuation lines coincide with lines the input inverters already carry,
+        # so only set membership (not a count) is asserted for them
+        check(len(xdiff) == 24 + 8 and sum(l.startswith("Xn") for l in xdiff) == 24
+              and sum(l.startswith("XM") for l in xdiff) == 8 and len(xgone) >= 32
+              and all(l.startswith(("Xn", "XM", "+ nrs=")) for l in xgone),
+              "gatex changes exactly the 24 extracted and 8 schematic XOR main-structure cards")
+        check(all(" W=0.42 " in l or "W=0.84 " in l for l in xdiff if l.startswith("Xn")),
+              "every extracted replacement is a minimum-width card")
+        check(all("W=0.84 " in l for l in xdiff if l.startswith("XMp"))
+              and all("W=0.42 " in l for l in xdiff if l.startswith("XMn")),
+              "every schematic replacement is a minimum-width card")
+        req = json.loads((by["gate"] / "request.json").read_text())
+        names = {m["name"] for m in req["measurements"]}
+        bnames = {m["name"] for m in json.loads((by["base"] / "request.json").read_text())["measurements"]}
+        check(bnames <= names and names - bnames == {"x_ib_gate", "x_ib_pregate", "s_ib_gate",
+                                                     "s_ib_pregate", "x_pwr_act", "s_pwr_act"},
+              "gate measures everything base does, plus the gate window and the two graded totals")
+        pw = [m for m in req["measurements"] if m["name"].endswith("_pwr_act")]
+        check(len(pw) == 2 and all(m["limits"] == {"max": 500e-6} for m in pw),
+              "two graded whole-core power cards, inclusive 500 uW bound")
+        check(all(m["spice"].endswith("FROM=20.32u TO=40.32u") for m in pw), "graded over W_ACT")
+        valid = [m for m in req["measurements"] if m["name"].endswith("_snap_valid")]
+        check(len(valid) == 2 and all(m["limits"] == {"min": 0.9 * 1.98} for m in valid),
+              "raw_valid snapshots carry a logic-high limit")
+        breq = json.loads((by["base"] / "request.json").read_text())
+        check(not any("limits" in m and m["name"].endswith("_pwr_act") for m in breq["measurements"]),
+              "base carries no graded power card (PR #628's deck, graded by the reducer)")
+
+
+# ---------------------------------------------------------------- probe deck
+def test_probe_deck() -> None:
+    print("probe deck")
+    body = P.deck_body("gate", "min", 1.98)
+    lines = body.splitlines()
+    srcs = [l.split()[0] for l in lines if l[:1] == "V" and l.split()[0][1:3] in RAIL_PREFIXES]
+    req_meas = P.measurements("gate", 1.98)
+    check(".subckt xor2_min a b y vdd vss" in body and "xa3 t1 t2 xo vddx3 vss xor2_min" in body,
+          "xor=min defines xor2_min and instantiates it in all three tree gates")
+    check("Vclk clk 0 PULSE(0 1.98 320n 100p 100p 99n 100n)" in body, "clk=gate: 1 ns low per 100 ns, first edge 320 ns")
+    check("Vclk clk 0 dc 1.98" in P.deck_body("hold", "std", 1.98), "clk=hold pins clk high")
+    check("Vclk clk 0 PULSE(0 1.98 320n 100p 100p 49.8n 100n)" in P.deck_body("base", "std", 1.98),
+          "clk=base is the committed control clock")
+    with tempfile.TemporaryDirectory() as tmp:
+        d = Path(tmp) / "x"
+        req = P.make_request(d, corner="ff", temp_c=-40.0, vdd=1.98, clk="base", xor="std")
+        keys = set(req["corners"]["supply_v"])
+        body_src = {l.split()[0] for l in (d / "netlist.cir").read_text().splitlines()
+                    if l.startswith("V") and l.split()[0] in {s for s, _ in P.RAILS}}
+        check(keys == body_src == {s for s, _ in P.RAILS}, "supply_v keys are exactly the deck's voltage-source names")
+        check(req["backend"] == "local" and len(req["corners"]["process"]) == 1, "single-corner, local backend")
+        w = P.make_w90_request(Path(tmp) / "w", corner="ff", temp_c=-40.0, vdd=1.98, xor="min")
+    wtext = P.w90_body("std", 1.98).splitlines()
+    va = [l for l in wtext if l.startswith("Va")]
+    check(va[0] == "Va1 a1 0 PULSE(0 1.98 2n 8p 8p 492p 1000p)" and va[-1] == "Va9 a9 0 PULSE(0 1.98 2n 8p 8p 17p 50p)",
+          "w_90 sweep: committed pulse rule (high = w - 8 ps, period = 2w) at both ends")
+
+
+RAIL_PREFIXES = {"r1", "r2", "r3", "r4", "b", "x1", "x3", "sb", "sr", "sv"}
+
+
+# ------------------------------------------------------------- reducer pieces
+def synth_meas(i_rings=( -1e-5,) * 4, i_block=-2e-5, extra=None) -> dict:
+    m = {}
+    for i, v in enumerate(i_rings, 1):
+        m[f"i_vddr{i}_act"] = v
+    m["i_vddb_act"] = i_block
+    for r in ("vddx12", "vddx3", "vddsb", "vddsr", "vddsv"):
+        m[f"i_{r}_act"] = 0.0
+    m.update(extra or {})
+    return m
+
+
+def test_arithmetic() -> None:
+    print("reducer arithmetic")
+    m = synth_meas((-1e-5,) * 4, -2e-5, {"i_vddx12_act": -1e-5, "i_vddx3_act": -3e-6,
+                                           "i_vddsb_act": -4e-6, "i_vddsr_act": -2e-6, "i_vddsv_act": -1e-7})
+    g = R.group_uw(m)
+    check(math.isclose(g["rings"], 4 * 10e-6 * 1.98 * 1e6), "rings = 4 rails x VDD")
+    check(math.isclose(g["buffers"], 20e-6 * 1.98 * 1e6), "buffers = their rail x VDD")
+    check(math.isclose(g["xor12"], 10e-6 * 1.98 * 1e6) and math.isclose(g["xor3"], 3e-6 * 1.98 * 1e6),
+          "each XOR level on its own rail")
+    check(math.isclose(g["samplers"], (4e-6 + 2e-6 + 1e-7) * 1.98 * 1e6), "samplers = sb + sr + sv")
+    check(math.isclose(g["shared"], sum(g[k] for k in ("buffers", "xor12", "xor3", "samplers"))),
+          "shared VDD = buffers + both XOR levels + samplers")
+    check(math.isclose(g["total"], g["rings"] + g["shared"]), "total = rings + shared")
+    check(R.verdict(499.999999) == "PASS" and R.verdict(500.0) == "FAIL" and R.verdict(500.000001) == "FAIL",
+          "verdict is strict: exactly 500 uW fails")
+    e = R.entropy_margin(5.0, 5.0, 6.0e-3, 5.946e-3, 19.31e-6)
+    check(e["q_ratio"] == 6.0e-3 / 5.946e-3 and e["t0_shift_pct"] == 0.0, "margin: identical period, identical Q")
+    e = R.entropy_margin(5.0, 5.5, 6.0e-3, 5.946e-3, 19.31e-6)
+    check(math.isclose(e["q_array"], 6.0e-3 * (5.0 / 5.5) ** 3), "Q scales with the cube of the period ratio")
+    check(math.isclose(e["t_s_min_us"], 19.31 / ((5.0 / 5.5) ** 3)), "a slower ring needs a longer T_s")
+    check(math.isclose(R.n_max_combine(1.6e-9, 122e-12), 1.6e-9 / 2 / 122e-12), "N_max_combine = T_0 / (2 w_90)")
+    sw = {R.ram.SWING_KEY[w]: s for w, s in zip(R.ram.WIDTHS_DESC, (1.04, 1.03, 1.0, 0.95, 0.85, 0.6, 0.4, 0.2, 0.1))}
+    check(math.isclose(R.w90_of(sw) * 1e12, 140 + (0.95 - 0.9) / (0.95 - 0.85) * (100 - 140)),
+          "w_90 is the committed interpolation between the bracketing widths")
+    sw2 = dict(sw, **{R.ram.SWING_KEY[w]: 0.95 for w in R.ram.WIDTHS_DESC})
+    check(raises(R.w90_of, R.EvidenceError, sw2), "a sweep that never reaches 0.90 refuses")
+    bat = {"ts20us_min_entropy": [{"h_min_bits": 0.9}, {"h_min_bits": 0.4}, {"h_min_bits": 0.7}]}
+    check(R.min_h(bat) == 0.4, "min_h is the minimum over the Ts = 20 us rows")
+    check(raises(R.min_h, R.EvidenceError, {"ts20us_min_entropy": []}), "no rows refuses")
+    check(raises(R.min_h, R.EvidenceError, {"ts20us_min_entropy": [{"h_min_bits": float("nan")}]}),
+          "a non-finite H refuses")
+
+
+def synth_report(vals: dict, status="pass") -> dict:
+    return {"status": status, "environment": {"netlist_sha256": "d" * 64, "engine_version": "47",
+            "models_lib_sha256": "m" * 64,
+            "remote": {"state": "done", "exit_code": "0", "job_id": "klt-sim-0",
+                       "runner_klt_version": "0.9.0", "elapsed_seconds": 1}},
+            "provenance": {"pdk": {"version": "open_pdks x"}},
+            "corners": [{"measurements": [{"name": k, "value": v, "status": status} for k, v in vals.items()]}]}
+
+
+def synth_vals(p: str, i_rings=-1e-5, i_block=-2e-4, helper=None) -> dict:
+    v = {}
+    for i in (1, 2, 3, 4):
+        v[f"{p}_ir{i}_act"] = i_rings
+        v[f"{p}_ir{i}_rst"] = i_rings
+        v[f"{p}_r{i}a"] = 10e-9
+        v[f"{p}_r{i}b"] = 10e-9 + 50e-9
+    v[f"{p}_ib_act"] = i_block
+    v[f"{p}_ib_rst"] = i_block
+    v[f"{p}_ib_gate"] = i_block
+    v[f"{p}_ib_pregate"] = 0.0
+    for t in ("max", "min", "avg"):
+        v[f"{p}_xo_{t}"] = 1.0
+    v[f"{p}_snap_valid"] = 1.98
+    v[f"{p}_snap_bit"] = 0.0
+    if helper is not None:
+        v[f"{p}_pwr_act"] = helper
+    return v
+
+
+def write_ts20u_dir(d: Path, variant: str, tag: str, vals: dict, deck_sha: str, report=None) -> None:
+    d.mkdir(parents=True)
+    (d / "netlist.cir").write_text("* deck\n")
+    plan = {"variant": variant, "level": "measured (extracted circuit)",
+            "netlist_sha256": deck_sha, "pex_lib": {"sha256": "p" * 64}}
+    (d / "plan.json").write_text(json.dumps(plan))
+    rep = report or synth_report(vals)
+    rep["environment"]["netlist_sha256"] = deck_sha
+    (d / "report.json").write_text(json.dumps(rep))
+
+
+def test_load_ts20u() -> None:
+    print("load_ts20u")
+    with tempfile.TemporaryDirectory() as tmp:
+        saved = R.CORNERS
+        R.CORNERS = Path(tmp)
+        try:
+            vals = {**synth_vals("x", i_block=-2.2e-4, helper=(4 * 1e-5 + 2.2e-4) * 1.98),
+                    **synth_vals("s", i_rings=-1e-5, i_block=-1e-4, helper=(4 * 1e-5 + 1e-4) * 1.98)}
+            d = Path(tmp) / "gate-ts20u-m40C-1.98V"
+            write_ts20u_dir(d, "gate", "m40C", vals, "d" * 64)
+            r = R.load_ts20u("gate", "m40C")
+            x = r["legs"]["x"]
+            check(math.isclose(x["rings_uw"], 4 * 10e-6 * 1.98 * 1e6) and math.isclose(x["block_uw"], 220e-6 * 1.98 * 1e6),
+                  "legs: rails and block from the .meas cards, signed, times VDD")
+            check(math.isclose(x["total_uw"], x["helper_uw"]), "a helper that agrees loads")
+            check(all(math.isclose(t, 5.0) for t in x["periods_ns"]), "ring periods = (rise13 - rise3) / 10")
+            check(R.verdict(x["total_uw"]) == "FAIL" and R.verdict(r["legs"]["s"]["total_uw"]) == "PASS",
+                  "514.8 uW fails, 277.2 uW passes")
+            # helper disagrees
+            R.CORNERS = Path(tmp)
+            d2 = Path(tmp) / "gatex-ts20u-m40C-1.98V"
+            bad = {**synth_vals("x", helper=-1.0), **synth_vals("s", helper=-1.0)}
+            write_ts20u_dir(d2, "gatex", "m40C", bad, "d" * 64)
+            check(raises(R.load_ts20u, R.EvidenceError, "gatex", "m40C"),
+                  "a helper card that disagrees with the rail sum refuses")
+            # deck hash mismatch
+            d3 = Path(tmp) / "base-ts20u-m40C-1.98V"
+            write_ts20u_dir(d3, "base", "m40C", vals, "e" * 64, report=synth_report(vals))
+            rep = json.loads((d3 / "report.json").read_text())
+            rep["environment"]["netlist_sha256"] = "f" * 64
+            (d3 / "report.json").write_text(json.dumps(rep))
+            check(raises(R.load_ts20u, R.EvidenceError, "base", "m40C"), "report deck != planned deck refuses")
+            # job not done
+            rep["environment"]["netlist_sha256"] = "e" * 64
+            rep["environment"]["remote"]["state"] = "running"
+            (d3 / "report.json").write_text(json.dumps(rep))
+            check(raises(R.load_ts20u, R.EvidenceError, "base", "m40C"), "a job that is not done refuses")
+            # errored measurement / report status
+            rep["environment"]["remote"]["state"] = "done"
+            rep["corners"][0]["measurements"][0]["status"] = "error"
+            (d3 / "report.json").write_text(json.dumps(rep))
+            check(raises(R.load_ts20u, R.EvidenceError, "base", "m40C"), "an errored measurement refuses")
+            rep["corners"][0]["measurements"][0]["status"] = "pass"
+            rep["status"] = "error"
+            (d3 / "report.json").write_text(json.dumps(rep))
+            check(raises(R.load_ts20u, R.EvidenceError, "base", "m40C"), "an error report refuses")
+            rep["status"] = "fail"
+            rep["corners"][0]["measurements"][0]["value"] = None
+            (d3 / "report.json").write_text(json.dumps(rep))
+            check(raises(R.load_ts20u, R.EvidenceError, "base", "m40C"), "a measurement without a value refuses")
+        finally:
+            R.CORNERS = saved
+
+
+def test_check_matched() -> None:
+    print("check_matched")
+    def one(v, tag, **over):
+        r = {"name": f"{v}-{tag}", "runner_klt_version": "0.9.0", "engine_version": "47",
+             "models_lib_sha256": "m", "pdk_version": "open_pdks x",
+             "plan": {"pex_lib": {"sha256": "p"}}, "netlist_sha256": "n"}
+        r.update(over)
+        return r
+    fleet = {"base": {"m40C": one("base", "m40C", netlist_sha256=G.PR628_NETLIST_SHA256),
+                      "125C": one("base", "125C", netlist_sha256=G.PR628_NETLIST_SHA256)},
+             "gate": {t: one("gate", t, netlist_sha256="g") for t in ("m40C", "125C")},
+             "gatex": {t: one("gatex", t, netlist_sha256="x") for t in ("m40C", "125C")}}
+    R.check_matched(fleet)
+    check(True, "a matched fleet passes")
+    for key, val in (("runner_klt_version", "0.10.1"), ("engine_version", "46"),
+                     ("models_lib_sha256", "other"), ("pdk_version", "open_pdks y")):
+        f = copy.deepcopy(fleet)
+        f["gate"]["125C"][key] = val
+        check(raises(R.check_matched, R.EvidenceError, f), f"a {key} mismatch refuses")
+    f = copy.deepcopy(fleet)
+    f["gatex"]["m40C"]["plan"]["pex_lib"]["sha256"] = "q"
+    check(raises(R.check_matched, R.EvidenceError, f), "a PEX library mismatch refuses")
+    f = copy.deepcopy(fleet)
+    f["base"]["m40C"]["netlist_sha256"] = "0" * 64
+    check(raises(R.check_matched, R.EvidenceError, f), "a baseline that is not PR #628's deck refuses")
+
+
+def test_committed_probes() -> None:
+    print("committed probes")
+    summary, body = R.build(probes_only=True)
+    check("**Pending**" in body and "## 6. Raw-bit entropy" in body,
+          "probes-only render marks the fleet pending and still carries sections 5-6")
+    cb = summary["combining_bound"]
+    check(abs(cb["std"]["w90_ps"] - 121.99) / 121.99 < 0.05, f"committed-gate w_90 control {cb['std']['w90_ps']:.2f} ps")
+    check(cb["min"]["w90_ps"] > cb["std"]["w90_ps"], "the halved gate is slower to resolve a pulse")
+    check(all(math.floor(cb[x]["n_max_fastest"]) >= 4 for x in ("std", "min")), "N = 4 clears both XOR variants")
+    ec = summary["entropy_corner"]
+    check(ec["gate-std"]["t0_ns"] == ec["base-std"]["t0_ns"], "clock gating leaves the entropy-corner period identical")
+    cd = summary["candidates_projected_schematic_uw"]
+    for tag in ("m40C", "125C"):
+        check(cd["G"][tag]["total_uw"] > 0 and cd["X"][tag]["total_uw"] > 0 and cd["GX"][tag]["total_uw"] > 0,
+              f"{tag}: G, X and G+X all save power")
+        check(cd["GX"][tag]["total_uw"] <= cd["G"][tag]["total_uw"] + cd["X"][tag]["total_uw"] + 1e-9,
+              f"{tag}: the combination saves no more than the sum of its parts")
+        rf = summary["refuted_by_dr0003"]
+        check(rf["ring_gate_max_save_uw"][tag] < 0.04 * summary["probes"][f"split-base-std-{tag}"]["total"]
+              and rf["bias_fixed_sigma_max_save_uw"][tag] < 3.0,
+              f"{tag}: ring gating and bias are bounded under 4 % / 3 uW by the DR-0003 margin")
+    check(math.isclose(summary["refuted_by_dr0003"]["duty_floor"],
+                       1 / summary["dr0003_inputs"]["margin_ratio"]), "duty floor is the reciprocal of the margin")
+    check(summary.get("ts20u") is None, "probes-only summary carries no fleet block")
+    check(raises(R.build, R.EvidenceError), "the full build refuses while a fleet report is missing")
+
+
+def main() -> int:
+    test_pex_resize()
+    test_xor2_min_subckt()
+    test_ts20u_decks()
+    test_probe_deck()
+    test_arithmetic()
+    test_load_ts20u()
+    test_check_matched()
+    test_committed_probes()
+    if FAILURES:
+        print(f"\n{len(FAILURES)} FAILED:")
+        for f in FAILURES:
+            print(f"  - {f}")
+        return 1
+    print("\nall checks pass")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

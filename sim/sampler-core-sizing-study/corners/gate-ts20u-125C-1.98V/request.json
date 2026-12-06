@@ -453,8 +453,7 @@
       "unit": "W",
       "spice": ".meas tran x_pwr_act AVG v(xpwr) FROM=20.32u TO=40.32u",
       "limits": {
-        "max": 0.0005,
-        "exclusive_max": true
+        "max": 0.0005
       }
     },
     {
@@ -462,8 +461,7 @@
       "unit": "W",
       "spice": ".meas tran s_pwr_act AVG v(spwr) FROM=20.32u TO=40.32u",
       "limits": {
-        "max": 0.0005,
-        "exclusive_max": true
+        "max": 0.0005
       }
     }
   ],

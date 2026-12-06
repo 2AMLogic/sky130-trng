@@ -9,6 +9,8 @@
 --wait-for-capacity 600` (never a hand-launched local grid), records the job
 id in the request directory (`submit.json`, one line per attempt appended to
 `submit-attempts.log`) and skips a directory that already holds a job id.
+Set `KLT_CMD` to the pinned submission client (see `KLT` below): the fleet
+runner is klt 0.9.0 and refuses any client whose major.minor differs.
 `status` reads every recorded job with `--job-status`. `collect` attaches to
 each finished job into a scratch directory and copies ONLY `report.json` into
 the request directory -- the raw artifacts (a 40 us transient of every saved
@@ -18,6 +20,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -33,6 +37,13 @@ gen = load_module("make_ts20u_requests", HERE / "make-ts20u-requests.py")
 
 DEFAULT_CORNERS = HERE / "corners"
 CAPACITY_WAIT_S = 600
+#: The klt invocation every call uses. The fleet runner gate requires the
+#: client's klt major.minor to equal the runner's; the fleet runner is 0.9.0
+#: (job klt-sim-80e5cadb23cd, exit 87 from this host's 0.10 client), so the
+#: pinned submission client is the 0.9 line in a throwaway environment:
+#:   KLT_CMD="uvx --from klayout-tools==0.9.2 klt" UV_CACHE_DIR=/tmp/<dir> \
+#:       python3 submit-ts20u.py submit
+KLT = shlex.split(os.environ.get("KLT_CMD", "klt"))
 
 
 def _now() -> str:
@@ -66,7 +77,7 @@ def cmd_submit(args: argparse.Namespace, dirs: list[Path]) -> int:
         log = d / "submit-attempts.log"
         n = len(log.read_text().splitlines()) + 1 if log.is_file() else 1
         rc, env, tail = _run([
-            "klt", "sim", str(d / "request.json"), "--backend", "batch",
+            *KLT, "sim", str(d / "request.json"), "--backend", "batch",
             "--submit-only", "--wait-for-capacity", str(CAPACITY_WAIT_S),
             "--format", "json"])
         if rc == 0 and env and env.get("job_id"):
@@ -94,7 +105,10 @@ def cmd_status(_args: argparse.Namespace, dirs: list[Path]) -> int:
             pending += 1
             continue
         job = json.loads(sub.read_text())["job_id"]
-        rc, env, tail = _run(["klt", "sim", "--job-status", job, "--format", "json"])
+        # the request file is passed because clients before #5810 (the 0.9
+        # line) require it to resolve the bucket/region/profile
+        rc, env, tail = _run([*KLT, "sim", str(d / "request.json"),
+                              "--job-status", job, "--format", "json"])
         state = (env or {}).get("state") or (env or {}).get("status") or tail[:120]
         extra = ""
         if isinstance(env, dict):
@@ -126,7 +140,7 @@ def cmd_collect(args: argparse.Namespace, dirs: list[Path]) -> int:
         job = json.loads(sub.read_text())["job_id"]
         with tempfile.TemporaryDirectory(prefix="issue-921-collect-") as tmp:
             rc, env, tail = _run([
-                "klt", "sim", str(d / "request.json"), "--backend", "batch",
+                *KLT, "sim", str(d / "request.json"), "--backend", "batch",
                 "--attach", job, "-o", tmp, "--format", "json"])
             report = Path(tmp) / "report.json"
             if env is None or "status" not in env:
@@ -152,12 +166,19 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("command", choices=("submit", "status", "collect"))
     ap.add_argument("--corners", type=Path, default=DEFAULT_CORNERS)
     ap.add_argument("--variants", default="gate,base,gatex")
+    ap.add_argument("--only", default=None,
+                    help="restrict to request directories whose name contains this "
+                         "substring (e.g. gate-ts20u-m40C)")
     args = ap.parse_args(argv)
     variants = [v for v in args.variants.split(",") if v]
     bad = [v for v in variants if v not in gen.VARIANTS]
     if bad:
         ap.error(f"unknown variant(s): {bad}")
     dirs = _dirs(args.corners, variants)
+    if args.only:
+        dirs = [d for d in dirs if args.only in d.name]
+        if not dirs:
+            ap.error(f"--only {args.only!r} matches no request directory")
     return {"submit": cmd_submit, "status": cmd_status, "collect": cmd_collect}[args.command](args, dirs)
 
 

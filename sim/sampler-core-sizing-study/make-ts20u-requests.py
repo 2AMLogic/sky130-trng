@@ -350,7 +350,11 @@ def measurements(variant: str) -> list[dict]:
             meas.append({
                 "name": f"{p}_pwr_act", "unit": "W",
                 "spice": f".meas tran {p}_pwr_act AVG v({p}pwr) FROM={_t(W_ACT[0])} TO={_t(W_ACT[1])}",
-                "limits": {"max": TARGET_W, "exclusive_max": True},
+                # inclusive: the fleet runner (klt 0.9.0) predates the
+                # exclusive_bounds feature. The strict "< 500 uW, and exactly
+                # 500 fails" rule is applied by the reducer to the unrounded
+                # rail sum; an exactly-500 total is a measure-zero event.
+                "limits": {"max": TARGET_W},
             })
     return meas
 
@@ -406,7 +410,8 @@ def make_request(outdir: Path, temp_c: float, variant: str) -> dict:
                     "w_lo_s": list(W_LO), "w_hi_s": list(W_HI),
                     "snapshot_s": SNAP_S},
         "graded": {"snap_valid": {"min_v": RAW_VALID_MIN_V},
-                   "pwr_act": {"max_w": TARGET_W, "exclusive": True,
+                   "pwr_act": {"max_w": TARGET_W, "in_report_bound": "inclusive (runner klt 0.9.0)",
+                               "strict_rule_in_reducer": True,
                                "in_report": variant != "base"},
                    "note": "the power bound is the whole-BLOCK target applied "
                            "to the core alone: necessary, not sufficient. The "
