@@ -144,3 +144,9 @@ sim/post-layout-whole-block/corners/*/gate-model.cir
 
 # Repo Skills Codex-side machine-local install metadata (never committed)
 .agents/skills/repo/.install-local.json
+
+# issue #921: the sizing study request decks (probe and Ts = 20 us) are
+# regenerated deterministically by sim/sampler-core-sizing-study/make-probe-requests.py
+# and make-ts20u-requests.py; the committed form is the request/plan/report
+# triple plus the sha256 in plan.json (issue #604 pattern).
+sim/sampler-core-sizing-study/corners/*/netlist.cir
