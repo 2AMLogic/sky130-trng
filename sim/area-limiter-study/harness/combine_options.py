@@ -147,8 +147,8 @@ def main(variant_synth_cells_um2: float | None = None, *,
     q_risk = "Q fanout must fit the envelope with at least 7 um between all 18 met5 lane centres"
     R_F1 = ("F1 re-routes data, supplies and controls. " + q_risk + "; " + corridor)
     R_F2 = ("F2 puts a vertical neighbour on every ring (DR-0003 section 8 "
-            "decorrelation caveat, unmeasured) and grows the macro. " + q_risk +
-            "; " + corridor)
+            "decorrelation caveat, unmeasured) and grows the macro. "
+            + f2["placement_assumption"] + " " + q_risk + "; " + corridor)
     R_VAR = ("variant digital die is scaled from the synthesized cell-area "
              "ratio of the study RTL. DR-0004 §4.4 adopts two words per path. "
              "Production routing and composition are tracked in #702/#703")
@@ -271,8 +271,9 @@ def main(variant_synth_cells_um2: float | None = None, *,
         ),
         "largest_remaining_limiter": (
             "the routed digital macro: even with the FIFO-2 variant its "
-            f"estimated die is ~{var_side ** 2:.0f} um2 at the achieved 62% "
-            "utilisation of #251's repaired 65% point -- the largest single "
+            f"estimated die is ~{var_side ** 2:.0f} um2 assuming repaired "
+            f"cells occupy {REP65_REPAIRED_CELLS_UM2 / REP65_SIDE_UM ** 2:.2%} "
+            "of die area, as measured on rep65 (#251). It is the largest single "
             "contributor of the best row; the analog F1 bbox "
             f"({f1['area_um2']:.0f} um2) is second, the functional "
             "composition overhead (lane band + pads + escape, scaling with "

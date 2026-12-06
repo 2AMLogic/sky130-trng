@@ -432,8 +432,9 @@ def replay_geometry(record_id: str, emit: bool, supersedes: str | None) -> int:
              f"{cb['best_edge_aligned_area_mm2']:.6f} mm2 against the "
              f"{cb['target_mm2']} mm2 target. The fixed-pin-edge folded figures are "
              "bbox packing bounds (no east routing corridor sized). Both depend on fitting the folded "
-             "Q fanout and use a synthesis-scaled die. The latter also assumes "
-             "F2 ring decorrelation.")
+             "Q fanout and use a synthesis-scaled die. F2 also assumes its "
+             "buffers and XOR cells fit beside the grid and its rings "
+             "remain decorrelated.")
     body = (f"## Item 1 — source measurement\n\n"
             f"The [gate record]({record_id}.md) supplies the FIFO-2 synthesis "
             f"area of {variant_area:,.4f} um2 at tt, 25 °C, 1.80 V. "
@@ -516,7 +517,8 @@ def build_claim(s: dict, var_resp: dict, base_resp: dict) -> str:
         f"figures are bbox packing bounds, no east routing corridor sized), best "
         f"edge-aligned geometric estimate "
         f"{cb['best_edge_aligned_area_mm2']:.6f} mm2 (both assume Q fanout "
-        f"fits and use scaled digital area; F2 decorrelation is unmeasured); the "
+        f"fits and use scaled digital area; F2 buffer and XOR placement and "
+        f"ring decorrelation are unverified); the "
         f"digital macro remains the largest limiter"
     )
 
@@ -714,7 +716,8 @@ def build_geometry_body(s: dict) -> str:
         f"{s['item2_fold']['fold_f2']['height_um']} um = "
         f"{s['item2_fold']['fold_f2']['area_um2']} um2 -- macro area GROWS "
         f"by {s['item2_fold']['fold_f2']['delta_area_um2']} um2 and the "
-        f"vertical ring adjacency is unmeasured; recorded, not recommended.",
+        f"vertical ring adjacency is unmeasured. F1 remains the recommended fold. "
+        f"{s['item2_fold']['fold_f2']['placement_assumption']}",
         "",
         *route_tbl,
         "",

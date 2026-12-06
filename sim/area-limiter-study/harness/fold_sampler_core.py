@@ -293,9 +293,8 @@ def fold_f1() -> dict:
 def fold_f2() -> dict:
     """Also fold the ring array into a 2x2 grid (risk-flagged secondary).
 
-    Vertical ring pitch = the committed horizontal pitch (55.3 um), so the
-    grid's spacing is uniform; buffers and the xor tree sit beside the grid
-    in the space the committed row already reserved for them.
+    The grid uses the committed horizontal ring pitch (55.3 um) in both axes.
+    Its envelope assumes space for the buffers and XOR cells beside the rings.
     """
     dff = _bbox(SAMPLER_DFF_RESP)
     arr = _bbox(ARRAY_RESP)
@@ -315,8 +314,10 @@ def fold_f2() -> dict:
     height = grid_top - y0
     return {
         "description": "samplers 3+3 AND the four rings in a 2x2 grid (equal "
-                       "55.3 um pitch both axes); buffers and xor tree beside "
-                       "the grid",
+                       "55.3 um pitch both axes)",
+        "placement_assumption": "The estimate assumes four output buffers and "
+                                "three XOR cells fit beside the ring grid. "
+                                "Their placement is unverified.",
         "width_um": round(width, 3),
         "height_um": round(height, 3),
         "area_um2": round(width * height, 3),

@@ -171,8 +171,10 @@ contributor.
 
 The study records a packing estimate of **0.055898 mm²** for edge-aligned F2
 under the same synthesis scaling and additional pin-access assumptions.
-It does not recommend F2. The analog macro grows by 3,208 µm² and every ring
-gains a vertical neighbour. DR-0003 §8 leaves the skew needed for inter-ring
+Both this estimate and the 3,208 µm² increase in analog macro area assume
+that four output buffers and three XOR cells fit beside the 2×2 ring grid.
+Their placement is unverified. The study favors F1 because F2 gives every
+ring a vertical neighbour. DR-0003 §8 leaves the skew needed for inter-ring
 decorrelation unmeasured. Injection locking could correlate the rings’ jitter
 and reduce raw min-entropy below the row 3 floor. A drawn F2 would need
 both a decorrelation measurement and DR-0009’s tied/float/solo substrate
@@ -183,15 +185,20 @@ comparison.
 
 **FIFO depth and reachability.** With F1 fixed, a 114.78 µm digital square
 gives equality at 0.050000 mm². Alignment adds 2.15 µm of escape width and
-reduces the allowable side to 112.58 µm. At rep65’s achieved 62% utilisation,
-the study scales 22,203.7952 µm² of synthesized cells to 194.39² µm² of die,
-a factor of 1.702. The larger square therefore allows about 7,741 µm² of
+reduces the allowable side to 112.58 µm. In rep65, 23,431.2 µm² of repaired
+cells occupy 62.01% of the 37,787.5 µm² die. Core utilisation is 69.88%
+on a 33,532.2 µm² core. The 22,203.7952 µm² of synthesized cells occupy
+58.76% of the die, giving the study its die-to-synthesized-area factor of
+1.702. At that ratio the 114.78 µm square allows about 7,741 µm² of
 synthesized cells. Meeting that budget would require a reduction of
 8,388 µm² for the study variant or 8,523 µm² for the production mapping.
 Even removing all 4,722.0 µm² of FIFO storage and 186.4 µm² of FIFO
-control attributed in the study variant would leave 11,221 µm². At a
-hypothetical 80% utilisation, scaling the same budget by 80/62 gives
-about 9,990 µm², still below that remainder.
+control attributed in the study variant would leave 11,221 µm². If repaired
+cells occupied 80% of the die at the same repair overhead, the synthesized
+cell budget would be 114.78² × 0.80 × (22,203.7952 / 23,431.2), or about
+9,990 µm², still below that remainder.
+[Rep65 placement and routing report](../../sim/digital-repaired-compaction/runs/20261010-092825-main/rep65-slew0531/pnr-output.json)
+
 The same-tool four-to-two reduction of 6,073.3 µm²
 includes logic changes and supplies no per-entry bound for depth one or
 zero. Neither was synthesized. Two is the minimum depth that can hold a
@@ -211,19 +218,21 @@ period to derive `N_max_combine`, and compare edge retention at N = 4.
 
 DR-0003’s schematic measurements give a worst-corner ceiling of 6 and
 N = 4 retention of 0.559–0.678. DR-0006 §1 reports 0.6996–0.8208 across
-its extracted array grid. The extracted unfolded sampler core measures
-0.550821 at TT, 27 °C, 1.80 V. A post-layout ceiling still needs measurement.
+its extracted array grid. For the unfolded sampler-core GDS, the November
+extraction measures edge retention of 0.550755 at TT, 27 °C, 1.80 V.
+A post-layout ceiling still needs measurement.
 The met3 bridge and met4 Q taps also need routing roles introduced in
 klayout-tools#2738. #611 owns folded whole-block composition.
 [DR-0006 array measurements](DR-0006-array-level-post-layout-and-wstv-decorrelation.md) ·
-[Unfolded sampler-core measurement](../../sim/post-layout-sampler-core/records/20260908-035408-ef0db50.md)
+[November sampler-core PEX report](../../sim/pex-sampler-core/runs/20261121-001303-7330672/pex-report.json)
 
 For scale, Kote et al. report 0.029 mm² and up to 20 Mb/s for a fabricated
 130 nm generator with time-multiplexed metastability sources. That area
 covers a different source and readout from this block’s health tests,
 conditioner and dual output paths. The study supplies no competitive
-relaxed whole-block target for A-2. The operator decision remains open
-pending the physical measurements above.
+relaxed whole-block target for A-2. The operator decision awaits the drawn
+two-word footprint from #702/#703. Evaluating a proposed A-2 limit also
+requires a named part with a drawn area covering comparable functions.
 [Kote et al., Radioengineering 27(3), pp. 796–805 (2018)](https://www.radioeng.cz/fulltexts/2018/18_03_0796_0805.pdf)
 
 ## Operator options: power (pending evidence, not pre-decided)
