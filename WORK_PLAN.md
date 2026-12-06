@@ -3,12 +3,12 @@
 This roadmap is generated from the current GitHub label state.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-06T07:02:53Z (snapshot; compare against live labels)_
+_Generated: 2026-12-06T21:04:25Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
-_None._
+- **#612**: sim/area-limiter-study: measure FIFO storage and compare whole-block floorplans *(held: champion ratification hold)*
 
 ## Very Important
 
@@ -26,6 +26,7 @@ _None._
 - **#372**: Move the layout klt pin (pdk-nightly.yml, pdk.json, REPRODUCE.md) to klayout-tools 0.8.0 *(held)*
 - **#381**: verify-whole: adapt the whole-block harness to klayout-tools 0.8.0 VNB handling
 - **#383**: pdk-nightly is red *(held)*
+- **#702**: Route and electrically verify the production depth-2 digital macro, including functional and SDF replay *(held)*
 - **#862**: Re-realise the gate model so a d_genlut cannot lose a transition under the coupled solver (follow-up of #853)
 
 ## Ready
@@ -58,12 +59,12 @@ Issues currently being built (`loom:building`).
 - **#767**: Remove the unconditional equivalence claim from RTL-cosim reports
 - **#862**: Re-realise the gate model so a d_genlut cannot lose a transition under the coupled solver (follow-up of #853)
 - **#909**: Always-ready streaming receiver loses words when the selected FIFO starts empty
+- **#921**: Sampler core power: sizing study to meet the <500 µW whole-block target at ff / 1.98 V
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
-- **#628**: sim: measured sampler_core active-power budget at Ts=20us; DR-0021 corrected to measured values *(held)*
 - **#903**: feat(signoff): make routine item-7 freshness drift advisory between milestones *(held)*
 
 ## Approved (Awaiting Merge)
@@ -71,7 +72,7 @@ PRs waiting on Judge (`loom:review-requested`).
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
 - **#388**: fix(verify): strip klt 0.8.0 VNB from abstracted stubs, regenerate whole-block evidence
-- **#612**: sim/area-limiter-study: measure FIFO storage and compare whole-block floorplans — closes #599
+- **#612**: sim/area-limiter-study: measure FIFO storage and compare whole-block floorplans — closes #599 *(held: champion ratification hold)*
 - **#620**: feat(sim): raw-rate row options evidence -- sample-before-combine and 3-inversion ring study — closes #600
 - **#684**: docs(signoff): drop the rottable grader-pin value from the pdk-nightly.yml cross-reference — closes #679
 
@@ -99,9 +100,11 @@ Issues carrying `loom:curated`.
 - **#767**: Remove the unconditional equivalence claim from RTL-cosim reports *(curated)*
 - **#771**: 7.digital SDF evidence re-mint is blocked: empty-artifact staging and the post-#347 citation scheme *(curated)* *(held)*
 - **#773**: Infra: host defaults.json (208 KB) breaks loom_resolve_config's jq merge with E2BIG *(curated)* *(held)*
+- **#796**: Remove the Vth-drift replay fallback that masks a mismatched response digest *(curated)* *(held)*
 - **#857**: Resolve scoped netlist paths in synthesize-and-verify.py with the host klt *(curated)* *(held)*
 - **#862**: Re-realise the gate model so a d_genlut cannot lose a transition under the coupled solver (follow-up of #853) *(curated)*
 - **#909**: Always-ready streaming receiver loses words when the selected FIFO starts empty *(curated)*
+- **#921**: Sampler core power: sizing study to meet the <500 µW whole-block target at ff / 1.98 V *(curated)*
 
 ## Proposed (Architect / Hermit)
 
@@ -119,15 +122,15 @@ Issues carrying `loom:curated`.
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 0 |
+| Operator merge-risk holds | 1 |
 | Very important | 1 |
-| Important | 7 |
+| Important | 8 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 14 |
-| Held, no other bucket | 16 |
-| PRs awaiting review | 2 |
+| In Progress (`loom:building`) | 15 |
+| Held, no other bucket | 15 |
+| PRs awaiting review | 1 |
 | Approved PRs awaiting merge | 4 |
-| Curated | 23 |
+| Curated | 25 |
 | Architect / Hermit proposals | 4 |
 | Active epics | 2 |
 <!-- guide:plan-body:end -->
