@@ -117,7 +117,10 @@ the four ring-rail currents and shared-VDD current from 60 to 200 ns.
 
 ## 5. Proposed disposition
 
-At Ts = 20 us the two ff / 1.98 V corners exceed 500 uW on both legs.
+At Ts = 20 us the two ff / 1.98 V corners exceed 500 uW on both legs
+using the sky130A open_pdks revision recorded in both reports (`f6eeac7d`).
+Extending that finding to the harness pin (`c6d73a35`) requires verifying
+model equivalence or rerunning both corners at that pin.
 The excess is 19.1 / 77.2 uW at -40 C and 69.1 / 99.6 uW at +125 C
 (schematic / extracted). The historical 100 ns records and the 20 us
 reports used different parasitic extractions and simulator settings.

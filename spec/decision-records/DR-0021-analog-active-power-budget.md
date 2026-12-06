@@ -32,6 +32,15 @@ At the 20 us sampling period in DR-0003 (Proposed), the fleet runs in
 totals with all four rings enabled. Section 2 of `analysis/active-power-budget.md`
 gives the ring and shared-VDD currents for each total.
 
+Both 20 us reports identify sky130A open_pdks
+`f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7` in `provenance.pdk.version`.
+The four values below characterize that revision. The simulation harness pins
+`c6d73a35f524070e85faff4a6a9eef49553ebc2b`. Applying these results to
+that pin requires verifying model equivalence or rerunning both corners there.
+[Cold report](../../sim/post-layout-sampler-core/corners/ts20u-m40C-1.98V/report.json),
+[hot report](../../sim/post-layout-sampler-core/corners/ts20u-125C-1.98V/report.json),
+[harness pin](../../sim/pdk.json).
+
 | corner | leg | 20 us total | excess over 500 uW |
 |---|---|---:|---:|
 | ff / -40 C / 1.98 V | schematic | 519.1 uW | 19.1 uW |
@@ -100,7 +109,8 @@ Design constraints at the measured operating point:
 
 ## Decision
 
-**Proposed for ratification.** Record all four 20 us results as failures
+**Proposed for ratification.** Record all four 20 us results on open_pdks
+`f6eeac7d` as failures
 against the README's `< 500 uW` whole-block active-power target. At
 ff / 1.98 V, `sampler_core` alone exceeds that target on both the schematic
 and extracted legs at -40 C and +125 C. A choice among the following
