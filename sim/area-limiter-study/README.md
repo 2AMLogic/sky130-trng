@@ -128,7 +128,20 @@ klayout-tools#2738. #611 tracks folded whole-block composition.
 [November sampler-core PEX record](../pex-sampler-core/records/20261121-001303-7330672.md) ·
 [Per-corner PEX values](../pex-sampler-core/runs/20261121-001303-7330672/pex-report.json)
 
-F2 is recorded, not recommended; the study does not recommend F2. Its
+F1 changes the supply path and places clocked samplers opposite one another.
+The 0.17 µm wide met1 extensions run 53.265 µm from row B to the VDD
+strap and 57.565 µm to VSS. This placement study models their lengths
+only. Qualifying F1 requires extracted supply and return resistance and
+switching current to determine droop at the ring rails. At SS, −40 °C,
+1.62 V, DR-0012 puts static margin exhaustion at 3.93 mV below nominal.
+The three pairs of samplers now face each other across a 12.965 µm gap
+(23.635 µm row pitch less 10.670 µm sampler height) and share a clock.
+DR-0009 measured one row. Repeat its tied/float/solo substrate comparison
+on the folded sampler core to assess coupling with both rows switching.
+[DR-0012 supply-quality bracket](../../spec/decision-records/DR-0012-ro-array-supply-quality-requirement.md) ·
+[DR-0009 substrate comparison](../../spec/decision-records/DR-0009-sampler-core-substrate-bracket-and-wstv-decorrelation.md)
+
+F2 is recorded, not recommended. Its
 163.98 × 137.24 µm envelope (3,208 µm² analog area increase, 0.055898 mm²
 edge-aligned with a square FIFO-2 macro) reuses `ro_array_core`’s
 48.395 × 34.595 µm `ring4`-to-east-edge and full vertical array spans
@@ -136,8 +149,15 @@ edge-aligned with a square FIFO-2 macro) reuses `ro_array_core`’s
 unverified routing and support-cell allowance for the four output buffers
 and three XOR cells. Substituting the bare 5.520 µm `ro_ring5` child
 height at 55.3 µm pitch reduces F2’s height to 108.165 µm and the
-edge-aligned square-macro estimate to 0.051018 mm², still above the
-< 0.05 mm² target. Support-cell placement and routing remain unverified.
+edge-aligned square-macro estimate to 0.051018 mm² at the assumed rep65
+scale. That sensitivity cannot bound the production footprint. For example,
+if the same 16,129.2 µm² of synthesized cells occupied 70% of the core
+and the core occupied 88.74% of the die as in rep65, the digital square
+would have a 161.14 µm side. The same bare-ring geometry would then give
+(163.98 + 2.15) × (161.14 + 108.165 + 20.005 + 10.14) µm², or
+0.049747 mm². Both calculations omit support-cell placement and routing.
+The production comparison requires the routed two-word macro (#702) and
+its composed outline (#703).
 F1 preserves ring spacing; F2 gives each ring a vertical neighbour, with
 the skew required for decorrelation still unmeasured (DR-0003 §8).
 Injection locking could reduce raw min-entropy below the row 3 floor. A
@@ -155,6 +175,13 @@ no competitive replacement area for A-2. The production two-word
 footprint awaits routing and composition in #702/#703. The choice between
 A-1 and A-2 remains with the operator.
 [Kote et al., Radioengineering 27(3), pp. 796–805 (2018)](https://www.radioeng.cz/fulltexts/2018/18_03_0796_0805.pdf)
+
+For A-1 (hold the area target),
+the gf180 sibling adopted option C in DR-0019, recording its miss and
+holding the same limit while it settled FIFO depth. DR-0020 then selected
+two words per path.
+[gf180-trng DR-0019](https://github.com/2AMLogic/gf180-trng/blob/13e78e4a/spec/decision-records/DR-0019-area-row-versus-output-fifo-dominated-digital-section.md) ·
+[gf180-trng DR-0020](https://github.com/2AMLogic/gf180-trng/blob/13e78e4a/spec/decision-records/DR-0020-fifo-depth-set-to-two-against-power-area-and-streaming.md)
 
 ## Reproducing
 

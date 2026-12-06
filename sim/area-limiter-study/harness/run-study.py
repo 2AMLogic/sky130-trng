@@ -128,19 +128,8 @@ def synthesize_request(template: str, rtl_path: Path) -> dict:
 def rtl_trace_rtl(cycles, workdir: Path, rtl: Path) -> list[str]:
     """The committed suite's RTL observation trace, against `rtl`."""
     workdir.mkdir(parents=True, exist_ok=True)
-    stim = workdir / "stimulus.txt"
-    obs = workdir / "rtl-observations.txt"
-    stim.write_text("".join(
-        f"{c[0]} {c[1]} {c[2]} {c[3]} {c[4]} {c[5]:08x} {c[6]}\n"
-        for c in cycles))
-    exe = workdir / "tb.vvp"
-    tb = REPO_ROOT / "digital" / "tb" / "tb_trng_digital.v"
-    subprocess.run(
-        ["iverilog", "-g2005", "-Wall", "-o", str(exe), str(rtl), str(tb)],
-        check=True, capture_output=True, text=True)
-    subprocess.run(["vvp", str(exe), f"+stim={stim}", f"+obs={obs}"],
-                   check=True, capture_output=True, text=True)
-    return obs.read_text().splitlines()
+    lines, _ = rtl_cosim.rtl_trace(cycles, workdir, rtl=rtl)
+    return lines
 
 
 def suite_vs_model(actual: list[str], expected: list[str],

@@ -496,6 +496,9 @@ jobs:
       - name: sim/tests/test_area_limiter_geometry.py (area-limiter study strap/chain geometry regressions)
         run: python3 sim/tests/test_area_limiter_geometry.py
 
+      - name: sim/tests/test_area_limiter_traces.py (simulation retry and incomplete traces)
+        run: python3 sim/tests/test_area_limiter_traces.py
+
       - name: sim/tests/test_conditioned_output.py (issue #243 conditioned DATA analysis unit test)
         run: python3 sim/tests/test_conditioned_output.py
 
