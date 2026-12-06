@@ -556,6 +556,34 @@ class DerivedNarrative(unittest.TestCase):
         for term in ("unmeasured", "hypothetical", "ring5 ff", "~74", "19 adjacent"):
             self.assertIn(term, row)
 
+    def test_five_stage_rate_uses_matched_grid_minimum(self):
+        red = self.res["reduction"]
+        self.assertAlmostEqual(red["ring_power_bound"]["rate_kbps_ring5"], 89.8399133, places=6)
+        ring5 = red["ring5"]
+        self.assertEqual(ring5["matched_points"], 12)
+        self.assertEqual(ring5["binding_corner"], [-40.0, 1.62, "tt"])
+        self.assertAlmostEqual(ring5["k"], 76.3136831, places=6)
+        self.assertEqual(ring5["n_min_entropy_1mbps"], 78)
+        self.assertAlmostEqual(red["committed"]["ceiling_kbps"], 77.66, places=2)
+        self.assertIn("89.84 kbps at N = 7", self.body(red))
+
+    def test_option_s_sizing_follows_a_change_in_the_limiting_corner(self):
+        loaded = RD.load_ring5_loaded()
+        point = (125.0, 1.98, "tt")
+        loaded[point]["t0_loaded_s"] *= 4
+        with patch.object(RD, "load_ring5_loaded", return_value=loaded):
+            red = RD.full_reduction([r.copy() for r in self.rows], self.res["mismatch_corners"])
+        sigma = next(row["sigma_1"] for row in RD.load_ring5_grid()
+                     if (row["temp_c"], row["vdd_v"], row["corner"]) == point)
+        k = sigma ** 2 / loaded[point]["t0_loaded_s"] ** 3
+        n = math.ceil(1e6 * red["q_required"] / k)
+        self.assertEqual(red["ring5"]["binding_corner"], list(point))
+        self.assertEqual(red["ring5"]["n_min_entropy_1mbps"], n)
+        self.assertAlmostEqual(red["ring_power_bound"]["rate_kbps_ring5"], 7 * k / red["q_required"] / 1e3)
+        self.assertAlmostEqual(red["power"]["S_uw"], n * red["power"]["ring5_peak_power"]["per_ring_uw"])
+        self.assertIn(f"| S only (ring5) | requires N = {n} |", self.body(red))
+        self.assertEqual(red["committed"], self.res["reduction"]["committed"])
+
     def test_each_topology_selects_peak_watts_across_voltages(self):
         rows = [r.copy() for r in self.rows]
         # At 1.80 V both currents exceed the hot currents, yet both powers are lower.

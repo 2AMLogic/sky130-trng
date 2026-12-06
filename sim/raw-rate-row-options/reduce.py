@@ -116,7 +116,7 @@ SAMPSFF_RECORD = REPO / "sim" / "post-layout-sampler-dff" / "records" / "2026090
 TOL_TBAR_JITTER = 0.005     # ctrl5 vs committed tbar (deterministic anchor)
 TOL_SIGMA_BINDING = 0.35    # ctrl5 sigma_1 at ss: the committed campaign's own
                             # measured run-to-run scatter is ~31%
-TOL_SIGMA_COARSE = 0.60     # coarse sanity bound, non-binding corners
+TOL_SIGMA_COARSE = 0.60     # coarse ctrl5 sanity bound at tt and ff
 TOL_TBAR_SC = 0.02          # sc5 vs committed loaded tbar (deterministic)
 TOL_SWING_SC = 0.02         # sc5 vs committed swing fractions (deterministic)
 TOL_CURRENT_SC = 0.05       # sc5 vs committed supply currents (deterministic)
@@ -811,14 +811,14 @@ def full_reduction(rows: list[dict], mismatch: dict) -> dict:
     grid5 = load_ring5_grid()
     anchors = load_misc_anchors()
     q_req = op["entropy"]["q_required"]
-    k5 = op["entropy"]["k"]
+    replay_k5 = op["entropy"]["k"]
 
     # committed operating-point replay (arithmetic control, no sim)
-    n_1mbs_ring5 = entropy_n(k5, q_req, RATE_1MBPS)
-    committed_ceiling = rate_ceiling_at_n(op["combining"]["n_max_combine"], k5, q_req)
-    if n_1mbs_ring5 != 78 or not (77.0e3 < committed_ceiling < 78.5e3):
+    replay_n = entropy_n(replay_k5, q_req, RATE_1MBPS)
+    committed_ceiling = rate_ceiling_at_n(op["combining"]["n_max_combine"], replay_k5, q_req)
+    if replay_n != 78 or not (77.0e3 < committed_ceiling < 78.5e3):
         raise ReductionError(
-            f"committed replay failed: N@1Mbps={n_1mbs_ring5}, ceiling={committed_ceiling}")
+            f"committed replay failed: N@1Mbps={replay_n}, ceiling={committed_ceiling}")
 
     # --- ring3, jitter + swing/current ------------------------------------
     r3 = [r for r in rows if r["config"] == "ring3"]
@@ -831,6 +831,15 @@ def full_reduction(rows: list[dict], mismatch: dict) -> dict:
     if set(sc3_by) != need:
         raise ReductionError(f"sc3: missing grid points {sorted(need - set(sc3_by))}")
 
+    # Compare each committed five-stage jitter draw with its own loaded period.
+    sigma5 = {key_of(g["temp_c"], g["vdd_v"], g["corner"]): g["sigma_1"] for g in grid5}
+    if loaded5.keys() != need or not need.issubset(sigma5):
+        raise ReductionError("ring5: expected matched jitter and loaded periods at all 12 study points")
+    k5_by_point = {point: sigma5[point] ** 2 / sc["t0_loaded_s"] ** 3 for point, sc in loaded5.items()}
+    binding5 = min(k5_by_point, key=k5_by_point.get)
+    k5 = k5_by_point[binding5]
+    n_1mbs_ring5 = entropy_n(k5, q_req, RATE_1MBPS)
+
     for r in r3:
         key = key_of(r["temp_c"], r["vdd_v"], r["corner"])
         s = sc3_by[key]
@@ -841,9 +850,7 @@ def full_reduction(rows: list[dict], mismatch: dict) -> dict:
         r["i_ring_run_a"] = s["i_ring_run_a"]
         r["i_buf_a"] = s["i_buf_a"]
         # committed ring5 reference Q at the same point
-        sig5 = next(g["sigma_1"] for g in grid5
-                    if key_of(g["temp_c"], g["vdd_v"], g["corner"]) == key)
-        r["ring5_q_ring_1us"] = sig5 ** 2 * 1e-6 / loaded5[key]["t0_loaded_s"] ** 3
+        r["ring5_q_ring_1us"] = k5_by_point[key] * 1e-6
         r["q_gain_vs_ring5"] = r["q_ring_1us"] / r["ring5_q_ring_1us"]
 
     binding3 = next(r for r in r3
@@ -920,12 +927,17 @@ def full_reduction(rows: list[dict], mismatch: dict) -> dict:
     return {
         "op_record": op["record_id"],
         "control_targets_record": json.loads(CTRL_RECORD.read_text())["record_id"],
-        "q_required": q_req, "k5": k5, "k3": k3,
+        "q_required": q_req, "k5": replay_k5, "k3": k3,
         "committed": {
             "n": 4, "rate_kbps": 50.0, "n_max_combine": 6,
             "ceiling_kbps": committed_ceiling / 1e3,
-            "n_min_entropy_1mbps_ring5": n_1mbs_ring5,
+            "n_min_entropy_1mbps_ring5": replay_n,
             "array_active_worst_uw": array125_uw,
+        },
+        "ring5": {
+            "binding_corner": list(binding5), "matched_points": len(k5_by_point),
+            "sigma_1_corrected_s": sigma5[binding5], "t0_loaded_s": loaded5[binding5]["t0_loaded_s"],
+            "k": k5, "n_min_entropy_1mbps": n_1mbs_ring5,
         },
         "ring3": {
             "binding_corner": [-40.0, 1.62, "ss"],
@@ -1209,8 +1221,8 @@ def render_body(rows, red, ctrl_j, ctrl_sc, extra) -> str:
     A("20-sample estimate of independent Gaussian errors is ~16 %; the committed campaign's own re-run")
     A("scatter was ~31 %). So **`tbar` is the deterministic anchor** -- gate")
     A(f"+-{TOL_TBAR_JITTER:.1%} at every corner -- and `sigma_1` is gated statistically:")
-    A(f"+-{TOL_SIGMA_BINDING:.0%} at the entropy-binding corner `ss` (every `Q` below")
-    A(f"depends on it), +-{TOL_SIGMA_COARSE:.0%} coarse elsewhere, plus an envelope")
+    A(f"+-{TOL_SIGMA_BINDING:.0%} at `ss`, the historical operating point’s entropy-binding")
+    A(f"corner, and +-{TOL_SIGMA_COARSE:.0%} at the other processes, plus an envelope")
     A("check that the committed value sits inside this build's draw spread.")
     A("")
     A("| corner | `tbar` this run (ns) | committed | dev | `sigma_1` this run (fs) | committed (fs) | dev |")
@@ -1298,7 +1310,7 @@ def render_body(rows, red, ctrl_j, ctrl_sc, extra) -> str:
       f"per-ring `Q` at the lowest modeled Q among the 12 ring3 points. The stage-count law predicts "
       f"{e['ring3']['law_gain']:.2f}x. The single draw leaves the size of the "
       "gain uncertain. Under the entropy model, `N_min_entropy(1 Mbps)` drops from "
-      f"{e['committed']['n_min_entropy_1mbps_ring5']} to "
+      f"{e['ring5']['n_min_entropy_1mbps']} to "
       f"**{e['ring3']['n_min_entropy_1mbps']}**.")
     hot_q = next(p for p in e["ring3"]["points"]
                  if (p["temp_c"], p["vdd_v"], p["corner"]) == tuple(WS["point"]))
@@ -1382,6 +1394,13 @@ def render_body(rows, red, ctrl_j, ctrl_sc, extra) -> str:
     A("power, area, idle and lock proximity. Peak per-ring power is the maximum of "
       "Vdd × (ring current + buffer current) across the measured corners for each topology.")
     A("")
+    ring5 = e["ring5"]
+    A(f"Across {ring5['matched_points']} matched five-stage points, option S has its lowest "
+      f"`k = sigma_1^2/T_0_loaded^3` at {format_point(ring5['binding_corner'])}. "
+      f"Corrected jitter of {ring5['sigma_1_corrected_s']*1e12:.5f} ps and a loaded period of "
+      f"{ring5['t0_loaded_s']*1e9:.6f} ns give {ring5['k']:.5f} 1/s. "
+      "This coefficient sets the five-stage ring count and modeled rate below.")
+    A("")
     for family in ("ring5", "ring3"):
         peak = power[f"{family}_peak_power"]
         A(f"- {family} draws {peak['per_ring_uw']:.2f} uW per ring and buffer "
@@ -1390,7 +1409,7 @@ def render_body(rows, red, ctrl_j, ctrl_sc, extra) -> str:
     A("| option | N @ 1 Mbps | modeled raw rate | ring + buffer active power | analog area estimate | idle estimate (four-word digital) | modeled period gaps < 2% (ring5 ff inputs) |")
     A("|---|---|---|---|---|---|---|")
     for label, n, area_key, pow_uw, model_key in (
-        ("S (ring5)", e['committed']['n_min_entropy_1mbps_ring5'], "S_ring5", power['S_uw'], "S_ring5"),
+        ("S (ring5)", ring5['n_min_entropy_1mbps'], "S_ring5", power['S_uw'], "S_ring5"),
         ("S+J (ring3)", e['ring3']['n_min_entropy_1mbps'], "S_ring3", power['SJ_uw'],
          "S_ring3_hypothetical_from_ring5_ff"),
     ):
@@ -1523,7 +1542,7 @@ def render_body(rows, red, ctrl_j, ctrl_sc, extra) -> str:
       f"unmeasured | current digital macro exceeds target | {e['ring3']['ceiling_kbps']:.0f} "
       f"kbps over the nine matched width points (N = {e['ring3']['n_max_combine']}) |")
     for label, n, active_uw, analog, rate, n_power in (
-        ("S only (ring5)", e['committed']['n_min_entropy_1mbps_ring5'], power['S_uw'],
+        ("S only (ring5)", ring5['n_min_entropy_1mbps'], power['S_uw'],
          area['S_ring5'], bound['rate_kbps_ring5'], power['n_power_row_ring5']),
         ("S+J (ring3)", e['ring3']['n_min_entropy_1mbps'], power['SJ_uw'],
          area['S_ring3'], bound['rate_kbps_ring3'], power['n_power_row_ring3']),
@@ -1531,7 +1550,7 @@ def render_body(rows, red, ctrl_j, ctrl_sc, extra) -> str:
         A(f"| {label} | requires N = {n} | rings and buffers alone draw "
           f"{active_uw/1e3:.2f} mW at N = {n} | {analog['macro_density_um2']/1e6:.3f} "
           f"mm² analog estimate at N = {n}, plus digital and routing | "
-          f"{rate:.0f} kbps at N = {n_power} (ring + buffer power limit) |")
+          f"{rate:.2f} kbps at N = {n_power} (ring + buffer power limit) |")
     A("")
     ds = e["draw_sensitivity"]
     sc = V["scales"]
@@ -1711,7 +1730,8 @@ def emit_superseding(prior_rid, author="loom-doctor@sky130-trng"):
     body = render_body(rows, results["reduction"], results["control_jitter"], results["control_sc"], results)
     header = [f"# {rid} -- Raw-rate options, interpretation tied to computed results", "",
               f"This record supersedes [{prior_rid}]({prior_rid}.md). It reuses the original batch "
-              "measurements to distinguish nominal spacing from mismatch and to select each topology’s peak active power.", ""]
+              "measurements and derives the five-stage option S rate from the lowest coefficient "
+              "across matched jitter and loaded-period corners.", ""]
     prior_details = [line.replace(prior_rid, rid) for line in prior_md[2:cut + 1]
                      if not line.startswith(("This analysis reuses", "This record supersedes"))]
     header += ["\n".join(prior_details).lstrip("\n"), ""]
@@ -1787,7 +1807,14 @@ def check_record(recpath, *, corners_dir=None):
         # These revisions reported only the worker's executed stamp text.
         del provenance["worker_pdk"]
     expected = {"klt_sim": {**provenance, "responses": citation}, **study_results(rows)}
-    if rid in LEGACY_MISSING_KEYS or rid == "20261206-151231-aeffcf4e":
+    legacy_spacing = rid in LEGACY_MISSING_KEYS or rid == "20261206-151231-aeffcf4e"
+    if legacy_spacing or rid == "20261206-160812-be7616d7":
+        # These seven publications used the historical ss coefficient for option S.
+        red = expected["reduction"]
+        del red["ring5"]
+        red["ring_power_bound"]["rate_kbps_ring5"] = rate_ceiling_at_n(
+            red["power"]["n_power_row_ring5"], red["k5"], red["q_required"]) / 1e3
+    if legacy_spacing:
         legacy_power_and_spacing_fields(expected)
     # Only a historical format may omit a late key, and only the keys it predates.
     exempt = LEGACY_MISSING_KEYS.get(rid, frozenset())
