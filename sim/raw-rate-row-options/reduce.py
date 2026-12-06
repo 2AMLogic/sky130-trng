@@ -462,7 +462,8 @@ def jobs_from_responses(chunks) -> list[dict]:
                              "sigma_1_corrected": quad_correct(est["sigma_1"])})
             else:
                 nums = {n: float(raw[n]) for n in SC_MEAS}
-                rows.append({**base, **sc_derive(nums, v)})
+                rows.append({**base, **sc_derive(nums, v),
+                             "tc3_s": nums["tc3"], "tc11_s": nums["tc11"]})
     return rows
 
 
@@ -526,6 +527,45 @@ def verify_request_corners(chunks, request_path):
                 f"requested {sorted(expected)}")
 
 
+_SPICE_SUFFIX = {"": 1.0, "f": 1e-15, "p": 1e-12, "n": 1e-9, "u": 1e-6, "m": 1e-3}
+
+
+def _from_window_s(spice: str):
+    """The `from=` bound of a .meas card in seconds, or None when it has none."""
+    m = re.search(r"\bfrom=([0-9.]+)([a-z]*)\b", spice)
+    return None if m is None else float(m[1]) * _SPICE_SUFFIX[m[2]]
+
+
+def bench_annotations(chunks, netlist_path, request_path) -> dict:
+    """Bench conditions of the swing/current decks, read from the verified deck and request card.
+
+    Keyed by (config, temp_c, vdd_v): how many other elements load the buffer's
+    output node, the settling bound the swing/current averages use, and whether
+    the two period crossings carry any window at all.
+    """
+    out = {}
+    for name, plan, _resp in chunks:
+        if plan["config"] not in ("sc3", "sc5"):
+            continue
+        deck = netlist_path(name).read_text().splitlines()
+        buf = [ln.split() for ln in deck if re.match(r"xbA\s", ln, re.I)]
+        if len(buf) != 1 or len(buf[0]) < 3:
+            raise ReductionError(f"{name}: expected exactly one buffer instance `xbA`")
+        node = buf[0][2]
+        others = [ln for ln in deck
+                  if ln.strip() and ln.strip()[0] not in "*.+" and not re.match(r"xbA\s", ln, re.I)
+                  and node in ln.split()[1:]]
+        meas = {m["name"]: m["spice"] for m in json.loads(request_path(name).read_text())["measurements"]}
+        out[(plan["config"], float(plan["pvt"]["temp"]), float(plan["pvt"]["vnom"]))] = {
+            "buf_out_node": node,
+            "buf_out_other_elements": len(others),
+            "settle_from_s": _from_window_s(meas["vmax_ring"]),
+            "period_crossings_windowed": (_from_window_s(meas["tc3"]) is not None
+                                          or _from_window_s(meas["tc11"]) is not None),
+        }
+    return out
+
+
 def load_verified_rows(chunks, *, netlist_path, request_path) -> list[dict]:
     if len(chunks) != EXPECTED_REQUESTS:
         raise ReductionError(f"expected {EXPECTED_REQUESTS} request responses, got {len(chunks)}")
@@ -534,6 +574,10 @@ def load_verified_rows(chunks, *, netlist_path, request_path) -> list[dict]:
     rows = jobs_from_responses(chunks)
     if len(rows) != EXPECTED_JOBS:
         raise ReductionError(f"expected {EXPECTED_JOBS} units, got {len(rows)}")
+    ann = bench_annotations(chunks, netlist_path, request_path)
+    for r in rows:
+        if r["config"] in ("sc3", "sc5"):
+            r["bench"] = ann[(r["config"], r["temp_c"], r["vdd_v"])]
     return rows
 
 
@@ -840,7 +884,7 @@ HOT_KEY = (125.0, 1.98, "ff")
 
 
 LATE_KEYS = ("verdicts", "ring3_window_sensitivity", "swing_matched",
-             "control_envelope", "idle_two_word")
+             "control_envelope", "idle_two_word", "bench_conditions")
 
 
 def derive_verdicts(red: dict) -> dict:
@@ -910,6 +954,38 @@ def swing_matched(rows: list[dict]) -> dict:
             "dr0002_unloaded_ring5": 0.809}
 
 
+def bench_conditions(rows: list[dict], red: dict) -> dict:
+    """Conditions of the swing/current decks that sit under the power and loaded-period figures."""
+    sc3 = [r for r in rows if r["config"] == "sc3"]
+    sc = sc3 + [r for r in rows if r["config"] == "sc5"]
+    settle = {r["bench"]["settle_from_s"] for r in sc}
+    if len(settle) != 1 or None in settle:
+        raise ReductionError(f"bench_conditions: swing/current decks disagree on the settling bound {settle}")
+    settle_s = settle.pop()
+    hot = next(r for r in sc3 if (r["temp_c"], r["vdd_v"], r["corner"]) == HOT_KEY)
+    bind = red["ring3"]["n_max_combine_worst"]
+    bind_r = next(r for r in sc3 if (r["temp_c"], r["vdd_v"], r["corner"])
+                  == (bind["temp_c"], bind["vdd_v"], bind["corner"]))
+    early = [r for r in sc3 if r["tc11_s"] < settle_s]
+
+    def win(r):
+        return {"point": [r["temp_c"], r["vdd_v"], r["corner"]], "tc3_s": r["tc3_s"], "tc11_s": r["tc11_s"],
+                "loaded_period_s": r["t0_loaded_s"]}
+    return {
+        "buffer_output_open": all(r["bench"]["buf_out_other_elements"] == 0 for r in sc),
+        "buffer_output_other_elements_max": max(r["bench"]["buf_out_other_elements"] for r in sc),
+        "buffer_output_decks_checked": len(sc),
+        "settle_from_s": settle_s,
+        "period_crossings_windowed": any(r["bench"]["period_crossings_windowed"] for r in sc),
+        "sc3_points": len(sc3),
+        "sc3_points_period_ends_before_settle": len(early),
+        "sc3_earliest_tc3": win(min(sc3, key=lambda r: r["tc3_s"])),
+        "sc3_latest_tc11": win(max(sc3, key=lambda r: r["tc11_s"])),
+        "hot_point": win(hot),
+        "n_max_combine_binding_point": win(bind_r),
+    }
+
+
 def control_envelope(ctrl_j: dict) -> dict:
     out = {}
     for c, r in ctrl_j.items():
@@ -942,6 +1018,15 @@ def render_body(rows, red, ctrl_j, ctrl_sc, extra) -> str:
     e = red
     V, WS, SM = extra["verdicts"], extra["ring3_window_sensitivity"], extra["swing_matched"]
     CE, I2 = extra["control_envelope"], extra["idle_two_word"]
+    BC = extra["bench_conditions"]
+    if not BC["buffer_output_open"] or BC["period_crossings_windowed"] \
+            or not BC["sc3_points_period_ends_before_settle"]:
+        # the prose below states these three bench conditions as facts
+        raise ReductionError("bench_conditions changed: the stated open-output / early-window text needs a new interpretation")
+    def ns(x):
+        return f"{x*1e9:.3f} ns"
+    def pt(w):
+        return f"{w['point'][2]} / {w['point'][0]:g} C / {w['point'][1]:g} V"
     L: list[str] = []
     A = L.append
     pct = lambda x: f"{x:+.2%}"
@@ -1055,6 +1140,21 @@ def render_body(rows, red, ctrl_j, ctrl_sc, extra) -> str:
       f"standard deviation of the {WS['n_periods']} periods is {WS['sample_sd_all_s']*1e12:.3f} ps, and "
       f"{WS['sample_sd_drop3_s']*1e12:.3f} ps after dropping the first three. That ratio is not settled and "
       "was not re-drawn after settling. It does not set the binding corner (ss / -40 C / 1.62 V).")
+    A(f"- **Early-window loaded period.** The `sc3` swing and current averages start at "
+      f"{ns(BC['settle_from_s'])}, but the two period crossings (`tc3`, `tc11`) carry no window, so "
+      f"`T_0` loaded is the mean of eight periods taken from the first crossings after the forced initial "
+      f"condition. At {pt(BC['hot_point'])} they fall at {ns(BC['hot_point']['tc3_s'])} and "
+      f"{ns(BC['hot_point']['tc11_s'])} ({BC['hot_point']['loaded_period_s']*1e12:.2f} ps). "
+      f"{BC['sc3_points_period_ends_before_settle']} of {BC['sc3_points']} `sc3` points complete the period "
+      f"measurement before that bound and the rest end within the first {ns(BC['sc3_latest_tc11']['tc11_s'])}; the earliest `tc3` is "
+      f"{ns(BC['sc3_earliest_tc3']['tc3_s'])} ({pt(BC['sc3_earliest_tc3'])}) and the latest `tc11` is "
+      f"{ns(BC['sc3_latest_tc11']['tc11_s'])} ({pt(BC['sc3_latest_tc11'])}). The `N_max_combine` binding point "
+      f"({pt(BC['n_max_combine_binding_point'])}) is measured between {ns(BC['n_max_combine_binding_point']['tc3_s'])} "
+      f"and {ns(BC['n_max_combine_binding_point']['tc11_s'])}. Every loaded `T_0`, and so the Q ratios, "
+      "`N_min_entropy(1 Mbps)` and `N_max_combine` that use it, is an **early-window estimate**, not "
+      "re-measured after settling. The window is the committed swing/current method's own convention "
+      "(`sim/ro-ring5-swing-and-current/`); the `sc5` control reproduces that record's loaded period, so it is "
+      "inherited, not introduced here.")
     sw = e["ring3"]
     cold, hot = sw["swing_buf_cold"], sw["swing_hot"]
     cold_txt = (f"{cold['n_at_or_above']} of {cold['n_points']} -40 C / 27 C points have a "
@@ -1136,7 +1236,14 @@ def render_body(rows, red, ctrl_j, ctrl_sc, extra) -> str:
       f"(array-level anchor at N = 4, ff / 125 C / 1.98 V: "
       f"{e['power']['array125_anchor_uw']:.1f} uW, DR-0010 note R3). The "
       "bound excludes sampler, clock, digital XOR and other block power. "
-      "Residual array overhead after removing the analog XOR is unmeasured.")
+      "Residual array overhead after removing the analog XOR is unmeasured. "
+      f"**Open buffer output.** In all {BC['buffer_output_decks_checked']} `sc3`/`sc5` decks the buffer "
+      "output node drives no other element (no load capacitance, no sampler), so `i_buf` "
+      "and the buffered swing are those of an unloaded buffer. The proposed topology puts a `sampler_dff` "
+      "input on that node. A real DFF load raises the buffer's switching current and lowers its swing, so "
+      "the ring+buffer currents, every figure derived from them (`N_power`, the 260 / 585 / 1,040 kbps bounds, "
+      "the S and S+J power totals) and the buffered-swing counts are optimistic for that circuit. The "
+      "negative result stands; applying any of these numbers to the proposed circuit needs a DFF-loaded measurement.")
     A(f"- **Area.** The estimates count a ring, buffer and sampler DFF per ring "
       f"at the sampler-core density of {e['area']['macro_um2_per_device']:.1f} "
       "um2/device. Giving these devices the entire area target would allow "
@@ -1253,7 +1360,12 @@ def render_body(rows, red, ctrl_j, ctrl_sc, extra) -> str:
       "unestablished. There is no S+J floorplan. Measured ring3 swing is "
       f"{sw['swing_ring_min']:.3f} x Vdd at minimum (ring node, buffer-loaded; the matched ring5 deck gives "
       f"{SM['sc5_ring_loaded']:.3f} x Vdd at the same point) and "
-      f"{sw['swing_buf_min']:.2f} x Vdd (buffered output). Margin to loss of oscillation is unswept.")
+      f"{sw['swing_buf_min']:.2f} x Vdd (buffered output). Margin to loss of oscillation is unswept. "
+      "Two bench conditions sit under these figures: the buffer output is open in the swing/current decks "
+      "(currents and buffered swing are for an unloaded buffer, so the power bounds and rates are optimistic "
+      "for a DFF-loaded buffer), and the loaded period is an early-window estimate ("
+      f"{BC['sc3_points_period_ends_before_settle']} of {BC['sc3_points']} `sc3` points end their crossings before the "
+      f"{ns(BC['settle_from_s'])} settling bound used for swing and current).")
     A("")
     A("Every entropy figure here is simulation-derived and provisional until "
       "silicon; every `sigma_1` is a single ~16 %-1sigma draw on top of DR-0002 "
@@ -1299,6 +1411,7 @@ def study_results(rows):
         "ring3_window_sensitivity": window_sensitivity(rows),
         "swing_matched": swing_matched(rows),
         "control_envelope": control_envelope(ctrl_j),
+        "bench_conditions": bench_conditions(rows, red),
         "idle_two_word": idle_two_word(red),
     }
 
@@ -1387,7 +1500,9 @@ def emit_superseding(prior_rid, author="loom-doctor@sky130-trng"):
               f"This record supersedes [{prior_rid}]({prior_rid}.md). It replays the same archived bundle; "
               "no simulation was run. Verdict text, the swing comparison, the hot-corner window "
               "sensitivity, the jitter-control provenance and the two-word standby totals are "
-              "regenerated from computed values, and the record's JSON stores those values.", ""]
+              "regenerated from computed values, and the record's JSON stores those values. "
+              "This revision also states two bench conditions read from the archived decks: the "
+              "buffer output is open (no DFF load) and the loaded period is an early-window estimate.", ""]
     header += [l.replace(prior_rid, rid) for l in prior_md[2:cut + 1] if not l.startswith("This analysis reuses")]
     header += [""]
     summary = {

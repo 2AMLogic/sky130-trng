@@ -17,8 +17,12 @@ Four schematic-level configurations cover 39 corner results in 13 batch requests
 The November 21 requests and responses mislabel these decks as `extracted`.
 The [corrected interpretation](records/20261204-041032-571019df.md) identifies the
 source and the model revision recorded by the runner. The
-[latest interpretation](records/20261206-100557-837fb99c.md) supersedes it and derives every verdict
-sentence from computed values.
+[December 6 interpretation](records/20261206-100557-837fb99c.md) supersedes it and derives every verdict
+sentence from computed values. The [latest interpretation](records/20261206-121126-e04005cb.md) supersedes that and states two
+bench conditions of the swing/current decks beside the figures that depend on them: the buffer output is
+open (no DFF load, so currents, power bounds and buffered swing are optimistic for the proposed circuit)
+and the loaded period is an early-window estimate (crossings taken before the 20 ns settling bound the
+swing and current averages use).
 
 | Config | Deck | Role |
 |---|---|---|
@@ -82,6 +86,16 @@ Proposed DR-0012. The study assumes no particular regulator or filter.
   is the unloaded jitter vehicle and not a like-for-like value. No bar is applied.
   The deck forces an initial condition and sweeps nothing toward loss of
   oscillation, so that margin is open.
+  Two bench conditions sit under the power and loaded-period figures. In all
+  24 `sc3`/`sc5` decks the buffer output (`robA`) drives no other element: `i_buf`,
+  the buffered swing and every power bound derived from them (`N_power`, 260 / 585 /
+  1,040 kbps) are for an unloaded buffer, and a DFF load makes them optimistic, so
+  applying them to the proposed circuit needs a DFF-loaded measurement. The loaded
+  period uses `tc3`/`tc11` with no window (ff/125 C/1.98 V: 2.001-5.433 ns), while
+  swing and current average from 20 ns; 10 of 12 `sc3` points finish the period
+  measurement before 20 ns. Loaded `T_0`, the Q ratios, `N_min_entropy` and
+  `N_max_combine` are early-window estimates. This is the committed method's own
+  window, inherited, not introduced here.
   The 49.05x hot-corner Q ratio is window-sensitive: raw σ is 2.499 ps over all
   20 periods and 1.496 ps after dropping the first three. The ring5 control is
   one archived draw per process; its envelope also uses typed `CONTROL_PROBE_PS`

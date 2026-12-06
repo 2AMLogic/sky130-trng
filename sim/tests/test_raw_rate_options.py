@@ -365,7 +365,7 @@ class CommittedRecordReplay(unittest.TestCase):
         body = RD.render_body(rows, res["reduction"], res["control_jitter"], res["control_sc"], res)
         self.assertIn("Post-layout `tcq` is 0.138-0.299 ns", body)
         # The latest record reinterprets the same archived run.
-        md_text = (self.record.parent / "20261206-100557-837fb99c.md").read_text()
+        md_text = (self.record.parent / "20261206-121126-e04005cb.md").read_text()
         md_body = md_text.split("---\n", 1)[1].rsplit("\n---\n", 1)[0]
         self.assertEqual(body, md_body)
 
@@ -437,10 +437,49 @@ class DerivedNarrative(unittest.TestCase):
         self.assertAlmostEqual(i2["S_ring5"]["two_word_xt_total_uw"], 233.83, places=2)
 
     def test_latest_record_carries_new_fields(self):
-        rec = json.loads(Path(D, "records", "20261206-100557-837fb99c.json").read_text())
+        rec = json.loads(Path(D, "records", "20261206-121126-e04005cb.json").read_text())
         for key in RD.LATE_KEYS:
             self.assertIn(key, rec)
-        self.assertEqual(rec["supersedes"], "20261204-041032-571019df")
+        self.assertEqual(rec["supersedes"], "20261206-100557-837fb99c")
+
+    def test_earlier_record_still_replays_without_bench_conditions(self):
+        rec = Path(D, "records", "20261206-100557-837fb99c.json")
+        self.assertNotIn("bench_conditions", json.loads(rec.read_text()))
+        self.assertEqual(RD.check_record(rec), 0)
+
+    def test_bench_conditions_match_reviewed_figures(self):
+        bc = self.res["bench_conditions"]
+        self.assertTrue(bc["buffer_output_open"])
+        self.assertEqual(bc["buffer_output_decks_checked"], 24)
+        self.assertFalse(bc["period_crossings_windowed"])
+        self.assertAlmostEqual(bc["settle_from_s"], 20e-9)
+        self.assertEqual((bc["sc3_points"], bc["sc3_points_period_ends_before_settle"]), (12, 10))
+        self.assertAlmostEqual(bc["hot_point"]["tc3_s"] * 1e9, 2.0012, places=4)
+        self.assertAlmostEqual(bc["hot_point"]["tc11_s"] * 1e9, 5.4326, places=4)
+        self.assertAlmostEqual(bc["sc3_earliest_tc3"]["tc3_s"] * 1e9, 1.921, places=3)
+        self.assertAlmostEqual(bc["sc3_latest_tc11"]["tc11_s"] * 1e9, 30.023, places=3)
+        self.assertAlmostEqual(bc["n_max_combine_binding_point"]["tc11_s"] * 1e9, 7.072, places=3)
+
+    def test_loaded_buffer_output_is_detected(self):
+        """A deck that hangs a load on the buffer output must not read as open."""
+        cdir = Path(D, "corners", self.rid)
+        chunks = RD.read_corner_bundle(cdir)
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            for f in cdir.iterdir():
+                (tmp / f.name).write_bytes(f.read_bytes())
+            sc3 = [n for n, plan, _ in chunks if plan["config"] == "sc3"][0]
+            deck = tmp / f"{sc3}.netlist.cir"
+            deck.write_text(deck.read_text() + "\nCload robA 0 5f\n")
+            ann = RD.bench_annotations(
+                chunks, lambda n: tmp / f"{n}.netlist.cir", lambda n: tmp / f"{n}.request.json")
+        self.assertEqual(sorted({a["buf_out_other_elements"] for a in ann.values()}), [0, 1])
+
+    def test_narrative_refuses_if_bench_conditions_change(self):
+        red = json.loads(json.dumps(self.res))
+        red["bench_conditions"]["buffer_output_open"] = False
+        with self.assertRaises(RD.ReductionError):
+            RD.render_body(self.rows, red["reduction"], red["control_jitter"], red["control_sc"], red)
 
 
 if __name__ == "__main__":
