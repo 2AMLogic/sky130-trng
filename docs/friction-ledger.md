@@ -18,8 +18,8 @@ an index of upstream issues, not a design log and not the T1 tier checklist
   records are collapsed to their `sim/<dir>/`). "Fixed in" is stated where
   this repo records the version or, since the 2026-12-01 refresh, where the
   upstream closing PR/commit could be placed against klayout-tools' release
-  tags; it is read against the grading pin `klayout-tools==0.8.0`
-  (`.github/workflows/ci.yml`) and `REPRODUCE.md`'s 0.9.1. Otherwise the state
+  tags; it is read against the grading pin that `.github/workflows/ci.yml`'s
+  `signoff-check` job installs and `REPRODUCE.md`'s 0.9.1. Otherwise the state
   column says closed/merged without a version, or `fix release not
   determined` where upstream records no closing PR or release.
 - References inside the vendored `.loom/` tooling are not klayout-tools

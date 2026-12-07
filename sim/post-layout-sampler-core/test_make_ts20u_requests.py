@@ -32,7 +32,14 @@ depend on, with no klt, no PDK, no ngspice:
   re-asserted, the `vdd`-tied sampler high from the first capture, the
   `xo` sampler's LOW held from 20.32 us to the snapshot, all 74 archived
   cards reproduced exactly;
-* determinism: two emissions are byte-identical.
+* determinism: two emissions are byte-identical;
+* the committed corners/ request directories are reproduced -- byte for
+  byte while the live PEX library is the one they were rendered with, and
+  since issue #942 renamed four sampler-output ports in that library,
+  outside the inlined library block: the deck minus that block, the .meas
+  cards and every plan field but the two that bind the deck to its library
+  (see _check_reproduces_committed; the deterministic request's
+  `*_snap_valid` limits of issue #865 are set aside for that comparison).
 """
 from __future__ import annotations
 
@@ -52,6 +59,19 @@ ARCHIVED = HERE / "corners" / "ts20u-125C-1.98V"
 PROBE = HERE / "corners" / "ts20u-125C-1.98V-probe"
 DESIGN = REPO / "design" / "sampler_core.spice"
 PEX = REPO / "layout" / "pex-sampler-core" / "sampler_core_pex.spice"
+
+#: The PEX library the committed corners/ directories were rendered with
+#: (each plan.json's `pex_lib.sha256`). Issue #942 renamed four sampler-output
+#: ports in layout/pex-sampler-core/sampler_core_pex.spice, so a deck rendered
+#: from the live tree reproduces the committed ones only OUTSIDE the inlined
+#: library block. These are the committed decks' sha256 with that block
+#: removed, derived once -- before #942 -- from decks hashing to the committed
+#: plan.json `netlist_sha256` values (ts20u: PR #628's 36342ad55f4ec1c3...).
+COMMITTED_PEX_LIB_SHA256 = "2aad0267cba9c927a33ab2adfc9f869f962137ac089393a3a79b59d950f05521"
+COMMITTED_SANS_PEX_SHA256 = {
+    "20u": "860215b25aee92feb4740bcc14e246b597ccfa60c49e96b3bd73839cebf5bf7c",
+    "100n": "0c9218d7319cbd3747421b9311a58ccfa747a29f734b21b62cb86e4562303d9c",
+}
 
 TSTOP_S = 40.4e-6
 TS_S = 20e-6
@@ -267,6 +287,56 @@ def test_probe() -> None:
           "the 20.32 us capture edge and the 30.28 us falling edge where the trace reads them")
 
 
+def _sha_text(text: str) -> str:
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def _check_reproduces_committed(path: Path, period: str) -> None:
+    """A regenerated request directory reproduces its committed corners/ twin.
+
+    Byte for byte while the live PEX library is the one the committed deck was
+    rendered with. Otherwise (issue #942 renamed four sampler-output ports in
+    that library) the deck can only match outside the inlined library block:
+    the deck minus that block must hash to the committed deck minus the same
+    block, request.json -- the .meas cards, which name nodes and carry no
+    library bytes -- must be the committed file, and every plan field but the
+    two that bind the deck to its library must be the committed value.
+    """
+    committed = HERE / "corners" / path.name
+    live = _sha(PEX)
+    deck = (path / "netlist.cir").read_text()
+    pex = PEX.read_text()
+    check(deck.count(pex) == 1 and _sha_text(deck.replace(pex, "", 1))
+          == COMMITTED_SANS_PEX_SHA256[period],
+          f"{path.name}: deck minus the PEX library block is the committed deck's")
+    for name in ("request.json", "plan.json"):
+        was, now = (committed / name).read_bytes(), (path / name).read_bytes()
+        if name == "request.json":
+            # issue #865: the two deterministic *_snap_valid cards now carry
+            # rail limits the archived request lacks; everything else is the
+            # committed request (test_valid_limits pins the limits themselves)
+            req = json.loads(now)
+            for m in req["measurements"]:
+                m.pop("limits", None)
+            now = (json.dumps(req, indent=2) + "\n").encode()
+        if live == COMMITTED_PEX_LIB_SHA256:
+            check(was == now, f"{path.name}: reproduces committed {name}")
+            continue
+        old, new = json.loads(was), json.loads(now)
+        binding = ("netlist_sha256", "pex_lib")
+        same = {k: v for k, v in old.items() if k not in binding} == {
+            k: v for k, v in new.items() if k not in binding}
+        if name == "request.json":
+            check(same and was == now,
+                  f"{path.name}: reproduces committed {name} (no library binding)")
+        else:
+            check(same and old["pex_lib"]["sha256"] == COMMITTED_PEX_LIB_SHA256
+                  and new["pex_lib"]["sha256"] == live
+                  and new["netlist_sha256"] == _sha_text(deck),
+                  f"{path.name}: reproduces committed {name} outside the PEX library "
+                  "binding (#942)")
+
+
 def main() -> int:
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
@@ -294,10 +364,8 @@ def main() -> int:
             for window, span in (("_act", "FROM=420n TO=820n"), ("_rst", "FROM=50n TO=250n")):
                 cards = [m["spice"] for m in req["measurements"] if m["name"].endswith(window)]
                 check(len(cards) == 10 and all(span in c for c in cards), f"{tag}: {window} window")
-            check(all((d / name).read_bytes() ==
-                      (HERE / "corners" / d.name / name).read_bytes()
-                      for name in ("request.json", "plan.json")),
-                  f"{d.name}: control reproduces committed request.json and plan.json")
+            for path in (d, dirs[tag]):
+                _check_reproduces_committed(path, "100n" if path is d else "20u")
             test_valid_limits(dirs[tag])
         again = emit(tmp / "again")
         for tag in ("m40C", "125C"):
@@ -353,8 +421,6 @@ def test_valid_limits(d: Path) -> None:
         m.pop("limits", None)
     check(json.dumps(stripped, indent=2) + "\n" == (committed / "request.json").read_text(),
           f"{d.name}: every other request field reproduces the archived inputs")
-    check((d / "plan.json").read_bytes() == (committed / "plan.json").read_bytes(),
-          f"{d.name}: plan.json still reproduces the archived plan (archived requests preserved)")
     # what the limit would have done to the archived run of this directory
     report = json.loads((committed / "report.json").read_text())
     check(report["status"] == "pass" and report["coverage"]["measurements_with_limits"] == 0,

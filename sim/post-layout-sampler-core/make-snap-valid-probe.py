@@ -59,6 +59,16 @@ PEX_LIB = REPO / "layout" / "pex-sampler-core" / "sampler_core_pex.spice"
 PEX_DESCRIPTOR = REPO / "layout" / "pex-sampler-core" / "pex.json"
 LVS_RECORD = REPO / "layout" / "sampler_core" / "lvs.json"
 DESIGN_LIB = REPO / "design" / "sampler_core.spice"
+#: the library PR #628's hot run (and so this probe) was simulated on, and the
+#: sizing study's hashed snapshot of its descriptor alias table. Issue #942
+#: re-derived the live library's six output aliases, so the live library is no
+#: longer the one the archived deck inlined; the probe stays bound to the one
+#: the archived run used, recovered from the committed probe deck.
+STALE_LIBRARY_SHA256 = "2aad0267cba9c927a33ab2adfc9f869f962137ac089393a3a79b59d950f05521"
+STALE_ALIAS_TABLE = REPO / "sim" / "sampler-core-sizing-study" / "analysis" / "fleet-wiring.json"
+PROBE_DECK = HERE / "corners" / "ts20u-125C-1.98V-probe" / "netlist.cir"
+LIB_BEGIN = "* ---- committed post-layout library (sampler_core_pex) ----\n"
+LIB_END = "\n* ---- substrate return node"
 
 CORE = "sampler_core_pex__core"
 WRAPPER = "sampler_core_pex"
@@ -242,11 +252,27 @@ def lvs_assignment() -> dict[str, str]:
     return out
 
 
-def descriptor_aliases() -> dict[str, str]:
-    desc = json.loads(PEX_DESCRIPTOR.read_text())
-    cell = next(c for c in desc["cells"] if c["name"] == WRAPPER)
-    return {a.lower(): n for n, a in cell["net_aliases"].items()
-            if a.lower() in OUTPUT_PORTS}
+def descriptor_aliases(stale: bool = False) -> dict[str, str]:
+    """{port: extractor net} for the six output ports, from the live descriptor
+    or (``stale``) the sizing study's snapshot of the table #628's library used."""
+    if stale:
+        table = json.loads(STALE_ALIAS_TABLE.read_text())["net_aliases"]
+    else:
+        desc = json.loads(PEX_DESCRIPTOR.read_text())
+        table = next(c for c in desc["cells"] if c["name"] == WRAPPER)["net_aliases"]
+    return {a.lower(): n for n, a in table.items() if a.lower() in OUTPUT_PORTS}
+
+
+def archived_library() -> str:
+    """The PEX library block PR #628's deck inlined, from the committed probe deck.
+
+    Refuses anything that does not hash to the plan-pinned library.
+    """
+    deck = PROBE_DECK.read_text()
+    lib = deck[deck.index(LIB_BEGIN) + len(LIB_BEGIN):deck.index(LIB_END)]
+    if sha256_text(lib) != STALE_LIBRARY_SHA256:
+        raise SystemExit("the committed probe deck's library is not the archived one")
+    return lib
 
 
 def design_sources() -> dict[str, str]:
@@ -341,7 +367,13 @@ def main(argv: list[str] | None = None) -> int:
                     help="corners directory (usually sim/post-layout-sampler-core/corners)")
     args = ap.parse_args(argv)
     gen = _gen()
-    samplers = map_samplers()
+    live = PEX_LIB.read_text()
+    stale = sha256_text(live) != STALE_LIBRARY_SHA256
+    lib_text = archived_library() if stale else live
+    with tempfile.TemporaryDirectory() as ltd:
+        lib_path = Path(ltd) / "archived_pex.spice"
+        lib_path.write_text(lib_text)
+        samplers = map_samplers(lib_path)
     by_port = {s["port"]: s for s in samplers}
     s0, s1 = by_port["raw_valid"], by_port["ring_bit1"]
 
@@ -350,6 +382,10 @@ def main(argv: list[str] | None = None) -> int:
     with tempfile.TemporaryDirectory() as td:
         base_req = gen.make_request(Path(td) / "base", 125.0)
     body = gen.deck_body(False)
+    if stale:
+        if body.count(live.rstrip("\n")) != 1:
+            raise SystemExit("base deck does not inline the live library once")
+        body = body.replace(live.rstrip("\n"), lib_text.rstrip("\n"), 1)
     if sha256_text(body) != archived_sha:
         raise SystemExit("base deck is not PR #628's hot deck")
     saves = probe_saves(s0, s1)
@@ -373,7 +409,7 @@ def main(argv: list[str] | None = None) -> int:
     request["options"] = {**request["options"], "waveforms": True}
     (dest / "request.json").write_text(json.dumps(request, indent=2) + "\n")
 
-    aliases = descriptor_aliases()
+    aliases = descriptor_aliases(stale)
     lvs = lvs_assignment()
     design = design_sources()
     # which design net each extractor net is, by the LVS record

@@ -102,6 +102,12 @@ name: CI
 #     swap) could silently produce a plausible-but-wrong netlist that
 #     simulates cleanly and reports wrong numbers. Same PR-blocking path as
 #     the two checks above, for the same reason: it needs nothing installed.
+#     Since issue #942 it also runs layout/bin/_pex_aliases.py over the five
+#     committed layout/**/pex.json descriptors: every port alias must agree
+#     with the LVS record beside the cell's GDS (a stale sampler-output table
+#     once reproduced itself through `--check` and wired four outputs of the
+#     extracted sampler_core to the wrong samplers), and pex-netlist.py must
+#     refuse such a descriptor before klt is ever invoked.
 #
 # sim/tests/test_raw_bit_entropy.py, test_raw_bit_battery.py, test_digital_section.py
 #     (issue #190) -- stdlib-only unit tests over the raw-bit entropy
@@ -201,8 +207,9 @@ name: CI
 #     must sit inside the .tran stop with W_ACT exactly one complete clk
 #     period, edges at both endpoints. Deterministic re-emission is pinned
 #     so a regenerated request can never silently drift from the committed
-#     plan.json hashes. Since issue #865 the two deterministic `*_snap_valid`
-#     cards carry the VDD +/- 50 mV rail limits (nothing else does, and
+#     plan.json hashes (outside the inlined PEX library block since issue
+#     #942 renamed four sampler-output ports in that library). Since issue
+#     #865 the two deterministic `*_snap_valid` cards carry the VDD +/- 50 mV rail limits (nothing else does, and
 #     every other request field still reproduces the archived inputs), and
 #     the four archived readings grade through a mirror of klt's inclusive
 #     bound: the hot extracted 0.000397 V fails, the three near-rail values
@@ -214,6 +221,22 @@ name: CI
 #     probe report carries the readings the disposition cites. klt's own
 #     evaluator runs over the archived readings in the signoff-check job.
 #     No klt, no PDK, no ngspice.
+#
+# sim/post-layout-sampler-core/test_output_alias_reread.py (issue #942) --
+#     stdlib-only unit test of the re-read that re-labels the extracted-leg
+#     sampler-output snapshots of the committed Ts = 20 us reports under the
+#     design's port names (analysis/output-alias-reread.py). The mapping is
+#     derived from layout/sampler_core/lvs.json's net correspondence, the
+#     sizing study's hashed snapshot of the stale alias table and the
+#     corrected descriptor, and the corrected library is traced by its own
+#     connectivity; the test pins that mapping, every refusal path (a report
+#     measured on another library, a deck the report was not run on, a missing
+#     snapshot, a descriptor or LVS record that disagrees, a library that
+#     traces wrong), the re-read facts (raw_valid high in all eight reports;
+#     every recorded x_snap_valid failure graded the xo sampler's raw_bit;
+#     the thirteen 2026-09-08 records and the #597 rows unaffected), and that
+#     both committed re-read records replay through --check. No klt, no PDK,
+#     no ngspice.
 #
 # sim/tests/test_active_power_budget.py (issue #604) -- stdlib-only unit
 #     test of the active-power-budget reduction: signed rail sums x 1.98 V,
@@ -590,6 +613,9 @@ jobs:
 
       - name: sim/post-layout-sampler-core/test_make_ts20u_requests.py (issue #604 Ts=20us request generator -- circuit-body shape, recorded stimulus deviations, windows inside tstop, fleet-ceiling fit, determinism; issue #865 snap_valid rail limits and the snap_valid probe: archived deck + .save, sampler map against lvs.json, committed report's readings)
         run: python3 sim/post-layout-sampler-core/test_make_ts20u_requests.py
+
+      - name: sim/post-layout-sampler-core/test_output_alias_reread.py (issue #942 re-read of the extracted-leg sampler outputs under the design's port names -- LVS-derived mapping, refusal paths, both committed records replay)
+        run: python3 sim/post-layout-sampler-core/test_output_alias_reread.py
 
       - name: sim/tests/test_active_power_budget.py (issue #604 budget reduction -- signed rail sums, headroom, anchor delta, strict verdict boundary, refusal paths)
         run: python3 sim/tests/test_active_power_budget.py

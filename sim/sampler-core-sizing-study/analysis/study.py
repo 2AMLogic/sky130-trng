@@ -61,7 +61,7 @@ sys.path.insert(0, str(SLUG_DIR))
 sys.path.insert(0, str(REPO / "layout" / "bin"))
 from _hashing import sha256_json  # noqa: E402
 import ro_array_math as ram  # noqa: E402  (the committed sizing laws)
-from evidence_record import mint_record, new_record_id  # noqa: E402
+from evidence_record import fleet_job_ids, mint_record, new_record_id  # noqa: E402
 from replay_equal import replay_diff, replay_equal  # noqa: E402  (DR-0020: the one replay rule)
 from loadmod import load_module  # noqa: E402
 
@@ -200,7 +200,8 @@ def job_outcome(report: dict, name: str) -> str:
         return "completed (klt exit 0)"
     if (state, code, status) == ("failed", "3", "fail") and engine_ran:
         return "completed; verdict fail (klt exit 3)"
-    raise EvidenceError(f"{name}: job {remote.get('job_id')} state {state} exit {code} "
+    ids = fleet_job_ids(report)
+    raise EvidenceError(f"{name}: job {ids[0] if len(ids) == 1 else ids} state {state} exit {code} "
                         f"(report {status}, engine exit {corner.get('engine_exit_code')})")
 
 
@@ -225,6 +226,8 @@ def load_ts20u(variant: str, tag: str) -> dict:
         raise EvidenceError(f"{name}: reported deck {env.get('netlist_sha256')} != planned "
                             f"deck {plan['netlist_sha256']}")
     outcome = job_outcome(report, name)
+    ids = fleet_job_ids(report)
+    job = ids[0] if len(ids) == 1 else ids
     legs = {}
     for p in ("x", "s"):
         rails = [m[f"{p}_ir{i}_act"] for i in (1, 2, 3, 4)]
@@ -250,7 +253,7 @@ def load_ts20u(variant: str, tag: str) -> dict:
         legs[p] = leg
     return {
         "name": name, "variant": variant, "tag": tag, "plan": plan, "legs": legs,
-        "job_id": remote.get("job_id"), "runner_klt_version": remote.get("runner_klt_version"),
+        "job_id": job, "runner_klt_version": remote.get("runner_klt_version"),
         "engine_version": env.get("engine_version"),
         "models_lib_sha256": env.get("models_lib_sha256"),
         "netlist_sha256": env.get("netlist_sha256"),
