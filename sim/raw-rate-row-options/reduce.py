@@ -81,7 +81,9 @@ from ro_array_math import h_from_q  # noqa: E402
 
 MR = load_module("rrro_make_requests", HERE / "make-requests.py")
 CORE_POWER = load_module("rrro_core_power", REPO / "sim/post-layout-sampler-core/analysis/reduce-active-power-budget.py")
-from evidence_record import mint_record, new_record_id, read_corner_bundle, write_corner_bundle  # noqa: E402
+from evidence_record import (  # noqa: E402
+    fleet_job_ids, mint_record, new_record_id, read_corner_bundle, write_corner_bundle,
+)
 from request_dir import load_request_dir  # noqa: E402
 
 # ---------------------------------------------------------------------------
@@ -458,11 +460,12 @@ def jobs_from_responses(chunks) -> list[dict]:
             if invalid:
                 raise ReductionError(
                     f"{name}/{proc}: non-numeric or non-finite measurement(s) {invalid}")
+            ids = fleet_job_ids(resp)
             base = {
                 "config": cfg, "temp_c": temp_c, "vdd_v": v, "corner": proc,
                 "models_lib_sha256": env.get("models_lib_sha256"),
                 "netlist_sha256": env.get("netlist_sha256"),
-                "job_id": (env.get("remote") or {}).get("job_id"),
+                "job_id": ids[0] if len(ids) == 1 else (ids or None),
             }
             if cfg in ("ctrl5", "ring3"):
                 est = estimator([float(raw[n]) for n in TC_NAMES])
@@ -522,10 +525,11 @@ def batch_provenance(chunks):
         env = resp.get("environment") or {}
         backend = (env.get("backend") or {}).get("resolved")
         remote = env.get("remote") or {}
-        job = remote.get("job_id")
-        if backend != "batch" or not isinstance(job, str) or not job.strip() or job in jobs:
-            raise ReductionError(f"{name}: expected a distinct batch job ID, got {backend!r}, {job!r}")
-        jobs.add(job)
+        ids = fleet_job_ids(resp)
+        if (backend != "batch" or not ids or len(set(ids)) != len(ids)
+                or any(not isinstance(j, str) or not j.strip() or j in jobs for j in ids)):
+            raise ReductionError(f"{name}: expected a distinct batch job ID, got {backend!r}, {ids!r}")
+        jobs.update(ids)
         worker = remote.get("worker_environment") or {}
         pdk = worker.get("pdk") or {}
         digest = env.get("models_lib_sha256")
