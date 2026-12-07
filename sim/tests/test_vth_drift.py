@@ -685,9 +685,10 @@ class ResponseDigestReplayTests(unittest.TestCase):
             with self.subTest(digest=label):
                 rc, out, err = self._check(self._with_digest(digest))
                 self.assertEqual(rc, 1, out + err)
-                self.assertIn("netlists regenerate byte-identically: NO", out)
+                self.assertIn("netlists regenerate byte-identically: YES", out)
+                self.assertIn("input digests agree: NO", out)
                 self.assertIn(name, err)
-                self.assertIn(digest.split(":")[-1], err)
+                self.assertIn(digest, err)
                 self.assertIn(plan_sha, err)
 
     def test_a_response_without_an_input_digest_fails_replay_and_names_the_request(self):
@@ -695,6 +696,33 @@ class ResponseDigestReplayTests(unittest.TestCase):
             del chunks[0][2]["provenance"]["input"]["content_hash"]
         name = S.load_committed(str(SLUG / "corners" / self.TIP))[0][0]
         rc, out, err = self._check(mutate)
+        self.assertEqual(rc, 1, out + err)
+        self.assertIn("netlists regenerate byte-identically: YES", out)
+        self.assertIn("input digests agree: NO", out)
+        self.assertIn(name, err)
+
+    def test_a_different_digest_algorithm_with_the_same_hex_fails_replay(self):
+        chunks = S.load_committed(str(SLUG / "corners" / self.TIP))
+        name = chunks[0][0]
+        hexv = chunks[0][1]["info"]["netlist_sha256"]
+        rc, out, err = self._check(self._with_digest("sha3-256:" + hexv))
+        self.assertEqual(rc, 1, out + err)
+        self.assertIn("netlists regenerate byte-identically: YES", out)
+        self.assertIn("input digests agree: NO", out)
+        self.assertIn(name, err)
+        self.assertIn("sha3-256:" + hexv, err)
+
+    def test_changed_line_endings_in_a_stored_netlist_fail_replay(self):
+        name = S.load_committed(str(SLUG / "corners" / self.TIP))[0][0]
+        target = f"{name}.netlist.cir"
+        orig = Path.read_bytes
+
+        def crlf(self_):
+            data = orig(self_)
+            return data.replace(b"\n", b"\r\n") if self_.name == target else data
+        Path.read_bytes = crlf
+        self.addCleanup(setattr, Path, "read_bytes", orig)
+        rc, out, err = self._check()
         self.assertEqual(rc, 1, out + err)
         self.assertIn("netlists regenerate byte-identically: NO", out)
         self.assertIn(name, err)
