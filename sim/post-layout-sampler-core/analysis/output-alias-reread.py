@@ -56,7 +56,7 @@ sys.path.insert(0, str(REPO / "sim" / "bin"))
 sys.path.insert(0, str(REPO / "layout" / "bin"))
 from _hashing import sha256_file, sha256_json  # noqa: E402
 from _pex_rewrite import join_continuations  # noqa: E402
-from evidence_record import mint_record, new_record_id  # noqa: E402
+from evidence_record import fleet_job_ids, mint_record, new_record_id  # noqa: E402
 from replay_equal import replay_diff, replay_equal  # noqa: E402  (DR-0020)
 
 SLUG_POST = "post-layout-sampler-core"
@@ -237,7 +237,7 @@ def reread(d: Path, perm: dict[str, str]) -> dict:
         "name": d.name,
         "path": d.relative_to(REPO).as_posix(),
         "report_sha256": sha256_file(d / "report.json"),
-        "job_id": (rep.get("environment", {}).get("remote") or {}).get("job_id"),
+        "fleet_job_ids": fleet_job_ids(rep),
         "process": corner["process"],
         "temperature_c": corner["temperature_c"],
         "netlist_sha256": plan["netlist_sha256"],
