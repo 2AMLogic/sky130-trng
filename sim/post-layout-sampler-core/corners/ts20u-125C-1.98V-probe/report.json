@@ -29,7 +29,7 @@
   "environment": {
     "engine": "ngspice",
     "engine_version": "47",
-    "ngspice_binary": "/home/ubuntu/.local/bin/ngspice",
+    "ngspice_binary": null,
     "engine_build": {
       "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Fri Nov 13 23:19:32 UTC 2026\n******",
       "binary_sha256": "39ca1adb826660324c3626f72bd946ec40704f0f3fc8e243c623f76e24b3eee2",
@@ -4952,10 +4952,10 @@
         }
       ],
       "artifacts": {
-        "log": "/tmp/loom-865-snap-valid-probe/klt/ff_Vdd1p980_Vddp1p980_Vddr11p980_Vddr21p980_Vddr31p980_Vddr41p980_Vddrp11p980_Vd_ee4fef36d171/ngspice.log",
-        "raw": "/tmp/loom-865-snap-valid-probe/klt/ff_Vdd1p980_Vddp1p980_Vddr11p980_Vddr21p980_Vddr31p980_Vddr41p980_Vddrp11p980_Vd_ee4fef36d171/waveform.raw",
+        "log": null,
+        "raw": null,
         "waveform": null,
-        "deck": "/tmp/loom-865-snap-valid-probe/klt/ff_Vdd1p980_Vddp1p980_Vddr11p980_Vddr21p980_Vddr31p980_Vddr41p980_Vddrp11p980_Vd_ee4fef36d171/corner.cir",
+        "deck": null,
         "raw_bytes": 1186078118
       },
       "monte_carlo": null

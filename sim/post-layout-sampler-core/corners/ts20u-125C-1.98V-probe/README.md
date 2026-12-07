@@ -61,7 +61,10 @@ recorded digit (largest relative difference 0), including `x_snap_valid` =
 `report.json` has status `fail`: `x_snap_valid` misses the new VDD +/- 50 mV
 limit (`s_snap_valid` passes it). That is the limit doing its job on this deck,
 not a failed probe. The run carries one warning, `waveform_too_large`: the raw
-is over klt's 1 GiB JSON-conversion ceiling and was kept as `artifacts.raw`.
+is over klt's 1 GiB JSON-conversion ceiling, so klt kept it as an artifact and
+skipped its JSON conversion. As `sim/README.md`'s "Public evidence content"
+rule asks, the committed report carries no client-local path: the ngspice
+binary and the scratch artifact locations are `null` (`redact-report.py`).
 
 ## What the trace establishes
 
@@ -148,6 +151,7 @@ had labelled every card `characterization_without_limits` under
 | `trace.csv`, `trace.json` | the reduced waveform (266 rows) and its provenance: the raw's sha256, 808,110 points x 63 vectors, the sample windows |
 | `grade-snap-valid.py`, `grading.json` | the evaluator demonstration |
 | `reduce-trace.py` | rawfile to `trace.csv` |
+| `redact-report.py` | drops the client-local paths from `report.json` |
 
 `netlist.cir` is gitignored like every deck under `corners/`: it is the
 generator's output. The rawfile is not committed (1.19 GB); `trace.json`
@@ -160,6 +164,7 @@ python3 sim/post-layout-sampler-core/make-snap-valid-probe.py sim/post-layout-sa
 klt sim sim/post-layout-sampler-core/corners/ts20u-125C-1.98V-probe/request.json \
     --backend local --pdk-root ~/.ciel -o /tmp/snap-valid-probe \
     --report-out sim/post-layout-sampler-core/corners/ts20u-125C-1.98V-probe/report.json
+python3 sim/post-layout-sampler-core/corners/ts20u-125C-1.98V-probe/redact-report.py
 python3 sim/post-layout-sampler-core/corners/ts20u-125C-1.98V-probe/reduce-trace.py \
     /tmp/snap-valid-probe/*/waveform.raw --check
 python3 sim/post-layout-sampler-core/corners/ts20u-125C-1.98V-probe/grade-snap-valid.py --check

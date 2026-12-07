@@ -201,6 +201,15 @@ def _sha(p: Path) -> str:
     return hashlib.sha256(p.read_bytes()).hexdigest()
 
 
+def _absolute_paths(obj, path="") -> list[str]:
+    """Every absolute-path string value in a parsed klt response."""
+    if isinstance(obj, dict):
+        return sum((_absolute_paths(v, f"{path}.{k}") for k, v in obj.items()), [])
+    if isinstance(obj, list):
+        return sum((_absolute_paths(v, f"{path}[{i}]") for i, v in enumerate(obj)), [])
+    return [f"{path} = {obj}"] if isinstance(obj, str) and obj.startswith("/") else []
+
+
 RAIL_LOW = 0.05    # a logic LOW is below this (V)
 RAIL_HIGH = 1.93   # a logic HIGH is above this (V): VDD - 50 mV
 
@@ -239,6 +248,8 @@ def test_probe() -> None:
     st = {m["name"]: m["status"] for m in report["measurements"]}
     check(report["status"] == "fail" and st["x_snap_valid"] == "fail" and st["s_snap_valid"] == "pass",
           "the probe run fails on x_snap_valid alone: the limit catches the archived LOW")
+    check(not _absolute_paths(report),
+          "the committed probe report carries no client-local path (sim/README.md, Public evidence content)")
     archived_report = json.loads((ARCHIVED / "report.json").read_text())
     av = {m["name"]: m["worst_case"]["value"] for m in archived_report["measurements"]}
     check(all(v[n] == av[n] for n in av), "the probe reproduces all 74 archived cards exactly")
