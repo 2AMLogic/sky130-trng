@@ -7,6 +7,7 @@ Standard library only. Everything runs in temporary directories; nothing is writ
 """
 from __future__ import annotations
 
+import ast
 import hashlib
 import json
 import os
@@ -820,6 +821,45 @@ class DirtyTreeDisclosure(unittest.TestCase):
         self.assertEqual(set(rec), set(er.RESERVED_BEHAVIORAL_KEYS))
 
 
+def _sharded(*ids):
+    return {"environment": {"remote": {"fleet": [{"job_id": j, "state": "done"} for j in ids]}}}
+
+
+class FleetJobIds(unittest.TestCase):
+    """er.fleet_job_ids: the one reader of "which fleet jobs produced this response" (issue #930)."""
+
+    def test_sharded_run_lists_every_shard(self):
+        self.assertEqual(er.fleet_job_ids(_sharded("j1", "j2")), ["j1", "j2"])
+
+    def test_single_job_run_lists_its_job(self):
+        self.assertEqual(er.fleet_job_ids({"environment": {"remote": {"job_id": "klt-sim-1"}}}), ["klt-sim-1"])
+
+    def test_local_run_is_empty_never_a_placeholder(self):
+        for resp in ({"environment": {"remote": None}}, {"environment": {}}, {"environment": None}, {}, None):
+            with self.subTest(resp=resp):
+                self.assertEqual(er.fleet_job_ids(resp), [])
+
+    def test_a_fleet_without_job_ids_falls_back_to_the_top_level_job(self):
+        resp = {"environment": {"remote": {"fleet": [{"job_id": None}, {}], "job_id": "j9"}}}
+        self.assertEqual(er.fleet_job_ids(resp), ["j9"])
+
+    def test_a_null_fleet_is_not_a_sharded_run(self):
+        resp = {"environment": {"remote": {"fleet": None, "job_id": "j3"}}}
+        self.assertEqual(er.fleet_job_ids(resp), ["j3"])
+
+    def test_committed_sharded_response_yields_its_nine_shards(self):
+        """The real shape, not a guess: a wake-up-transient response that ran as 9 shards
+        reports them under `remote.fleet[]` and carries no top-level `remote.job_id`."""
+        f = REPO / "sim/wake-up-transient/corners/20261105-101845-49aec1a/det-en-ff.klt-sim.json.gz"
+        import gzip
+        with gzip.open(f, "rt") as fh:
+            resp = json.load(fh)
+        remote = resp["environment"]["remote"]
+        self.assertIsNone(remote.get("job_id"))
+        self.assertEqual(len(remote["fleet"]), 9)
+        self.assertEqual(er.fleet_job_ids(resp), [s["job_id"] for s in remote["fleet"]])
+
+
 class WriteCornerBundle(unittest.TestCase):
     """er.write_corner_bundle: shared corner-bundle writer + collision guard (issue #392)."""
 
@@ -850,6 +890,20 @@ class WriteCornerBundle(unittest.TestCase):
     def test_local_job_label(self):
         self.chunks[0] = ("a", {}, {"environment": {}})
         self.assertEqual(self.write(), ["local (single-unit reference run)"])
+
+    def test_sharded_run_lists_every_shard(self):
+        """A 9-shard fleet run is not "local": the return carries each shard id (issue #930)."""
+        self.chunks[0] = ("a", self.chunks[0][1], _sharded("j1", "j2"))
+        self.assertEqual(self.write(), ["j1", "j2"])
+
+    def test_mixed_chunks_list_their_shards_then_one_entry_per_chunk(self):
+        self.chunks = [("a", {}, _sharded("s1", "s2")), ("b", {}, {"environment": {"remote": {"job_id": "j-1"}}}),
+                       ("c", {}, {"environment": {}})]
+        for n in ("b", "c"):
+            (self.reqdir / n).mkdir()
+            (self.reqdir / n / "request.json").write_text("{}")
+            (self.reqdir / n / "netlist.cir").write_text("* deck\n")
+        self.assertEqual(self.write(), ["s1", "s2", "j-1", "local (single-unit reference run)"])
 
     def test_refuses_existing_record_json(self):
         self.rdir.mkdir()
@@ -1172,6 +1226,156 @@ class NoHandRolledCornerBundleIO(unittest.TestCase):
             "sim/bin/evidence_record.py": 'gzip.open(cdir / f"{nm}.klt-sim.json.gz", "wt")\n',
             "sim/tests/test_helper.py": 'gzip.open(cdir / "a.klt-sim.json.gz", "rt")\n',
             "sim/slug/test_local.py": 'gzip.open(cdir / "a.klt-sim.json.gz", "rt")\n',
+        }
+        self.assertEqual(self._scan(clean), set())
+
+
+# --- static guard: one fleet job-id reader (issue #930) ---
+
+_JOB_KEY, _REMOTE_KEY = "job_id", "remote"
+
+
+def _str(node):
+    return node.value if isinstance(node, ast.Constant) and isinstance(node.value, str) else None
+
+
+def _key_read(node, key: str):
+    """The receiver when `node` is the read `x[key]` or `x.get(key, ...)`, else None."""
+    if isinstance(node, ast.Subscript):
+        return node.value if _str(node.slice) == key else None
+    if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "get"
+            and node.args and _str(node.args[0]) == key):
+        return node.func.value
+    return None
+
+
+def _reads_key(node, key: str) -> bool:
+    return any(_key_read(sub, key) is not None for sub in ast.walk(node))
+
+
+def remote_job_id_reads(root: Path = REPO) -> dict[str, list[tuple[int, str]]]:
+    """Sim-relative paths under `sim/` that read a job id off a response's
+    `environment.remote` themselves, each with the offending `(line, expression)`
+    (issue #930).
+
+    The receiver of a `job_id` read is *remote* when the expression itself
+    indexes with the key "remote" (`x["remote"]["job_id"]`,
+    `x.get("remote", {}).get("job_id")`, inside an f-string too) or is a name
+    assigned from such an expression, directly or through another such name
+    (`rem = x.get("remote")` ... `rem.get("job_id")`). Docstrings, comments and
+    a dict *key* (`{"job_id": ids[0]}`) are not reads, and neither is a job id
+    read off anything else -- a minted record's `klt_sim`, a reduction row.
+    `sim/bin/evidence_record.py` is the reader; test modules build and inspect
+    fixtures by design.
+    """
+    hits: dict[str, list[tuple[int, str]]] = {}
+    for path in sorted((root / "sim").rglob("*.py")):
+        rel = path.relative_to(root).as_posix()
+        if rel == "sim/bin/evidence_record.py" or rel.startswith("sim/tests/") or path.name.startswith("test_"):
+            continue
+        try:
+            tree = ast.parse(path.read_text())
+        except (SyntaxError, ValueError, UnicodeDecodeError):
+            continue
+        nodes = list(ast.walk(tree))
+        sources = {}
+        for n in nodes:
+            if isinstance(n, ast.Assign):
+                sources.update({t.id: n.value for t in n.targets if isinstance(t, ast.Name)})
+            elif isinstance(n, (ast.AnnAssign, ast.NamedExpr)) and isinstance(n.target, ast.Name) and n.value is not None:
+                sources[n.target.id] = n.value
+        remote = set()
+        while True:
+            new = {nm for nm, v in sources.items() if nm not in remote
+                   and (_reads_key(v, _REMOTE_KEY)
+                        or any(isinstance(x, ast.Name) and x.id in remote for x in ast.walk(v)))}
+            if not new:
+                break
+            remote |= new
+        found = []
+        for n in nodes:
+            recv = _key_read(n, _JOB_KEY)
+            if recv is not None and (_reads_key(recv, _REMOTE_KEY)
+                                     or (isinstance(recv, ast.Name) and recv.id in remote)):
+                found.append((getattr(n, "lineno", 0), ast.unparse(n)))
+        if found:
+            hits[rel] = found
+    return hits
+
+
+class NoRemoteJobIdReads(unittest.TestCase):
+    """Static guard (issue #930): no non-test `sim/**/*.py` outside
+    `sim/bin/evidence_record.py` reads a job id off a response's
+    `environment.remote` itself -- `evidence_record.fleet_job_ids` is the one
+    reader, and the only one that knows a sharded run reports `remote.fleet[]`."""
+
+    #: The readers #930 did not enumerate: two one-shot derive scripts and two
+    #: validators that gate on the whole `remote` mapping. The assertion is
+    #: equality, so a converted file must be dropped from here.
+    LEGACY = {
+        "sim/post-layout-ro-ring5-assembled-181/derive.py",
+        "sim/raw-bit-volume-campaign/derive-combining.py",
+        "sim/raw-bit-volume-campaign/transistor_pvt_crosscheck.py",
+        "sim/post-layout-sampler-core/analysis/reduce-active-power-budget.py",
+    }
+
+    def test_no_file_outside_evidence_record_reads_remote_for_a_job_id(self):
+        found = remote_job_id_reads()
+        self.assertEqual(set(found), self.LEGACY,
+                         "a reduction reads environment.remote for a job id itself (extra key), or a "
+                         "converted legacy reader is still allowlisted (missing key) -- call "
+                         f"evidence_record.fleet_job_ids(resp) instead (issue #930): {found}")
+
+    def _scan(self, files: dict[str, str]) -> set[str]:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            for rel, text in files.items():
+                p = root / rel
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_text(text)
+            return set(remote_job_id_reads(root))
+
+    def _flagged(self, src: str) -> bool:
+        """Whether `src`, written as the one file under `sim/`, is flagged.
+
+        It must parse: the detector skips a file it cannot parse, so a typo'd
+        spelling would otherwise pass as "not flagged".
+        """
+        ast.parse(src)
+        return self._scan({"sim/slug/v.py": src + "\n"}) == {"sim/slug/v.py"}
+
+    def test_detector_flags_the_reader_spellings(self):
+        spellings = [
+            'job = (resp.get("environment", {}).get("remote") or {}).get("job_id")',
+            'jobs = [(rs.get("environment", {}).get("remote") or {}).get("job_id") for _, _, rs in mine]',
+            'job = resp["environment"].get("remote", {}).get("job_id")',
+            'rem = (resp.get("environment") or {}).get("remote")\nif not rem or not rem.get("job_id"):\n    pass',
+            'rec = {"klt_sim": {"job_id": env["remote"]["job_id"]}}',
+            'L.append(f"**Batch job**: `{env[\'remote\'][\'job_id\']}`")',
+            'remote = report.get("environment", {}).get("remote") or {}\njobs.append({"job_id": remote.get("job_id")})',
+            'job = env["remote"]\njob_id = job.get("job_id")',
+            'a = env["remote"]\nb = a\nc = b["job_id"]',
+        ]
+        for src in spellings:
+            with self.subTest(src):
+                self.assertTrue(self._flagged(src), "not flagged")
+
+    def test_detector_passes_record_fields_prose_and_exclusions(self):
+        clean = {
+            "sim/slug/reduce.py": 'jobs = [j for _, _, rs in chunks for j in fleet_job_ids(rs)]\n'
+                                 'ids = fleet_job_ids(resp)\nrow = {"job_id": ids[0] if len(ids) == 1 else ids}\n',
+            "sim/slug/record.py": 'combining = (comb.get("klt_sim") or {}).get("job_id")\n'
+                                 'first = rows[0]\nattempt = {"key": k, "job_id": first["job_id"]}\n'
+                                 'L.append(f"original `{a_[\'request\']}` (job `{a_[\'job_id\']}`)")\n',
+            "sim/slug/remote_only.py": 'remotes.append((resp.get("environment") or {}).get("remote"))\n'
+                                      'src["remote"] = doc.get("environment", {}).get("remote")\n',
+            "sim/slug/prose.py": '"""Reads env[\'remote\'][\'job_id\'] in prose only."""\n'
+                                'note = "# env[\'remote\'][\'job_id\']"\n',
+            "sim/bin/evidence_record.py": 'remote = ((resp or {}).get("environment") or {}).get("remote") or {}\n'
+                                         'return remote.get("job_id")\n',
+            "sim/tests/test_helper.py": 'job = resp["environment"]["remote"]["job_id"]\n',
+            "sim/slug/test_local.py": 'job = resp["environment"]["remote"]["job_id"]\n',
+            "sim/slug/broken.py": "def (:\n",
         }
         self.assertEqual(self._scan(clean), set())
 
