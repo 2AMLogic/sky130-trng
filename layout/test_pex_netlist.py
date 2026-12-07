@@ -41,6 +41,17 @@ test covers that half:
   still is (the "a cosmetic upstream relabel reads as a failed
   reproducibility gate" case, and its far more dangerous inverse, "a real
   parasitic change hides inside a canonicalization that is too eager")
+- the COMMITTED descriptors' port aliases agree with the LVS record beside
+  each cell's GDS (issue #942) -- ``--check`` proves the library matches the
+  descriptor and nothing proved the descriptor was right, so after the #181
+  regeneration four of sampler_core's six sampler-output aliases went stale
+  and the stale library reproduced itself byte for byte, green, with
+  ``raw_bit``/``raw_valid``/``ring_bit1``/``ring_bit2`` wired to the wrong
+  samplers. Every committed ``layout/**/pex.json`` is compared through
+  ``layout/bin/_pex_aliases.py`` (the same function ``pex-netlist.py`` now
+  refuses on before extracting anything), with in-memory negative controls
+  for each failure shape and a drive through the real ``main()`` proving a
+  disagreeing descriptor is refused before ``klt`` is ever invoked
 
 Where the code under test lives. The rewrite helpers ``pex-netlist.py``
 calls (``rewrite_cell`` and friends) are ``layout/bin/_pex_rewrite.py``
@@ -61,10 +72,14 @@ else.
 
 from __future__ import annotations
 
+import contextlib
 import copy
 import functools
+import io
+import json
 import re
 import sys
+import tempfile
 from pathlib import Path
 
 _HERE = Path(__file__).resolve().parent
@@ -73,6 +88,7 @@ sys.path.insert(0, str(_REPO_ROOT / "design"))
 sys.path.insert(0, str(_HERE / "bin"))
 from _klt_common import REPO_ROOT, BuildError  # noqa: E402
 from _test_check import Checker, imports_of, load_entry_point  # noqa: E402
+import _pex_aliases as pa  # noqa: E402
 import _pex_rewrite as rw  # noqa: E402
 import pex_netlist_lib as pex  # noqa: E402
 
@@ -683,6 +699,221 @@ def check_the_extracted_netlist_rewriters_live_in_one_place() -> None:
 
 
 # --------------------------------------------------------------------------
+# port aliases vs. the LVS record (issue #942)
+# --------------------------------------------------------------------------
+
+#: A minimal stand-in for sampler_core's own shape, the one #942 is about: a
+#: repeated leaf cell whose output net carries the identical joined label in
+#: every instance, so the extractor disambiguates it with ``$N`` and only the
+#: LVS record can say which ``$N`` is which port. Two outputs suffice to show
+#: a swap; the committed descriptor is exercised by the scan below.
+_CELL = {
+    "name": "demo_pex",
+    "gds": "../demo/demo.gds",
+    "ports": ["d", "out_a", "out_b", "vdd", "vss"],
+    "net_aliases": {
+        "a|b|inv_q_y|q|y": "out_a",
+        "a|b|inv_q_y|q|y$1": "out_b",
+        "a|d|tg_d_a": "d",
+        # an internal net given a testbench-friendly name of the descriptor's
+        # own choosing -- not a port, so not a wiring claim, so not checked
+        "a|g_y|n1|y": "sig_n1",
+    },
+}
+_LVS = {
+    "status": "match",
+    "net_correspondence": [
+        {"layout": "A|B|INV_Q_Y|Q|Y", "reference": "OUT_A", "pin": True},
+        {"layout": "A|B|INV_Q_Y|Q|Y$1", "reference": "OUT_B", "pin": True},
+        {"layout": "A|D|TG_D_A", "reference": "D", "pin": True},
+        {"layout": "A|G_Y|N1|Y", "reference": "N1", "pin": False},
+        {"layout": "VDD", "reference": "VDD", "pin": True},
+        {"layout": "VSS", "reference": "VSS", "pin": True},
+    ],
+}
+
+OUTPUTS = ("raw_bit", "raw_valid", "ring_bit1", "ring_bit2", "ring_bit3", "ring_bit4")
+
+
+def _disagreements(cell: dict, lvs) -> list[str]:
+    return pa.output_alias_disagreements(cell, lvs, label="demo_pex")
+
+
+def check_port_aliases_agree_with_the_lvs_record() -> None:
+    """Issue #942: the committed descriptors assign every port to the net the
+    LVS record beside its GDS assigns to that port -- in both directions."""
+    descriptors = sorted((_REPO_ROOT / "layout").rglob("pex.json"),
+                         key=lambda d: d.relative_to(_REPO_ROOT).as_posix())
+    _check("port aliases: the descriptor set this check covers is the five committed ones",
+           [d.relative_to(_REPO_ROOT).as_posix() for d in descriptors] == [
+               "layout/pex-array/pex.json", "layout/pex-ring/pex.json",
+               "layout/pex-sampler-core/pex.json",
+               "layout/pex-sampler-dff-assembled/pex.json", "layout/pex/pex.json"],
+           str(descriptors))
+    for spec in descriptors:
+        problems = pa.descriptor_disagreements(spec)
+        _check(f"port aliases: {spec.relative_to(_REPO_ROOT).as_posix()} agrees with the "
+               "LVS record beside each cell's GDS", problems == [], "\n".join(problems))
+    # The scan is not vacuous: sampler_core's six outputs are the aliases the
+    # issue is about, and the record they are checked against is the match.
+    core = json.loads((_REPO_ROOT / "layout/pex-sampler-core/pex.json").read_text())
+    aliases = core["cells"][0]["net_aliases"]
+    ports = core["cells"][0]["ports"]
+    outputs = {v: k for k, v in aliases.items() if v in ports and v in OUTPUTS}
+    _check("port aliases: sampler_core aliases all six sampler outputs",
+           sorted(outputs) == sorted(OUTPUTS), str(sorted(outputs)))
+    _check("port aliases: the six differ only by the extractor's $N suffix",
+           len({k.rsplit("$", 1)[0] for k in outputs.values()}) == 1, str(outputs.values()))
+    lvs = json.loads(pa.lvs_record_for(
+        _REPO_ROOT / "layout/pex-sampler-core/pex.json", core["cells"][0]["gds"]).read_text())
+    _check("port aliases: sampler_core's LVS record is a 152/152-net match",
+           lvs["status"] == "match" and lvs["counts"]["nets"]["matched"] == 152,
+           f"{lvs['status']} {lvs['counts']['nets']}")
+
+
+def check_port_alias_disagreements_negative_controls() -> None:
+    """Each way a descriptor can drift from its LVS record is one named line."""
+    _check("port aliases: a consistent descriptor and record disagree nowhere",
+           _disagreements(_CELL, _LVS) == [], str(_disagreements(_CELL, _LVS)))
+    swapped = copy.deepcopy(_CELL)
+    swapped["net_aliases"]["a|b|inv_q_y|q|y"], swapped["net_aliases"]["a|b|inv_q_y|q|y$1"] = (
+        "out_b", "out_a")
+    lines = _disagreements(swapped, _LVS)
+    _check("port aliases: two outputs aliased to swapped nets is an error (the #942 shape)",
+           len(lines) == 4, "\n".join(lines))
+    _check("port aliases: the error names the alias, the port and the record's own answer",
+           any("'a|b|inv_q_y|q|y'" in ln and "to port 'out_b'" in ln and "'OUT_A'" in ln
+               for ln in lines), "\n".join(lines))
+    _check("port aliases: the reverse direction names the LVS pin the descriptor mis-assigns",
+           any("LVS pin 'A|B|INV_Q_Y|Q|Y' is port 'OUT_A'" in ln for ln in lines),
+           "\n".join(lines))
+    missing = copy.deepcopy(_CELL)
+    del missing["net_aliases"]["a|b|inv_q_y|q|y$1"]
+    lines = _disagreements(missing, _LVS)
+    _check("port aliases: a joined LVS pin with no alias entry is an error",
+           lines == ["demo_pex: LVS pin 'A|B|INV_Q_Y|Q|Y$1' is port 'OUT_B', which the "
+                     "descriptor does not alias to it"], "\n".join(lines))
+    renamed = copy.deepcopy(_CELL)
+    del renamed["net_aliases"]["a|b|inv_q_y|q|y$1"]
+    renamed["net_aliases"]["a|b|inv_q_y|q|y$7"] = "out_b"
+    lines = _disagreements(renamed, _LVS)
+    _check("port aliases: an alias keyed on a net the record does not have is an error, "
+           "and the pin it orphaned is named too",
+           lines == ["demo_pex: aliases 'a|b|inv_q_y|q|y$7' to port 'out_b', but the LVS "
+                     "record has no net by that name",
+                     "demo_pex: LVS pin 'A|B|INV_Q_Y|Q|Y$1' is port 'OUT_B', which the "
+                     "descriptor does not alias to it"], "\n".join(lines))
+    unaliased = copy.deepcopy(_CELL)
+    unaliased["net_aliases"]["a|d|tg_d_a"] = "d_alias"
+    lines = _disagreements(unaliased, _LVS)
+    _check("port aliases: a joined pin aliased to a name that is not its port is an error",
+           lines == ["demo_pex: LVS pin 'A|D|TG_D_A' is port 'D', which the descriptor "
+                     "does not alias to it"], "\n".join(lines))
+    # What must NOT be flagged: the descriptor's own names for internal nets
+    # (every committed descriptor has them), and the record's upper-casing.
+    _check("port aliases: an internal net's chosen name is not a wiring claim",
+           not any("sig_n1" in ln or "N1" in ln for ln in _disagreements(_CELL, _LVS)),
+           str(_disagreements(_CELL, _LVS)))
+    _check("port aliases: an unjoined pin (vdd, vss) needs no alias -- the extractor "
+           "already names it",
+           not any("VDD" in ln or "VSS" in ln for ln in _disagreements(_CELL, _LVS)),
+           str(_disagreements(_CELL, _LVS)))
+    _check("port aliases: comparison is case-insensitive, as klt lvs upper-cases both sides",
+           _disagreements(_CELL, {**_LVS, "net_correspondence": [
+               {**e, "layout": e["layout"].lower(), "reference": e["reference"].lower()}
+               for e in _LVS["net_correspondence"]]}) == [])
+    for label, lvs in (
+        ("a missing LVS record", None),
+        ("a non-matching LVS record", {**_LVS, "status": "mismatch"}),
+        ("an LVS record with no correspondence", {"status": "match"}),
+        ("an LVS record whose correspondence is empty", {"status": "match", "net_correspondence": []}),
+    ):
+        lines = _disagreements(_CELL, lvs)
+        _check(f"port aliases: {label} refuses rather than passing vacuously",
+               len(lines) == 1, str(lines))
+    # the scan resolves the record next to each cell's own GDS, per cell
+    _check("port aliases: lvs_record_for resolves beside the cell's GDS, not the descriptor",
+           pa.lvs_record_for(Path("/r/layout/pex-x/pex.json"), "../demo/demo.gds")
+           == Path("/r/layout/demo/lvs.json"))
+
+
+def _tmp_descriptor(root: Path, *, stale: bool) -> Path:
+    """A descriptor under *root* whose sibling LVS record it agrees or disagrees with."""
+    (root / "pex-x").mkdir()
+    (root / "demo").mkdir()
+    cell = copy.deepcopy(_CELL)
+    if stale:
+        cell["net_aliases"]["a|b|inv_q_y|q|y"], cell["net_aliases"]["a|b|inv_q_y|q|y$1"] = (
+            "out_b", "out_a")
+    spec = {"pdk": {"variant": "sky130A", "deck": "sky130"}, "library": "demo_pex.spice",
+            "deck_scale": "1u", "expect_device_models": ["sky130_fd_pr__nfet_01v8"],
+            "substrate_net": "vsubs", "cells": [cell]}
+    (root / "pex-x" / "pex.json").write_text(json.dumps(spec, indent=2) + "\n")
+    (root / "demo" / "lvs.json").write_text(json.dumps(_LVS, indent=2) + "\n")
+    return root / "pex-x" / "pex.json"
+
+
+class _KltReached(Exception):
+    """Raised by the stand-in run_klt: the alias gate let the descriptor through."""
+
+
+def check_pex_netlist_refuses_a_stale_alias_table() -> None:
+    """Issue #942's structural fix, driven through the real ``main()``: a
+    descriptor that disagrees with its LVS record is exit 1 BEFORE any
+    extraction, and a consistent one reaches ``klt``. The committed library
+    was once regenerated from a stale table by this very entry point."""
+    entry = load_entry_point(_ENTRY_POINT, "pex_netlist_entry_alias_gate")
+    calls: list[list[str]] = []
+
+    def fake_klt(argv, env=None, cwd=None):
+        calls.append(list(argv))
+        raise _KltReached
+
+    entry.run_klt = fake_klt
+    # descriptor_path() requires the descriptor under the repo root (the same
+    # constraint sim/sampler-core-sizing-study/test_study.py notes for its
+    # in-repo temp library); the directory is removed before this returns.
+    for mode in ([], ["--check"]):
+        with tempfile.TemporaryDirectory(prefix=".pex-alias-test-", dir=_REPO_ROOT) as td:
+            spec = _tmp_descriptor(Path(td), stale=True)
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err):
+                rc = entry.main([str(spec), *mode])
+            _check(f"pex-netlist.py {' '.join(mode) or 'regenerate'}: a descriptor that "
+                   "disagrees with its LVS record exits 1", rc == 1, f"rc={rc}\n{err.getvalue()}")
+            _check(f"pex-netlist.py {' '.join(mode) or 'regenerate'}: the refusal names the "
+                   "record's own assignment",
+                   "to port 'out_b', but the LVS record assigns that net to 'OUT_A'" in err.getvalue(),
+                   err.getvalue())
+            _check(f"pex-netlist.py {' '.join(mode) or 'regenerate'}: no klt was run on a "
+                   "refused descriptor", calls == [], str(calls))
+    with tempfile.TemporaryDirectory(prefix=".pex-alias-test-", dir=_REPO_ROOT) as td:
+        spec = _tmp_descriptor(Path(td), stale=False)
+        err = io.StringIO()
+        try:
+            with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
+                entry.main([str(spec), "--check"])
+        except _KltReached:
+            reached = True
+        else:
+            reached = False
+        _check("pex-netlist.py --check: a consistent descriptor passes the alias gate "
+               "and reaches klt extract", reached and len(calls) == 1 and calls[0][0] == "extract",
+               f"reached={reached} calls={calls}\n{err.getvalue()}")
+    # The real run_klt is untouched for every other importer of the entry point.
+    fresh = load_entry_point(_ENTRY_POINT, "pex_netlist_entry_alias_gate_fresh")
+    _check("pex-netlist.py: the stand-in above patched a private copy, not the module",
+           fresh.run_klt is not fake_klt and fresh.run_klt.__name__ == "run_klt")
+    _, taken = imports_of(_ENTRY_POINT)
+    _check("pex-netlist.py takes descriptor_disagreements from _pex_aliases (no local fork)",
+           taken.get("_pex_aliases") == {"descriptor_disagreements"},
+           sorted(taken.get("_pex_aliases", set())))
+    roots, _ = imports_of(_HERE / "bin" / "_pex_aliases.py")
+    _check("_pex_aliases.py is klt-free and PDK-free like the library half it checks for",
+           roots <= {"__future__", "json", "pathlib"}, sorted(roots))
+
+
+# --------------------------------------------------------------------------
 # the library seam (issue #834)
 # --------------------------------------------------------------------------
 
@@ -763,6 +994,9 @@ def main() -> int:
     check_canonicalization_still_sees_real_change()
     check_canonicalization_cannot_merge_two_nets()
     check_the_extracted_netlist_rewriters_live_in_one_place()
+    check_port_aliases_agree_with_the_lvs_record()
+    check_port_alias_disagreements_negative_controls()
+    check_pex_netlist_refuses_a_stale_alias_table()
     check_pex_netlist_library_seam()
 
     return _checker.summary("layout/test_pex_netlist.py")
