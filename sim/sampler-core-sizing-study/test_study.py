@@ -48,6 +48,7 @@ import shutil
 import sys
 import tempfile
 from pathlib import Path
+from unittest.mock import patch
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
@@ -287,13 +288,14 @@ def test_arithmetic() -> None:
           "a non-finite H refuses")
 
 
-def synth_report(vals: dict, status="pass") -> dict:
+def synth_report(vals: dict, status="pass", temp_c=-40.0) -> dict:
     return {"status": status, "environment": {"netlist_sha256": "d" * 64, "engine_version": "47",
             "models_lib_sha256": "m" * 64,
             "remote": {"state": "done", "exit_code": "0", "job_id": "klt-sim-0",
                        "runner_klt_version": "0.9.0", "elapsed_seconds": 1}},
             "provenance": {"pdk": {"version": "open_pdks x"}},
-            "corners": [{"measurements": [{"name": k, "value": v, "status": status} for k, v in vals.items()]}]}
+            "corners": [{"process": "ff", "temperature_c": temp_c, "supply_v": dict.fromkeys(G.SUPPLY_RAILS, 1.98),
+                         "measurements": [{"name": k, "value": v, "status": status} for k, v in vals.items()]}]}
 
 
 def synth_vals(p: str, i_rings=-1e-5, i_block=-2e-4, helper=None) -> dict:
@@ -385,7 +387,7 @@ def test_load_ts20u() -> None:
 
 def verdict_failed_report(vals: dict, failed=("x_snap_valid",), state="failed", code="3",
                           status="fail", engine_exit=0, signal=None) -> dict:
-    rep = synth_report(vals, status="pass")
+    rep = synth_report(vals, status="pass", temp_c=125.0)
     for m in rep["corners"][0]["measurements"]:
         if m["name"] in failed:
             m["status"] = "fail"
@@ -428,44 +430,25 @@ def test_verdict_failed_job() -> None:
             R.CORNERS = saved
 
 
-def _alias_files(root: Path, aliases: dict, lvs_ref: dict) -> None:
-    desc, lvs = root / "pex.json", root / "lvs.json"
-    desc.write_text(json.dumps({"cells": [{"net_aliases": aliases}]}))
-    lvs.write_text(json.dumps({"status": "match",
-                               "net_correspondence": [{"layout": k, "reference": v} for k, v in lvs_ref.items()]}))
-    return desc, lvs
-
-
 def test_sampler_output_aliases() -> None:
     print("sampler output aliases")
-    # design port -> the extractor net LVS puts it on
-    nets = {p: f"q|y${i}" for i, p in enumerate(R.OUTPUT_PORTS)}
-    lvs = {net: port for port, net in nets.items()}           # layout net -> reference port
-    with tempfile.TemporaryDirectory() as tmp:
-        saved = R.PEX_DESCRIPTOR, R.LVS_RECORD
-        try:
-            R.PEX_DESCRIPTOR, R.LVS_RECORD = _alias_files(Path(tmp), dict(lvs), lvs)
-            al = R.sampler_output_aliases()
-            check(set(al) == set(R.OUTPUT_PORTS) and all(v["agrees"] for v in al.values()),
-                  "a descriptor that agrees with the LVS record on all six outputs passes")
-            # library port -> the net its alias keys it to: four outputs rotated
-            rot = {"raw_bit": nets["ring_bit2"], "raw_valid": nets["raw_bit"],
-                   "ring_bit1": nets["raw_valid"], "ring_bit2": nets["ring_bit1"],
-                   "ring_bit3": nets["ring_bit3"], "ring_bit4": nets["ring_bit4"]}
-            R.PEX_DESCRIPTOR, R.LVS_RECORD = _alias_files(Path(tmp), {n: p for p, n in rot.items()}, lvs)
-            al = R.sampler_output_aliases()
-            check(sum(not v["agrees"] for v in al.values()) == 4 and al["raw_valid"]["lvs_reference"] == "raw_bit"
-                  and al["ring_bit3"]["agrees"], "a rotated four-of-six alias table reports exactly those four")
-            R.PEX_DESCRIPTOR, R.LVS_RECORD = _alias_files(
-                Path(tmp), {n: p for p, n in rot.items() if p != "ring_bit4"}, lvs)
-            check(raises(R.sampler_output_aliases, R.EvidenceError), "a descriptor missing an output alias refuses")
-            R.PEX_DESCRIPTOR, R.LVS_RECORD = _alias_files(Path(tmp), rot, nets)
-            lvs = json.loads(R.LVS_RECORD.read_text())
-            lvs["status"] = "mismatch"
-            R.LVS_RECORD.write_text(json.dumps(lvs))
-            check(raises(R.sampler_output_aliases, R.EvidenceError), "an LVS record that is not a match refuses")
-        finally:
-            R.PEX_DESCRIPTOR, R.LVS_RECORD = saved
+    wiring = R.read_json(R.FLEET_WIRING)
+    al = R.sampler_output_aliases(wiring)
+    check(sum(not row["agrees"] for row in al.values()) == 4
+          and al["raw_valid"]["lvs_reference"] == "raw_bit",
+          "four aliases disagree for the library in the jobs")
+    del wiring["net_aliases"][next(iter(wiring["net_aliases"]))]
+    check(raises(R.sampler_output_aliases, R.EvidenceError, wiring), "missing output alias refuses")
+
+    read = R.read_json
+    def corrected_descriptor(p):
+        doc = read(p)
+        if p == R.FLEET_WIRING:
+            doc["net_aliases"] = {row["layout"].lower(): row["reference"].lower()
+                                  for row in doc["net_correspondence"]}
+        return doc
+    with patch.object(R, "read_json", side_effect=corrected_descriptor):
+        check(raises(R.build, R.EvidenceError), "a substituted wiring snapshot cannot re-grade the jobs")
 
 
 def test_check_matched() -> None:
@@ -480,19 +463,20 @@ def test_check_matched() -> None:
                       "125C": one("base", "125C", netlist_sha256=G.PR628_NETLIST_SHA256)},
              "gate": {t: one("gate", t, netlist_sha256="g") for t in ("m40C", "125C")},
              "gatex": {t: one("gatex", t, netlist_sha256="x") for t in ("m40C", "125C")}}
-    R.check_matched(fleet)
+    wiring = {"pex_lib_sha256": "p", "deck_sha256": {"base": G.PR628_NETLIST_SHA256, "gate": "g", "gatex": "x"}}
+    R.check_matched(fleet, wiring)
     check(True, "a matched fleet passes")
     for key, val in (("runner_klt_version", "0.10.1"), ("engine_version", "46"),
                      ("models_lib_sha256", "other"), ("pdk_version", "open_pdks y")):
         f = copy.deepcopy(fleet)
         f["gate"]["125C"][key] = val
-        check(raises(R.check_matched, R.EvidenceError, f), f"a {key} mismatch refuses")
+        check(raises(R.check_matched, R.EvidenceError, f, wiring), f"a {key} mismatch refuses")
     f = copy.deepcopy(fleet)
     f["gatex"]["m40C"]["plan"]["pex_lib"]["sha256"] = "q"
-    check(raises(R.check_matched, R.EvidenceError, f), "a PEX library mismatch refuses")
+    check(raises(R.check_matched, R.EvidenceError, f, wiring), "a PEX library mismatch refuses")
     f = copy.deepcopy(fleet)
     f["base"]["m40C"]["netlist_sha256"] = "0" * 64
-    check(raises(R.check_matched, R.EvidenceError, f), "a baseline that is not PR #628's deck refuses")
+    check(raises(R.check_matched, R.EvidenceError, f, wiring), "a baseline that is not PR #628's deck refuses")
 
 
 def test_committed_probes() -> None:
@@ -505,7 +489,7 @@ def test_committed_probes() -> None:
     check(cb["min"]["w90_ps"] > cb["std"]["w90_ps"], "the halved gate is slower to resolve a pulse")
     check(all(math.floor(cb[x]["n_max_fastest"]) >= 4 for x in ("std", "min")), "N = 4 clears both XOR variants")
     ec = summary["entropy_corner"]
-    check(ec["gate-std"]["t0_ns"] == ec["base-std"]["t0_ns"], "clock gating leaves the entropy-corner period identical")
+    check(ec["gate-std"]["t0_ns"] == ec["base-std"]["t0_ns"], "the pre-clock control periods agree at the entropy corner")
     cd = summary["candidates_projected_schematic_uw"]
     for tag in ("m40C", "125C"):
         check(cd["G"][tag]["total_uw"] > 0 and cd["X"][tag]["total_uw"] > 0 and cd["GX"][tag]["total_uw"] > 0,
@@ -521,6 +505,30 @@ def test_committed_probes() -> None:
     check(summary.get("ts20u") is None, "probes-only summary carries no fleet block")
     check("sampler_output_aliases" not in summary and "pr628_agreement_uw" not in summary,
           "probes-only summary carries nothing that needs a fleet report")
+
+
+def test_report_corners() -> None:
+    print("simulated PVT")
+    read = R.read_json
+    cold = R.CORNERS / "gate-ts20u-m40C-1.98V" / "report.json"
+    hot = cold.parents[1] / "gate-ts20u-125C-1.98V" / "report.json"
+    with patch.object(R, "read_json", side_effect=lambda p: read(hot if p == cold else p)):
+        check(raises(R.build, R.EvidenceError), "a hot fleet report under the cold plan refuses")
+
+    for name, field, wrong in (
+        ("split-base-std-m40C-1.98V", "temperature_c", 125.0),
+        ("entropycorner-gate-std-m40C-1.62V", "process", "ff"),
+        ("w90-min-m40C-1.62V", "supply_v", {"vdd": 1.98}),
+        ("gatex-ts20u-125C-1.98V", "supply_v", {"Vdd": 1.98}),
+    ):
+        path = R.CORNERS / name / "report.json"
+        def changed(p):
+            doc = read(p)
+            if p == path:
+                doc["corners"][0][field] = wrong
+            return doc
+        with patch.object(R, "read_json", side_effect=changed):
+            check(raises(R.build, R.EvidenceError), f"{name}: wrong {field} refuses")
 
 
 def test_missing_fleet_report() -> None:
@@ -574,21 +582,23 @@ def test_committed_fleet() -> None:
           "the base control reproduces PR #628's four committed legs, quantized to exactly 0")
     sv = {p: [t[v][tag]["legs"][p]["snap_valid_v"] for v in R.TS20U_VARIANTS for tag, _ in R.TEMPS]
           for p in ("x", "s")}
-    check(all(v >= R.RAW_VALID_MIN_V for v in sv["s"]), "the schematic leg asserts raw_valid in all six decks")
+    check(all(v >= R.RAW_VALID_MIN_V for v in sv["s"]), "the schematic raw_valid snapshot is high in all six decks")
     check(sum(v < R.RAW_VALID_MIN_V for v in sv["x"]) == 3, "the extracted leg reads raw_valid low in three decks")
     al = summary["sampler_output_aliases"]
     check(set(al) == set(R.OUTPUT_PORTS) and all(v["agrees"] == (v["lvs_reference"] == p) for p, v in al.items()),
           "the six output aliases are compared with lvs.json, port by port")
     bad = sorted(p for p, v in al.items() if not v["agrees"])
     print(f"      (committed descriptor: {len(bad)} of 6 output aliases disagree with lvs.json: {bad})")
-    if bad:
-        check("**None of the extracted-leg readings is a sample-validity result" in body,
-              "with a disagreeing descriptor, the record says the extracted-leg readings are no validity result")
-        check(all(f"| `{p}` | `{al[p]['lvs_reference']}` |" in body for p in bad),
-              "the record tabulates each mis-wired port against the sampler it carries")
-    else:
-        check("wires the six sampler outputs as the design does" in body,
-              "with an agreeing descriptor, the record says the library is wired as designed")
+    check(bad == ["raw_bit", "raw_valid", "ring_bit1", "ring_bit2"],
+          "the four original wiring mismatches persist on replay")
+    check("**None of the extracted-leg readings is a sample-validity result" in body,
+          "the extracted readings retain the original validity limitation")
+    check(all(f"| `{p}` | `{al[p]['lvs_reference']}` |" in body for p in bad),
+          "the record tabulates each mis-wired port against the sampler it carries")
+    check("capture at the expected 20.32 us edge unverified" in body,
+          "a single high snapshot leaves capture timing open")
+    check("Gated jitter, sizing margin and raw-bit entropy remain open" in body
+          and "0.6674 bit/sample" in body, "the baseline entropy result stays separate from candidate status")
     dg = summary["digital_leakage_125c_uw"]
     check(dg["liberty_100c_view_uw"] == 19.3287 and dg["extrapolated_125c_uw"] == 73.8013,
           "the digital leakage figures are read from DR-0018's standby record")
@@ -600,13 +610,23 @@ def test_committed_fleet() -> None:
 
 def test_record_replay() -> None:
     print("record replay")
-    recs = sorted((HERE / "records").glob("*.json"))
-    check(len(recs) == 1, f"exactly one reduction record is committed under records/ ({[r.name for r in recs]})")
-    for r in recs:
-        rec = json.loads(r.read_text())
-        check(rec.get("record_id") == r.stem and rec.get("repo_dirty") is False,
-              f"{r.name}: the JSON carries its own id and was minted on a clean tree")
-        check(R.main(["--check", str(r)]) == 0, f"replays {r.name}")
+    r = R.RECORDS / (R.ORIGINAL_RECORD + ".json")
+    check(R.main(["--check", str(r)]) == 0, f"replays {r.name} as superseded")
+    read = R.read_json
+    for source, field in ((R.BATTERY_RECORD, "h_min_bits"), (R.VOLUME_RECORD, "n"),
+                          (R.BATTERY_RECORD, "record_id")):
+        def changed(p):
+            doc = read(p)
+            if p == source:
+                if field == "h_min_bits":
+                    doc["ts20us_min_entropy"][0][field] = 0.25
+                elif field == "n":
+                    next(s for s in doc["streams"] if s["ts_name"] == "Ts20us")[field] -= 1
+                else:
+                    doc[field] = "other-battery"
+            return doc
+        with patch.object(R, "read_json", side_effect=changed):
+            check(R.main(["--check", str(r)]) == 1, f"replay detects changed {field}")
 
 
 def main() -> int:
@@ -620,6 +640,7 @@ def main() -> int:
     test_sampler_output_aliases()
     test_check_matched()
     test_committed_probes()
+    test_report_corners()
     test_missing_fleet_report()
     test_committed_fleet()
     test_record_replay()

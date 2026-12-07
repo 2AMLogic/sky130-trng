@@ -16,8 +16,8 @@ pre-layout `.subckt sampler_core`):
     Candidate G, sampler clock gating. Identical circuit, identical rising
     clk edges; the clk LOW phase -- the sampler masters' transparent window,
     10.04 us of every 20 us at 49.8 % duty -- is narrowed to 200 ns before
-    each capture edge (clk high 19.8 us). Rings, combining tree and every
-    capture instant are unchanged; only the samplers stop tracking their
+    each capture edge (clk high 19.8 us). The rings and combining tree retain their geometry.
+    Between scheduled edges the samplers stop tracking their
     toggling inputs for 99 % of each period.
 ``gatex``
     Candidates G + X, PROJECTED. ``gate`` plus candidate X, the committed
@@ -73,6 +73,8 @@ PDK = "sky130A"
 LIB = "libs.tech/combined/sky130.lib.spice"
 
 VDD = 1.98
+SUPPLY_RAILS = ("Vddrp1", "Vddrp2", "Vddrp3", "Vddrp4", "Vddp",
+                "Vddr1", "Vddr2", "Vddr3", "Vddr4", "Vdd")
 #: the two failing temperatures of issue #604's table (ff / 1.98 V)
 POINTS = [(-40.0, "m40C"), (125.0, "125C")]
 
@@ -95,7 +97,7 @@ W_HI = (W_ACT[0] + TS_S / 2, W_ACT[1])
 #: candidate G: the transparent window inside W_ACT and the 200 ns before it
 W_GATE = (W_ACT[1] - GATE_LOW_S, W_ACT[1])
 W_PREGATE = (W_GATE[0] - GATE_LOW_S, W_GATE[0])
-SNAP_S = 35.3e-6   # 50 ns-free read of the value captured at E2
+SNAP_S = 35.3e-6   # output level after the first two rising edges
 
 #: whole-job ceiling is 3600 s (fleet_config); 3480 s + 120 s overhead fits.
 UNIT_TIMEOUT_S = 3480
@@ -329,7 +331,7 @@ def measurements(variant: str) -> list[dict]:
                 "name": f"{p}_xo_{tag}", "unit": "V",
                 "spice": f".meas tran {p}_xo_{tag} {kind} v({L['dut']}.xo)"
                          f" FROM={_t(100e-9)} TO={TSTOP}"})
-        # captured-value snapshot at 35.3 us (the value captured at E2)
+        # output levels at 35.3 us; a single reading cannot identify the capture edge
         for out in L["outs"]:
             name = f"{p}_snap_{'_'.join(out.split('_')[1:]) or out}"
             entry = {"name": name, "unit": "V",
@@ -373,9 +375,7 @@ def make_request(outdir: Path, temp_c: float, variant: str) -> dict:
         "corners": {
             "process": ["ff"],
             "temperature_c": [temp_c],
-            "supply_v": {n: [VDD] for n in
-                         (*[f"Vddrp{i}" for i in (1, 2, 3, 4)], "Vddp",
-                          *[f"Vddr{i}" for i in (1, 2, 3, 4)], "Vdd")},
+            "supply_v": {n: [VDD] for n in SUPPLY_RAILS},
         },
         "analysis": {"kind": "tran", "args": f"{TSTEP} {TSTOP} uic"},
         "measurements": meas,

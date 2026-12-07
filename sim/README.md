@@ -1431,14 +1431,13 @@ the batch fleet at Ts = 20 us, both legs of the #604 deck, next to a `base`
 control whose deck is PR #628's byte for byte and which reproduces PR #628's
 own reports.
 
-The record under `sampler-core-sizing-study/records/` is the evidence; its
-section 7 states the result and what goes back to the operator. Two properties
-of that directory are load-bearing. First, a fleet job that ended in klt's
-verdict exit (a graded card missed its limit) is reduced like any other: a
-failing candidate is the result, not an error. Second, the reducer compares the
-PEX descriptor's six sampler-output aliases with the LVS record they cite,
-because the extracted leg's graded `raw_valid` card is a validity result only
-if the library wires that port the way the design does.
+The study README identifies the corrected record. Section 7 reports the measured
+power shortfall and the projected headroom. The period crossings precede the
+first clock edge, so gated jitter and candidate raw-bit entropy remain open.
+All six schematic `raw_valid` snapshots are high at 35.3 us. Which clock edge
+set the output is unverified. The reducer binds the six fleet reports to
+their PVT and to the original PEX wiring evidence. Four output aliases in
+that library disagree with the contemporaneous LVS correspondence (#865).
 
 ## Threshold-shift (BTI/HCI-like) sensitivity of the RO array (issue #254)
 
