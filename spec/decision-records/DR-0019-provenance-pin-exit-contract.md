@@ -17,6 +17,10 @@ related: "#528 (this record), #517, #498, #492, #487, DR-0005"
   (option (b) of #528's decision block); this record carries the ruling into
   `spec/` for repo review and any ratification hold. The ruling directs the
   record; it does not ratify it.
+- 2026-12-07: **Proposed**. Recorded the
+  [operator's #796 ruling](https://github.com/2AMLogic/sky130-trng/issues/796#issuecomment-7465547181)
+  (option (a), attended round `20261206-r27`), which requires all three
+  input digests to agree.
 
 ## Context
 
@@ -58,8 +62,10 @@ repo needs; the pins should not gate.
 
 ## Decision
 
-`check()`'s exit code shall be decided by `ok and ok_cal and ok_gen and
-manifest_ok` -- **`prov_ok` is removed from the fold.** Specifically:
+`check()` shall exit 0 when
+`ok and ok_cal and ok_gen and ok_digest and manifest_ok` is true for a
+grid replay, and 1 otherwise. The generator-file pin check (`prov_ok`)
+is reported separately.
 
 - **What a provenance pin asserts, after this change**: a record's
   `provenance` block records *which bytes produced the record when it was
@@ -74,6 +80,10 @@ manifest_ok` -- **`prov_ok` is removed from the fold.** Specifically:
   byte-for-byte, the replay still exits 1. This is the leg that detects a
   behaviour change, and it is what the study README's refusal guidance already
   tells readers to run.
+- **Input digest agreement (`ok_digest`)** requires the response's
+  `provenance.input.content_hash`, the SHA-256 of the stored netlist bytes,
+  and the plan's `netlist_sha256` to agree for each request. A mismatch fails
+  replay even when the netlist regenerates byte-for-byte.
 - **Accepted loss**: a behaviour change that still produces byte-identical
   netlists is no longer caught by `check()`'s exit code. The behavioural guard
   on the shared digest helper is `layout/test_hashing.py` (wired into CI since
