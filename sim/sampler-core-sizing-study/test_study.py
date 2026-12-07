@@ -22,6 +22,12 @@ rotted:
   missed its limit, because a failing candidate is evidence, not an error;
 * `check_matched` refuses a fleet mismatched in runner, engine, models, PDK
   or PEX library, and a baseline that is not PR #628's deck;
+* the generators and runners never rewrite a directory that holds evidence
+  with different inputs (the whole batch is refused before any write), the
+  probe runner reuses a report only for the same deck and keeps the old report
+  when a forced re-run fails, and `collect` takes the job named in
+  `submit.json`, archives an infrastructure error instead of publishing it, and
+  still publishes a klt-exit-3 (`fail`) report;
 * `sampler_output_aliases` compares the PEX descriptor's six sampler-output
   aliases with the LVS record and refuses a missing alias or a non-match;
 * `entropy_margin` is the cube of the period ratio; `min_h` reads the Ts =
@@ -70,6 +76,8 @@ def _load(name: str, path: Path):
 R = _load("study", HERE / "analysis" / "study.py")
 G = _load("make_ts20u_requests", HERE / "make-ts20u-requests.py")
 P = _load("make_probe_requests", HERE / "make-probe-requests.py")
+RP = _load("run_probes", HERE / "run-probes.py")
+SB = _load("submit_ts20u", HERE / "submit-ts20u.py")
 
 FAILURES: list[str] = []
 
@@ -533,6 +541,117 @@ def test_report_corners() -> None:
             check(raises(R.build, R.EvidenceError), f"{name}: wrong {field} refuses")
 
 
+def _copy_committed(dst: Path) -> Path:
+    shutil.copytree(R.CORNERS, dst, ignore=shutil.ignore_patterns(
+        "netlist.cir", ".klt", "__pycache__", "*.log", "error-*"))
+    return dst
+
+
+def _snapshot(root: Path) -> dict[str, bytes]:
+    return {str(f.relative_to(root)): f.read_bytes() for f in sorted(root.rglob("*")) if f.is_file()}
+
+
+def test_rerun_preserves_evidence() -> None:
+    print("reruns preserve evidence")
+    with tempfile.TemporaryDirectory() as tmp:
+        c = _copy_committed(Path(tmp) / "corners")
+        before = _snapshot(c)
+        # same inputs: regenerating is a no-op on every committed file
+        P.emit(c, "all")
+        G.emit(c, "both")
+        after = _snapshot(c)
+        check(all(after[k] == v for k, v in before.items()),
+              "regenerating from unchanged inputs leaves every committed file byte-identical")
+        # a comment-only change to the design library changes the plan hash:
+        # the committed reports no longer match, so the whole batch is refused
+        # (the library must sit inside the repo: plans record repo-relative paths)
+        lib = HERE / f"_test_tmp_{Path(tmp).name}.spice"
+        lib.write_text(P.DESIGN_LIB.read_text() + "\n* comment only\n")
+        saved = (P.DESIGN_LIB, G.DESIGN_LIB)
+        P.DESIGN_LIB = G.DESIGN_LIB = lib
+        try:
+            check(raises(P.emit, P._publish.EvidenceConflict, c, "split"),
+                  "probe generator refuses to rewrite plans next to saved reports")
+            check(raises(G.emit, G._publish.EvidenceConflict, c, "both", ("gate", "gatex")),
+                  "fleet generator refuses to rewrite plans next to saved reports")
+            check(raises(G.emit, G.BaselineMismatch, c, "both"),
+                  "a library change that moves the base deck refuses before any write")
+        finally:
+            P.DESIGN_LIB, G.DESIGN_LIB = saved
+            lib.unlink(missing_ok=True)
+        check(_snapshot(c) == after, "a refused batch writes nothing, not even one directory")
+        # a baseline that is not PR #628's refuses before any write
+        saved_h = G.PR628_NETLIST_SHA256
+        G.PR628_NETLIST_SHA256 = "0" * 64
+        try:
+            check(raises(G.emit, G.BaselineMismatch, c, "both"), "a changed baseline deck refuses")
+        finally:
+            G.PR628_NETLIST_SHA256 = saved_h
+        check(_snapshot(c) == after, "a refused baseline writes no plan, request or deck")
+        # an empty directory is written normally
+        fresh = Path(tmp) / "fresh"
+        check(len(P.emit(fresh, "split")) == 10, "an empty directory takes the whole set")
+
+        # probe runner: a report is reused only for the same deck
+        d = c / "split-base-std-m40C-1.98V"
+        sha = json.loads((d / "plan.json").read_text())["netlist_sha256"]
+        check(RP.report_state(d, sha) == "match", "committed report matches its deck")
+        check(RP.report_state(d, "0" * 64) == "stale", "a report of another deck is stale, not reusable")
+        # a forced re-run whose launch fails keeps the previous report
+        report = (d / "report.json").read_bytes()
+        class Boom:
+            stdout, stderr, returncode = "not json", "boom", 2
+        with patch.object(RP.subprocess, "run", return_value=Boom()):
+            ok, _ = RP.run_one(d)
+        check(not ok and (d / "report.json").read_bytes() == report and (d / "error.json").is_file(),
+              "a failed forced launch keeps the previous report and records error.json")
+        rc = RP.main([str(c), "--set", "split"])
+        check(rc == 0, "the runner reuses matching reports without launching anything")
+
+
+def test_collect() -> None:
+    print("collect")
+    with tempfile.TemporaryDirectory() as tmp:
+        c = _copy_committed(Path(tmp) / "corners")
+        d = c / "gate-ts20u-m40C-1.98V"
+        job = json.loads((d / "submit.json").read_text())["job_id"]
+        good = json.loads((d / "report.json").read_text())
+        bad = json.loads((HERE / "corners" / "gate-ts20u-m40C-1.98V" / "report-attempt1-exit87.json").read_text())
+        bad_job = "klt-sim-80e5cadb23cd"
+        calls = []
+
+        def fake(env):
+            def run(cmd):
+                calls.append(cmd)
+                return 3 if env.get("status") == "fail" else 87, env, ""
+            return run
+
+        # the committed completed report of THIS job is skipped, no attach
+        check(SB.collect_one(d) == 0 and not calls, "a completed report of the submitted job is skipped")
+        # an infrastructure error from the saved first attempt is not a skip
+        (d / "report.json").write_text(json.dumps(bad))
+        with patch.object(SB, "_run", fake(bad)):
+            rc = SB.collect_one(d)
+        check(rc == 1 and calls, "an infrastructure error is attached, not skipped, and fails the call")
+        check(json.loads((d / "report.json").read_text()) == bad
+              and list(d.glob(f"error-{job}-*.json")),
+              "the error is archived as error-<job>-<n>.json, never published as this job's report")
+        # the saved report belongs to the OLD job; the retry's report replaces it, old one archived
+        calls.clear()
+        with patch.object(SB, "_run", fake(good)):
+            rc = SB.collect_one(d)
+        check(rc == 0 and json.loads((d / "report.json").read_text()) == good,
+              "the retry job's completed report is published (klt exit 3 / status fail is evidence)")
+        check(any(d.glob("report-superseded-*.json")), "the report it replaced is archived, not overwritten")
+        # a report naming another job is refused
+        other = copy.deepcopy(good)
+        other["environment"]["remote"]["job_id"] = bad_job
+        (d / "report.json").unlink()
+        with patch.object(SB, "_run", fake(other)):
+            check(SB.collect_one(d) == 1 and not (d / "report.json").exists(),
+                  "a completed report of a different job is refused")
+
+
 def test_missing_fleet_report() -> None:
     print("missing fleet report")
     with tempfile.TemporaryDirectory() as tmp:
@@ -655,6 +774,8 @@ def main() -> int:
     test_missing_fleet_report()
     test_committed_fleet()
     test_record_replay()
+    test_rerun_preserves_evidence()
+    test_collect()
     if FAILURES:
         print(f"\n{len(FAILURES)} FAILED:")
         for f in FAILURES:

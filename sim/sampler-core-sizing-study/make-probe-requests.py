@@ -33,12 +33,13 @@ resized gate needs its own deck).
 
 Nothing here simulates anything. Reproduce with:
 
-    python3 sim/sampler-core-sizing-study/make-probe-requests.py \\
-        sim/sampler-core-sizing-study/corners --set all
-    for d in sim/sampler-core-sizing-study/corners/*/; do
-        klt sim "$d/request.json" -o "$d" --backend local --format json \\
-            > "$d/stdout.json"
-    done
+    python3 sim/sampler-core-sizing-study/make-probe-requests.py <empty-dir> --set all
+    python3 sim/sampler-core-sizing-study/run-probes.py <empty-dir> --set all
+
+`<empty-dir>` is a fresh directory: a directory that already holds a report
+is refused when its inputs would change. run-probes.py runs the probe
+directories only, sequentially; never glob `corners/*/` (it also holds the six
+batch-fleet Ts = 20 us requests).
 """
 from __future__ import annotations
 
@@ -51,7 +52,9 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 sys.path.insert(0, str(REPO / "layout" / "bin"))
-from _hashing import sha256_file  # noqa: E402
+sys.path.insert(0, str(HERE))
+from _hashing import sha256_file, sha256_text  # noqa: E402
+import _publish  # noqa: E402
 
 DESIGN_LIB = REPO / "design" / "sampler_core.spice"
 W90_TEMPLATE = REPO / "sim" / "xor-combining-bandwidth" / "testbench" / "tb_xor2_pulse_width.spice"
@@ -259,12 +262,11 @@ def measurements(clk: str, vdd: float) -> list[dict]:
     return meas
 
 
-def make_request(outdir: Path, *, corner: str, temp_c: float, vdd: float,
-                 clk: str, xor: str) -> dict:
+def render_request(outdir: Path, *, corner: str, temp_c: float, vdd: float,
+                   clk: str, xor: str) -> tuple[dict[str, str], dict]:
+    """The files of one probe request directory, in memory: (files, request)."""
     body = deck_body(clk, xor, vdd)
     meas = measurements(clk, vdd)
-    outdir.mkdir(parents=True, exist_ok=True)
-    (outdir / "netlist.cir").write_text(body)
     request = {
         "netlist": "netlist.cir",
         "engine": "ngspice",
@@ -281,12 +283,11 @@ def make_request(outdir: Path, *, corner: str, temp_c: float, vdd: float,
         "options": {"keep_artifacts": False, "save_mode": "netlist",
                     "ngspice_init": ["set measureprec=12", "set numdgt=12"]},
     }
-    (outdir / "request.json").write_text(json.dumps(request, indent=2) + "\n")
     plan = {
         "name": outdir.name,
         "purpose": "issue #921 sizing-study probe (pre-layout, instrumented rail split)",
         "level": "projected (schematic)",
-        "netlist_sha256": sha256_file(outdir / "netlist.cir"),
+        "netlist_sha256": sha256_text(body),
         "design_lib": {"path": str(DESIGN_LIB.relative_to(REPO)),
                        "sha256": sha256_file(DESIGN_LIB)},
         "variant": {"clk": clk, "xor": xor,
@@ -300,7 +301,15 @@ def make_request(outdir: Path, *, corner: str, temp_c: float, vdd: float,
         "corners": request["corners"],
         "measurement_count": len(meas),
     }
-    (outdir / "plan.json").write_text(json.dumps(plan, indent=2, sort_keys=True) + "\n")
+    files = {"netlist.cir": body,
+             "request.json": json.dumps(request, indent=2) + "\n",
+             "plan.json": json.dumps(plan, indent=2, sort_keys=True) + "\n"}
+    return files, request
+
+
+def make_request(outdir: Path, **kw) -> dict:
+    files, request = render_request(outdir, **kw)
+    _publish.publish(outdir, files)
     return request
 
 
@@ -345,12 +354,10 @@ def w90_measurements(vdd: float) -> list[dict]:
     return meas
 
 
-def make_w90_request(outdir: Path, *, corner: str, temp_c: float, vdd: float,
-                     xor: str) -> dict:
+def render_w90_request(outdir: Path, *, corner: str, temp_c: float, vdd: float,
+                       xor: str) -> tuple[dict[str, str], dict]:
     body = w90_body(xor, vdd)
     meas = w90_measurements(vdd)
-    outdir.mkdir(parents=True, exist_ok=True)
-    (outdir / "netlist.cir").write_text(body)
     request = {
         "netlist": "netlist.cir",
         "engine": "ngspice",
@@ -364,7 +371,6 @@ def make_w90_request(outdir: Path, *, corner: str, temp_c: float, vdd: float,
         "options": {"keep_artifacts": False, "save_mode": "netlist",
                     "ngspice_init": ["set measureprec=12", "set numdgt=12"]},
     }
-    (outdir / "request.json").write_text(json.dumps(request, indent=2) + "\n")
     plan = {
         "name": outdir.name,
         "purpose": "issue #921 sizing study: w_90 of one XOR variant (pre-layout)",
@@ -372,7 +378,7 @@ def make_w90_request(outdir: Path, *, corner: str, temp_c: float, vdd: float,
         "method": "sim/xor-combining-bandwidth/testbench/tb_xor2_pulse_width.spice",
         "method_sha256": sha256_file(W90_TEMPLATE),
         "widths_ps": W90_WIDTHS_PS,
-        "netlist_sha256": sha256_file(outdir / "netlist.cir"),
+        "netlist_sha256": sha256_text(body),
         "design_lib": {"path": str(DESIGN_LIB.relative_to(REPO)),
                        "sha256": sha256_file(DESIGN_LIB)},
         "variant": {"xor": xor},
@@ -380,36 +386,56 @@ def make_w90_request(outdir: Path, *, corner: str, temp_c: float, vdd: float,
         "corners": request["corners"],
         "measurement_count": len(meas),
     }
-    (outdir / "plan.json").write_text(json.dumps(plan, indent=2, sort_keys=True) + "\n")
+    files = {"netlist.cir": body,
+             "request.json": json.dumps(request, indent=2) + "\n",
+             "plan.json": json.dumps(plan, indent=2, sort_keys=True) + "\n"}
+    return files, request
+
+
+def make_w90_request(outdir: Path, **kw) -> dict:
+    files, request = render_w90_request(outdir, **kw)
+    _publish.publish(outdir, files)
     return request
 
 
-def emit(outroot: Path, which: str) -> list[Path]:
-    """Write the request directories of one probe set; return them."""
-    written: list[Path] = []
+def render_set(outroot: Path, which: str) -> list[tuple[Path, dict[str, str]]]:
+    """Render (never write) the request directories of one probe set."""
+    out: list[tuple[Path, dict[str, str]]] = []
     if which in ("split", "all"):
         combos = [("base", "std"), ("gate", "std"), ("hold", "std"),
                   ("base", "min"), ("gate", "min")]
         for clk, xor in combos:
             for temp_c, tag in FF_POINTS:
                 d = outroot / f"split-{clk}-{xor}-{tag}-1.98V"
-                make_request(d, corner="ff", temp_c=temp_c, vdd=VDD_FF, clk=clk, xor=xor)
-                written.append(d)
+                out.append((d, render_request(d, corner="ff", temp_c=temp_c, vdd=VDD_FF,
+                                              clk=clk, xor=xor)[0]))
     if which in ("entropy", "all"):
         corner, temp_c, vdd, tag = ENTROPY_POINT
         for clk, xor in (("base", "std"), ("gate", "std"), ("base", "min"), ("gate", "min")):
             d = outroot / f"entropycorner-{clk}-{xor}-{tag}-1.62V"
-            make_request(d, corner=corner, temp_c=temp_c, vdd=vdd, clk=clk, xor=xor)
-            written.append(d)
+            out.append((d, render_request(d, corner=corner, temp_c=temp_c, vdd=vdd,
+                                          clk=clk, xor=xor)[0]))
     if which in ("w90", "all"):
         for xor in XOR_KINDS:
             d = outroot / f"w90-{xor}-m40C-1.98V"
-            make_w90_request(d, corner="ff", temp_c=-40.0, vdd=VDD_FF, xor=xor)
-            written.append(d)
+            out.append((d, render_w90_request(d, corner="ff", temp_c=-40.0, vdd=VDD_FF,
+                                              xor=xor)[0]))
             d = outroot / f"w90-{xor}-m40C-1.62V"
-            make_w90_request(d, corner="ss", temp_c=-40.0, vdd=1.62, xor=xor)
-            written.append(d)
-    return written
+            out.append((d, render_w90_request(d, corner="ss", temp_c=-40.0, vdd=1.62,
+                                              xor=xor)[0]))
+    return out
+
+
+def emit(outroot: Path, which: str) -> list[Path]:
+    """Write the request directories of one probe set; return them.
+
+    The whole set is rendered and checked first: a directory that already
+    holds a report/job/error whose inputs would change refuses the set, and
+    nothing is written (`_publish.EvidenceConflict`).
+    """
+    batch = render_set(outroot, which)
+    _publish.publish_batch(batch)
+    return [d for d, _ in batch]
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -418,7 +444,12 @@ def main(argv: list[str] | None = None) -> int:
                     help="output directory (usually sim/sampler-core-sizing-study/corners)")
     ap.add_argument("--set", choices=("split", "entropy", "w90", "all"), default="all")
     args = ap.parse_args(argv)
-    for d in emit(args.outdir, args.set):
+    try:
+        written = emit(args.outdir, args.set)
+    except _publish.EvidenceConflict as e:
+        print(f"ERROR: {e}", file=sys.stderr)
+        return 1
+    for d in written:
         req = json.loads((d / "request.json").read_text())
         c = req["corners"]
         print(f"wrote {d} ({c['process'][0]}/{c['temperature_c'][0]:+g}C, "

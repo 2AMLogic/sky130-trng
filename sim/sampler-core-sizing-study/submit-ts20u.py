@@ -13,7 +13,9 @@ Set `KLT_CMD` to the pinned submission client (see `KLT` below): the fleet
 runner is klt 0.9.0 and refuses any client whose major.minor differs.
 `status` reads every recorded job with `--job-status`. `collect` attaches to
 each finished job into a scratch directory and copies ONLY `report.json` into
-the request directory -- the raw artifacts (a 40 us transient of every saved
+the request directory (only a completed `pass`/`fail` report of the job in
+`submit.json`; an infrastructure error is kept as `error-<job>-<n>.json` and
+exits non-zero) -- the raw artifacts (a 40 us transient of every saved
 vector) are not evidence and are not committed.
 """
 from __future__ import annotations
@@ -122,42 +124,87 @@ def cmd_status(_args: argparse.Namespace, dirs: list[Path]) -> int:
     return 0 if pending == 0 else 2
 
 
+#: a simulation that RAN. klt exit 3 (a limit missed) reports `fail` and is
+#: usable evidence; `error`/`inconclusive` mean the job produced none.
+COMPLETED = ("pass", "fail")
+
+
+def _report_job(report: object) -> str | None:
+    env = report.get("environment") if isinstance(report, dict) else None
+    remote = env.get("remote") if isinstance(env, dict) else None
+    return remote.get("job_id") if isinstance(remote, dict) else None
+
+
+def _read_json(path: Path) -> object | None:
+    try:
+        return json.loads(path.read_text())
+    except (OSError, ValueError):
+        return None
+
+
+def _archive(d: Path, src: Path, stem: str) -> Path:
+    """Move `src` to a name that cannot overwrite earlier evidence."""
+    dst = d / f"{stem}.json"
+    n = 1
+    while dst.exists():
+        n += 1
+        dst = d / f"{stem}-{n}.json"
+    shutil.move(str(src), dst)
+    return dst
+
+
+def collect_one(d: Path) -> int:
+    sub = d / "submit.json"
+    if not sub.is_file():
+        print(f"ERR    {d.name}: not submitted")
+        return 1
+    job = json.loads(sub.read_text())["job_id"]
+    saved = _read_json(d / "report.json")
+    if isinstance(saved, dict) and saved.get("status") in COMPLETED and _report_job(saved) == job:
+        print(f"skip   {d.name}: report.json is job {job}'s completed report")
+        return 0
+    with tempfile.TemporaryDirectory(prefix="issue-921-collect-") as tmp:
+        rc, env, tail = _run([
+            *KLT, "sim", str(d / "request.json"), "--backend", "batch",
+            "--attach", job, "-o", tmp, "--format", "json"])
+        report = Path(tmp) / "report.json"
+        if env is None or "status" not in env:
+            print(f"ERR    {d.name}: rc={rc} {tail[:300]} :: "
+                  f"{json.dumps(env)[:300] if env else ''}", flush=True)
+            return 1
+        # klt's own <outdir>/report.json copy when it wrote one, else the
+        # stdout envelope: the same report either way.
+        got = _read_json(report) if report.is_file() else env
+        if not isinstance(got, dict):
+            got = env
+        got_job = _report_job(got)
+        if got.get("status") not in COMPLETED or (got_job is not None and got_job != job):
+            # an infrastructure error (or another job's report): keep it as its own
+            # file, never as this directory's report.json, and tell the caller
+            n = 1
+            while (d / f"error-{job}-{n}.json").exists():
+                n += 1
+            (d / f"error-{job}-{n}.json").write_text(json.dumps(got, indent=2) + "\n")
+            print(f"ERR    {d.name}: job {job} produced no completed report "
+                  f"(status={got.get('status')}, report job={got_job}); "
+                  f"kept as error-{job}-{n}.json", flush=True)
+            return 1
+        if (d / "report.json").is_file():
+            # a report from an earlier job or an infrastructure error: archive, never overwrite
+            old = _read_json(d / "report.json")
+            oj = _report_job(old) or "unknown"
+            kept = _archive(d, d / "report.json", f"report-superseded-{oj}")
+            print(f"note   {d.name}: archived the previous report.json as {kept.name}")
+        (d / "report.json").write_text(json.dumps(got, indent=2) + "\n")
+    print(f"collected {d.name}: job {job} status={got.get('status')} passed={got.get('passed')} "
+          f"failed={got.get('failed')} errored={got.get('errored')}", flush=True)
+    return 0
+
+
 def cmd_collect(args: argparse.Namespace, dirs: list[Path]) -> int:
     rc_all = 0
     for d in dirs:
-        if (d / "report.json").is_file():
-            try:
-                if "status" in json.loads((d / "report.json").read_text()):
-                    print(f"skip   {d.name}: report.json present")
-                    continue
-            except (OSError, ValueError):
-                pass
-        sub = d / "submit.json"
-        if not sub.is_file():
-            print(f"ERR    {d.name}: not submitted")
-            rc_all = 1
-            continue
-        job = json.loads(sub.read_text())["job_id"]
-        with tempfile.TemporaryDirectory(prefix="issue-921-collect-") as tmp:
-            rc, env, tail = _run([
-                *KLT, "sim", str(d / "request.json"), "--backend", "batch",
-                "--attach", job, "-o", tmp, "--format", "json"])
-            report = Path(tmp) / "report.json"
-            if env is None or "status" not in env:
-                print(f"ERR    {d.name}: rc={rc} {tail[:300]} :: "
-                      f"{json.dumps(env)[:300] if env else ''}", flush=True)
-                rc_all = 1
-                continue
-            # klt's own <outdir>/report.json copy when it wrote one, else the
-            # stdout envelope: the same report either way.
-            src = report if report.is_file() else None
-            if src is not None:
-                shutil.copy(src, d / "report.json")
-            else:
-                (d / "report.json").write_text(json.dumps(env, indent=2) + "\n")
-            r = json.loads((d / "report.json").read_text())
-            print(f"collected {d.name}: status={r.get('status')} passed={r.get('passed')} "
-                  f"failed={r.get('failed')} errored={r.get('errored')}", flush=True)
+        rc_all = collect_one(d) or rc_all
     return rc_all
 
 

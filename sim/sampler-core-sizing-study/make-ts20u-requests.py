@@ -60,7 +60,8 @@ REPO = HERE.parents[1]
 sys.path.insert(0, str(REPO / "layout" / "bin"))
 sys.path.insert(0, str(REPO / "sim" / "bin"))
 sys.path.insert(0, str(HERE))
-from _hashing import sha256_file  # noqa: E402
+from _hashing import sha256_file, sha256_text  # noqa: E402
+import _publish  # noqa: E402
 from loadmod import load_module  # noqa: E402
 
 gen = load_module("make_probe_requests", HERE / "make-probe-requests.py")
@@ -361,11 +362,18 @@ def measurements(variant: str) -> list[dict]:
     return meas
 
 
-def make_request(outdir: Path, temp_c: float, variant: str) -> dict:
+class BaselineMismatch(Exception):
+    """The `base` deck does not reproduce PR #628's recorded hash."""
+
+
+def render_request(outdir: Path, temp_c: float, variant: str) -> tuple[dict[str, str], dict]:
+    """The files of one request directory, in memory: (files, plan). Writes nothing."""
     body = deck_body(variant)
     meas = measurements(variant)
-    outdir.mkdir(parents=True, exist_ok=True)
-    (outdir / "netlist.cir").write_text(body)
+    if variant == "base" and sha256_text(body) != PR628_NETLIST_SHA256:
+        raise BaselineMismatch(
+            f"{outdir}: the base deck is not PR #628's byte for byte "
+            f"({sha256_text(body)} != {PR628_NETLIST_SHA256})")
     request = {
         "netlist": "netlist.cir",
         "engine": "ngspice",
@@ -384,7 +392,6 @@ def make_request(outdir: Path, temp_c: float, variant: str) -> dict:
                     "ngspice_init": ["set measureprec=12", "set numdgt=12"]},
         "batch": {"poll_timeout_s": POLL_TIMEOUT_S},
     }
-    (outdir / "request.json").write_text(json.dumps(request, indent=2) + "\n")
     high = BASE_HIGH_S if variant == "base" else GATE_HIGH_S
     plan = {
         "name": outdir.name,
@@ -392,7 +399,7 @@ def make_request(outdir: Path, temp_c: float, variant: str) -> dict:
         "variant": variant,
         "level": "measured (extracted circuit)" if variant != "gatex"
                  else "projected (PEX-annotated resize of the extracted leg; not an extraction)",
-        "netlist_sha256": sha256_file(outdir / "netlist.cir"),
+        "netlist_sha256": sha256_text(body),
         "design_lib": {"path": str(DESIGN_LIB.relative_to(REPO)),
                        "sha256": sha256_file(DESIGN_LIB),
                        "resized_xor2": variant == "gatex"},
@@ -427,20 +434,33 @@ def make_request(outdir: Path, temp_c: float, variant: str) -> dict:
     }
     if variant != "base":
         plan["windows"].update(w_gate_s=list(W_GATE), w_pregate_s=list(W_PREGATE))
-    (outdir / "plan.json").write_text(
-        json.dumps(plan, indent=2, sort_keys=True) + "\n")
-    return request
+    files = {"netlist.cir": body,
+             "request.json": json.dumps(request, indent=2) + "\n",
+             "plan.json": json.dumps(plan, indent=2, sort_keys=True) + "\n"}
+    return files, plan
+
+
+def make_request(outdir: Path, temp_c: float, variant: str) -> dict:
+    files, plan = render_request(outdir, temp_c, variant)
+    _publish.publish(outdir, files)
+    return json.loads(files["request.json"])
 
 
 def emit(outroot: Path, which: str, variants: tuple[str, ...] = VARIANTS) -> list[Path]:
+    """Render every request, validate the batch, then write.
+
+    Raises BaselineMismatch (base deck not PR #628's) or
+    _publish.EvidenceConflict (a directory holding a report/job would get
+    different inputs) BEFORE any file is written.
+    """
     sel = {"m40": [POINTS[0]], "hot": [POINTS[1]], "both": POINTS}[which]
-    written: list[Path] = []
+    batch: list[tuple[Path, dict[str, str]]] = []
     for variant in variants:
         for temp_c, tag in sel:
             d = outroot / f"{variant}-ts20u-{tag}-1.98V"
-            make_request(d, temp_c, variant)
-            written.append(d)
-    return written
+            batch.append((d, render_request(d, temp_c, variant)[0]))
+    _publish.publish_batch(batch)
+    return [d for d, _ in batch]
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -455,12 +475,13 @@ def main(argv: list[str] | None = None) -> int:
     bad = [v for v in variants if v not in VARIANTS]
     if bad:
         ap.error(f"unknown variant(s): {bad}")
-    for d in emit(args.outdir, args.points, variants):
+    try:
+        written = emit(args.outdir, args.points, variants)
+    except (BaselineMismatch, _publish.EvidenceConflict) as e:
+        print(f"ERROR: {e}", file=sys.stderr)
+        return 1
+    for d in written:
         plan = json.loads((d / "plan.json").read_text())
-        if plan["variant"] == "base" and plan["netlist_sha256"] != PR628_NETLIST_SHA256:
-            print(f"ERROR: {d} is not PR #628's deck byte for byte "
-                  f"({plan['netlist_sha256']} != {PR628_NETLIST_SHA256})", file=sys.stderr)
-            return 1
         c = plan["corners"]
         print(f"wrote {d} ({plan['variant']}, {c['process'][0]}/{c['temperature_c'][0]:+g} C, "
               f"{plan['measurement_count']} measurements, netlist {plan['netlist_sha256'][:16]})")

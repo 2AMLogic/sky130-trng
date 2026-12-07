@@ -72,16 +72,23 @@ python3 sim/sampler-core-sizing-study/analysis/study.py
 python3 sim/sampler-core-sizing-study/analysis/study.py --check \
     sim/sampler-core-sizing-study/records/20261207-021900-1e19af50.json
 
-# regenerate the probe requests and re-run them locally, one corner at a time
-python3 sim/sampler-core-sizing-study/make-probe-requests.py \
-    sim/sampler-core-sizing-study/corners --set all
-python3 sim/sampler-core-sizing-study/run-probes.py sim/sampler-core-sizing-study/corners --set all
+# regenerate the probe requests and re-run them locally, one corner at a time,
+# in a FRESH directory (a directory that already holds a report is refused when
+# its inputs would change, and the runner never globs the batch requests)
+python3 sim/sampler-core-sizing-study/make-probe-requests.py /tmp/probes --set all
+python3 sim/sampler-core-sizing-study/run-probes.py /tmp/probes --set all
 
 # regenerate the Ts = 20 us requests (the `base` deck must hash to PR #628's)
-python3 sim/sampler-core-sizing-study/make-ts20u-requests.py \
-    sim/sampler-core-sizing-study/corners --points both
-python3 sim/sampler-core-sizing-study/submit-ts20u.py status
+python3 sim/sampler-core-sizing-study/make-ts20u-requests.py /tmp/ts20u --points both
+python3 sim/sampler-core-sizing-study/submit-ts20u.py status   # reads the committed job ids
 ```
+
+`_publish.py` renders every request in memory and writes only after the whole
+batch is validated: a changed baseline deck, or inputs that would differ from
+those next to a saved report, exit 1 with nothing written. `collect` publishes
+only a completed (`pass`/`fail`; klt exit 3 is evidence) report of the job in
+`submit.json`; an infrastructure error is kept as `error-<job>-<n>.json` and
+exits non-zero.
 
 The fleet jobs take about 50 minutes each on a `c7i.4xlarge` and the fleet
 runner is klt 0.9.x: `submit-ts20u.py`'s docstring gives the pinned client
