@@ -98,7 +98,7 @@ SOURCES = {
 RECORDS = {SLUG_POST: REPO / "sim" / SLUG_POST / "records",
            SLUG_STUDY: REPO / "sim" / SLUG_STUDY / "records"}
 #: writer-owned / mint-time keys a replay does not compare
-MINT_TIME = ("record_id", "author", "timestamp_utc", "repo_sha", "repo_dirty", "repo_dirty_paths")
+MINT_TIME = ("record_id", "author", "timestamp_utc", "repo_sha", "supersedes", "repo_dirty", "repo_dirty_paths")
 
 
 class EvidenceError(Exception):
@@ -330,7 +330,6 @@ def build() -> tuple[dict[str, dict], dict[str, str]]:
             "record_id": None, "slug": slug,
             "claim": CLAIMS[slug],
             "level": "transistor (re-read of committed klt sim reports; no new simulation)",
-            "supersedes": "(none)",
             "issue": 942,
             "testbench": CONTROL_TEMPLATE,
             "pvt": {"process": "ff", "temp_c": sorted({r["temperature_c"] for r in rows}), "vdd_v": 1.98},
@@ -467,8 +466,7 @@ def mint(author: str) -> int:
     now, sha, rid = new_record_id(REPO)
     summaries, bodies = build()
     for slug, S in summaries.items():
-        summary = {**S, "record_id": rid, "author": author, "timestamp_utc": now.isoformat(),
-                   "repo_sha": sha}
+        summary = {k: v for k, v in S.items() if k != "record_id"}  # mint_record owns the provenance keys
         header = [f"# {rid} -- {slug} (issue #942 re-read of the extracted-leg sampler outputs)", "",
                   f"**Claim**: {S['claim']}", "", f"**Level**: {S['level']}", "",
                   "**Seed**: N/A (deterministic re-labelling of committed reports; nothing simulated)",

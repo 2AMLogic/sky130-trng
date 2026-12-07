@@ -18,13 +18,28 @@ depend on, with no klt, no PDK, no ngspice:
 * request/plan shape: backend batch, save_mode netlist, 12-digit
   measurement precision, all ten supplies on the 1.98 V axis, process ff,
   the two committed control record paths, and netlist sha256 consistency;
+* issue #865: the two deterministic `*_snap_valid` snapshots carry the
+  VDD +/- 50 mV rail limits and nothing else does, every other request
+  field and the plan still reproduce the archived inputs byte for byte,
+  and the archived readings grade as the issue describes -- the hot
+  extracted 0.000397 V fails, the three near-rail values pass -- where
+  the archived reports, which carried no limit, called all four `pass`;
+* issue #865's probe (`make-snap-valid-probe.py`): PR #628's hot deck plus
+  `.save` lines only, reproducing the committed request and plan; the
+  sampler map that pins the root cause (the library's `raw_valid` port
+  samples `xo`; four aliases disagree with `lvs.json`); and the committed
+  probe report carrying the readings the disposition cites -- reset never
+  re-asserted, the `vdd`-tied sampler high from the first capture, the
+  `xo` sampler's LOW held from 20.32 us to the snapshot, all 74 archived
+  cards reproduced exactly;
 * determinism: two emissions are byte-identical;
 * the committed corners/ request directories are reproduced -- byte for
   byte while the live PEX library is the one they were rendered with, and
   since issue #942 renamed four sampler-output ports in that library,
   outside the inlined library block: the deck minus that block, the .meas
   cards and every plan field but the two that bind the deck to its library
-  (see _check_reproduces_committed).
+  (see _check_reproduces_committed; the deterministic request's
+  `*_snap_valid` limits of issue #865 are set aside for that comparison).
 """
 from __future__ import annotations
 
@@ -39,6 +54,9 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 GEN = HERE / "make-ts20u-requests.py"
+PROBE_GEN = HERE / "make-snap-valid-probe.py"
+ARCHIVED = HERE / "corners" / "ts20u-125C-1.98V"
+PROBE = HERE / "corners" / "ts20u-125C-1.98V-probe"
 DESIGN = REPO / "design" / "sampler_core.spice"
 PEX = REPO / "layout" / "pex-sampler-core" / "sampler_core_pex.spice"
 
@@ -203,6 +221,74 @@ def _sha(p: Path) -> str:
     return hashlib.sha256(p.read_bytes()).hexdigest()
 
 
+def _absolute_paths(obj, path="") -> list[str]:
+    """Every absolute-path string value in a parsed klt response."""
+    if isinstance(obj, dict):
+        return sum((_absolute_paths(v, f"{path}.{k}") for k, v in obj.items()), [])
+    if isinstance(obj, list):
+        return sum((_absolute_paths(v, f"{path}[{i}]") for i, v in enumerate(obj)), [])
+    return [f"{path} = {obj}"] if isinstance(obj, str) and obj.startswith("/") else []
+
+
+RAIL_LOW = 0.05    # a logic LOW is below this (V)
+RAIL_HIGH = 1.93   # a logic HIGH is above this (V): VDD - 50 mV
+
+
+def test_probe() -> None:
+    """issue #865: the probe is PR #628's hot deck plus .save lines, its map
+    pins the root cause, and the committed report carries the readings the
+    disposition cites."""
+    print("snap_valid probe:")
+    with tempfile.TemporaryDirectory() as td:
+        r = subprocess.run([sys.executable, str(PROBE_GEN), td], capture_output=True, text=True)
+        if r.returncode:
+            raise SystemExit(f"probe generator failed ({r.returncode}): {r.stderr.strip()}")
+        out = Path(td) / PROBE.name
+        for name in ("request.json", "plan.json"):
+            check((out / name).read_bytes() == (PROBE / name).read_bytes(),
+                  f"probe reproduces committed {name}")
+        deck = (out / "netlist.cir").read_text()
+        cut = deck.index("\n* ---- issue #865 probe")
+        archived = json.loads((ARCHIVED / "plan.json").read_text())["netlist_sha256"]
+        check(hashlib.sha256(deck[:cut].encode()).hexdigest() == archived,
+              "probe deck = the archived hot deck (plan.json's sha) plus appended lines")
+        check(all(not line or line.startswith((".save ", "*")) for line in deck[cut:].splitlines()),
+              "appended lines are .save cards only: no circuit or stimulus change")
+    plan = json.loads((PROBE / "plan.json").read_text())
+    check(plan["alias_check"]["mismatched_ports"] == ["raw_bit", "raw_valid", "ring_bit1", "ring_bit2"],
+          "four sampler-output aliases in pex.json disagree with lvs.json")
+    ports = {s["port"]: s["d_net"] for s in plan["sampler_map"]}
+    check(ports == {"raw_bit": "ro2", "raw_valid": "xo", "ring_bit1": "vdd",
+                    "ring_bit2": "ro1", "ring_bit3": "ro3", "ring_bit4": "ro4"},
+          "by connectivity the library's raw_valid port samples xo and ring_bit1 is the vdd-tied sampler")
+    req = json.loads((PROBE / "request.json").read_text())
+    names = [m["name"] for m in req["measurements"]]
+    check(req["backend"] == "local" and len(names) == len(set(names)) == 155,
+          "probe request: local backend, 155 uniquely-named cards")
+    report = json.loads((PROBE / "report.json").read_text())
+    v = {m["name"]: m["worst_case"]["value"] for m in report["measurements"]}
+    st = {m["name"]: m["status"] for m in report["measurements"]}
+    check(report["status"] == "fail" and st["x_snap_valid"] == "fail" and st["s_snap_valid"] == "pass",
+          "the probe run fails on x_snap_valid alone: the limit catches the archived LOW")
+    check(not _absolute_paths(report),
+          "the committed probe report carries no client-local path (sim/README.md, Public evidence content)")
+    archived_report = json.loads((ARCHIVED / "report.json").read_text())
+    av = {m["name"]: m["worst_case"]["value"] for m in archived_report["measurements"]}
+    check(all(v[n] == av[n] for n in av), "the probe reproduces all 74 archived cards exactly")
+    check(all(v[n] > RAIL_HIGH for n in ("p_rst_pin_min", "p_rst_s0_rst_n_min", "p_rst_s0_rst_n_slave_min",
+                                         "p_rst_s1_rst_n_min", "p_rst_s1_rst_n_slave_min")),
+          "reset released at the pin and at both extracted latches, never re-asserted")
+    check(v["p_s1_q_post_e1"] > RAIL_HIGH and v["p_s1_q_hi_min"] > RAIL_HIGH and v["p_s1_q_lo_min"] > RAIL_HIGH
+          and v["p_s1_d_pre_e2"] > RAIL_HIGH and v["p_s1_d_at_e2"] > RAIL_HIGH,
+          "the vdd-tied sampler captured VDD at the first edge and held it through the snapshot")
+    check(v["p_s0_d_at_e2"] < RAIL_LOW and v["p_s0_m_post_e2"] < RAIL_LOW and v["p_xo_pre_e2"] < RAIL_LOW
+          and v["p_s0_q_lo_max"] < RAIL_LOW and v["p_s0_q_hi_max"] < RAIL_LOW and v["p_s0_q_pre_e2"] < RAIL_LOW,
+          "the xo sampler captured xo LOW at 20.32 us and held it to the snapshot")
+    check(abs(v["p_clk_r2"] - (CLK_T0_S + TS_S)) < 1e-9
+          and abs(v["p_clk_f2"] - (CLK_T0_S + TS_S + 9.96e-6)) < 1e-9,
+          "the 20.32 us capture edge and the 30.28 us falling edge where the trace reads them")
+
+
 def _sha_text(text: str) -> str:
     return hashlib.sha256(text.encode()).hexdigest()
 
@@ -227,6 +313,14 @@ def _check_reproduces_committed(path: Path, period: str) -> None:
           f"{path.name}: deck minus the PEX library block is the committed deck's")
     for name in ("request.json", "plan.json"):
         was, now = (committed / name).read_bytes(), (path / name).read_bytes()
+        if name == "request.json":
+            # issue #865: the two deterministic *_snap_valid cards now carry
+            # rail limits the archived request lacks; everything else is the
+            # committed request (test_valid_limits pins the limits themselves)
+            req = json.loads(now)
+            for m in req["measurements"]:
+                m.pop("limits", None)
+            now = (json.dumps(req, indent=2) + "\n").encode()
         if live == COMMITTED_PEX_LIB_SHA256:
             check(was == now, f"{path.name}: reproduces committed {name}")
             continue
@@ -274,6 +368,7 @@ def main() -> int:
                 check(len(cards) == 10 and all(span in c for c in cards), f"{tag}: {window} window")
             for path in (d, dirs[tag]):
                 _check_reproduces_committed(path, "100n" if path is d else "20u")
+            test_valid_limits(dirs[tag])
         again = emit(tmp / "again")
         for tag in ("m40C", "125C"):
             check((again[tag] / "netlist.cir").read_bytes() ==
@@ -281,11 +376,68 @@ def main() -> int:
                   (again[tag] / "request.json").read_bytes() ==
                   (dirs[tag] / "request.json").read_bytes(),
                   f"{tag}: deterministic re-emission")
+    test_probe()
     if FAILURES:
         print(f"\n{len(FAILURES)} check(s) failed")
         return 1
     print("\nall checks passed")
     return 0
+
+
+#: issue #865: VDD +/- the whole-block program's 50 mV rail tolerance
+VALID_LIMITS = {"min": 1.93, "max": 2.03}
+SNAP_VALID = ("x_snap_valid", "s_snap_valid")
+
+
+def grade(value: float, limits: dict) -> tuple[str, float]:
+    """klt sim's inclusive-bound grade (``_evaluate_limits``), mirrored.
+
+    ``(status, margin)``: no limits -> reported but never fails, as in klt;
+    otherwise margin is the nearer bound's headroom, or the violation.
+    Kept in step with the klt evaluator by
+    ``corners/ts20u-125C-1.98V-probe/grade-snap-valid.py``, which runs klt's
+    own function on the same four readings.
+    """
+    margins = []
+    if "min" in limits:
+        margins.append(value - limits["min"])
+    if "max" in limits:
+        margins.append(limits["max"] - value)
+    if not margins:
+        return "pass", None
+    margin = min(margins)
+    return ("fail" if margin < 0 else "pass"), margin
+
+
+def test_valid_limits(d: Path) -> None:
+    req = json.loads((d / "request.json").read_text())
+    committed = HERE / "corners" / d.name
+    print(f"deterministic valid limits ({d.name}):")
+    limited = {m["name"]: m["limits"] for m in req["measurements"] if "limits" in m}
+    check(sorted(limited) == sorted(SNAP_VALID),
+          "exactly the two *_snap_valid cards carry limits (the ten bit snapshots stay characterization)")
+    check(all(v == VALID_LIMITS for v in limited.values()),
+          "limits are 1.98 V +/- 50 mV (the whole-block program's rail tolerance)")
+    stripped = json.loads(json.dumps(req))
+    for m in stripped["measurements"]:
+        m.pop("limits", None)
+    check(json.dumps(stripped, indent=2) + "\n" == (committed / "request.json").read_text(),
+          f"{d.name}: every other request field reproduces the archived inputs")
+    # what the limit would have done to the archived run of this directory
+    report = json.loads((committed / "report.json").read_text())
+    check(report["status"] == "pass" and report["coverage"]["measurements_with_limits"] == 0,
+          f"{d.name}: archived report passed with no limit checked")
+    for name in SNAP_VALID:
+        row = next(m for m in report["measurements"] if m["name"] == name)
+        value = row["worst_case"]["value"]
+        status, margin = grade(value, limited.get(name, {}))
+        expect = "fail" if (d.name, name) == ("ts20u-125C-1.98V", "x_snap_valid") else "pass"
+        shown = "no limit" if margin is None else f"margin {margin:+.3f} V"
+        check(row["limits"] is None and row["status"] == "pass" and status == expect,
+              f"{d.name}: archived {name} = {value:.6g} V grades {expect} under the limit "
+              f"({shown}; the archived report called it pass)")
+    flipped = grade(1.979999647967, {"min": 0.0, "max": 0.05})
+    check(flipped[0] == "fail", "a deliberately wrong expectation (rail-high value graded against a low band) fails")
 
 
 if __name__ == "__main__":

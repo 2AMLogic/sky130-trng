@@ -238,7 +238,7 @@ def main():
     a_("- Not established: silicon behaviour; SDF-timed simulation; that the audit's OpenSTA parasitic annotation equals a foundry extraction "
        "(nominal interconnect corner only, as in the rest of the digital chain); per-pin Liberty limits are applied by OpenSTA, but port loading is the OpenSTA default; the choice of `0.531 ns` generalises to this netlist and seed only, "
        "so a netlist or floorplan change needs a re-derivation and a fresh audit. Same verification limits as `sim/digital-pnr/records/20261003-212010-fa76b17.md` (curated deck, not foundry signoff).")
-    out = {"record_id": rid, "timestamp_utc": now.isoformat(), "repo_sha": sha_head, "issue": 236,
+    out = {"issue": 236,
            "runs": {n: {"dir": str(runs[n]["dir"].relative_to(ROOT)), "candidate_verdict": status(runs[n]),
                         "est_totals": runs[n]["sum"]["estimate_global_route"]["reduction_vs_library"]["totals"],
                         "final_totals": runs[n]["sum"]["final_route"]["reduction"]["totals"],
