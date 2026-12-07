@@ -20,11 +20,17 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "sim" / "bin"))
+sys.path.insert(0, str(REPO_ROOT / "design"))
 from loadmod import load_module  # noqa: E402
+from _test_check import (  # noqa: E402
+    BY_PATH_FORK,
+    import_with_file_access_poisoned,
+    imports_of,
+    sim_campaign_sources,
+)
 import ro_array_math as ram  # noqa: E402
 
 SIZING_CLI = "sim/ro-array-sizing/analysis/array-sizing.py"
@@ -306,9 +312,7 @@ class SharedLibrarySeam(unittest.TestCase):
         return sorted(rel for rel, src in scripts.items() if re.search(pattern, src))
 
     def test_each_formula_is_stated_once_in_the_library(self):
-        scripts = {p.relative_to(REPO_ROOT).as_posix(): p.read_text()
-                   for p in sorted((REPO_ROOT / "sim").rglob("*.py"))
-                   if not p.relative_to(REPO_ROOT).as_posix().startswith("sim/tests/")}
+        scripts = dict(sim_campaign_sources(REPO_ROOT))
         for pattern, (former_homes, still_elsewhere) in self.FORMULAS.items():
             with self.subTest(formula=pattern, used_to_live_in=former_homes):
                 self.assertEqual(self._carriers(scripts, pattern), sorted([self.LIBRARY, *still_elsewhere]))
@@ -399,52 +403,29 @@ class SharedLibrarySeam(unittest.TestCase):
         check(synth_alt_raw(), 1.8, 5.67)
 
     def test_library_imports_only_stdlib(self):
-        tree = ast.parse((REPO_ROOT / self.LIBRARY).read_text())
-        modules = set()
-        for node in ast.walk(tree):
-            if isinstance(node, ast.Import):
-                modules.update(alias.name for alias in node.names)
-            elif isinstance(node, ast.ImportFrom):
-                modules.add(node.module)
-        self.assertEqual(modules, {"__future__", "json", "math", "pathlib"})
+        self.assertEqual(imports_of(REPO_ROOT / self.LIBRARY)[0],
+                         {"__future__", "json", "math", "pathlib"})
 
     def test_library_executes_nothing_by_path(self):
         """Static complement to the import-set check above: no dynamic loading, no
         sys.path wiring, no record/evidence module by any spelling."""
         src = (REPO_ROOT / self.LIBRARY).read_text()
-        for needle in ("load_module", "loadmod", "evidence_record", "importlib", "sys.path", "__import__"):
+        hit = BY_PATH_FORK.search(src)
+        self.assertIsNone(hit, hit.group(0) if hit else None)
+        for needle in ("sys.path", "__import__"):
             self.assertNotIn(needle, src, needle)
 
     def test_library_import_scans_no_records(self):
-        fresh = self._import_with_file_access_poisoned(REPO_ROOT / self.LIBRARY)
+        fresh = import_with_file_access_poisoned(REPO_ROOT / self.LIBRARY)
         self.assertEqual(fresh.REPO_ROOT, ram.REPO_ROOT)
         self.assertEqual(fresh.WIDTHS_DESC, ram.WIDTHS_DESC)
         self.assertEqual(fresh.derive_combining(synth_raw(), 1.8), ram.derive_combining(synth_raw(), 1.8))
         self.assertEqual(fresh.q_for_h(0.5), ram.q_for_h(0.5))
 
-    def test_the_import_probe_would_catch_a_record_scan(self):
-        with tempfile.TemporaryDirectory() as td:
-            scanning = Path(td) / "scanning.py"
-            scanning.write_text("from pathlib import Path\nlist(Path('records').glob('*.json'))\n")
-            with self.assertRaises(AssertionError):
-                self._import_with_file_access_poisoned(scanning)
-
-    @staticmethod
-    def _import_with_file_access_poisoned(path: Path):
-        """A fresh import of `path` with glob / read_text / open poisoned to fail loudly."""
-        why = f"import-time file access in {path.name}"
-        with mock.patch.object(Path, "glob", side_effect=AssertionError(why)), \
-                mock.patch.object(Path, "read_text", side_effect=AssertionError(why)), \
-                mock.patch("builtins.open", side_effect=AssertionError(why)):
-            return load_module(path.stem + "_import_probe", path)
-
     def test_no_campaign_executes_the_three_clis_by_path(self):
-        for path in sorted((REPO_ROOT / "sim").rglob("*.py")):
-            rel = path.relative_to(REPO_ROOT).as_posix()
-            if rel.startswith("sim/tests/"):
-                continue
+        for rel, text in sim_campaign_sources(REPO_ROOT):
             with self.subTest(script=rel):
-                self.assertIsNone(self.BY_PATH.search(path.read_text()), rel)
+                self.assertIsNone(self.BY_PATH.search(text), rel)
 
     def test_the_by_path_scan_would_catch_a_re_fork(self):
         for src in ('AS = load_module("array_sizing", REPO / "sim/ro-array-sizing/analysis/array-sizing.py")\n',
