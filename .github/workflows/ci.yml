@@ -402,6 +402,17 @@ name: CI
 #     shutil.which("vvp"), ...) -- SKIPS (an explicit skip, not a silent
 #     pass) on a runner without iverilog/vvp, which CI does not install.
 #
+# sim/sampler-core-sizing-study/test_study.py (issue #921) -- stdlib-only unit
+#     test of the sampler_core sizing-study generators and reducer: the PEX
+#     XOR main-structure rewrite (exactly 24 cards, W and AS/AD halved, PS/PD
+#     less 2 dW), the minimum-width xor2 rewrite, the Ts = 20 us decks (the
+#     `base` control is PR #628's deck byte for byte; the clock-gated
+#     candidate differs only in its clk cards, header and graded helper), the
+#     signed rail-sum power and strict < 500 uW verdict, the matched-fleet and
+#     done-job refusal paths, the DR-0003 entropy-margin arithmetic, the
+#     committed w_90 interpolation, and the full reduction over the committed
+#     pre-layout probes. No klt, no PDK, no ngspice.
+#
 # sim/bin/check_records_append_only.py (sim/ + measurements/ append-only record rule, issues #232/#269)
 #     Pure Python + git. `sim/` results and `measurements/` silicon evidence are
 #     append-only (sim/README.md, measurements/README.md): the job diffs
@@ -630,6 +641,9 @@ jobs:
 
       - name: sim/tests/test_xor_alternatives.py (issue #282 XOR-combining alternatives study unit test)
         run: python3 sim/tests/test_xor_alternatives.py
+
+      - name: sim/sampler-core-sizing-study/test_study.py (issue #921 sampler_core sizing-study generators and reducer: PEX/XOR rewrites, PR #628 byte-identical control deck, strict power verdict, matched-fleet refusals, DR-0003 margin arithmetic)
+        run: python3 sim/sampler-core-sizing-study/test_study.py
 
   sim-records-append-only:
     name: sim/ + measurements/ append-only evidence rule (no edit/delete/rename of committed records or raw artifacts)

@@ -232,6 +232,7 @@ release and clock all six samplers:
 |---|---|---|
 | `post-layout-sampler-core/` | the whole composed cell's ring periods, combining-node edge retention, sampler-bank reset hold, captured-value fidelity (`raw_bit`/`raw_valid`/`ring_bit1`-`ring_bit4`), and reset-held/active supply current, with real inter-block routing and the six-sampler `d`-pin fan-out load included, against the pre-layout `design/sampler_core.spice` as a same-deck control | #22 |
 | `post-layout-sampler-core/` (two more decks, same slug) | the tied/float/solo **shared-substrate bracket** at whole-chain scope — the `sampler_core`-scope sibling of DR-0005's ring-scale and DR-0006's array-scale brackets, and the last hierarchy level DR-0006 named as having no substrate-coupling measurement of its own | #22 |
+| `sampler-core-sizing-study/` | the issue #921 sizing study of `sampler_core` at ff / 1.98 V: an instrumented split of the shared VDD into its consumers, a ranked candidate table against the DR-0003 jitter and entropy margin, and the Ts = 20 us fleet power of the two finalists against a `base` control that reproduces PR #628's reports: sampler clock gating measured on the extracted circuit, the halved-`xor2` combination as a labelled PEX-annotated projection | #921 |
 
 See "Sampler post-layout, whole composed cell" below, and
 "Whole-chain substrate bracket" after it.
@@ -275,6 +276,33 @@ Two rules from the root `CLAUDE.md` govern everything under this directory:
   `digital-floorplan-compaction/runs/{20261009-193521-760b4d3,20261009-202126-760b4d3}`,
   `digital-repaired-compaction/runs/20261010-092825-main`.
   The allowlist honours artifact paths too.
+
+  Public evidence content (issue #708): a record minted from here on omits
+  the instance-identifying fields of a `klt` response's `environment.remote`
+  block (`instance_id`, `ami_id`, `availability_zone`) and client absolute
+  paths (e.g. `environment.client_ngspice_binary`, and the `log` / `deck`
+  and other artifact paths that point into a client worktree), and keeps
+  `instance_type`, `job_id` and every other key. `instance_type` is what a
+  reader needs to interpret a runtime figure; the identifiers add no
+  reproducibility value that it, `job_id` and the provenance hashes do not
+  already carry. This is an operator decision (2026-12-06), so their
+  absence from a new record is deliberate, not missing provenance. It
+  covers new records only: records already committed keep those fields and
+  are not rewritten or redacted, this directory being append-only. The `klt`
+  emitters are being fixed upstream
+  ([klayout-tools#9187](https://github.com/2AMLogic/klayout-tools/issues/9187));
+  until that fix ships in the `klt` release a run uses, redact by hand
+  before committing: the `instance_id`, `ami_id` and `availability_zone`
+  keys, `client_ngspice_binary`, and every absolute client path wherever it
+  appears (artifact `log` / `deck` paths, `.loom/worktrees/...` locations,
+  home directories), whether in the saved response (`report.json`,
+  `*.klt-sim.json`, `klt pex --measure-command` responses) or in a record or
+  summary derived from it. Where a reference is still needed, use a
+  repo-relative path; otherwise omit the client-local location. Keep
+  `job_id`, `instance_type` and the provenance hashes. Redact the response
+  before running a reducer that hashes it into the record (`report_sha256`,
+  `response_sha256`), so the cited hash is the hash of the file as
+  committed.
 
 ## Quick start
 
@@ -1418,6 +1446,27 @@ issue-#96 analysis found (and klayout-tools#1065 / #1559 already track), not
 the value-moving class `layout/pex-array/` hit. Nothing here is superseded;
 the numbers stand against the committed library.
 
+## Sampler-core sizing study: where the ff / 1.98 V power goes and what sizing saves (issue #921)
+
+DR-0021 kept the README's `< 500 uW` whole-block active-power target and sent
+the two failing ff / 1.98 V corners to a sizing study. `sampler-core-sizing-study/`
+answers it in three levels of evidence. Pre-layout probes on this host
+(`klt sim --backend local`, one corner each) split the design's single shared
+`vdd` pin into six consumer rails and rank the candidates: sampler clock gating
+(G), a halved `xor2` main structure (X), and two ring-side levers that the
+DR-0003 margin bounds to a few per cent. The best two candidates then run on
+the batch fleet at Ts = 20 us, both legs of the #604 deck, next to a `base`
+control whose deck is PR #628's byte for byte and which reproduces PR #628's
+own reports.
+
+The study README identifies the corrected record. Section 7 reports the measured
+power shortfall and the projected headroom. The period crossings precede the
+first clock edge, so gated jitter and candidate raw-bit entropy remain open.
+All six schematic `raw_valid` snapshots are high at 35.3 us. Which clock edge
+set the output is unverified. The reducer binds the six fleet reports to
+their PVT and to the original PEX wiring evidence. Four output aliases in
+that library disagree with the contemporaneous LVS correspondence (#865).
+
 ## Threshold-shift (BTI/HCI-like) sensitivity of the RO array (issue #254)
 
 `ro-vth-drift-sensitivity/` is a bounded **sensitivity** campaign: a repository-owned gate-offset
@@ -1466,7 +1515,9 @@ ids and the submitting client version are in the records. See the open `2AMLogic
    `manifests/artifacts/<slug>-<record-id>.manifest.json` and the summary
    `sim/<slug>/artifacts/<record-id>.md`. The raw logs are not committed: they
    are in the artifact store, and the manifest's sha256s are what make the
-   record auditable (see "Artifact store" below).
+   record auditable (see "Artifact store" below). Nothing committed may
+   carry the instance identifiers or client paths the public-evidence rule
+   excludes ("Public evidence content", under the append-only rule above).
 
 A record id is never reused: the runner refuses to start if
 `sim/<slug>/records/<record-id>.md` (or its `.json` twin, or the matching
