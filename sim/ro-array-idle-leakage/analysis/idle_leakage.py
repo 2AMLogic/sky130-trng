@@ -65,6 +65,7 @@ sys.path.insert(0, str(REPO / "layout" / "bin"))
 from _hashing import sha256_bytes, sha256_file  # noqa: E402
 from loadmod import load_module  # noqa: E402
 from replay_equal import replay_equal  # noqa: E402  (issue #519/#659: one shared replay equality)
+from evidence_record import fleet_job_ids  # noqa: E402  (issue #930: the one fleet job-id reader)
 from request_dir import load_request_dir  # noqa: E402
 
 SYNTH_OUTPUT = REPO / "sim/digital-synthesis/runs/20260910-001436-a4c3194/50khz-constrained-synthesize-output.json"
@@ -299,11 +300,8 @@ def reduce_all(chunks, liberty_dir, counts):
 
 
 def _jobs(chunks):
-    out = []
-    for _, _, rs in chunks:
-        remote = ((rs or {}).get("environment") or {}).get("remote") or {}
-        out += [f["job_id"] for f in remote.get("fleet", []) if f.get("job_id")] or [remote.get("job_id")]
-    return [j for j in out if j]
+    """Fleet job ids, one per shard (`evidence_record.fleet_job_ids`)."""
+    return [j for _, _, rs in chunks for j in fleet_job_ids(rs)]
 
 
 def fmt_i(a):

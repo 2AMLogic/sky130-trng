@@ -3,7 +3,6 @@
 envelopes cited for T1 items 1, 2, 9, 10, and the generated item-9 layout that
 replaced the committed aggregate (issue #900). The artifact replay test uses
 klt and jq. The other tests need only the Python standard library and git."""
-import ast
 import contextlib
 import io
 import json
@@ -18,7 +17,9 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, os.path.join(REPO, "sim", "bin"))
+sys.path.insert(0, os.path.join(REPO, "design"))
 from loadmod import load_module  # noqa: E402
+from _test_check import imports_of  # noqa: E402
 attest = load_module("attest", REPO / "signoff" / "attest.py")
 
 TRACKED_FILES = tuple(f"signoff/attest/{key}{suffix}"
@@ -58,16 +59,6 @@ def make_tree(dst):
         (dst / p.relative_to(REPO)).mkdir(parents=True, exist_ok=True)
 
 
-def imported_modules(path):
-    names = set()
-    for node in ast.walk(ast.parse(path.read_text())):
-        if isinstance(node, ast.Import):
-            names.update(alias.name.split(".")[0] for alias in node.names)
-        elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
-            names.add(node.module.split(".")[0])
-    return names
-
-
 HELPER_DIRS = ("layout/bin", "design")
 
 
@@ -88,7 +79,7 @@ def helper_closure(root, scripts):
     cands = helper_candidates(root)
     closure, queue = set(), list(scripts)
     while queue:
-        for name in imported_modules(root / queue.pop()) & set(cands):
+        for name in imports_of(root / queue.pop())[0] & set(cands):
             for tgt in cands[name]:
                 if tgt not in closure:
                     closure.add(tgt)
