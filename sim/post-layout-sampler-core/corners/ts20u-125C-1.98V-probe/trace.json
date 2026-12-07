@@ -1,0 +1,81 @@
+{
+  "source": "the probe run's waveform.raw (not committed; the deck's own .save set)",
+  "raw_sha256": "a3877b41b6342282b646dd8a68ef5b86077b0960a33887e3078fcf5f233c8e84",
+  "raw_bytes": 1186078118,
+  "raw_points": 808110,
+  "raw_vectors": 63,
+  "columns": [
+    "t",
+    "pclk",
+    "prst_n",
+    "praw_valid",
+    "pring_bit1",
+    "praw_bit",
+    "pring_bit2",
+    "xo",
+    "s0_d",
+    "s0_m",
+    "s0_mb",
+    "s0_mc",
+    "s0_s",
+    "s0_qb",
+    "s0_clkb",
+    "s0_rst_n",
+    "s1_d",
+    "s1_m",
+    "s1_mb",
+    "s1_mc",
+    "s1_s",
+    "s1_qb",
+    "s1_clkb",
+    "s1_rst_n",
+    "raw_valid",
+    "raw_bit",
+    "xctl_xo",
+    "clk",
+    "rst_n"
+  ],
+  "windows_s": [
+    [
+      2.4e-07,
+      4.2e-07,
+      5e-09
+    ],
+    [
+      3.18e-07,
+      3.26e-07,
+      5e-10
+    ],
+    [
+      2.03e-05,
+      2.036e-05,
+      1e-09
+    ],
+    [
+      2.05e-05,
+      3e-05,
+      2.5e-07
+    ],
+    [
+      3.026e-05,
+      3.032e-05,
+      1e-09
+    ],
+    [
+      3.05e-05,
+      3.525e-05,
+      2.5e-07
+    ],
+    [
+      3.529e-05,
+      3.531e-05,
+      1e-09
+    ],
+    [
+      3.55e-05,
+      4e-05,
+      5e-07
+    ]
+  ],
+  "rows": 266
+}
