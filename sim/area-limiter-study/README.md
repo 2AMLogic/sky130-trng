@@ -7,7 +7,7 @@ an RO1 bridge on met3, and gives candidate output lanes for both folds.
 It supersedes the prior December geometry estimates. The November gate
 record supplies the digital synthesis and functional measurements. The gate
 record links its raw artifacts through its committed manifest.
-[Current floorplan estimates](records/20261206-151929-59a79273.md) ·
+[Current floorplan estimates](records/20261207-220348-d1be5624.md) ·
 [Source gate measurements](records/20261121-082710-14fc78f.md) ·
 [Historical and current replay revisions](#reproducing)
 
@@ -48,7 +48,7 @@ the most area, followed by F1. The lowest edge-aligned estimate is
 **0.055898 mm²**, for F2 (recorded, not recommended). Both assume the three Q-tap pairs reach distinct
 met5 lanes with at least 7 µm pitch. The fixed-edge estimate omits a new
 escape corridor for the four taps west of the digital east edge at x = 200 µm.
-[Fold geometry and all floorplan rows](records/20261206-151929-59a79273.md)
+[Fold geometry and all floorplan rows](records/20261207-220348-d1be5624.md)
 
 ### Area efficiency of the four-word GDS
 
@@ -74,7 +74,7 @@ The geometry supports revising the placement. The amount recoverable still
 depends on a routed comparison.
 [Whole-block floorplan and routing](../../layout/trng_whole/README.md) ·
 [Area-efficiency rubric](../../signoff/design-evidence-tiers.md) ·
-[Geometry record, item 3](records/20261206-151929-59a79273.md)
+[Geometry record, item 3](records/20261207-220348-d1be5624.md)
 
 To reproduce from the repository root, use the committed four-word GDS
 (SHA-256 `af2f8dfe2800599e97d769bdedd14924c9fa3f24fc7e1c4f43ccd72ac5572ddd`).
@@ -183,18 +183,30 @@ The 0.17 µm wide met1 extensions run 53.265 µm from row B to the VDD
 strap and 57.565 µm to VSS. The SKY130A HD nominal tech LEF gives met1
 0.125 Ω/square. With the aggregate row-B current traversing both extensions,
 `R = sheet resistance × length / width` gives 39.2 Ω on VDD and 42.3 Ω
-on VSS. At 50 µA through the pair the wire alone drops 4.1 mV. The min/max
-interconnect LEFs give 0.105/0.145 Ω/square, or 68–95 Ω for the loop.
-These inputs are the `LAYER met1` sections of
+on VSS (81.5 Ω loop). The min/max interconnect LEFs give 0.105/0.145 Ω/square,
+or 68–95 Ω for the loop. These inputs are the `LAYER met1` sections of
 `sky130_fd_sc_hd__{min,nom,max}.tlef` in the study's open_pdks build
-(`f6eeac7d`).
+(`f6eeac7d`). `fold_sampler_core.supply_estimate` emits the derivation into
+the [record](records/20261207-220348-d1be5624.md) (`fold_f1.supply_estimate`,
+confidence low) and `test_supply_estimate_*` pins it.
+
+For current, the committed
+[post-layout sampler-core record](../post-layout-sampler-core/records/20260908-053634-ef0db50.json)
+measures whole-block `i_block_act` of 150.9 µA (TT), 116.0 µA (SS) and
+198.3 µA (FF). Row B is three of the six samplers, so the proxy row-B
+current is about 99 µA at FF, and the wire drops 8.1 mV at nominal
+resistance (9.4 mV at maximum), about twice DR-0012's bracket. A
+hypothetical 50 µA would drop 4.1 mV. This is a DC-average proxy, not a
+measurement of row B.
 
 For comparison, DR-0012 measures static margin exhaustion at the **ring
 rails** at 3.93 mV below nominal (SS, −40 °C, 1.62 V). That voltage across
 the two added wires corresponds to 48 µA nominal, or 42 µA at maximum sheet
-resistance. The extensions serve the three row-B samplers. The rings have
-separate `vddr1`–`vddr4` feeds and share VSS. An edge-coincident sampler
-current and its transfer through the common return to the rings require
+resistance, so the measured average already exceeds the bracket. The
+extensions serve the three row-B samplers. The rings have
+separate `vddr1`–`vddr4` feeds and share VSS. The edge-coincident sampler
+peak, not the DC average, is what the bracket must be bounded against, and its
+transfer through the common return to the rings requires
 extraction. For #609, measure both the local row-B VDD–VSS waveform and
 each ring's rail-to-local-ground waveform with all three samplers clocked.
 Any wider rails or additional straps must fit the floorplan used for the estimate.
@@ -280,6 +292,11 @@ pins; both `~/.volare` and `~/.ciel` roots are searched):
 python3 sim/area-limiter-study/harness/run-study.py                 # dry run
 python3 sim/area-limiter-study/harness/run-study.py --emit-record   # + record
 ```
+
+The economy table in "Area efficiency of the four-word GDS" comes from
+`klt economy layout/trng_whole/trng_whole.gds --top trng_whole` on the
+committed whole-block layout (drawn/bbox area, dead margins and the largest
+empty region); it is a measurement of that layout, not a harness output.
 
 Per-piece reruns: `attribute_digital_area.py --liberty <deck> --out …`,
 `fold_sampler_core.py`, `composition_overhead.py`, `combine_options.py`
