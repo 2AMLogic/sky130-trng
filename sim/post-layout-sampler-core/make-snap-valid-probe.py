@@ -212,7 +212,7 @@ def map_samplers(pex: Path = PEX_LIB) -> list[dict]:
             "q_fragment": out[1],
             "nodes": {
                 "d": tg_p[1], "m": tg_n[3], "m_nand": nand_n[2],
-                "mb": stg[2], "mb_nand": nand_n[1], "mc": inv[1],
+                "mb": stg[1], "mb_nand": nand_n[1], "mc": inv[1],
                 "s": out[2], "s_gate": stg[3], "qb": snand[1],
                 "clkb": tg_n[2], "clk": tg_p[2],
                 "rst_n": rst_p[2], "rst_n_slave": srst_p[2],
@@ -330,7 +330,7 @@ def probe_measurements(gen, s0: dict, s1: dict) -> list[dict]:
 
 
 def probe_saves(s0: dict, s1: dict) -> list[str]:
-    saves = ["v(pclk)", "v(prst_n)", "v(sclk)", "v(srst_n)", f"v({DUT}.xo)"]
+    saves = ["v(pclk)", "v(prst_n)", "v(clk)", "v(rst_n)", f"v({DUT}.xo)"]
     for s in (s0, s1):
         saves += [f"v({v})" for v in s["nodes"].values()]
     return saves

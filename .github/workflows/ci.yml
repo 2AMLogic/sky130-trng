@@ -206,7 +206,13 @@ name: CI
 #     every other request field still reproduces the archived inputs), and
 #     the four archived readings grade through a mirror of klt's inclusive
 #     bound: the hot extracted 0.000397 V fails, the three near-rail values
-#     pass, where the archived reports passed with no limit checked.
+#     pass, where the archived reports passed with no limit checked. The
+#     same step covers #865's probe generator (make-snap-valid-probe.py):
+#     its deck is PR #628's hot deck plus .save lines, its connectivity map
+#     of the committed PEX library pins the root cause (the raw_valid port
+#     samples xo; four aliases disagree with lvs.json), and the committed
+#     probe report carries the readings the disposition cites. klt's own
+#     evaluator runs over the archived readings in the signoff-check job.
 #     No klt, no PDK, no ngspice.
 #
 # sim/tests/test_active_power_budget.py (issue #604) -- stdlib-only unit
@@ -582,7 +588,7 @@ jobs:
       - name: sim/post-layout-whole-block/test_make_requests.py (issue #488 driven-input PWL holds then switches; capture points at a rail; grid timeouts pinned)
         run: python3 sim/post-layout-whole-block/test_make_requests.py
 
-      - name: sim/post-layout-sampler-core/test_make_ts20u_requests.py (issue #604 Ts=20us request generator -- circuit-body shape, recorded stimulus deviations, windows inside tstop, fleet-ceiling fit, determinism; issue #865 snap_valid rail limits)
+      - name: sim/post-layout-sampler-core/test_make_ts20u_requests.py (issue #604 Ts=20us request generator -- circuit-body shape, recorded stimulus deviations, windows inside tstop, fleet-ceiling fit, determinism; issue #865 snap_valid rail limits and the snap_valid probe: archived deck + .save, sampler map against lvs.json, committed report's readings)
         run: python3 sim/post-layout-sampler-core/test_make_ts20u_requests.py
 
       - name: sim/tests/test_active_power_budget.py (issue #604 budget reduction -- signed rail sums, headroom, anchor delta, strict verdict boundary, refusal paths)

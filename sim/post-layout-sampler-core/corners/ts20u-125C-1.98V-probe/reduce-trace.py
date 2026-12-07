@@ -3,17 +3,18 @@
 
 The probe run (`make-snap-valid-probe.py`, then `klt sim --backend local
 --outdir <scratch>`) writes one ngspice rawfile of the deck's own `.save`
-set: about 8e5 points x ~35 vectors, too large to commit. This picks the
-vectors the root cause turns on and samples them where the latch acts -- the
-reset release, the 320 ns first capture, the 20.32 us capture edge, the
-30.28 us falling edge (the slave goes opaque) and the 35.3 us snapshot --
-and writes one row per sample. The scalar evidence lives in `report.json`;
+set: 808,110 points x 61 vectors, over 1 GB as ngspice's default ASCII
+rawfile. This streams it once, keeps the vectors the root cause turns on
+and samples them where the latch acts -- the reset release, the 320 ns first
+capture, the 20.32 us capture edge, the 30.28 us falling edge (the slave
+goes opaque) and the 35.3 us snapshot -- and writes one row per sample, the
+nearest raw point to each instant. The scalar evidence lives in `report.json`;
 this file is for reading the waveforms by eye.
 
     python3 sim/post-layout-sampler-core/corners/ts20u-125C-1.98V-probe/reduce-trace.py \\
-        <scratch>/waveform.raw
+        <scratch>/<corner>/waveform.raw
 
-Reads ngspice's binary or ASCII raw format (stdlib only). Writes `trace.csv`
+Reads ngspice's ASCII or binary raw format (stdlib only). Writes `trace.csv`
 and `trace.json` (source sha256, point count, the sample instants) beside
 itself; `--check` compares against those files instead.
 """
@@ -23,27 +24,35 @@ import argparse
 import hashlib
 import json
 import struct
-import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 
-#: columns in output order: (header, vector in the rawfile)
-X = "xarr.xpex."
-COLUMNS = [
-    ("t", "time"),
-    ("pclk", "pclk"), ("prst_n", "prst_n"),
-    ("praw_valid", "praw_valid"), ("pring_bit1", "pring_bit1"),
-    ("praw_bit", "praw_bit"), ("pring_bit2", "pring_bit2"),
-    ("xo", "xarr.xo"),
-    ("s0_d", X + "xo__t3"), ("s0_m", X + "m__t2"), ("s0_mb", X + "mb__t0"),
-    ("s0_mc", X + "mc__t0"), ("s0_s", X + "s__t0"), ("s0_qb", X + "qb__t4"),
-    ("s0_clkb", X + "clkb__t2"), ("s0_rst_n", X + "rst_n__t10"),
-    ("s1_d", X + "vdd__t27"), ("s1_m", X + "m__t12"), ("s1_mb", X + "mb__t02"),
-    ("s1_mc", X + "mc__t02"), ("s1_s", X + "s__t02"), ("s1_qb", X + "qb__t42"),
-    ("s1_clkb", X + "clkb__t22"), ("s1_rst_n", X + "rst_n__t12"),
-    ("raw_valid", "raw_valid"), ("raw_bit", "raw_bit"), ("sclk", "sclk"),
+#: columns in output order: (header, rawfile vector). The sampler nodes are
+#: resolved from plan.json's `sampler_map` (the library port each sampler
+#: drives, and the fragments the probe generator picked for it), never typed
+#: by hand: s0 is the sampler behind the `raw_valid` port (input on `xo`),
+#: s1 the one behind `ring_bit1` (input tied to `vdd`).
+PORTS = [
+    ("t", "time"), ("pclk", "v(pclk)"), ("prst_n", "v(prst_n)"),
+    ("praw_valid", "v(praw_valid)"), ("pring_bit1", "v(pring_bit1)"),
+    ("praw_bit", "v(praw_bit)"), ("pring_bit2", "v(pring_bit2)"),
+    ("xo", "v(xarr.xo)"),
 ]
+ROLES = ("d", "m", "mb", "mc", "s", "qb", "clkb", "rst_n")
+#: the in-deck schematic control: its clock and reset are the prefix-free names
+TAIL = [("raw_valid", "v(raw_valid)"), ("raw_bit", "v(raw_bit)"), ("xctl_xo", "v(xctl.xo)"),
+        ("clk", "v(clk)"), ("rst_n", "v(rst_n)")]
+
+
+def columns() -> list[tuple[str, str]]:
+    plan = json.loads((HERE / "plan.json").read_text())
+    by_port = {s["port"]: s for s in plan["sampler_map"]}
+    cols = list(PORTS)
+    for tag, port in (("s0", "raw_valid"), ("s1", "ring_bit1")):
+        cols += [(f"{tag}_{role}", f"v({by_port[port]['nodes'][role]})") for role in ROLES]
+    return cols + TAIL
+
 
 #: sample instants: (from, to, step) in seconds; the nearest raw point is taken
 WINDOWS = [
@@ -58,61 +67,102 @@ WINDOWS = [
 ]
 
 
-def read_raw(path: Path) -> tuple[list[str], list[float]]:
-    """(vector names, rows) of a real-valued transient rawfile."""
-    data = path.read_bytes()
-    head, binary, body = data.partition(b"\nBinary:\n")
-    if binary:
-        lines = head.decode().splitlines()
-    else:
-        text = data.decode(errors="replace")
-        head_text, values, tail = text.partition("\nValues:\n")
-        if not values:
-            raise SystemExit(f"{path}: neither a Binary: nor a Values: rawfile")
-        lines = head_text.splitlines()
-        body = tail.split()  # "<point index> <v0> ... <v(n-1)>" per point
-    flags = next(l.split(":", 1)[1].strip() for l in lines if l.startswith("Flags:"))
-    if "real" not in flags.split():
-        raise SystemExit(f"{path}: unsupported Flags {flags!r}")
-    nvars = int(next(l.split(":")[1] for l in lines if l.startswith("No. Variables:")))
-    npoints = int(next(l.split(":")[1] for l in lines if l.startswith("No. Points:")))
-    plot = next(l.split(":", 1)[1].strip() for l in lines if l.startswith("Plotname:"))
-    if plot != "Transient Analysis":
-        raise SystemExit(f"{path}: Plotname {plot!r}, not a transient")
-    i = lines.index("Variables:")
-    names = [l.split()[1] for l in lines[i + 1:i + 1 + nvars]]
-    if binary:  # nvars little-endian doubles per point
-        want = nvars * npoints * 8
-        if len(body) < want:
-            raise SystemExit(f"{path}: {len(body)} bytes of data, expected {want}")
-        flat = struct.unpack(f"<{nvars * npoints}d", body[:want])
-        rows = [list(flat[p * nvars:(p + 1) * nvars]) for p in range(npoints)]
-    else:
-        if len(body) < (nvars + 1) * npoints:
-            raise SystemExit(f"{path}: {len(body)} value tokens, expected {(nvars + 1) * npoints}")
-        rows = [[float(v) for v in body[p * (nvars + 1) + 1:(p + 1) * (nvars + 1)]]
-                for p in range(npoints)]
-    return names, rows
-
-
-def sample(names: list[str], rows: list[float]) -> list[list[float]]:
-    idx = {n: i for i, n in enumerate(names)}
-    missing = [v for _, v in COLUMNS if v not in idx]
-    if missing:
-        raise SystemExit(f"rawfile lacks saved vectors: {missing}")
-    times = [r[0] for r in rows]
+def instants() -> list[float]:
     out = []
     for a, b, step in WINDOWS:
-        n = int(round((b - a) / step))
-        for k in range(n + 1):
-            t = a + k * step
-            # rows are time-ordered; bisect to the nearest point
-            import bisect  # noqa: PLC0415
-            j = min(max(bisect.bisect_left(times, t), 1), len(times) - 1)
-            if abs(times[j - 1] - t) <= abs(times[j] - t):
-                j -= 1
-            out.append([rows[j][idx[v]] for _, v in COLUMNS])
+        out += [a + k * step for k in range(int(round((b - a) / step)) + 1)]
     return out
+
+
+def _header(f) -> tuple[list[str], int, bool]:
+    """Consume the rawfile header: (vector names, point count, binary?). `f` at the data."""
+    info: dict[bytes, bytes] = {}
+    while True:
+        line = f.readline()
+        if not line:
+            raise SystemExit("rawfile ended inside its header")
+        if line in (b"Binary:\n", b"Values:\n"):
+            binary = line == b"Binary:\n"
+            break
+        key, _, value = line.partition(b":")
+        info[key.strip()] = value.strip()
+        if key.strip() == b"Variables":
+            names = [f.readline().split()[1].decode()
+                     for _ in range(int(info[b"No. Variables"]))]
+    if b"real" not in info[b"Flags"].split():
+        raise SystemExit(f"unsupported Flags {info[b'Flags:']!r}")
+    if info[b"Plotname"] != b"Transient Analysis":
+        raise SystemExit(f"Plotname {info[b'Plotname:']!r}, not a transient")
+    return names, int(info[b"No. Points"]), binary
+
+
+def _rows(f, names: list[str], binary: bool, keep: list[int]):
+    """Yield (point index, [time, *kept values]) for every point, in order."""
+    nvars = len(names)
+    tcol = names.index("time")
+    if binary:
+        rec = struct.Struct("<" + "d" * nvars)
+        p = 0
+        while True:
+            buf = f.read(rec.size * 4096)
+            if not buf:
+                return
+            for vals in rec.iter_unpack(buf[:len(buf) // rec.size * rec.size]):
+                yield p, [vals[tcol], *(vals[i] for i in keep)]
+                p += 1
+    p, k, vals = -1, 0, {}
+    for line in f:
+        t = line.split()
+        if not t:  # ngspice ends every point with a blank line
+            continue
+        if len(t) == 2:  # "<point index> <v0>"
+            if vals:
+                yield p, [vals[tcol], *(vals[i] for i in keep)]
+            p, k, vals = int(t[0]), 0, {}
+            v = t[1]
+        else:
+            k += 1
+            v = t[0]
+        if k == tcol or k in keep:  # the rawfile's column order is not ours
+            vals[k] = float(v)
+    if vals:
+        yield p, [vals[tcol], *(vals[i] for i in keep)]
+
+
+def read_raw(path: Path) -> tuple[list[str], int, list[float], list[list[float]]]:
+    """(vector names, point count, the raw time of each sample, sampled rows).
+
+    One streaming pass: an instant is settled as soon as a later point is
+    no closer to it than the previous one, so only two points are held.
+    """
+    want = instants()
+    cols = columns()
+    with open(path, "rb") as f:
+        names, npoints, binary = _header(f)
+        missing = [v for _, v in cols if v not in names]
+        if missing:
+            raise SystemExit(f"rawfile lacks saved vectors: {missing}")
+        keep = [names.index(v) for _, v in cols[1:]]
+        rows: list[list[float]] = []
+        taken: list[float] = []
+        prev: tuple[float, list[float]] | None = None
+        i = 0
+        for _p, r in _rows(f, names, binary, keep):
+            t, vals = r[0], r[1:]
+            while i < len(want) and prev is not None and abs(t - want[i]) >= abs(prev[0] - want[i]):
+                rows.append(prev[1])
+                taken.append(prev[0])
+                i += 1
+            if i >= len(want):
+                break
+            prev = (t, vals)
+        if prev is None:
+            raise SystemExit(f"{path}: no points")
+        while i < len(want):  # past the last point
+            rows.append(prev[1])
+            taken.append(prev[0])
+            i += 1
+    return names, npoints, taken, rows
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -121,17 +171,23 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--check", action="store_true",
                     help="compare against the committed trace files instead of writing them")
     args = ap.parse_args(argv)
-    names, rows = read_raw(args.raw)
-    table = sample(names, rows)
-    csv = [",".join(h for h, _ in COLUMNS)]
-    csv += [",".join(f"{v:.9g}" for v in r) for r in table]
+    cols = columns()
+    names, npoints, taken, rows = read_raw(args.raw)
+    if len(rows) != len(instants()):
+        raise SystemExit(f"{len(rows)} sampled rows for {len(instants())} instants")
+    csv = [",".join(h for h, _ in cols)]
+    csv += [",".join(f"{v:.9g}" for v in (t, *r)) for t, r in zip(taken, rows)]
+    h = hashlib.sha256()
+    with open(args.raw, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 24), b""):
+            h.update(chunk)
     meta = {
         "source": "the probe run's waveform.raw (not committed; the deck's own .save set)",
-        "raw_sha256": hashlib.sha256(args.raw.read_bytes()).hexdigest(),
-        "raw_points": len(rows), "raw_vectors": len(names),
-        "columns": [h for h, _ in COLUMNS],
+        "raw_sha256": h.hexdigest(), "raw_bytes": args.raw.stat().st_size,
+        "raw_points": npoints, "raw_vectors": len(names),
+        "columns": [h for h, _ in cols],
         "windows_s": [list(w) for w in WINDOWS],
-        "rows": len(table),
+        "rows": len(rows),
     }
     ok = True
     for name, text in (("trace.csv", "\n".join(csv) + "\n"), ("trace.json", json.dumps(meta, indent=2) + "\n")):
@@ -142,8 +198,8 @@ def main(argv: list[str] | None = None) -> int:
                 ok = False
         else:
             target.write_text(text)
-    print(f"{len(rows)} points x {len(names)} vectors -> {len(table)} rows, {len(COLUMNS)} columns"
-          f" ({meta['raw_sha256'][:16]})")
+    print(f"{npoints} points x {len(names)} vectors -> {len(rows)} rows, {len(cols)} columns "
+          f"({meta['raw_sha256'][:16]}, {meta['raw_bytes']} bytes)")
     return 0 if ok else 1
 
 

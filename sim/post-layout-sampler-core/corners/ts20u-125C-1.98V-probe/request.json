@@ -528,12 +528,12 @@
     {
       "name": "p_s0_mb_pre_e2",
       "unit": "V",
-      "spice": ".meas tran p_s0_mb_pre_e2 FIND v(xarr.xpex.clk__t12) AT=20.319u"
+      "spice": ".meas tran p_s0_mb_pre_e2 FIND v(xarr.xpex.mb__t1) AT=20.319u"
     },
     {
       "name": "p_s0_mb_post_e2",
       "unit": "V",
-      "spice": ".meas tran p_s0_mb_post_e2 FIND v(xarr.xpex.clk__t12) AT=20.34u"
+      "spice": ".meas tran p_s0_mb_post_e2 FIND v(xarr.xpex.mb__t1) AT=20.34u"
     },
     {
       "name": "p_s0_mc_pre_e2",
@@ -668,12 +668,12 @@
     {
       "name": "p_s1_mb_pre_e2",
       "unit": "V",
-      "spice": ".meas tran p_s1_mb_pre_e2 FIND v(xarr.xpex.clk__t18) AT=20.319u"
+      "spice": ".meas tran p_s1_mb_pre_e2 FIND v(xarr.xpex.mb__t02) AT=20.319u"
     },
     {
       "name": "p_s1_mb_post_e2",
       "unit": "V",
-      "spice": ".meas tran p_s1_mb_post_e2 FIND v(xarr.xpex.clk__t18) AT=20.34u"
+      "spice": ".meas tran p_s1_mb_post_e2 FIND v(xarr.xpex.mb__t02) AT=20.34u"
     },
     {
       "name": "p_s1_mc_pre_e2",
