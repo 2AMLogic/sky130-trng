@@ -242,14 +242,10 @@ def main(argv: list[str] | None = None) -> int:
         "",
     ]
     summary_out = {
-        "record_id": rid,
         "slug": "raw-bit-min-entropy",
         "level": "transistor (derived)",
         "analysis": "sim/raw-bit-min-entropy/analysis/raw-bit-entropy.py",
         "source_record": rec["record_id"],
-        "author": args.author,
-        "timestamp_utc": now.isoformat(),
-        "repo_sha": sha,
         **summary,
     }
     result = mint_record(RECORDS_DIR, REPO_ROOT, rid, header, body, summary_out,
