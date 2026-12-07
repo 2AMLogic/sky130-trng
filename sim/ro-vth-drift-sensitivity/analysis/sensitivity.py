@@ -49,7 +49,7 @@ import aging  # noqa: E402
 import campaign as C  # noqa: E402
 from _hashing import sha256_json  # noqa: E402  (issue #669: the one canonical-JSON digest, verified byte-identically by behavioral_raw_bit.py)
 from replay_equal import replay_equal as _replay_equal  # noqa: E402  (issue #519: one shared replay equality)
-from evidence_record import mint_record, new_record_id, read_corner_bundle, write_corner_bundle  # noqa: E402
+from evidence_record import fleet_job_ids, mint_record, new_record_id, read_corner_bundle, write_corner_bundle  # noqa: E402
 from lock_proximity import closeness as lock_closeness, ratio_label  # noqa: E402
 from request_dir import load_request_dir  # noqa: E402
 from ro_array_math import T_S_TARGET, deflate, derive_combining, h_from_q, load_convergence, q_ring  # noqa: E402  (issue #849)
@@ -122,7 +122,8 @@ def array_metrics(m: dict, vdd: float) -> dict:
 # ------------------------------------------------------------------------------- rows
 def rows_from_response(name: str, plan: dict, resp: dict, floor: float | None) -> list[dict]:
     deck, vdd = plan["deck"], plan["vdd_v"]
-    job = (resp.get("environment", {}).get("remote") or {}).get("job_id")
+    ids = fleet_job_ids(resp)
+    job = ids[0] if len(ids) == 1 else ids
     rows = []
     for c in resp["corners"]:
         sv = c.get("supply_v") or {}
@@ -739,7 +740,7 @@ def emit_record(reqdir, ctl_rid):
         raise SystemExit("error: grid incomplete or has failed rows; not recording a partial grid as complete")
     now, sha, rid = new_record_id(REPO)
     cdir, rdir = SLUGDIR / "corners" / rid, SLUGDIR / "records"
-    jobs = [(rs.get("environment", {}).get("remote") or {}).get("job_id") for _, _, rs in chunks]
+    jobs = [j for _, _, rs in chunks for j in fleet_job_ids(rs)]
     write_corner_bundle(cdir, reqdir, chunks, records_dir=rdir, rid=rid)
     for nm, pl, rs in chunks:
         for ff in sorted(glob.glob(os.path.join(reqdir, nm, "resp.fail*.json"))):       # whole-request attempts that were superseded

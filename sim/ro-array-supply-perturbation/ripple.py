@@ -91,6 +91,7 @@ from _hashing import sha256_file as _sha256  # noqa: E402
 from request_dir import load_request_dir  # noqa: E402
 from replay_equal import replay_equal as _replay_equal  # noqa: E402  (issue #519: one shared replay equality; sim/tests/test_ripple_reduction.py references it under this name)
 from loadmod import load_module  # noqa: E402
+from evidence_record import fleet_job_ids  # noqa: E402  (issue #930: the one fleet job-id reader)
 
 NEDGE = 40
 DRIFT_LOCK = 0.1                 # ring cycles slipped over the window below which => locked
@@ -864,7 +865,8 @@ def _provenance(rs):
     """Tool / PDK pins and input hashes carried by one klt sim response."""
     env, prov = rs.get("environment", {}), rs.get("provenance", {})
     rem = env.get("remote") or {}
-    return {"job_id": rem.get("job_id"), "client_klt": prov.get("klt_version"),
+    ids = fleet_job_ids(rs)
+    return {"job_id": ids[0] if len(ids) == 1 else ids, "client_klt": prov.get("klt_version"),
             "runner_klt": rem.get("runner_klt_version"), "runner_compatibility": rem.get("runner_compatibility"),
             "klayout": prov.get("klayout_version"), "engine": env.get("engine"),
             "engine_version": env.get("engine_version"), "pdk": prov.get("pdk"),
@@ -899,7 +901,7 @@ def emit_record(reqdir):
             claim = CLAIM
         mine = [(nm, pl, rs) for nm, pl, rs in chunks if pl["corner"] == cn]
         mine_missing = [(nm, pl, why) for nm, pl, why in missing if pl["corner"] == cn]
-        jobs = [(rs.get("environment", {}).get("remote") or {}).get("job_id") for _, _, rs in mine]
+        jobs = [j for _, _, rs in mine for j in fleet_job_ids(rs)]
         cdir = os.path.join(REPO, "sim", SLUG, "corners", rid)
         rdir = os.path.join(REPO, "sim", SLUG, "records")
         write_corner_bundle(cdir, reqdir, mine, records_dir=rdir, rid=rid)   # raw response verbatim + exactly what was submitted

@@ -1,0 +1,80 @@
+{
+  "analysis": {
+    "args": "50p 850n uic",
+    "kind": "tran"
+  },
+  "corners": {
+    "process": [
+      "ff"
+    ],
+    "supply_v": {
+      "Vb": [
+        1.98
+      ],
+      "Vr1": [
+        1.98
+      ],
+      "Vr2": [
+        1.98
+      ],
+      "Vr3": [
+        1.98
+      ],
+      "Vr4": [
+        1.98
+      ],
+      "Vsb": [
+        1.98
+      ],
+      "Vsr": [
+        1.98
+      ],
+      "Vsv": [
+        1.98
+      ],
+      "Vx12": [
+        1.98
+      ],
+      "Vx3": [
+        1.98
+      ]
+    },
+    "temperature_c": [
+      125.0
+    ]
+  },
+  "design_lib": {
+    "path": "design/sampler_core.spice",
+    "sha256": "34a9af2714b7cfd71092c9733fb4007a61747b032eadcf5491ae9db811999b71"
+  },
+  "level": "projected (schematic)",
+  "measurement_count": 65,
+  "name": "split-base-std-125C-1.98V",
+  "netlist_sha256": "f0374471df9bb137f1fad103120a716a156e413d86546c5a8f2d24ff4fc41df0",
+  "purpose": "issue #921 sizing-study probe (pre-layout, instrumented rail split)",
+  "timing": {
+    "clk_t0_s": 3.2e-07,
+    "edge_s": 1e-10,
+    "en_release_s": 5e-09,
+    "rst_release_s": 3e-07,
+    "ts_s": 1e-07,
+    "tstep": "50p",
+    "tstop": "850n",
+    "uic": true
+  },
+  "variant": {
+    "clk": "base",
+    "clk_high_s": 4.98e-08,
+    "xor": "std"
+  },
+  "windows": {
+    "w_act_s": [
+      4.2e-07,
+      8.2e-07
+    ],
+    "w_rst_s": [
+      5e-08,
+      2.5e-07
+    ]
+  }
+}

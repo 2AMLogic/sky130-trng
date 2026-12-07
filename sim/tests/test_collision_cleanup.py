@@ -374,6 +374,21 @@ class IdleLeakageCollision(CollisionSandbox):
                          ["j-idle-ff", "j-idle-ss", "j-tt-0", "j-tt-1",
                           "j-leaf-ff", "j-leaf-ss", "j-leaf-tt"])
 
+    def test_recorded_jobs_are_the_shared_reader_over_the_stored_bundle(self):
+        """`klt_sim.jobs` is `fleet_job_ids` over the bundle the record cites -- and what
+        `write_corner_bundle` returns for it, so on a sharded unit a caller that keeps
+        the writer's return and one that reads the bundle agree (issue #930)."""
+        sb = self.sandbox()
+        reqdir, lib_dir, synth = self._stage(sb)
+        rid = fake_new_id(0)
+        with self._patched(sb, synth), deterministic_ids():
+            idle.emit_record(str(reqdir), lib_dir)
+        rec = json.loads((sb / "records" / f"{rid}.json").read_text())
+        chunks = er.read_corner_bundle(sb / "corners" / rid)
+        self.assertEqual([j for _, _, rs in chunks for j in er.fleet_job_ids(rs)], rec["klt_sim"]["jobs"])
+        self.assertEqual(er.write_corner_bundle(sb / "again", reqdir, chunks, records_dir=sb / "records", rid="again"),
+                         rec["klt_sim"]["jobs"])
+
     def test_remap_uses_the_supplied_inventory_and_records_its_origin(self):
         sb = self.sandbox()
         reqdir, lib_dir, historical = self._stage(sb)

@@ -653,7 +653,10 @@ class MilestoneRecord(unittest.TestCase):
         hashes.write_text(json.dumps(pins))
         # The fixture has valid pins but no replay measurements or harness
         # capable of reproducing them. The real replay must block the record.
-        for path in (chk.PEX_REPLAY_SCRIPT, "sim/bin/loadmod.py", "layout/bin/_hashing.py"):
+        for path in (chk.PEX_REPLAY_SCRIPT, "sim/bin/loadmod.py", "layout/bin/_hashing.py",
+                     "layout/bin/_klt_common.py", "layout/bin/_pex_rewrite.py",
+                     "sim/bin/evidence_record.py", "sim/bin/artifact_store.py",
+                     "sim/bin/check_artifact_manifests.py"):
             (self.root / path).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(REPO / path, self.root / path)
         self.sha = commit_all(self.root, "cite the historical harness without replay data")
@@ -663,7 +666,11 @@ class MilestoneRecord(unittest.TestCase):
         run = Path(fx.PEX_EXEMPT_REPORT).parent
         shutil.copytree(REPO / run, self.root / run, dirs_exist_ok=True)
         for rel in (*chk.PEX_REQUIRED_FILES, chk.PEX_REPLAY_SCRIPT, "sim/bin/loadmod.py",
-                    "layout/bin/_hashing.py", "layout/bin/_klt_common.py", "layout/bin/_pex_rewrite.py"):
+                    "layout/bin/_hashing.py", "layout/bin/_klt_common.py", "layout/bin/_pex_rewrite.py",
+                    # pex-measure.py reads fleet job ids via evidence_record (issue #930),
+                    # which imports artifact_store -> check_artifact_manifests.
+                    "sim/bin/evidence_record.py", "sim/bin/artifact_store.py",
+                    "sim/bin/check_artifact_manifests.py"):
             (self.root / rel).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(REPO / rel, self.root / rel)
         manifest = self.read_manifest()
