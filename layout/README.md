@@ -1450,8 +1450,9 @@ regenerated all nineteen cells. See "Regeneration on the cut-size/grid fix
 against it, and none drifted. The 0.5.0 pin could not stay: `--check` diffs
 verdict fields only, and on 2026-10-07 0.5.0 rebuilt the old off-grid,
 0.22 um-cut geometry and graded it clean on its own older deck. That would
-have been a silent pass, not drift. The grader pin is unchanged
-(`klayout-tools==0.6.0`), and the two pins still differ on purpose.
+have been a silent pass, not drift. The `signoff-check` grader pin in
+`.github/workflows/ci.yml` is unchanged, and the two pins still differ on
+purpose.
 
 The three constraints that decide a cell's floorplan, all learned building
 `ro_buf` (see [`layout/ro_buf/README.md`](ro_buf/README.md) for each one's
