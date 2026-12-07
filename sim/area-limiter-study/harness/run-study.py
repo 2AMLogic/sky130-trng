@@ -679,6 +679,30 @@ def build_geometry_body(s: dict) -> str:
         + "; ".join(rt["assumed_detours"]) + ". Not modelled: "
         + rt["not_modelled"] + ".",
     ]
+    se = s["item2_fold"]["fold_f1"]["supply_estimate"]
+    supply = [
+        "F1 supply distribution (`fold_f1.supply_estimate`; "
+        "estimated, confidence: low). " + se["model"] + ". The met1 "
+        f"extensions are {se['width_um']} um wide: VDD "
+        f"{se['extension_ohm_nom']['vdd']} ohm, VSS "
+        f"{se['extension_ohm_nom']['vss']} ohm at nominal "
+        f"{se['sheet_ohm_per_sq']['nom']} ohm/sq; the loop is "
+        f"{se['loop_ohm']['min']}-{se['loop_ohm']['max']} ohm over the "
+        f"min/max interconnect LEFs. At 50 uA the wire drops "
+        f"{se['drop_mv_at_50ua_nom_r']} mV. DR-0012's static bracket is "
+        f"{se['dr0012_bracket_mv']} mV, equal to "
+        f"{se['equivalent_current_ua_at_bracket']['nom']} uA nominal "
+        f"({se['equivalent_current_ua_at_bracket']['max']} uA at max R). "
+        f"The committed measured block current "
+        f"([{se['block_current_source']}](../../{se['block_current_source']})) "
+        f"gives i_block_act "
+        + ", ".join(f"{k} {v*1e6:.1f} uA" for k, v in se['block_i_act_a_by_corner'].items())
+        + f"; row B is three of six samplers, so about {se['row_b_current_ua_by_corner'][se['worst_corner']]} uA "
+        f"at the worst corner ({se['worst_corner']}), dropping "
+        f"{se['drop_mv_at_worst_corner_nom_r']} mV at nominal R "
+        f"({se['drop_mv_at_worst_corner_max_r']} mV at max R), about twice the bracket. "
+        f"{se['confidence']}.",
+    ]
     q_table = ["| Row A | Row B | Shared tap x (um) | F1 row-B lane x (um) | F2 row-B lane x (um) |",
                "|---|---|---:|---:|---:|"]
     for f1, f2 in zip(s["item2_fold"]["fold_f1"]["q_access"],
@@ -722,6 +746,8 @@ def build_geometry_body(s: dict) -> str:
         f"{s['item2_fold']['fold_f2']['placement_assumption']}",
         "",
         *route_tbl,
+        "",
+        *supply,
         "",
         "Both folds place the six Q taps in three columns. For either stacking "
         "option, keep row A on its original columns. From each row-B met2 Q "

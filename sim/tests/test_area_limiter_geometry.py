@@ -39,6 +39,26 @@ class AreaGeometryTest(unittest.TestCase):
             self.assertAlmostEqual(entry["length_um"], extension)
         self.assertAlmostEqual(rt["supply_strap_horizontal_extension_um"], 110.830)
 
+    def test_supply_estimate_resistance_and_drop(self):
+        se = fold_sampler_core.fold_f1()["supply_estimate"]
+        self.assertAlmostEqual(se["extension_ohm_nom"]["vdd"], 39.2, places=1)
+        self.assertAlmostEqual(se["extension_ohm_nom"]["vss"], 42.3, places=1)
+        self.assertAlmostEqual(se["loop_ohm"]["nom"], 81.493, places=3)
+        self.assertAlmostEqual(se["loop_ohm"]["min"], 68.454, places=3)
+        self.assertAlmostEqual(se["loop_ohm"]["max"], 94.531, places=3)
+        self.assertAlmostEqual(se["drop_mv_at_50ua_nom_r"], 4.07, places=2)
+        self.assertAlmostEqual(se["equivalent_current_ua_at_bracket"]["nom"], 48.2, places=1)
+        self.assertAlmostEqual(se["equivalent_current_ua_at_bracket"]["max"], 41.6, places=1)
+
+    def test_supply_estimate_uses_measured_block_current(self):
+        se = fold_sampler_core.fold_f1()["supply_estimate"]
+        self.assertEqual(se["worst_corner"], "ff")
+        self.assertAlmostEqual(se["block_i_act_a_by_corner"]["ff"], 1.983216e-4)
+        self.assertAlmostEqual(se["row_b_current_ua_by_corner"]["ff"], 99.16, places=2)
+        self.assertAlmostEqual(se["drop_mv_at_worst_corner_nom_r"], 8.08, places=2)
+        self.assertTrue(se["worst_corner_exceeds_bracket"])
+        self.assertTrue(se["confidence"].startswith("low"))
+
     def test_ro1_changes_layer_above_row_b(self):
         nets = fold_sampler_core.f1_routing()["nets"]
         ro1 = next(net for net in nets if net["net"] == "ro1")

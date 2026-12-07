@@ -47,6 +47,18 @@ STRAP_LANDING_WIDTH_UM = 0.42
 SAMPLER_ORIGINS = [0.0, 55.66, 111.32, 166.98, 222.64, 278.3]
 ARRAY_OFFSET_Y_UM = 23.635        # cell.json 'place_array' stage
 
+# met1 sheet resistance (ohm/square) from the `LAYER met1` sections of the
+# SKY130A HD interconnect LEFs sky130_fd_sc_hd__{min,nom,max}.tlef in the
+# study's open_pdks build (f6eeac7d).
+MET1_SHEET_OHM = {"min": 0.105, "nom": 0.125, "max": 0.145}
+EXT_WIDTH_UM = 0.17               # route_supplies.compose.request.json
+# DR-0012: static margin exhaustion at the ring rails (SS, -40 C, 1.62 V).
+DR0012_RAIL_BRACKET_MV = 3.93
+# Committed whole-block measurement (post-layout-sampler-core, 3 corners).
+BLOCK_CURRENT_RECORD = (REPO_ROOT / "sim" / "post-layout-sampler-core" /
+                        "records" / "20260908-053634-ef0db50.json")
+ROW_B_SAMPLERS, BLOCK_SAMPLERS = 3, 6
+
 
 def _bbox(resp: dict) -> dict:
     b = resp["bbox_um"]
@@ -245,6 +257,54 @@ def f1_routing() -> dict:
     }
 
 
+def supply_estimate(extensions: dict) -> dict:
+    """Series resistance and drop of F1's row-B met1 rail extensions.
+
+    R = sheet resistance x length / width, summed over the VDD and VSS
+    extensions (the row-B return path).  Current anchors: the DC average
+    ``i_block_act`` the committed post-layout record measures per corner
+    (whole ``sampler_core``), apportioned to row B as 3/6 of the block --
+    a proxy, not a measurement of row B.  The edge-coincident peak that
+    DR-0012's bracket must be bounded against is NOT measured here.
+    """
+    length = sum(e["length_um"] for e in extensions.values())
+    loop = {k: round(v * length / EXT_WIDTH_UM, 3)
+            for k, v in MET1_SHEET_OHM.items()}
+    per_rail = {name: round(MET1_SHEET_OHM["nom"] * e["length_um"] / EXT_WIDTH_UM, 3)
+                for name, e in extensions.items()}
+    rec = json.loads(BLOCK_CURRENT_RECORD.read_text())
+    block = {c["corner"]: c["measurements"]["i_block_act"] for c in rec["corners"]}
+    worst_corner = max(block, key=block.get)
+    row_b_share = ROW_B_SAMPLERS / BLOCK_SAMPLERS
+    row_b_ua = {k: round(v * row_b_share * 1e6, 2) for k, v in block.items()}
+    bracket_v = DR0012_RAIL_BRACKET_MV * 1e-3
+    drop_mv = lambda r, ua: round(r * ua * 1e-6 * 1e3, 2)  # noqa: E731
+    return {
+        "model": "R = sheet_resistance x length / width, VDD + VSS extensions "
+                 "in series; drop = R x I_rowB",
+        "width_um": EXT_WIDTH_UM,
+        "sheet_ohm_per_sq": MET1_SHEET_OHM,
+        "extension_ohm_nom": per_rail,
+        "loop_ohm": loop,
+        "block_i_act_a_by_corner": block,
+        "block_current_source": str(BLOCK_CURRENT_RECORD.relative_to(REPO_ROOT)),
+        "row_b_share_of_block": row_b_share,
+        "row_b_current_ua_by_corner": row_b_ua,
+        "worst_corner": worst_corner,
+        "drop_mv_at_worst_corner_nom_r": drop_mv(loop["nom"], row_b_ua[worst_corner]),
+        "drop_mv_at_worst_corner_max_r": drop_mv(loop["max"], row_b_ua[worst_corner]),
+        "drop_mv_at_50ua_nom_r": drop_mv(loop["nom"], 50.0),
+        "dr0012_bracket_mv": DR0012_RAIL_BRACKET_MV,
+        "equivalent_current_ua_at_bracket": {
+            k: round(bracket_v / r * 1e6, 1) for k, r in loop.items()},
+        "worst_corner_exceeds_bracket": (
+            loop["nom"] * row_b_ua[worst_corner] * 1e-6 > bracket_v),
+        "confidence": "low: DC-average proxy for row-B current; edge-coincident "
+                      "peak and transfer through the shared VSS return to the "
+                      "ring rails need extraction (#609)",
+    }
+
+
 def fold_f1() -> dict:
     """Samplers in two rows of three; ring array row unchanged on top."""
     dff = _bbox(SAMPLER_DFF_RESP)
@@ -277,7 +337,8 @@ def fold_f1() -> dict:
         "x1_um": x1,
         "strap_landing_x1_um": strap_x1,
         "array_offset_y_um": 2 * ARRAY_OFFSET_Y_UM,
-        "routing": f1_routing(),
+        "routing": (routing := f1_routing()),
+        "supply_estimate": supply_estimate(routing["supply_extensions"]),
         "q_access": folded_q_access("F1"),
         "ring_row_unchanged": True,
         "symmetry_verdict": "survives by construction: the four rings keep "
