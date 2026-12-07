@@ -959,9 +959,10 @@ def main(argv: list[str] | None = None) -> int:
         print(body)
         return 0
     now, sha, rid = new_record_id(REPO)
-    # `summary` carries record_id = None from build(): the real id must come last
-    summary = {**summary, "record_id": rid, "author": args.author,
-               "timestamp_utc": now.isoformat(), "repo_sha": sha}
+    # build() carries a `record_id` placeholder and the correction target --check replays;
+    # the writer owns both in the minted JSON (issue #935)
+    supersedes = summary.pop("supersedes")
+    summary.pop("record_id")
     header = [f"# {rid} -- sampler-core-sizing-study (issue #921 sizing-study reduction)", "",
               f"**Claim**: {CLAIM}", "",
               f"**Level**: {summary['level']}",
@@ -972,7 +973,7 @@ def main(argv: list[str] | None = None) -> int:
               f"sim/sampler-core-sizing-study/records/{rid}.json`", "",
               "---", ""]
     out = mint_record(RECORDS, REPO, rid, header, body, summary, author=args.author, now=now, sha=sha,
-                      supersedes=summary["supersedes"])
+                      supersedes=supersedes)
     return 0 if out else 1
 
 

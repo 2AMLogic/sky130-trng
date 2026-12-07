@@ -602,6 +602,78 @@ class ReservedSummaryKeys(unittest.TestCase):
         self.assertIn(f"`{rec['repo_sha']}`", md)
 
 
+class ReservedRecordKeys(unittest.TestCase):
+    """Issue #935: mint_record owns the JSON provenance keys the way
+    mint_behavioral_record does (issue #276) -- written from the same
+    arguments as the markdown footer and appended after the caller's keys, so
+    the two halves of a record cannot state different provenance."""
+
+    RID = "20260101-000000-abc1234"
+    WRITER_KEYS = [k for k in er.RESERVED_RECORD_KEYS if k != "repo_dirty_paths"]
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.root = Path(self._tmp.name) / "repo"
+        self.root.mkdir()
+        self.recs = self.root / "sim" / "slug" / "records"
+
+    def mint(self, summary, rid=RID, **kw):
+        import datetime as dt
+        args = {"author": "t", "now": dt.datetime(2026, 1, 1, tzinfo=dt.timezone.utc), "sha": "abc1234"}
+        return er.mint_record(self.recs, self.root, rid, [f"# {rid}", ""], "body\n", summary, **{**args, **kw})
+
+    def test_every_reserved_key_rejected_without_output(self):
+        # The case that matters is a summary cloned from an earlier record: it
+        # arrives carrying the parent's whole writer-owned tail.
+        for key in er.RESERVED_RECORD_KEYS:
+            with self.subTest(key=key):
+                with self.assertRaises(SystemExit) as cm:
+                    self.mint({key: "inherited", "ok": 1})
+                self.assertIn(f"'{key}'", str(cm.exception))
+                self.assertEqual(list(self.root.rglob("*")), [])
+
+    def test_all_conflicting_keys_named(self):
+        with self.assertRaises(SystemExit) as cm:
+            self.mint({"repo_sha": "x", "supersedes": "x", "fine": 1})
+        msg = str(cm.exception)
+        self.assertIn("'repo_sha'", msg)
+        self.assertIn("'supersedes'", msg)
+        self.assertNotIn("'fine'", msg)
+
+    def test_reserved_set_covers_writer_json_fields(self):
+        _, js = self.mint({})
+        rec = json.loads(js.read_text())
+        # repo_dirty_paths is conditional (issue #666): a mint whose tree is
+        # clean -- or unknown, like this non-repo fixture -- omits it.
+        self.assertEqual(list(rec), self.WRITER_KEYS)
+
+    def test_ordinary_summary_shape_and_provenance_agree(self):
+        import datetime as dt
+        md, js = self.mint({"verdict": "PASS", "n": 3}, supersedes="20251231-235959-0000000")
+        rec = json.loads(js.read_text())
+        self.assertEqual(rec["verdict"], "PASS")
+        self.assertEqual(rec["n"], 3)
+        self.assertEqual(list(rec)[:2], ["verdict", "n"])  # caller keys first, writer keys appended
+        self.assertEqual(list(rec)[2:], self.WRITER_KEYS)
+        self.assertEqual(rec["record_id"], self.RID)
+        self.assertEqual((rec["author"], rec["repo_sha"]), ("t", "abc1234"))
+        self.assertEqual(rec["timestamp_utc"], dt.datetime(2026, 1, 1, tzinfo=dt.timezone.utc).isoformat())
+        self.assertEqual(rec["supersedes"], "20251231-235959-0000000")
+        md_text = md.read_text()
+        # one source for both halves: every JSON value is what the markdown states
+        self.assertTrue(md_text.startswith(f"# {self.RID}\n"), md_text)
+        self.assertIn(f"- Author: {rec['author']}", md_text)
+        self.assertIn(f"- Timestamp (UTC): {rec['timestamp_utc']}", md_text)
+        self.assertIn(f"- Repo commit: `{rec['repo_sha']}`", md_text)
+        self.assertIn(f"- Supersedes: {rec['supersedes']}", md_text)
+
+    def test_default_supersedes_is_the_footers_no_correction_marker(self):
+        md, js = self.mint({})
+        self.assertEqual(json.loads(js.read_text())["supersedes"], "(none)")
+        self.assertEqual(md.read_text().splitlines()[-1], "- Supersedes: (none)")
+
+
 class MintRecordDirtyDisclosure(unittest.TestCase):
     """Issue #676: mint_record discloses working-tree state like
     mint_behavioral_record, and the default record_footer stays unchanged."""
@@ -632,6 +704,7 @@ class MintRecordDirtyDisclosure(unittest.TestCase):
         self.assertIs(rec["repo_dirty"], False)
         self.assertNotIn("repo_dirty_paths", rec)
         self.assertEqual(list(rec)[0], "k")  # caller keys first, writer keys appended
+        self.assertEqual(list(rec), ["k", *er.RESERVED_RECORD_KEYS[:5], "repo_dirty"])
         self.assertIn("- Working tree: clean (matches the cited commit)", md.read_text())
 
     def test_dirty_tracked_file(self):
@@ -661,8 +734,8 @@ class MintRecordDirtyDisclosure(unittest.TestCase):
         self.assertIn(f"({n} paths differ", md.read_text())
 
     def test_summary_key_clash_raises_and_writes_nothing(self):
-        for key in ("repo_dirty", "repo_dirty_paths"):
-            with self.assertRaises(SystemExit):
+        for key in er.RESERVED_RECORD_KEYS:
+            with self.subTest(key=key), self.assertRaises(SystemExit):
                 self.mint(summary={key: 1})
         self.assertFalse(self.recs.exists())
 
