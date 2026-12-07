@@ -9,6 +9,16 @@ The [corrected study record](records/20261207-021900-1e19af50.md) supersedes
 `20261206-235526-47c5c47d`. It reuses the six fleet reports and gives the
 evidence limits for clock gating and sample validity.
 
+Issue #942 found the cause of that record's "sample validity on the extracted
+circuit is unverified" limit: the committed PEX library misnamed four
+sampler-output ports, so the extracted-leg `raw_bit`, `raw_valid`,
+`ring_bit1` and `ring_bit2` columns of its output table are under the wrong
+names. The [re-read record](records/20261207-181950-b3acf48b.md) re-labels
+them from `layout/sampler_core/lvs.json`: `raw_valid` reads VDD in all six
+reports, every recorded `x_snap_valid` failure graded the `xo` sampler's
+`raw_bit`, and the power tables, which never depended on the port names,
+stand as recorded.
+
 ## Result in one table
 
 Extracted leg, whole `sampler_core` core, strict `< 500 uW`:
@@ -42,7 +52,11 @@ both legs of the #604 control deck:
 
 - `base`: PR #628's Ts = 20 us deck, byte for byte, so the baseline is
   measured on the same fleet, runner and day as the candidates. It reproduces
-  PR #628's own reports.
+  PR #628's own reports. (Since #942 renamed four sampler-output ports in the
+  PEX library, a deck rendered from the live tree reproduces PR #628's outside
+  the inlined library block and the generator refuses anything else; the
+  committed reports stay PR #628's, and `study.py` still refuses a `base`
+  report whose deck is not PR #628's byte for byte.)
 - `gate`: candidate G, sampler clock gating. The clk LOW phase, the sampler
   masters' transparent window, narrows from 10.04 us to 200 ns per period.
   The clock retains the scheduled rising edges at 0.32 us and 20.32 us.
