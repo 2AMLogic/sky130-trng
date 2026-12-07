@@ -30,8 +30,10 @@ and reports the spacing limits and sampler-offset examples at their measured cor
 and labels the three-stage spacing estimates as hypothetical transfers from the five-stage ring.
 The [matched-grid revision](records/20261206-174846-d0dbaaec.md) uses the lowest modeled five-stage
 rate across the 12 matched jitter and loaded-period points for option S.
-The [current record](records/20261207-001235-915fbb5f.md) compares both five-stage jitter baselines
-and includes the measured 20 µs sampler-core power at both ff corners.
+The [current record](records/20261207-035302-4edc145d.md) compares both five-stage jitter baselines
+and distinguishes historical ss sizing from the 12-point minimum. It qualifies
+both analog XOR rate estimates and records the hot extracted raw_valid voltage
+alongside the 20 µs sampler-core power.
 
 | Config | Deck | Role |
 |---|---|---|
