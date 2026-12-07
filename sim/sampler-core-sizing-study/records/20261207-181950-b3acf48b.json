@@ -1,0 +1,264 @@
+{
+  "record_id": "20261207-181950-b3acf48b",
+  "slug": "sampler-core-sizing-study",
+  "claim": "The extracted-leg sampler-output snapshots of the three Ts = 20 us fleet variants were taken from PEX library 2aad0267... and reported under the wrong sampler names. Re-read under the design's port names, raw_valid reads VDD in all six reports and every x_snap_valid limit failure graded the xo sampler's raw_bit. The study's power tables are unaffected.",
+  "level": "transistor (re-read of committed klt sim reports; no new simulation)",
+  "supersedes": "(none)",
+  "issue": 942,
+  "testbench": "sim/post-layout-sampler-core/testbench/tb_post_layout_sampler_core.spice",
+  "pvt": {
+    "process": "ff",
+    "temp_c": [
+      -40.0,
+      125.0
+    ],
+    "vdd_v": 1.98
+  },
+  "re_reads": [
+    "sim/sampler-core-sizing-study/corners/base-ts20u-m40C-1.98V",
+    "sim/sampler-core-sizing-study/corners/base-ts20u-125C-1.98V",
+    "sim/sampler-core-sizing-study/corners/gate-ts20u-m40C-1.98V",
+    "sim/sampler-core-sizing-study/corners/gate-ts20u-125C-1.98V",
+    "sim/sampler-core-sizing-study/corners/gatex-ts20u-m40C-1.98V",
+    "sim/sampler-core-sizing-study/corners/gatex-ts20u-125C-1.98V"
+  ],
+  "inputs": {
+    "lvs": {
+      "path": "layout/sampler_core/lvs.json",
+      "sha256": "67a22bba3312460ce746db2b5f47a8fb351c2746b32ac8c972868fbdcbf1dd76",
+      "status": "match"
+    },
+    "descriptor": {
+      "path": "layout/pex-sampler-core/pex.json",
+      "sha256": "4ea4844b22f806128c72f7f6370bf197d7fad7ee61b25563c1631d4312699dfe"
+    },
+    "library": {
+      "path": "layout/pex-sampler-core/sampler_core_pex.spice",
+      "sha256": "19b865ab8d245e7e392ea12611fdfec994310dad19e620552484974ec0db93b5"
+    },
+    "misnamed_library_sha256": "2aad0267cba9c927a33ab2adfc9f869f962137ac089393a3a79b59d950f05521",
+    "fleet_wiring_snapshot": {
+      "path": "sim/sampler-core-sizing-study/analysis/fleet-wiring.json",
+      "sha256": "ac99e38faa381dea1b09f422570908916c2de80b1ae88112c8ef7b08b16d4cb8"
+    }
+  },
+  "misnamed_port_to_designed_port": {
+    "ring_bit4": "ring_bit4",
+    "ring_bit3": "ring_bit3",
+    "ring_bit2": "ring_bit1",
+    "ring_bit1": "raw_valid",
+    "raw_valid": "raw_bit",
+    "raw_bit": "ring_bit2"
+  },
+  "library_trace_input_to_port": {
+    "xo": "raw_bit",
+    "vdd": "raw_valid",
+    "ro1": "ring_bit1",
+    "ro2": "ring_bit2",
+    "ro3": "ring_bit3",
+    "ro4": "ring_bit4"
+  },
+  "raw_valid_min_v": 1.782,
+  "reports": [
+    {
+      "name": "base-ts20u-m40C-1.98V",
+      "path": "sim/sampler-core-sizing-study/corners/base-ts20u-m40C-1.98V",
+      "report_sha256": "00b5df1e43877be5c9d2e53a0be86fcb6369a4b2acc4cb347449c5bd67804b0f",
+      "fleet_job_ids": [
+        "klt-sim-0e116883060c"
+      ],
+      "process": "ff",
+      "temperature_c": -40.0,
+      "netlist_sha256": "36342ad55f4ec1c3a290aa455275e2fb03f791011833a66a0d412faf3b5100b9",
+      "pex_lib_sha256": "2aad0267cba9c927a33ab2adfc9f869f962137ac089393a3a79b59d950f05521",
+      "corner_status_as_recorded": "pass",
+      "snap_valid_status_as_recorded": "pass",
+      "as_recorded": {
+        "raw_bit": 1.979992910252,
+        "raw_valid": 1.980000434483,
+        "ring_bit1": 1.979999992442,
+        "ring_bit2": 1.258000570597e-07,
+        "ring_bit3": 1.980002262936,
+        "ring_bit4": 1.97999822669
+      },
+      "reread": {
+        "ring_bit4": 1.97999822669,
+        "ring_bit3": 1.980002262936,
+        "ring_bit1": 1.258000570597e-07,
+        "raw_valid": 1.979999992442,
+        "raw_bit": 1.980000434483,
+        "ring_bit2": 1.979992910252
+      },
+      "raw_valid_high_reread": true
+    },
+    {
+      "name": "base-ts20u-125C-1.98V",
+      "path": "sim/sampler-core-sizing-study/corners/base-ts20u-125C-1.98V",
+      "report_sha256": "e9f8a00145607e28cefdf2d9dff94769b1f62b2e47aa38509b492b88b0c58da4",
+      "fleet_job_ids": [
+        "klt-sim-861896b22263"
+      ],
+      "process": "ff",
+      "temperature_c": 125.0,
+      "netlist_sha256": "36342ad55f4ec1c3a290aa455275e2fb03f791011833a66a0d412faf3b5100b9",
+      "pex_lib_sha256": "2aad0267cba9c927a33ab2adfc9f869f962137ac089393a3a79b59d950f05521",
+      "corner_status_as_recorded": "fail",
+      "snap_valid_status_as_recorded": "fail",
+      "as_recorded": {
+        "raw_bit": 1.979999788142,
+        "raw_valid": 0.0003967781204152,
+        "ring_bit1": 1.979999671212,
+        "ring_bit2": 1.979999478554,
+        "ring_bit3": 1.979999514965,
+        "ring_bit4": 1.979999728389
+      },
+      "reread": {
+        "ring_bit4": 1.979999728389,
+        "ring_bit3": 1.979999514965,
+        "ring_bit1": 1.979999478554,
+        "raw_valid": 1.979999671212,
+        "raw_bit": 0.0003967781204152,
+        "ring_bit2": 1.979999788142
+      },
+      "raw_valid_high_reread": true
+    },
+    {
+      "name": "gate-ts20u-m40C-1.98V",
+      "path": "sim/sampler-core-sizing-study/corners/gate-ts20u-m40C-1.98V",
+      "report_sha256": "3883c1a917daf5ad19ac62b0850dafd9aece90d7b033853e6cc7814dc0944c44",
+      "fleet_job_ids": [
+        "klt-sim-2959e37a3990"
+      ],
+      "process": "ff",
+      "temperature_c": -40.0,
+      "netlist_sha256": "ecc28ce11bcbd5d133ea5e7b4fbe4463d6e67228e0e1ef3a99461dde04b7bec7",
+      "pex_lib_sha256": "2aad0267cba9c927a33ab2adfc9f869f962137ac089393a3a79b59d950f05521",
+      "corner_status_as_recorded": "fail",
+      "snap_valid_status_as_recorded": "fail",
+      "as_recorded": {
+        "raw_bit": 1.979999990842,
+        "raw_valid": -1.468767982856e-06,
+        "ring_bit1": 1.979999992442,
+        "ring_bit2": 1.979999995178,
+        "ring_bit3": 1.980000019503,
+        "ring_bit4": 1.979999125706
+      },
+      "reread": {
+        "ring_bit4": 1.979999125706,
+        "ring_bit3": 1.980000019503,
+        "ring_bit1": 1.979999995178,
+        "raw_valid": 1.979999992442,
+        "raw_bit": -1.468767982856e-06,
+        "ring_bit2": 1.979999990842
+      },
+      "raw_valid_high_reread": true
+    },
+    {
+      "name": "gate-ts20u-125C-1.98V",
+      "path": "sim/sampler-core-sizing-study/corners/gate-ts20u-125C-1.98V",
+      "report_sha256": "de1d6ca4f9464831d3b12ca5e1ef4146be604ff291c1d57b19b4696a6272033d",
+      "fleet_job_ids": [
+        "klt-sim-8bf2796c6296"
+      ],
+      "process": "ff",
+      "temperature_c": 125.0,
+      "netlist_sha256": "ecc28ce11bcbd5d133ea5e7b4fbe4463d6e67228e0e1ef3a99461dde04b7bec7",
+      "pex_lib_sha256": "2aad0267cba9c927a33ab2adfc9f869f962137ac089393a3a79b59d950f05521",
+      "corner_status_as_recorded": "fail",
+      "snap_valid_status_as_recorded": "pass",
+      "as_recorded": {
+        "raw_bit": 1.979999694366,
+        "raw_valid": 1.979999786557,
+        "ring_bit1": 1.979999671088,
+        "ring_bit2": 1.979999634901,
+        "ring_bit3": 0.0003939112041477,
+        "ring_bit4": 0.0004052421976219
+      },
+      "reread": {
+        "ring_bit4": 0.0004052421976219,
+        "ring_bit3": 0.0003939112041477,
+        "ring_bit1": 1.979999634901,
+        "raw_valid": 1.979999671088,
+        "raw_bit": 1.979999786557,
+        "ring_bit2": 1.979999694366
+      },
+      "raw_valid_high_reread": true
+    },
+    {
+      "name": "gatex-ts20u-m40C-1.98V",
+      "path": "sim/sampler-core-sizing-study/corners/gatex-ts20u-m40C-1.98V",
+      "report_sha256": "64759a77b5798d0b49ece633fdb53dc96c65619e56855c1c8023919bf5dcc855",
+      "fleet_job_ids": [
+        "klt-sim-3c33e3187a15"
+      ],
+      "process": "ff",
+      "temperature_c": -40.0,
+      "netlist_sha256": "068503d1e05eb1f61a4f12f7b88506374ab275271b758ab42aeae19ba9d90787",
+      "pex_lib_sha256": "2aad0267cba9c927a33ab2adfc9f869f962137ac089393a3a79b59d950f05521",
+      "corner_status_as_recorded": "fail",
+      "snap_valid_status_as_recorded": "fail",
+      "as_recorded": {
+        "raw_bit": 1.979999966829,
+        "raw_valid": 1.84576436647e-07,
+        "ring_bit1": 1.979999992442,
+        "ring_bit2": 1.979999994977,
+        "ring_bit3": 1.18049327182e-07,
+        "ring_bit4": 1.817117254928e-07
+      },
+      "reread": {
+        "ring_bit4": 1.817117254928e-07,
+        "ring_bit3": 1.18049327182e-07,
+        "ring_bit1": 1.979999994977,
+        "raw_valid": 1.979999992442,
+        "raw_bit": 1.84576436647e-07,
+        "ring_bit2": 1.979999966829
+      },
+      "raw_valid_high_reread": true
+    },
+    {
+      "name": "gatex-ts20u-125C-1.98V",
+      "path": "sim/sampler-core-sizing-study/corners/gatex-ts20u-125C-1.98V",
+      "report_sha256": "0caf65350d8616e17f833359a738a6f25d9bed459a500fbfbd02abb0589c7efc",
+      "fleet_job_ids": [
+        "klt-sim-9429a1cfb988"
+      ],
+      "process": "ff",
+      "temperature_c": 125.0,
+      "netlist_sha256": "068503d1e05eb1f61a4f12f7b88506374ab275271b758ab42aeae19ba9d90787",
+      "pex_lib_sha256": "2aad0267cba9c927a33ab2adfc9f869f962137ac089393a3a79b59d950f05521",
+      "corner_status_as_recorded": "pass",
+      "snap_valid_status_as_recorded": "pass",
+      "as_recorded": {
+        "raw_bit": 0.0003825428115621,
+        "raw_valid": 1.979999657963,
+        "ring_bit1": 1.979999671088,
+        "ring_bit2": 1.979999654963,
+        "ring_bit3": 1.979999673575,
+        "ring_bit4": 0.0004054655049443
+      },
+      "reread": {
+        "ring_bit4": 0.0004054655049443,
+        "ring_bit3": 1.979999673575,
+        "ring_bit1": 1.979999654963,
+        "raw_valid": 1.979999671088,
+        "raw_bit": 1.979999657963,
+        "ring_bit2": 0.0003825428115621
+      },
+      "raw_valid_high_reread": true
+    }
+  ],
+  "raw_valid_high_in_every_report": true,
+  "snap_valid_failures_as_recorded": [
+    "base-ts20u-125C-1.98V",
+    "gate-ts20u-m40C-1.98V",
+    "gatex-ts20u-m40C-1.98V"
+  ],
+  "author": "loom-builder@sky130-trng",
+  "timestamp_utc": "2026-12-07T18:19:50.788602+00:00",
+  "repo_sha": "b3acf48b",
+  "repo_dirty": true,
+  "repo_dirty_paths": [
+    "sim/post-layout-sampler-core/records/20261207-181950-b3acf48b.json",
+    "sim/post-layout-sampler-core/records/20261207-181950-b3acf48b.md"
+  ]
+}

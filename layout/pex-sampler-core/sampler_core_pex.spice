@@ -28,7 +28,7 @@
 * sampler_core_pex -- post-layout, from ../sampler_core/sampler_core.gds
 * klt extract --parasitics: 264 devices, 152 nets
 *-----------------------------------------------------------------------
-.subckt sampler_core_pex__core t2 ro2 ro4 s sn1 sn2 sn3 sn4 sn5 m mn1 mn2 mn3 mn4 mn5 clk vdd ro1 ro3 xo rn1 rn2 rn3 rn4 sig_n1 sig_n1n1 sig_n1n2 sig_n1n3 mb mbn1 mbn2 mbn3 mbn4 mbn5 mc mcn1 mcn2 mcn3 mcn4 mcn5 raw_bit raw_valid ring_bit1 ring_bit2 ring_bit3 ring_bit4 t1 qb qbn1 qbn2 qbn3 qbn4 qbn5 sig_n2 sig_n2n1 sig_n2n2 sig_n2n3 sig_n3 sig_n3n1 sig_n3n2 sig_n3n3 sig_n4 sig_n4n1 sig_n4n2 sig_n4n3 xor_an xor_ann1 xor_ann2 xor_bn xor_bnn1 xor_bnn2 clkb clkbn1 clkbn2 clkbn3 clkbn4 clkbn5 en1 en2 en3 en4 rst_n vddr1 vddr2 vddr3 vddr4 vss mid midn1 midn2 py_g py_gn1 py_gn2 py_gn3 ny nyn1 nyn2 nyn3 nyn4 nyn5 nyn6 nyn7 nyn8 nyn9 nyn10 nyn11 nyn12 nyn13 nyn14 nyn15 nyn16 nyn17 nyn18 nyn19 py pyn1 pyn2 pyn3 pyn4 pyn5 pyn6 pyn7 pyn8 pyn9 pyn10 pyn11 pyn12 pyn13 pyn14 pyn15
+.subckt sampler_core_pex__core t2 ro2 ro4 s sn1 sn2 sn3 sn4 sn5 m mn1 mn2 mn3 mn4 mn5 clk vdd ro1 ro3 xo rn1 rn2 rn3 rn4 sig_n1 sig_n1n1 sig_n1n2 sig_n1n3 mb mbn1 mbn2 mbn3 mbn4 mbn5 mc mcn1 mcn2 mcn3 mcn4 mcn5 ring_bit2 raw_bit raw_valid ring_bit1 ring_bit3 ring_bit4 t1 qb qbn1 qbn2 qbn3 qbn4 qbn5 sig_n2 sig_n2n1 sig_n2n2 sig_n2n3 sig_n3 sig_n3n1 sig_n3n2 sig_n3n3 sig_n4 sig_n4n1 sig_n4n2 sig_n4n3 xor_an xor_ann1 xor_ann2 xor_bn xor_bnn1 xor_bnn2 clkb clkbn1 clkbn2 clkbn3 clkbn4 clkbn5 en1 en2 en3 en4 rst_n vddr1 vddr2 vddr3 vddr4 vss mid midn1 midn2 py_g py_gn1 py_gn2 py_gn3 ny nyn1 nyn2 nyn3 nyn4 nyn5 nyn6 nyn7 nyn8 nyn9 nyn10 nyn11 nyn12 nyn13 nyn14 nyn15 nyn16 nyn17 nyn18 nyn19 py pyn1 pyn2 pyn3 pyn4 pyn5 pyn6 pyn7 pyn8 pyn9 pyn10 pyn11 pyn12 pyn13 pyn14 pyn15
 * device instance $1 r0 *1 12.315,0.21 nfet
 Xn1 n17__t1 rst_n__t0 vss__t0 vss__t86 sky130_fd_pr__nfet_01v8 L=0.15 W=0.84 AS=0.3948 AD=0.2184 PS=2.62 PD=1.36
 * device instance $2 r0 *1 12.985,0.21 nfet
@@ -36,7 +36,7 @@ Xn2 mb__t0 m__t0 n17__t0 vss__t108 sky130_fd_pr__nfet_01v8 L=0.15 W=0.84 AS=0.21
 * device instance $3 r0 *1 43.175,0.21 nfet
 Xn3 n20__t0 rst_n__t22 vss__t84 vss__t87 sky130_fd_pr__nfet_01v8 L=0.15 W=0.84 AS=0.3948 AD=0.2184 PS=2.62 PD=1.36
 * device instance $4 r0 *1 43.845,0.21 nfet
-Xn4 qb__t4 raw_bit__t32 n20__t1 vss__t109 sky130_fd_pr__nfet_01v8 L=0.15 W=0.84 AS=0.2184 AD=0.3948 PS=1.36 PD=2.62
+Xn4 qb__t4 ring_bit2__t32 n20__t1 vss__t109 sky130_fd_pr__nfet_01v8 L=0.15 W=0.84 AS=0.2184 AD=0.3948 PS=1.36 PD=2.62
 * device instance $5 r0 *1 67.975,0.21 nfet
 Xn5 n22__t0 rst_n__t23 vss__t85 vss__t88 sky130_fd_pr__nfet_01v8 L=0.15 W=0.84 AS=0.3948 AD=0.2184 PS=2.62 PD=1.36
 * device instance $6 r0 *1 68.645,0.21 nfet
@@ -44,7 +44,7 @@ Xn6 mb__t62 m__t52 n22__t1 vss__t110 sky130_fd_pr__nfet_01v8 L=0.15 W=0.84 AS=0.
 * device instance $7 r0 *1 98.835,0.21 nfet
 Xn7 n25__t0 rst_n__t21 vss__t83 vss__t89 sky130_fd_pr__nfet_01v8 L=0.15 W=0.84 AS=0.3948 AD=0.2184 PS=2.62 PD=1.36
 * device instance $8 r0 *1 99.505,0.21 nfet
-Xn8 qb__t42 raw_bit__t33 n25__t1 vss__t111 sky130_fd_pr__nfet_01v8 L=0.15 W=0.84 AS=0.2184 AD=0.3948 PS=1.36 PD=2.62
+Xn8 qb__t42 ring_bit2__t33 n25__t1 vss__t111 sky130_fd_pr__nfet_01v8 L=0.15 W=0.84 AS=0.2184 AD=0.3948 PS=1.36 PD=2.62
 * device instance $9 r0 *1 123.635,0.21 nfet
 Xn9 n28__t0 rst_n__t20 vss__t82 vss__t90 sky130_fd_pr__nfet_01v8 L=0.15 W=0.84 AS=0.3948 AD=0.2184 PS=2.62 PD=1.36
 * device instance $10 r0 *1 124.305,0.21 nfet
@@ -52,7 +52,7 @@ Xn10 mb__t63 m__t53 n28__t1 vss__t112 sky130_fd_pr__nfet_01v8 L=0.15 W=0.84 AS=0
 * device instance $11 r0 *1 154.495,0.21 nfet
 Xn11 n31__t0 rst_n__t19 vss__t81 vss__t91 sky130_fd_pr__nfet_01v8 L=0.15 W=0.84 AS=0.3948 AD=0.2184 PS=2.62 PD=1.36
 * device instance $12 r0 *1 155.165,0.21 nfet
-Xn12 qb__t43 raw_bit__t34 n31__t1 vss__t113 sky130_fd_pr__nfet_01v8 L=0.15 W=0.84 AS=0.2184 AD=0.3948 PS=1.36 PD=2.62
+Xn12 qb__t43 ring_bit2__t34 n31__t1 vss__t113 sky130_fd_pr__nfet_01v8 L=0.15 W=0.84 AS=0.2184 AD=0.3948 PS=1.36 PD=2.62
 * device instance $13 r0 *1 179.295,0.21 nfet
 Xn13 n34__t0 rst_n__t15 vss__t77 vss__t92 sky130_fd_pr__nfet_01v8 L=0.15 W=0.84 AS=0.3948 AD=0.2184 PS=2.62 PD=1.36
 * device instance $14 r0 *1 179.965,0.21 nfet
@@ -60,7 +60,7 @@ Xn14 mb__t64 m__t54 n34__t1 vss__t114 sky130_fd_pr__nfet_01v8 L=0.15 W=0.84 AS=0
 * device instance $15 r0 *1 210.155,0.21 nfet
 Xn15 n38__t0 rst_n__t17 vss__t79 vss__t93 sky130_fd_pr__nfet_01v8 L=0.15 W=0.84 AS=0.3948 AD=0.2184 PS=2.62 PD=1.36
 * device instance $16 r0 *1 210.825,0.21 nfet
-Xn16 qb__t44 raw_bit__t3 n38__t1 vss__t115 sky130_fd_pr__nfet_01v8 L=0.15 W=0.84 AS=0.2184 AD=0.3948 PS=1.36 PD=2.62
+Xn16 qb__t44 ring_bit2__t3 n38__t1 vss__t115 sky130_fd_pr__nfet_01v8 L=0.15 W=0.84 AS=0.2184 AD=0.3948 PS=1.36 PD=2.62
 * device instance $17 r0 *1 234.955,0.21 nfet
 Xn17 n41__t0 rst_n__t16 vss__t78 vss__t94 sky130_fd_pr__nfet_01v8 L=0.15 W=0.84 AS=0.3948 AD=0.2184 PS=2.62 PD=1.36
 * device instance $18 r0 *1 235.625,0.21 nfet
@@ -68,7 +68,7 @@ Xn18 mb__t65 m__t55 n41__t1 vss__t116 sky130_fd_pr__nfet_01v8 L=0.15 W=0.84 AS=0
 * device instance $19 r0 *1 265.815,0.21 nfet
 Xn19 n44__t0 rst_n__t18 vss__t80 vss__t95 sky130_fd_pr__nfet_01v8 L=0.15 W=0.84 AS=0.3948 AD=0.2184 PS=2.62 PD=1.36
 * device instance $20 r0 *1 266.485,0.21 nfet
-Xn20 qb__t45 raw_bit__t35 n44__t1 vss__t117 sky130_fd_pr__nfet_01v8 L=0.15 W=0.84 AS=0.2184 AD=0.3948 PS=1.36 PD=2.62
+Xn20 qb__t45 ring_bit2__t35 n44__t1 vss__t117 sky130_fd_pr__nfet_01v8 L=0.15 W=0.84 AS=0.2184 AD=0.3948 PS=1.36 PD=2.62
 * device instance $21 r0 *1 290.615,0.21 nfet
 Xn21 n47__t0 rst_n__t14 vss__t76 vss__t96 sky130_fd_pr__nfet_01v8 L=0.15 W=0.84 AS=0.3948 AD=0.2184 PS=2.62 PD=1.36
 * device instance $22 r0 *1 291.285,0.21 nfet
@@ -76,7 +76,7 @@ Xn22 mb__t66 m__t56 n47__t1 vss__t118 sky130_fd_pr__nfet_01v8 L=0.15 W=0.84 AS=0
 * device instance $23 r0 *1 321.475,0.21 nfet
 Xn23 n50__t0 rst_n__t13 vss__t75 vss__t97 sky130_fd_pr__nfet_01v8 L=0.15 W=0.84 AS=0.3948 AD=0.2184 PS=2.62 PD=1.36
 * device instance $24 r0 *1 322.145,0.21 nfet
-Xn24 qb__t46 raw_bit__t36 n50__t1 vss__t119 sky130_fd_pr__nfet_01v8 L=0.15 W=0.84 AS=0.2184 AD=0.3948 PS=1.36 PD=2.62
+Xn24 qb__t46 ring_bit2__t36 n50__t1 vss__t119 sky130_fd_pr__nfet_01v8 L=0.15 W=0.84 AS=0.2184 AD=0.3948 PS=1.36 PD=2.62
 * device instance $25 r0 *1 0.545,0.21 nfet
 Xn25 clkb__t1 clk__t1 vss__t1 vss__t130 sky130_fd_pr__nfet_01v8 L=0.15 W=0.42 AS=0.1974 AD=0.1974 PS=1.78 PD=1.78
 * device instance $26 r0 *1 5.31,0.21 nfet
@@ -88,7 +88,7 @@ Xn28 mc__t1 clk__t11 m__t3 vss__t133 sky130_fd_pr__nfet_01v8 L=0.15 W=0.42 AS=0.
 * device instance $29 r0 *1 29.74,0.21 nfet
 Xn29 mb__t1 clk__t12 s__t2 vss__t134 sky130_fd_pr__nfet_01v8 L=0.15 W=0.42 AS=0.1974 AD=0.1974 PS=1.78 PD=1.78
 * device instance $30 r0 *1 36.545,0.21 nfet
-Xn30 raw_bit__t02 s__t0 vss__t53 vss__t135 sky130_fd_pr__nfet_01v8 L=0.15 W=0.42 AS=0.1974 AD=0.1974 PS=1.78 PD=1.78
+Xn30 ring_bit2__t02 s__t0 vss__t53 vss__t135 sky130_fd_pr__nfet_01v8 L=0.15 W=0.42 AS=0.1974 AD=0.1974 PS=1.78 PD=1.78
 * device instance $31 r0 *1 49.03,0.21 nfet
 Xn31 qb__t0 clkb__t3 s__t3 vss__t136 sky130_fd_pr__nfet_01v8 L=0.15 W=0.42 AS=0.1974 AD=0.1974 PS=1.78 PD=1.78
 * device instance $32 r0 *1 56.205,0.21 nfet
@@ -102,7 +102,7 @@ Xn35 mc__t12 clk__t14 m__t22 vss__t140 sky130_fd_pr__nfet_01v8 L=0.15 W=0.42 AS=
 * device instance $36 r0 *1 85.4,0.21 nfet
 Xn36 mb__t02 clk__t18 s__t32 vss__t141 sky130_fd_pr__nfet_01v8 L=0.15 W=0.42 AS=0.1974 AD=0.1974 PS=1.78 PD=1.78
 * device instance $37 r0 *1 92.205,0.21 nfet
-Xn37 raw_bit__t03 s__t02 vss__t60 vss__t142 sky130_fd_pr__nfet_01v8 L=0.15 W=0.42 AS=0.1974 AD=0.1974 PS=1.78 PD=1.78
+Xn37 ring_bit2__t03 s__t02 vss__t60 vss__t142 sky130_fd_pr__nfet_01v8 L=0.15 W=0.42 AS=0.1974 AD=0.1974 PS=1.78 PD=1.78
 * device instance $38 r0 *1 104.69,0.21 nfet
 Xn38 qb__t02 clkb__t32 s__t22 vss__t143 sky130_fd_pr__nfet_01v8 L=0.15 W=0.42 AS=0.1974 AD=0.1974 PS=1.78 PD=1.78
 * device instance $39 r0 *1 111.865,0.21 nfet
@@ -116,7 +116,7 @@ Xn42 mc__t13 clk__t16 m__t13 vss__t147 sky130_fd_pr__nfet_01v8 L=0.15 W=0.42 AS=
 * device instance $43 r0 *1 141.06,0.21 nfet
 Xn43 mb__t03 clk__t15 s__t33 vss__t148 sky130_fd_pr__nfet_01v8 L=0.15 W=0.42 AS=0.1974 AD=0.1974 PS=1.78 PD=1.78
 * device instance $44 r0 *1 147.865,0.21 nfet
-Xn44 raw_bit__t04 s__t03 vss__t58 vss__t149 sky130_fd_pr__nfet_01v8 L=0.15 W=0.42 AS=0.1974 AD=0.1974 PS=1.78 PD=1.78
+Xn44 ring_bit2__t04 s__t03 vss__t58 vss__t149 sky130_fd_pr__nfet_01v8 L=0.15 W=0.42 AS=0.1974 AD=0.1974 PS=1.78 PD=1.78
 * device instance $45 r0 *1 160.35,0.21 nfet
 Xn45 qb__t03 clkb__t23 s__t23 vss__t150 sky130_fd_pr__nfet_01v8 L=0.15 W=0.42 AS=0.1974 AD=0.1974 PS=1.78 PD=1.78
 * device instance $46 r0 *1 167.525,0.21 nfet
@@ -130,7 +130,7 @@ Xn49 mc__t04 clk__t5 m__t14 vss__t154 sky130_fd_pr__nfet_01v8 L=0.15 W=0.42 AS=0
 * device instance $50 r0 *1 196.72,0.21 nfet
 Xn50 mb__t04 clk__t4 s__t34 vss__t155 sky130_fd_pr__nfet_01v8 L=0.15 W=0.42 AS=0.1974 AD=0.1974 PS=1.78 PD=1.78
 * device instance $51 r0 *1 203.525,0.21 nfet
-Xn51 raw_bit__t0 s__t04 vss__t44 vss__t156 sky130_fd_pr__nfet_01v8 L=0.15 W=0.42 AS=0.1974 AD=0.1974 PS=1.78 PD=1.78
+Xn51 ring_bit2__t0 s__t04 vss__t44 vss__t156 sky130_fd_pr__nfet_01v8 L=0.15 W=0.42 AS=0.1974 AD=0.1974 PS=1.78 PD=1.78
 * device instance $52 r0 *1 216.01,0.21 nfet
 Xn52 qb__t04 clkb__t24 s__t24 vss__t157 sky130_fd_pr__nfet_01v8 L=0.15 W=0.42 AS=0.1974 AD=0.1974 PS=1.78 PD=1.78
 * device instance $53 r0 *1 223.185,0.21 nfet
@@ -144,7 +144,7 @@ Xn56 mc__t15 clk__t3 m__t25 vss__t161 sky130_fd_pr__nfet_01v8 L=0.15 W=0.42 AS=0
 * device instance $57 r0 *1 252.38,0.21 nfet
 Xn57 mb__t05 clk__t6 s__t25 vss__t162 sky130_fd_pr__nfet_01v8 L=0.15 W=0.42 AS=0.1974 AD=0.1974 PS=1.78 PD=1.78
 * device instance $58 r0 *1 259.185,0.21 nfet
-Xn58 raw_bit__t05 s__t05 vss__t47 vss__t163 sky130_fd_pr__nfet_01v8 L=0.15 W=0.42 AS=0.1974 AD=0.1974 PS=1.78 PD=1.78
+Xn58 ring_bit2__t05 s__t05 vss__t47 vss__t163 sky130_fd_pr__nfet_01v8 L=0.15 W=0.42 AS=0.1974 AD=0.1974 PS=1.78 PD=1.78
 * device instance $59 r0 *1 271.67,0.21 nfet
 Xn59 qb__t05 clkb__t35 s__t35 vss__t164 sky130_fd_pr__nfet_01v8 L=0.15 W=0.42 AS=0.1974 AD=0.1974 PS=1.78 PD=1.78
 * device instance $60 r0 *1 278.845,0.21 nfet
@@ -158,7 +158,7 @@ Xn63 mc__t16 clk__t8 m__t26 vss__t168 sky130_fd_pr__nfet_01v8 L=0.15 W=0.42 AS=0
 * device instance $64 r0 *1 308.04,0.21 nfet
 Xn64 mb__t06 clk__t9 s__t26 vss__t169 sky130_fd_pr__nfet_01v8 L=0.15 W=0.42 AS=0.1974 AD=0.1974 PS=1.78 PD=1.78
 * device instance $65 r0 *1 314.845,0.21 nfet
-Xn65 raw_bit__t06 s__t06 vss__t50 vss__t170 sky130_fd_pr__nfet_01v8 L=0.15 W=0.42 AS=0.1974 AD=0.1974 PS=1.78 PD=1.78
+Xn65 ring_bit2__t06 s__t06 vss__t50 vss__t170 sky130_fd_pr__nfet_01v8 L=0.15 W=0.42 AS=0.1974 AD=0.1974 PS=1.78 PD=1.78
 * device instance $66 r0 *1 327.33,0.21 nfet
 Xn66 qb__t06 clkb__t36 s__t36 vss__t171 sky130_fd_pr__nfet_01v8 L=0.15 W=0.42 AS=0.1974 AD=0.1974 PS=1.78 PD=1.78
 * device instance $67 r0 *1 3.61,23.845 nfet
@@ -304,7 +304,7 @@ Xn136 mc__t3 clkb__t4 m__t5 vdd__t67 sky130_fd_pr__pfet_01v8 L=0.15 W=0.84 AS=0.
 * device instance $137 r0 *1 29.74,3.53 pfet
 Xn137 mb__t2 clkb__t5 s__t4 vdd__t68 sky130_fd_pr__pfet_01v8 L=0.15 W=0.84 AS=0.3948 AD=0.3948 PS=2.62 PD=2.62
 * device instance $138 r0 *1 36.545,3.53 pfet
-Xn138 raw_bit__t12 s__t1 vdd__t130 vdd__t69 sky130_fd_pr__pfet_01v8 L=0.15 W=0.84 AS=0.3948 AD=0.3948 PS=2.62 PD=2.62
+Xn138 ring_bit2__t12 s__t1 vdd__t130 vdd__t69 sky130_fd_pr__pfet_01v8 L=0.15 W=0.84 AS=0.3948 AD=0.3948 PS=2.62 PD=2.62
 * device instance $139 r0 *1 49.03,3.53 pfet
 Xn139 qb__t1 clk__t23 s__t5 vdd__t70 sky130_fd_pr__pfet_01v8 L=0.15 W=0.84 AS=0.3948 AD=0.3948 PS=2.62 PD=2.62
 * device instance $140 r0 *1 56.205,3.53 pfet
@@ -318,7 +318,7 @@ Xn143 mc__t32 clkb__t52 m__t42 vdd__t85 sky130_fd_pr__pfet_01v8 L=0.15 W=0.84 AS
 * device instance $144 r0 *1 85.4,3.53 pfet
 Xn144 mb__t12 clkb__t42 s__t52 vdd__t84 sky130_fd_pr__pfet_01v8 L=0.15 W=0.84 AS=0.3948 AD=0.3948 PS=2.62 PD=2.62
 * device instance $145 r0 *1 92.205,3.53 pfet
-Xn145 raw_bit__t13 s__t12 vdd__t137 vdd__t83 sky130_fd_pr__pfet_01v8 L=0.15 W=0.84 AS=0.3948 AD=0.3948 PS=2.62 PD=2.62
+Xn145 ring_bit2__t13 s__t12 vdd__t137 vdd__t83 sky130_fd_pr__pfet_01v8 L=0.15 W=0.84 AS=0.3948 AD=0.3948 PS=2.62 PD=2.62
 * device instance $146 r0 *1 104.69,3.53 pfet
 Xn146 qb__t22 clk__t30 s__t42 vdd__t82 sky130_fd_pr__pfet_01v8 L=0.15 W=0.84 AS=0.3948 AD=0.3948 PS=2.62 PD=2.62
 * device instance $147 r0 *1 111.865,3.53 pfet
@@ -332,7 +332,7 @@ Xn150 mc__t23 clkb__t43 m__t33 vdd__t78 sky130_fd_pr__pfet_01v8 L=0.15 W=0.84 AS
 * device instance $151 r0 *1 141.06,3.53 pfet
 Xn151 mb__t23 clkb__t53 s__t53 vdd__t100 sky130_fd_pr__pfet_01v8 L=0.15 W=0.84 AS=0.3948 AD=0.3948 PS=2.62 PD=2.62
 * device instance $152 r0 *1 147.865,3.53 pfet
-Xn152 raw_bit__t14 s__t13 vdd__t143 vdd__t98 sky130_fd_pr__pfet_01v8 L=0.15 W=0.84 AS=0.3948 AD=0.3948 PS=2.62 PD=2.62
+Xn152 ring_bit2__t14 s__t13 vdd__t143 vdd__t98 sky130_fd_pr__pfet_01v8 L=0.15 W=0.84 AS=0.3948 AD=0.3948 PS=2.62 PD=2.62
 * device instance $153 r0 *1 160.35,3.53 pfet
 Xn153 qb__t23 clk__t34 s__t43 vdd__t97 sky130_fd_pr__pfet_01v8 L=0.15 W=0.84 AS=0.3948 AD=0.3948 PS=2.62 PD=2.62
 * device instance $154 r0 *1 167.525,3.53 pfet
@@ -346,7 +346,7 @@ Xn157 mc__t24 clkb__t54 m__t34 vdd__t104 sky130_fd_pr__pfet_01v8 L=0.15 W=0.84 A
 * device instance $158 r0 *1 196.72,3.53 pfet
 Xn158 mb__t24 clkb__t44 s__t54 vdd__t101 sky130_fd_pr__pfet_01v8 L=0.15 W=0.84 AS=0.3948 AD=0.3948 PS=2.62 PD=2.62
 * device instance $159 r0 *1 203.525,3.53 pfet
-Xn159 raw_bit__t1 s__t14 vdd__t144 vdd__t99 sky130_fd_pr__pfet_01v8 L=0.15 W=0.84 AS=0.3948 AD=0.3948 PS=2.62 PD=2.62
+Xn159 ring_bit2__t1 s__t14 vdd__t144 vdd__t99 sky130_fd_pr__pfet_01v8 L=0.15 W=0.84 AS=0.3948 AD=0.3948 PS=2.62 PD=2.62
 * device instance $160 r0 *1 216.01,3.53 pfet
 Xn160 qb__t24 clk__t33 s__t44 vdd__t93 sky130_fd_pr__pfet_01v8 L=0.15 W=0.84 AS=0.3948 AD=0.3948 PS=2.62 PD=2.62
 * device instance $161 r0 *1 223.185,3.53 pfet
@@ -360,7 +360,7 @@ Xn164 mc__t25 clkb__t55 m__t35 vdd__t86 sky130_fd_pr__pfet_01v8 L=0.15 W=0.84 AS
 * device instance $165 r0 *1 252.38,3.53 pfet
 Xn165 mb__t25 clkb__t45 s__t45 vdd__t54 sky130_fd_pr__pfet_01v8 L=0.15 W=0.84 AS=0.3948 AD=0.3948 PS=2.62 PD=2.62
 * device instance $166 r0 *1 259.185,3.53 pfet
-Xn166 raw_bit__t15 s__t15 vdd__t116 vdd__t46 sky130_fd_pr__pfet_01v8 L=0.15 W=0.84 AS=0.3948 AD=0.3948 PS=2.62 PD=2.62
+Xn166 ring_bit2__t15 s__t15 vdd__t116 vdd__t46 sky130_fd_pr__pfet_01v8 L=0.15 W=0.84 AS=0.3948 AD=0.3948 PS=2.62 PD=2.62
 * device instance $167 r0 *1 271.67,3.53 pfet
 Xn167 qb__t25 clk__t26 s__t55 vdd__t74 sky130_fd_pr__pfet_01v8 L=0.15 W=0.84 AS=0.3948 AD=0.3948 PS=2.62 PD=2.62
 * device instance $168 r0 *1 278.845,3.53 pfet
@@ -374,7 +374,7 @@ Xn171 mc__t26 clkb__t56 m__t36 vdd__t42 sky130_fd_pr__pfet_01v8 L=0.15 W=0.84 AS
 * device instance $172 r0 *1 308.04,3.53 pfet
 Xn172 mb__t16 clkb__t46 s__t56 vdd__t41 sky130_fd_pr__pfet_01v8 L=0.15 W=0.84 AS=0.3948 AD=0.3948 PS=2.62 PD=2.62
 * device instance $173 r0 *1 314.845,3.53 pfet
-Xn173 raw_bit__t16 s__t16 vdd__t113 vdd__t40 sky130_fd_pr__pfet_01v8 L=0.15 W=0.84 AS=0.3948 AD=0.3948 PS=2.62 PD=2.62
+Xn173 ring_bit2__t16 s__t16 vdd__t113 vdd__t40 sky130_fd_pr__pfet_01v8 L=0.15 W=0.84 AS=0.3948 AD=0.3948 PS=2.62 PD=2.62
 * device instance $174 r0 *1 327.33,3.53 pfet
 Xn174 qb__t16 clk__t19 s__t46 vdd__t39 sky130_fd_pr__pfet_01v8 L=0.15 W=0.84 AS=0.3948 AD=0.3948 PS=2.62 PD=2.62
 * device instance $175 r0 *1 5.775,27.375 pfet
@@ -396,7 +396,7 @@ Xn182 rn1__t1 sig_n4__t33 py__t14 vddr1__t16 sky130_fd_pr__pfet_01v8 L=0.15 W=0.
 * device instance $183 r0 *1 42.975,3.74 pfet
 Xn183 qb__t2 rst_n__t11 vdd__t145 vdd__t102 sky130_fd_pr__pfet_01v8 L=0.15 W=0.84 AS=0.3948 AD=0.3948 PS=2.62 PD=2.62
 * device instance $184 r0 *1 44.265,3.74 pfet
-Xn184 vdd__t32 raw_bit__t22 qb__t3 vdd__t103 sky130_fd_pr__pfet_01v8 L=0.15 W=0.84 AS=0.3948 AD=0.3948 PS=2.62 PD=2.62
+Xn184 vdd__t32 ring_bit2__t22 qb__t3 vdd__t103 sky130_fd_pr__pfet_01v8 L=0.15 W=0.84 AS=0.3948 AD=0.3948 PS=2.62 PD=2.62
 * device instance $185 r0 *1 48.86,27.165 pfet
 Xn185 ro1__t3 rn1__t3 vdd__t111 vdd__t36 sky130_fd_pr__pfet_01v8 L=0.15 W=0.84 AS=0.3948 AD=0.3948 PS=2.62 PD=2.62
 * device instance $186 r0 *1 61.075,27.375 pfet
@@ -418,7 +418,7 @@ Xn193 rn2__t1 sig_n4__t3 py__t18 vddr2__t15 sky130_fd_pr__pfet_01v8 L=0.15 W=0.8
 * device instance $194 r0 *1 98.635,3.74 pfet
 Xn194 qb__t12 rst_n__t7 vdd__t134 vdd__t77 sky130_fd_pr__pfet_01v8 L=0.15 W=0.84 AS=0.3948 AD=0.3948 PS=2.62 PD=2.62
 * device instance $195 r0 *1 99.925,3.74 pfet
-Xn195 vdd__t28 raw_bit__t23 qb__t32 vdd__t76 sky130_fd_pr__pfet_01v8 L=0.15 W=0.84 AS=0.3948 AD=0.3948 PS=2.62 PD=2.62
+Xn195 vdd__t28 ring_bit2__t23 qb__t32 vdd__t76 sky130_fd_pr__pfet_01v8 L=0.15 W=0.84 AS=0.3948 AD=0.3948 PS=2.62 PD=2.62
 * device instance $196 r0 *1 104.16,27.165 pfet
 Xn196 ro2__t3 rn2__t3 vdd__t109 vdd__t34 sky130_fd_pr__pfet_01v8 L=0.15 W=0.84 AS=0.3948 AD=0.3948 PS=2.62 PD=2.62
 * device instance $197 r0 *1 116.375,27.375 pfet
@@ -440,7 +440,7 @@ Xn204 rn3__t1 sig_n4__t34 py__t112 vddr3__t19 sky130_fd_pr__pfet_01v8 L=0.15 W=0
 * device instance $205 r0 *1 154.295,3.74 pfet
 Xn205 qb__t13 rst_n__t8 vdd__t140 vdd__t91 sky130_fd_pr__pfet_01v8 L=0.15 W=0.84 AS=0.3948 AD=0.3948 PS=2.62 PD=2.62
 * device instance $206 r0 *1 155.585,3.74 pfet
-Xn206 vdd__t29 raw_bit__t24 qb__t33 vdd__t88 sky130_fd_pr__pfet_01v8 L=0.15 W=0.84 AS=0.3948 AD=0.3948 PS=2.62 PD=2.62
+Xn206 vdd__t29 ring_bit2__t24 qb__t33 vdd__t88 sky130_fd_pr__pfet_01v8 L=0.15 W=0.84 AS=0.3948 AD=0.3948 PS=2.62 PD=2.62
 * device instance $207 r0 *1 159.46,27.165 pfet
 Xn207 ro3__t3 rn3__t4 vdd__t126 vdd__t62 sky130_fd_pr__pfet_01v8 L=0.15 W=0.84 AS=0.3948 AD=0.3948 PS=2.62 PD=2.62
 * device instance $208 r0 *1 171.675,27.375 pfet
@@ -462,7 +462,7 @@ Xn215 rn4__t1 sig_n4__t32 py__t116 vddr4__t18 sky130_fd_pr__pfet_01v8 L=0.15 W=0
 * device instance $216 r0 *1 209.955,3.74 pfet
 Xn216 qb__t14 rst_n__t3 vdd__t119 vdd__t51 sky130_fd_pr__pfet_01v8 L=0.15 W=0.84 AS=0.3948 AD=0.3948 PS=2.62 PD=2.62
 * device instance $217 r0 *1 211.245,3.74 pfet
-Xn217 vdd__t23 raw_bit__t2 qb__t34 vdd__t50 sky130_fd_pr__pfet_01v8 L=0.15 W=0.84 AS=0.3948 AD=0.3948 PS=2.62 PD=2.62
+Xn217 vdd__t23 ring_bit2__t2 qb__t34 vdd__t50 sky130_fd_pr__pfet_01v8 L=0.15 W=0.84 AS=0.3948 AD=0.3948 PS=2.62 PD=2.62
 * device instance $218 r0 *1 214.76,27.165 pfet
 Xn218 ro4__t4 rn4__t4 vdd__t118 vdd__t49 sky130_fd_pr__pfet_01v8 L=0.15 W=0.84 AS=0.3948 AD=0.3948 PS=2.62 PD=2.62
 * device instance $219 r0 *1 234.755,3.74 pfet
@@ -472,7 +472,7 @@ Xn220 vdd__t22 m__t05 mb__t55 vdd__t47 sky130_fd_pr__pfet_01v8 L=0.15 W=0.84 AS=
 * device instance $221 r0 *1 265.615,3.74 pfet
 Xn221 qb__t15 rst_n__t4 vdd__t120 vdd__t52 sky130_fd_pr__pfet_01v8 L=0.15 W=0.84 AS=0.3948 AD=0.3948 PS=2.62 PD=2.62
 * device instance $222 r0 *1 266.905,3.74 pfet
-Xn222 vdd__t24 raw_bit__t25 qb__t35 vdd__t55 sky130_fd_pr__pfet_01v8 L=0.15 W=0.84 AS=0.3948 AD=0.3948 PS=2.62 PD=2.62
+Xn222 vdd__t24 ring_bit2__t25 qb__t35 vdd__t55 sky130_fd_pr__pfet_01v8 L=0.15 W=0.84 AS=0.3948 AD=0.3948 PS=2.62 PD=2.62
 * device instance $223 r0 *1 290.415,3.74 pfet
 Xn223 mb__t26 rst_n__t5 vdd__t123 vdd__t57 sky130_fd_pr__pfet_01v8 L=0.15 W=0.84 AS=0.3948 AD=0.3948 PS=2.62 PD=2.62
 * device instance $224 r0 *1 291.705,3.74 pfet
@@ -480,7 +480,7 @@ Xn224 vdd__t25 m__t06 mb__t56 vdd__t59 sky130_fd_pr__pfet_01v8 L=0.15 W=0.84 AS=
 * device instance $225 r0 *1 321.275,3.74 pfet
 Xn225 qb__t26 rst_n__t6 vdd__t125 vdd__t60 sky130_fd_pr__pfet_01v8 L=0.15 W=0.84 AS=0.3948 AD=0.3948 PS=2.62 PD=2.62
 * device instance $226 r0 *1 322.565,3.74 pfet
-Xn226 vdd__t26 raw_bit__t26 qb__t36 vdd__t61 sky130_fd_pr__pfet_01v8 L=0.15 W=0.84 AS=0.3948 AD=0.3948 PS=2.62 PD=2.62
+Xn226 vdd__t26 ring_bit2__t26 qb__t36 vdd__t61 sky130_fd_pr__pfet_01v8 L=0.15 W=0.84 AS=0.3948 AD=0.3948 PS=2.62 PD=2.62
 * device instance $227 r0 *1 3.61,27.375 pfet
 Xn227 py_g__t0 vss__t6 vddr1__t1 vddr1__t2 sky130_fd_pr__pfet_01v8 L=2 W=0.42 AS=0.1764 AD=0.1764 PS=1.68 PD=1.68
 * device instance $228 r0 *1 3.445,44.86 pfet
@@ -1594,63 +1594,63 @@ Ra_inv_mc_y_inv_mc_y_via_mc_tg_fbm_a_tg_fbm_a_via_y_dup5_t3 mc__t36 mcn5 208.313
 * device instance a_inv_mc_y_inv_mc_y_via_mc_tg_fbm_a_tg_fbm_a_via_y_dup5 r0 *1 0,0
 Ca_inv_mc_y_inv_mc_y_via_mc_tg_fbm_a_tg_fbm_a_via_y_dup5 mcn5 vsubs 1.955756e-15
 * device instance a_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_t0 r0 *1 0,0
-Ra_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_t0 raw_bit__t0 raw_bit 204.258816542
+Ra_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_t0 ring_bit2__t0 ring_bit2 204.258816542
 * device instance a_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_t1 r0 *1 0,0
-Ra_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_t1 raw_bit__t1 raw_bit 202.157775401
+Ra_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_t1 ring_bit2__t1 ring_bit2 202.157775401
 * device instance a_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_t2 r0 *1 0,0
-Ra_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_t2 raw_bit__t2 raw_bit 215.871984609
+Ra_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_t2 ring_bit2__t2 ring_bit2 215.871984609
 * device instance a_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_t3 r0 *1 0,0
-Ra_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_t3 raw_bit__t3 raw_bit 194.850123448
+Ra_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_t3 ring_bit2__t3 ring_bit2 194.850123448
 * device instance a_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y r0 *1 0,0
-Ca_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y raw_bit vsubs 2.217373e-15
+Ca_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y ring_bit2 vsubs 2.217373e-15
 * device instance a_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_dup1_t0 r0 *1 0,0
-Ra_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_dup1_t0 raw_bit__t02 raw_valid 204.258816542
+Ra_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_dup1_t0 ring_bit2__t02 raw_bit 204.258816542
 * device instance a_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_dup1_t1 r0 *1 0,0
-Ra_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_dup1_t1 raw_bit__t12 raw_valid 202.157775401
+Ra_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_dup1_t1 ring_bit2__t12 raw_bit 202.157775401
 * device instance a_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_dup1_t2 r0 *1 0,0
-Ra_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_dup1_t2 raw_bit__t22 raw_valid 215.871984609
+Ra_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_dup1_t2 ring_bit2__t22 raw_bit 215.871984609
 * device instance a_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_dup1_t3 r0 *1 0,0
-Ra_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_dup1_t3 raw_bit__t32 raw_valid 194.850123448
+Ra_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_dup1_t3 ring_bit2__t32 raw_bit 194.850123448
 * device instance a_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_dup1 r0 *1 0,0
-Ca_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_dup1 raw_valid vsubs 2.217373e-15
+Ca_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_dup1 raw_bit vsubs 2.217373e-15
 * device instance a_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_dup2_t0 r0 *1 0,0
-Ra_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_dup2_t0 raw_bit__t03 ring_bit1 204.258816542
+Ra_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_dup2_t0 ring_bit2__t03 raw_valid 204.258816542
 * device instance a_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_dup2_t1 r0 *1 0,0
-Ra_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_dup2_t1 raw_bit__t13 ring_bit1 202.157775401
+Ra_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_dup2_t1 ring_bit2__t13 raw_valid 202.157775401
 * device instance a_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_dup2_t2 r0 *1 0,0
-Ra_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_dup2_t2 raw_bit__t23 ring_bit1 215.871984609
+Ra_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_dup2_t2 ring_bit2__t23 raw_valid 215.871984609
 * device instance a_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_dup2_t3 r0 *1 0,0
-Ra_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_dup2_t3 raw_bit__t33 ring_bit1 194.850123448
+Ra_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_dup2_t3 ring_bit2__t33 raw_valid 194.850123448
 * device instance a_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_dup2 r0 *1 0,0
-Ca_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_dup2 ring_bit1 vsubs 2.217373e-15
+Ca_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_dup2 raw_valid vsubs 2.217373e-15
 * device instance a_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_dup3_t0 r0 *1 0,0
-Ra_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_dup3_t0 raw_bit__t04 ring_bit2 204.258816542
+Ra_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_dup3_t0 ring_bit2__t04 ring_bit1 204.258816542
 * device instance a_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_dup3_t1 r0 *1 0,0
-Ra_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_dup3_t1 raw_bit__t14 ring_bit2 202.157775401
+Ra_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_dup3_t1 ring_bit2__t14 ring_bit1 202.157775401
 * device instance a_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_dup3_t2 r0 *1 0,0
-Ra_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_dup3_t2 raw_bit__t24 ring_bit2 215.871984609
+Ra_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_dup3_t2 ring_bit2__t24 ring_bit1 215.871984609
 * device instance a_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_dup3_t3 r0 *1 0,0
-Ra_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_dup3_t3 raw_bit__t34 ring_bit2 194.850123448
+Ra_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_dup3_t3 ring_bit2__t34 ring_bit1 194.850123448
 * device instance a_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_dup3 r0 *1 0,0
-Ca_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_dup3 ring_bit2 vsubs 2.217373e-15
+Ca_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_dup3 ring_bit1 vsubs 2.217373e-15
 * device instance a_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_dup4_t0 r0 *1 0,0
-Ra_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_dup4_t0 raw_bit__t05 ring_bit3 204.258816542
+Ra_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_dup4_t0 ring_bit2__t05 ring_bit3 204.258816542
 * device instance a_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_dup4_t1 r0 *1 0,0
-Ra_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_dup4_t1 raw_bit__t15 ring_bit3 202.157775401
+Ra_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_dup4_t1 ring_bit2__t15 ring_bit3 202.157775401
 * device instance a_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_dup4_t2 r0 *1 0,0
-Ra_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_dup4_t2 raw_bit__t25 ring_bit3 215.871984609
+Ra_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_dup4_t2 ring_bit2__t25 ring_bit3 215.871984609
 * device instance a_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_dup4_t3 r0 *1 0,0
-Ra_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_dup4_t3 raw_bit__t35 ring_bit3 194.850123448
+Ra_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_dup4_t3 ring_bit2__t35 ring_bit3 194.850123448
 * device instance a_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_dup4 r0 *1 0,0
 Ca_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_dup4 ring_bit3 vsubs 2.217373e-15
 * device instance a_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_dup5_t0 r0 *1 0,0
-Ra_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_dup5_t0 raw_bit__t06 ring_bit4 204.258816542
+Ra_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_dup5_t0 ring_bit2__t06 ring_bit4 204.258816542
 * device instance a_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_dup5_t1 r0 *1 0,0
-Ra_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_dup5_t1 raw_bit__t16 ring_bit4 202.157775401
+Ra_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_dup5_t1 ring_bit2__t16 ring_bit4 202.157775401
 * device instance a_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_dup5_t2 r0 *1 0,0
-Ra_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_dup5_t2 raw_bit__t26 ring_bit4 215.871984609
+Ra_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_dup5_t2 ring_bit2__t26 ring_bit4 215.871984609
 * device instance a_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_dup5_t3 r0 *1 0,0
-Ra_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_dup5_t3 raw_bit__t36 ring_bit4 194.850123448
+Ra_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_dup5_t3 ring_bit2__t36 ring_bit4 194.850123448
 * device instance a_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_dup5 r0 *1 0,0
 Ca_inv_q_y_inv_q_y_via_inv_q_y_via2_nand_s2_a_nand_s2_a_stub_nand_s2_a_via_nand_s2_a_via2_q_y_dup5 ring_bit4 vsubs 2.217373e-15
 * device instance a_inva_a_mn12_g0_mp13_g0_t1_y_t0 r0 *1 0,0
@@ -3162,5 +3162,5 @@ Rvsubs_dctie vsubs 0 1e+12
 * sampler_core_pex -- design-port-order wrapper over sampler_core_pex__core.
 * Promoted-internal layout pins kept local here: t2, ro2, ro4, s, sn1, sn2, sn3, sn4, sn5, m, mn1, mn2, mn3, mn4, mn5, ro1, ro3, xo, rn1, rn2, rn3, rn4, sig_n1, sig_n1n1, sig_n1n2, sig_n1n3, mb, mbn1, mbn2, mbn3, mbn4, mbn5, mc, mcn1, mcn2, mcn3, mcn4, mcn5, t1, qb, qbn1, qbn2, qbn3, qbn4, qbn5, sig_n2, sig_n2n1, sig_n2n2, sig_n2n3, sig_n3, sig_n3n1, sig_n3n2, sig_n3n3, sig_n4, sig_n4n1, sig_n4n2, sig_n4n3, xor_an, xor_ann1, xor_ann2, xor_bn, xor_bnn1, xor_bnn2, clkb, clkbn1, clkbn2, clkbn3, clkbn4, clkbn5, mid, midn1, midn2, py_g, py_gn1, py_gn2, py_gn3, ny, nyn1, nyn2, nyn3, nyn4, nyn5, nyn6, nyn7, nyn8, nyn9, nyn10, nyn11, nyn12, nyn13, nyn14, nyn15, nyn16, nyn17, nyn18, nyn19, py, pyn1, pyn2, pyn3, pyn4, pyn5, pyn6, pyn7, pyn8, pyn9, pyn10, pyn11, pyn12, pyn13, pyn14, pyn15
 .subckt sampler_core_pex en1 en2 en3 en4 vddr1 vddr2 vddr3 vddr4 vdd vss clk rst_n raw_bit raw_valid ring_bit1 ring_bit2 ring_bit3 ring_bit4
-xpex t2 ro2 ro4 s sn1 sn2 sn3 sn4 sn5 m mn1 mn2 mn3 mn4 mn5 clk vdd ro1 ro3 xo rn1 rn2 rn3 rn4 sig_n1 sig_n1n1 sig_n1n2 sig_n1n3 mb mbn1 mbn2 mbn3 mbn4 mbn5 mc mcn1 mcn2 mcn3 mcn4 mcn5 raw_bit raw_valid ring_bit1 ring_bit2 ring_bit3 ring_bit4 t1 qb qbn1 qbn2 qbn3 qbn4 qbn5 sig_n2 sig_n2n1 sig_n2n2 sig_n2n3 sig_n3 sig_n3n1 sig_n3n2 sig_n3n3 sig_n4 sig_n4n1 sig_n4n2 sig_n4n3 xor_an xor_ann1 xor_ann2 xor_bn xor_bnn1 xor_bnn2 clkb clkbn1 clkbn2 clkbn3 clkbn4 clkbn5 en1 en2 en3 en4 rst_n vddr1 vddr2 vddr3 vddr4 vss mid midn1 midn2 py_g py_gn1 py_gn2 py_gn3 ny nyn1 nyn2 nyn3 nyn4 nyn5 nyn6 nyn7 nyn8 nyn9 nyn10 nyn11 nyn12 nyn13 nyn14 nyn15 nyn16 nyn17 nyn18 nyn19 py pyn1 pyn2 pyn3 pyn4 pyn5 pyn6 pyn7 pyn8 pyn9 pyn10 pyn11 pyn12 pyn13 pyn14 pyn15 sampler_core_pex__core
+xpex t2 ro2 ro4 s sn1 sn2 sn3 sn4 sn5 m mn1 mn2 mn3 mn4 mn5 clk vdd ro1 ro3 xo rn1 rn2 rn3 rn4 sig_n1 sig_n1n1 sig_n1n2 sig_n1n3 mb mbn1 mbn2 mbn3 mbn4 mbn5 mc mcn1 mcn2 mcn3 mcn4 mcn5 ring_bit2 raw_bit raw_valid ring_bit1 ring_bit3 ring_bit4 t1 qb qbn1 qbn2 qbn3 qbn4 qbn5 sig_n2 sig_n2n1 sig_n2n2 sig_n2n3 sig_n3 sig_n3n1 sig_n3n2 sig_n3n3 sig_n4 sig_n4n1 sig_n4n2 sig_n4n3 xor_an xor_ann1 xor_ann2 xor_bn xor_bnn1 xor_bnn2 clkb clkbn1 clkbn2 clkbn3 clkbn4 clkbn5 en1 en2 en3 en4 rst_n vddr1 vddr2 vddr3 vddr4 vss mid midn1 midn2 py_g py_gn1 py_gn2 py_gn3 ny nyn1 nyn2 nyn3 nyn4 nyn5 nyn6 nyn7 nyn8 nyn9 nyn10 nyn11 nyn12 nyn13 nyn14 nyn15 nyn16 nyn17 nyn18 nyn19 py pyn1 pyn2 pyn3 pyn4 pyn5 pyn6 pyn7 pyn8 pyn9 pyn10 pyn11 pyn12 pyn13 pyn14 pyn15 sampler_core_pex__core
 .ends sampler_core_pex

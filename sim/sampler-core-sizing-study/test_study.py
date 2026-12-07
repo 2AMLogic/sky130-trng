@@ -181,9 +181,33 @@ def test_ts20u_decks() -> None:
         dirs = G.emit(root, "m40")
         by = {d.name.split("-ts20u")[0]: d for d in dirs}
         base = (by["base"] / "netlist.cir").read_text()
-        check(sha(base) == G.PR628_NETLIST_SHA256, "base deck hashes to PR #628's recorded sha256")
+        live_lib = sha(G.PEX_LIB.read_text())
+        check(G.baseline_problem(base) is None,
+              "base deck is PR #628's: byte for byte, or outside the inlined PEX library (#942)")
+        check((sha(base) == G.PR628_NETLIST_SHA256) == (live_lib == G.PR628_PEX_LIB_SHA256),
+              "base hashes to PR #628's deck exactly when the live PEX library is PR #628's")
         check(sha(base) == json.loads((by["base"] / "plan.json").read_text())["netlist_sha256"],
               "base plan.json records that hash")
+        # The library block is the ONE thing that may differ from PR #628's deck.
+        pex = G.PEX_LIB.read_text()
+        check(base.count(pex) == 1 and sha(base.replace(pex, "", 1)) == G.PR628_SANS_PEX_SHA256,
+              "base minus its PEX library block hashes to PR #628's deck minus that block")
+        check(live_lib == json.loads((by["base"] / "plan.json").read_text())["pex_lib"]["sha256"],
+              "base plan.json pins the live PEX library it inlined")
+        edited = base.replace("* #604's", "* #604 X", 1)
+        check("differs from PR #628's outside the inlined PEX library" in (G.baseline_problem(edited) or ""),
+              "a base deck edited outside the library block refuses")
+        check("not inlined verbatim exactly once" in (G.baseline_problem(base + pex) or ""),
+              "a base deck carrying the library block twice refuses")
+        check(G.baseline_problem(pex) is not None, "a deck that is only a library block refuses")
+        with patch.object(G, "PR628_PEX_LIB_SHA256", live_lib):
+            # a library that claims to be PR #628's buys no leeway: byte for byte or refuse
+            check("byte for byte although the PEX library is PR #628's own"
+                  in (G.baseline_problem(edited) or ""),
+                  "with PR #628's library pinned, an edited base deck refuses as not byte for byte")
+            check(G.baseline_problem(base) is None
+                  or "byte for byte although" in G.baseline_problem(base),
+                  "with PR #628's library pinned, the live base deck is byte for byte or refuses")
         gate = (by["gate"] / "netlist.cir").read_text()
         gatex = (by["gatex"] / "netlist.cir").read_text()
         bl, gl, xl = base.splitlines(), gate.splitlines(), gatex.splitlines()
@@ -556,12 +580,52 @@ def test_rerun_preserves_evidence() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         c = _copy_committed(Path(tmp) / "corners")
         before = _snapshot(c)
-        # same inputs: regenerating is a no-op on every committed file
+        # same inputs: regenerating the probe set is a no-op on every committed file
         P.emit(c, "all")
-        G.emit(c, "both")
         after = _snapshot(c)
         check(all(after[k] == v for k, v in before.items()),
-              "regenerating from unchanged inputs leaves every committed file byte-identical")
+              "regenerating the probe set from unchanged inputs leaves every committed file byte-identical")
+        # The fleet set inlines layout/pex-sampler-core's PEX library. The committed
+        # fleet reports were measured on PR #628's library; while the live library
+        # is that one, regenerating is a no-op here too.
+        live_lib = sha(G.PEX_LIB.read_text())
+        if live_lib == G.PR628_PEX_LIB_SHA256:
+            G.emit(c, "both")
+            check(_snapshot(c) == after,
+                  "regenerating the fleet set from unchanged inputs leaves every committed file byte-identical")
+        else:
+            # Since #942 it is not: the live tree renders different decks, and a
+            # directory holding a report must never have its inputs moved out from
+            # under it -- the whole batch is refused and nothing is written.
+            for variants in (("base", "gate", "gatex"), ("gate", "gatex")):
+                check(raises(G.emit, G._publish.EvidenceConflict, c, "both", variants),
+                      f"fleet generator {','.join(variants)} refuses to rewrite plans next to "
+                      "saved reports when the PEX library is not the measured one (#942)")
+            check(_snapshot(c) == after, "a refused fleet batch writes nothing, not even one directory")
+            # With no report to protect, the same render is written: the .meas cards
+            # are the committed ones and every plan field but the two that bind the
+            # deck to its library is the committed text.
+            fresh_fleet = Path(tmp) / "fleet_fresh"
+            fresh_fleet.mkdir()
+            for d in sorted(R.CORNERS.glob("*-ts20u-*")):
+                (fresh_fleet / d.name).mkdir()
+                for name in ("plan.json", "request.json"):
+                    shutil.copyfile(d / name, fresh_fleet / d.name / name)
+            G.emit(fresh_fleet, "both")
+            for d in sorted(fresh_fleet.glob("*-ts20u-*")):
+                committed = R.CORNERS / d.name
+                check((d / "request.json").read_bytes() == (committed / "request.json").read_bytes(),
+                      f"{d.name}: request.json (the .meas cards) is the committed one")
+                old = json.loads((committed / "plan.json").read_text())
+                new = json.loads((d / "plan.json").read_text())
+                binding = ("pex_lib", "netlist_sha256")
+                check(old["pex_lib"]["sha256"] == G.PR628_PEX_LIB_SHA256
+                      and new["pex_lib"]["sha256"] == live_lib
+                      and new["netlist_sha256"] == sha((d / "netlist.cir").read_text()),
+                      f"{d.name}: plan.json re-binds the deck to the live PEX library")
+                check({k: v for k, v in old.items() if k not in binding}
+                      == {k: v for k, v in new.items() if k not in binding},
+                      f"{d.name}: every plan field but the library binding is the committed one")
         # a comment-only change to the design library changes the plan hash:
         # the committed reports no longer match, so the whole batch is refused
         # (the library must sit inside the repo: plans record repo-relative paths)
@@ -575,18 +639,23 @@ def test_rerun_preserves_evidence() -> None:
             check(raises(G.emit, G._publish.EvidenceConflict, c, "both", ("gate", "gatex")),
                   "fleet generator refuses to rewrite plans next to saved reports")
             check(raises(G.emit, G.BaselineMismatch, c, "both"),
-                  "a library change that moves the base deck refuses before any write")
+                  "a design library change that moves the base deck refuses before any write")
         finally:
             P.DESIGN_LIB, G.DESIGN_LIB = saved
             lib.unlink(missing_ok=True)
         check(_snapshot(c) == after, "a refused batch writes nothing, not even one directory")
-        # a baseline that is not PR #628's refuses before any write
-        saved_h = G.PR628_NETLIST_SHA256
-        G.PR628_NETLIST_SHA256 = "0" * 64
+        # a baseline that is not PR #628's refuses before any write. The pin that
+        # is operative depends on whether the live library is PR #628's: with it,
+        # the deck must hash to PR628_NETLIST_SHA256 outright; without it, to
+        # PR #628's deck minus the library block.
+        operative = ("PR628_NETLIST_SHA256" if live_lib == G.PR628_PEX_LIB_SHA256
+                     else "PR628_SANS_PEX_SHA256")
+        saved_h = getattr(G, operative)
+        setattr(G, operative, "0" * 64)
         try:
-            check(raises(G.emit, G.BaselineMismatch, c, "both"), "a changed baseline deck refuses")
+            check(raises(G.emit, G.BaselineMismatch, c, "both"), f"a changed baseline pin ({operative}) refuses")
         finally:
-            G.PR628_NETLIST_SHA256 = saved_h
+            setattr(G, operative, saved_h)
         check(_snapshot(c) == after, "a refused baseline writes no plan, request or deck")
         # an empty directory is written normally
         fresh = Path(tmp) / "fresh"
@@ -594,8 +663,8 @@ def test_rerun_preserves_evidence() -> None:
 
         # probe runner: a report is reused only for the same deck
         d = c / "split-base-std-m40C-1.98V"
-        sha = json.loads((d / "plan.json").read_text())["netlist_sha256"]
-        check(RP.report_state(d, sha) == "match", "committed report matches its deck")
+        deck_sha = json.loads((d / "plan.json").read_text())["netlist_sha256"]
+        check(RP.report_state(d, deck_sha) == "match", "committed report matches its deck")
         check(RP.report_state(d, "0" * 64) == "stale", "a report of another deck is stale, not reusable")
         # a forced re-run whose launch fails keeps the previous report
         report = (d / "report.json").read_bytes()
