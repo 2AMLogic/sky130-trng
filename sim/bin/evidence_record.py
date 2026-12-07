@@ -37,6 +37,14 @@ appends the "Provisional, simulation-derived" CLAUDE.md disclaimer block.
 That convenience API now lives here as ``mint_behavioral_record``, built on
 top of the same :func:`new_record_id` this module already had, rather than
 as a second, independent reimplementation of it.
+
+:func:`fleet_job_ids` answers "which fleet jobs produced this ``klt sim``
+response" for every reduction (issue #930). It was answered in four ways --
+private copies, ``remote.job_id`` one-liners that read ``None`` for a sharded
+run, and :func:`write_corner_bundle` itself labelling one "local" -- so the
+sharded shape is read here alone;
+``sim/tests/test_evidence_record_artifacts.py`` names the legacy readers that
+still index ``environment.remote`` themselves and fails on a new one.
 """
 
 from __future__ import annotations
@@ -214,6 +222,27 @@ def reserve_corner_dir(cdir: Path, records_dir: Path, rid: str) -> None:
         raise SystemExit(f"error: {rid} exists") from None
 
 
+def fleet_job_ids(resp) -> list[str]:
+    """The fleet job ids that produced one ``klt sim`` response, one per shard.
+
+    A sharded batch run (``batch.max_units_per_job`` set) reports its jobs under
+    ``environment.remote.fleet[]`` and carries no top-level ``remote.job_id`` --
+    the shape of the committed ``sim/wake-up-transient/corners/`` responses. A
+    single-job batch run reports ``remote.job_id``. A local run has no
+    ``remote`` (as has a response whose ``environment`` is missing or ``null``):
+    that is ``[]``, never ``None`` or a placeholder. A site that records one job
+    id per response records ``ids[0]`` when there is exactly one and the whole
+    list otherwise, so an unsharded response keeps its scalar spelling.
+
+    The one reader of this: a reduction does not index ``environment.remote``
+    for a job id itself.
+    """
+    remote = ((resp or {}).get("environment") or {}).get("remote") or {}
+    fleet = remote.get("fleet")
+    ids = [f.get("job_id") for f in fleet if f.get("job_id")] if isinstance(fleet, list) else []
+    return ids or ([remote["job_id"]] if remote.get("job_id") else [])
+
+
 def write_corner_bundle(
     cdir: Path, reqdir: Path, chunks: list[tuple[str, dict, dict]],
     *, records_dir: Path, rid: str,
@@ -226,7 +255,10 @@ def write_corner_bundle(
     ``netlist.cir`` leaves nothing behind (and a failed write removes `cdir` again).
     Writes ``<name>.klt-sim.json.gz`` (indent=1), ``<name>.plan.json``,
     ``<name>.request.json`` and ``<name>.netlist.cir`` (copied from ``reqdir/<name>/``).
-    Returns the remote job ids (or "local (single-unit reference run)").
+    Returns :func:`fleet_job_ids` of every chunk -- one entry per chunk for a
+    single-job response, every shard id of a sharded one -- with
+    "local (single-unit reference run)" in place of a chunk that ran on no
+    fleet job.
     Read back with :func:`read_corner_bundle`.
     """
     cdir, reqdir, records_dir = Path(cdir), Path(reqdir), Path(records_dir)
@@ -244,7 +276,7 @@ def write_corner_bundle(
                 json.dump(plan, fh, indent=1)
             for fn, dst in (("request.json", f"{name}.request.json"), ("netlist.cir", f"{name}.netlist.cir")):
                 shutil.copyfile(reqdir / name / fn, cdir / dst)
-            jobs.append(((resp.get("environment", {}).get("remote") or {}).get("job_id")) or "local (single-unit reference run)")
+            jobs += fleet_job_ids(resp) or ["local (single-unit reference run)"]
     except BaseException:
         shutil.rmtree(cdir, ignore_errors=True)
         raise
