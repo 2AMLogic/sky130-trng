@@ -77,6 +77,7 @@ from _hashing import sha256_file  # noqa: E402
 sys.path.insert(0, str(REPO / "sim" / "bin"))
 from loadmod import load_module  # noqa: E402
 from replay_equal import replay_diff  # noqa: E402
+from ro_array_math import h_from_q  # noqa: E402
 
 MR = load_module("rrro_make_requests", HERE / "make-requests.py")
 CORE_POWER = load_module("rrro_core_power", REPO / "sim/post-layout-sampler-core/analysis/reduce-active-power-budget.py")
@@ -1035,6 +1036,7 @@ PRE_COMPARISON_RECORDS = set(LEGACY_MISSING_KEYS) | {
     "20261206-151231-aeffcf4e", "20261206-160812-be7616d7",
     "20261206-170338-12774016", "20261206-174846-d0dbaaec",
 }
+PRE_RAW_VALID_RECORDS = PRE_COMPARISON_RECORDS | {"20261207-001235-915fbb5f"}
 
 
 def derive_verdicts(red: dict) -> dict:
@@ -1287,13 +1289,35 @@ def render_body(rows, red, ctrl_j, ctrl_sc, extra) -> str:
 
     A("## Committed operating point replay (arithmetic control)")
     A("")
-    A(f"`k = sigma_1^2/T_0_loaded^3` = {e['k5']:.5f} 1/s from `{e['op_record']}`; "
-      f"`M*Q_H0` = {e['q_required']:.6g}; replayed `N_min_entropy(1 Mbps)` = "
-      f"**{e['committed']['n_min_entropy_1mbps_ring5']}** and combining ceiling "
-      f"**{e['committed']['ceiling_kbps']:.2f} kbps** at `N_max_combine` = "
-      f"{e['committed']['n_max_combine']} (the committed record's rate-table row "
-      "hardcodes the 77.67 kbps label; re-deriving it from the record's own `k` "
-      "gives the figure here -- same number to three digits, DR-0003's \"~78 kbps\").")
+    committed = e["committed"]
+    chosen_n = committed["n"]
+    q_chosen = chosen_n * e["k5"] / (committed["rate_kbps"] * 1e3)
+    ss_rate = rate_ceiling_at_n(chosen_n, e["k5"], e["q_required"]) / 1e3
+    ring5 = e["ring5"]
+    matched_rate = rate_ceiling_at_n(chosen_n, ring5["k"], e["q_required"]) / 1e3
+    A(f"The historical five-stage ss / −40 °C / 1.62 V input from `{e['op_record']}` "
+      f"gives k = {e['k5']:.5f} s⁻¹. At {chosen_n} rings and 20 µs, Q = {q_chosen:.6g} "
+      f"and H(Q) = {h_from_q(q_chosen):.4f} bit/sample. At zero jitter the same function "
+      f"gives H(0) = 1 − 4/(π² ln 2) = {h_from_q(0):.3f}, although a known-phase "
+      "oscillator sampled deterministically has zero entropy. Its validity at this Q "
+      "and for sampled XOR has yet to be established. H and every rate or ring count "
+      "derived from it in this study are sizing estimates.")
+    A("")
+    A(f"At the sizing threshold M·Q_H0 = {e['q_required']:.6g}, the historical ss "
+      f"coefficient gives {ss_rate:.2f} kbps at N = {chosen_n}. Across {ring5['matched_points']} "
+      f"matched points, the lowest coefficient is {ring5['k']:.5f} s⁻¹ at "
+      f"{format_point(ring5['binding_corner'])}, giving {matched_rate:.2f} kbps "
+      f"at N = {chosen_n}. The proposed {committed['rate_kbps']:g} kbps is "
+      f"{RATE_1MBPS / (committed['rate_kbps'] * 1e3):g}× below 1 Mbps.")
+    A("")
+    A(f"The historical arithmetic gives {committed['n_min_entropy_1mbps_ring5']} "
+      f"rings at 1 Mbps and **{committed['ceiling_kbps']:.2f} kbps** at "
+      f"N = {committed['n_max_combine']}. Both this estimate and the three-stage "
+      f"**{e['ring3']['ceiling_kbps']:.1f} kbps** estimate use mean edge spacing "
+      "and nine matched points from an isolated rail-to-rail XOR pulse test with "
+      "8 ps edges. Asynchronous edges can be closer than the mean. Establishing "
+      "a physical rate ceiling requires measuring how pulse loss affects sampled "
+      "entropy with the actual buffered waveforms.")
     A("")
 
     A("## Lever J: the 3-inversion ring, measured two ways")
@@ -1423,7 +1447,6 @@ def render_body(rows, red, ctrl_j, ctrl_sc, extra) -> str:
       "(`design/sampler_core.spice`). Applying the estimates to a detuned array assumes equal "
       "coefficients across widths. Per-width power and jitter remain unmeasured.")
     A("")
-    ring5 = e["ring5"]
     A(f"Across {ring5['matched_points']} matched five-stage points, option S has its lowest "
       f"`k = sigma_1^2/T_0_loaded^3` at {format_point(ring5['binding_corner'])}. "
       f"Corrected jitter of {ring5['sigma_1_corrected_s']*1e12:.5f} ps and a loaded period of "
@@ -1561,19 +1584,29 @@ def render_body(rows, red, ctrl_j, ctrl_sc, extra) -> str:
     A("")
     bound = e['ring_power_bound']
     area = e['area']
-    A("| option | entropy model at 1 Mbps | active power (< 500 uW) | whole-block area (< 0.05 mm²) | conditional raw-rate upper bound |")
+    A("| option | entropy sizing model at 1 Mbps | active power (< 500 uW) | whole-block area (< 0.05 mm²) | raw-rate sizing estimate |")
     A("|---|---|---|---|---|")
     core_rows = comparison["sampler_core_20us"]
     core_power = ", ".join(
         f"{row['schematic_uw']:.1f}/{row['extracted_uw']:.1f} µW at {row['temp_c']:+d} °C"
         for row in core_rows)
     failed = any(row[leg] >= ROW_ACTIVE_UW for row in core_rows for leg in ("schematic_uw", "extracted_uw"))
+    hot = next(row for row in core_rows if row["temp_c"] == HOT_TEMP_C)
+    other_exceedances = sum(
+        row[leg] > ROW_ACTIVE_UW
+        for row in core_rows for leg in ("schematic_uw", "extracted_uw")
+        if (row["temp_c"], leg) != (HOT_TEMP_C, "extracted_uw")
+    )
     A(f"| committed (ring5, analog XOR) | combining prevents 1 Mbps in the model | "
       f"**{'FAIL' if failed else 'within budget for core alone'}** at N = 4, Tₛ = 20 µs. "
       f"Sampler core, schematic/extracted at ff / 1.98 V: {core_power}. "
+      f"During the hot extracted run, raw_valid measured {1e3 * hot['extracted_raw_valid_v']:.3f} mV "
+      f"after capture with the D input tied high. Of the other three legs, "
+      f"{other_exceedances} independently exceed {ROW_ACTIVE_UW:g} µW. "
       f"The separate {power['array125_anchor_uw']:.0f} µW hot array figure counts rings already in these totals. | unmet "
       f"(four-word block, {COMMITTED_WHOLE_MM2:.6f} mm² placed; two-word footprint unmeasured) | {e['committed']['ceiling_kbps']:.1f} kbps "
-      f"at the combining limit (N = 6), 50 kbps chosen at N = 4 |")
+      f"using historical ss jitter and the nine-point mean-spacing model (N = 6). "
+      f"At N = {chosen_n}, the matched-grid estimate is {matched_rate:.2f} kbps and 50 kbps is proposed. |")
     A(f"| J only (ring3, analog XOR) | mean-spacing model falls below 1 Mbps | whole-block power "
       f"unmeasured | four-word digital macro exceeds target; two-word footprint unmeasured | {e['ring3']['ceiling_kbps']:.0f} "
       f"kbps estimated from mean edge spacing over nine matched width points (N = {e['ring3']['n_max_combine']}) |")
@@ -1663,11 +1696,16 @@ def baseline_comparison(rows, red, worker_pdk_stamp):
         directory = CORE_POWER.SLUG / "corners" / f"ts20u-{tag}-1.98V"
         run = CORE_POWER.fleet_run(directory, temp, "20u")
         report = json.loads((directory / "report.json").read_text())
+        valid = [m["value"] for m in report["corners"][0]["measurements"]
+                 if m["name"] == "x_snap_valid" and m["status"] == "pass" and m["unit"] == "V"]
+        if len(valid) != 1 or not _finite_number(valid[0]):
+            raise ReductionError(f"{directory.name}: expected one finite x_snap_valid measurement in volts")
         core.append({
             "report": f"sim/post-layout-sampler-core/corners/{directory.name}/report.json",
             "pdk": report["provenance"]["pdk"]["version"], "temp_c": temp,
             "schematic_uw": CORE_POWER.uw(run["schematic"]["total_a"]),
             "extracted_uw": CORE_POWER.uw(run["extracted"]["total_a"]),
+            "extracted_raw_valid_v": valid[0],
         })
     return {
         "historical_ring5_pdk": json.loads(CTRL_RECORD.read_text())["pdk"]["installed_commit"],
@@ -1867,6 +1905,9 @@ def check_record(recpath, *, corners_dir=None):
     results = study_results(rows, provenance["worker_pdk_stamp"])
     if rid in PRE_COMPARISON_RECORDS:
         del results["baseline_comparison"]
+    elif rid in PRE_RAW_VALID_RECORDS:
+        for row in results["baseline_comparison"]["sampler_core_20us"]:
+            del row["extracted_raw_valid_v"]
     if rid == "20261121-115332-7b5b48ca":
         # The original summary predates publication of digest scope and worker provenance.
         provenance = {k: provenance[k] for k in ("jobs", "backend", "models_lib_sha256")}
@@ -1912,7 +1953,7 @@ def known_answer():
     loaded = load_ring5_loaded()
     worst = max((d["i_ring_run_a"] + d["i_buf_a"]) for d in loaded.values())
     assert 30e-6 < worst < 40e-6, worst
-    print(f"known-answer OK: N@1Mbps=78, ceiling={rate_ceiling_at_n(6,k5,q)/1e3:.2f} kbps, "
+    print(f"known-answer OK: N@1Mbps=78, historical ss sizing estimate={rate_ceiling_at_n(6,k5,q)/1e3:.2f} kbps, "
           f"alpha={fit['alpha']:.3f}, worst ring5 ring+buf={worst*1e6:.2f} uA, "
           f"E[pairs<2%]@78={locks['expected_pairs_within_2pct_unspaced']:.0f}")
     return 0

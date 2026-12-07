@@ -380,7 +380,7 @@ class CommittedRecordReplay(unittest.TestCase):
 
     def test_current_record_markdown_replays_from_each_cited_bundle(self):
         for path in self.record.parent.glob("*.json"):
-            if path.stem not in RD.PRE_COMPARISON_RECORDS:
+            if path.stem not in RD.PRE_RAW_VALID_RECORDS:
                 with self.subTest(record=path.stem):
                     assert_record_markdown(self, path)
 
@@ -633,6 +633,7 @@ class DerivedNarrative(unittest.TestCase):
         self.assertEqual(red["ring5"]["binding_corner"], list(point))
         self.assertEqual(red["ring5"]["n_min_entropy_1mbps"], n)
         self.assertAlmostEqual(red["ring_power_bound"]["rate_kbps_ring5"], 7 * k / red["q_required"] / 1e3)
+        self.assertIn(f"giving {4 * k / red['q_required'] / 1e3:.2f} kbps at N = 4", self.body(red))
         self.assertAlmostEqual(red["power"]["S_uw"], n * red["power"]["ring5_peak_power"]["per_ring_uw"])
         self.assertIn(f"| S only (ring5) | requires N = {n} |", self.body(red))
         self.assertEqual(red["committed"], self.res["reduction"]["committed"])
@@ -718,8 +719,18 @@ class DerivedNarrative(unittest.TestCase):
         self.assertIn("**4.02x**", body)
         self.assertIn("**4.60x**", body)
         row = next(line for line in body.splitlines() if line.startswith("| committed (ring5, analog XOR)"))
-        for term in ("**FAIL**", "519.1/577.2", "569.1/599.6", "20 µs", "schematic/extracted"):
+        for term in ("**FAIL**", "519.1/577.2", "569.1/599.6", "20 µs", "schematic/extracted",
+                     "0.397 mV after capture", "D input tied high", "3 independently exceed 500 µW"):
             self.assertIn(term, row)
+
+    def test_historical_and_matched_grid_estimates_are_identified(self):
+        body = self.body(self.red())
+        for term in ("H(Q) = 0.5415", "= 0.415", "known-phase", "sampled XOR",
+                     "51.78 kbps at N = 4", "51.34 kbps at N = 4", "20× below 1 Mbps",
+                     "**77.66 kbps**", "**104.0 kbps**", "how pulse loss affects sampled"):
+            self.assertIn(term, body)
+        row = next(line for line in body.splitlines() if line.startswith("| committed (ring5, analog XOR)"))
+        self.assertIn("At N = 4, the matched-grid estimate is 51.34 kbps", row)
 
     def test_earlier_record_still_replays_without_bench_conditions(self):
         rec = Path(D, "records", "20261206-100557-837fb99c.json")

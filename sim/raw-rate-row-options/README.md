@@ -80,6 +80,14 @@ use ideal DC rails. Applying the stage-count result to hardware requires
 pin-level droop and ripple evidence at the new ring frequencies under
 Proposed DR-0012. The study assumes no particular regulator or filter.
 
+The entropy sizing function gives H(0) ≈ 0.415 bit/sample even for a
+known-phase oscillator with zero jitter. Its validity at the operating Q
+and for sampled XOR has yet to be established. H = 0.5415 at the historical
+four-ring, 20 µs point and all dependent rates and counts are sizing estimates.
+At four rings the historical ss coefficient gives 51.78 kbps. The minimum
+across the 12 matched five-stage points is 76.31368 s⁻¹ at tt / −40 °C /
+1.62 V, giving 51.34 kbps. The proposed 50 kbps is 20× below 1 Mbps.
+
 ## Findings
 
 - `sc5` reproduces the committed deterministic grid to <0.5% at every point
@@ -88,7 +96,9 @@ Proposed DR-0012. The study assumes no particular regulator or filter.
 - At the committed four-ring operating point (20 µs), the sampler core alone
   fails the retained < 500 µW whole-block target. At ff / 1.98 V on open_pdks
   `f6eeac7d`, schematic/extracted totals are 519.1/577.2 µW at −40 °C and
-  569.1/599.6 µW at +125 °C. Both totals include the rings.
+  569.1/599.6 µW at +125 °C. These totals include the rings. In the hot
+  extracted run, `raw_valid` was 0.397 mV after capture with its D input
+  tied high. Each of the other three legs independently exceeds 500 µW.
   [DR-0021](../../spec/decision-records/DR-0021-analog-active-power-budget.md)
 - For J, the lowest modeled Q among the 12 ring3 points occurs at ss / −40 °C / 1.62 V.
   All 12 gain ratios compare three-stage draws on open_pdks `f6eeac7d` with
@@ -139,8 +149,11 @@ Proposed DR-0012. The study assumes no particular regulator or filter.
   the **peak power per ring and buffer**. At ff / 125 °C / 1.98 V the archive gives
   66.31 µW for ring5 and 84.36 µW for ring3. The strict 500 µW budget permits
   seven five-stage rings and buffers. Their conditional rate bound is 89.84 kbps
-  at tt / −40 °C / 1.62 V. The historical ss control reproduces the 77.66 kbps
-  analog-combining ceiling at six rings. At ff / −40 °C / 1.98 V the nominal five-stage period span is
+  at tt / −40 °C / 1.62 V. The historical five-stage estimate of 77.66 kbps
+  at six rings and the three-stage estimate of 104 kbps at two rings use
+  mean edge spacing and the same nine isolated XOR pulse-width measurements.
+  A physical ceiling requires evidence relating pulse loss to sampled entropy.
+  At ff / −40 °C / 1.98 V the nominal five-stage period span is
   1.1686× and the pooled spread is 2.74%. A minimum 2% gap fits eight rings
   there, six at ss / −40 °C / 1.62 V and nine at tt / 27 °C / 1.80 V.
   Six is the tightest nominal packing limit studied. At ff, 14 of 30 four-ring
