@@ -310,7 +310,7 @@
     },
     "2.analog": {
       "file": "signoff/attest/2.analog.json",
-      "content_hash": "sha256:3064384c46603857e96a9060d33bff743e153561343178c67978ba0022aebe35"
+      "content_hash": "sha256:9f8465f36e93d5f71fcacd61797c8aa20109b97d3312c8492ebb65bfcc80c916"
     },
     "2.digital": {
       "file": "signoff/attest/2.digital.json",

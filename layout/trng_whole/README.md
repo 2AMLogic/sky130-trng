@@ -197,8 +197,9 @@ files are **unmodified** -- `layout/test_compose_whole.py` re-hashes every recor
 
 Tool pins. Composing (recomposed by issue #181): klt `0.6.0+g5edb557f91d0`, the exact
 klayout-tools source commit `layout/pdk.json`'s `klt_version_pin`/`ci_klt_install` now name.
-This is not a tagged release, and `compose-whole.py --check` is not on CI. The grader pin is
-still 0.6.0. KLayout 0.30.12 via klt, python `klayout` 0.30.12 for the audits, open_pdks
+This is not a tagged release, and `compose-whole.py --check` is not on CI. The `signoff-check`
+grader pin in `.github/workflows/ci.yml` is a separate pin; `ci.yml` alone states its value.
+KLayout 0.30.12 via klt, python `klayout` 0.30.12 for the audits, open_pdks
 `c6d73a35...`. The macros were produced by *different* klt builds. `trng_digital` used
 `0.6.0+g10f3da34c088` + OpenROAD `26Q3-1510-g6cb3f2b704`, from
 `digital/flow/place-and-route/tool-pins.json`. `sampler_core` used `0.6.0+g5edb557f91d0`
