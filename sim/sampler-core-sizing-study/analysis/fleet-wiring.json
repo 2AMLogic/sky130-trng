@@ -1,0 +1,52 @@
+{
+  "source_commit": "47c5c47d095d4892691a5e78582fc937bc214591",
+  "pex_lib_sha256": "2aad0267cba9c927a33ab2adfc9f869f962137ac089393a3a79b59d950f05521",
+  "descriptor_sha256": "9a4427987964e4d1f470c504136336c8b235003f9debebb7ce3682c97383ef76",
+  "lvs_sha256": "67a22bba3312460ce746db2b5f47a8fb351c2746b32ac8c972868fbdcbf1dd76",
+  "deck_sha256": {
+    "base": "36342ad55f4ec1c3a290aa455275e2fb03f791011833a66a0d412faf3b5100b9",
+    "gate": "ecc28ce11bcbd5d133ea5e7b4fbe4463d6e67228e0e1ef3a99461dde04b7bec7",
+    "gatex": "068503d1e05eb1f61a4f12f7b88506374ab275271b758ab42aeae19ba9d90787"
+  },
+  "net_aliases": {
+    "a|inv_q_y|inv_q_y_via|inv_q_y_via2|nand_s2_a|nand_s2_a_stub|nand_s2_a_via|nand_s2_a_via2|q|y$5": "ring_bit4",
+    "a|inv_q_y|inv_q_y_via|inv_q_y_via2|nand_s2_a|nand_s2_a_stub|nand_s2_a_via|nand_s2_a_via2|q|y$4": "ring_bit3",
+    "a|inv_q_y|inv_q_y_via|inv_q_y_via2|nand_s2_a|nand_s2_a_stub|nand_s2_a_via|nand_s2_a_via2|q|y$3": "ring_bit2",
+    "a|inv_q_y|inv_q_y_via|inv_q_y_via2|nand_s2_a|nand_s2_a_stub|nand_s2_a_via|nand_s2_a_via2|q|y$2": "ring_bit1",
+    "a|inv_q_y|inv_q_y_via|inv_q_y_via2|nand_s2_a|nand_s2_a_stub|nand_s2_a_via|nand_s2_a_via2|q|y$1": "raw_valid",
+    "a|inv_q_y|inv_q_y_via|inv_q_y_via2|nand_s2_a|nand_s2_a_stub|nand_s2_a_via|nand_s2_a_via2|q|y": "raw_bit"
+  },
+  "lvs_status": "match",
+  "net_correspondence": [
+    {
+      "layout": "A|INV_Q_Y|INV_Q_Y_VIA|INV_Q_Y_VIA2|NAND_S2_A|NAND_S2_A_STUB|NAND_S2_A_VIA|NAND_S2_A_VIA2|Q|Y$1",
+      "reference": "RAW_BIT",
+      "pin": true
+    },
+    {
+      "layout": "A|INV_Q_Y|INV_Q_Y_VIA|INV_Q_Y_VIA2|NAND_S2_A|NAND_S2_A_STUB|NAND_S2_A_VIA|NAND_S2_A_VIA2|Q|Y$2",
+      "reference": "RAW_VALID",
+      "pin": true
+    },
+    {
+      "layout": "A|INV_Q_Y|INV_Q_Y_VIA|INV_Q_Y_VIA2|NAND_S2_A|NAND_S2_A_STUB|NAND_S2_A_VIA|NAND_S2_A_VIA2|Q|Y$3",
+      "reference": "RING_BIT1",
+      "pin": true
+    },
+    {
+      "layout": "A|INV_Q_Y|INV_Q_Y_VIA|INV_Q_Y_VIA2|NAND_S2_A|NAND_S2_A_STUB|NAND_S2_A_VIA|NAND_S2_A_VIA2|Q|Y",
+      "reference": "RING_BIT2",
+      "pin": true
+    },
+    {
+      "layout": "A|INV_Q_Y|INV_Q_Y_VIA|INV_Q_Y_VIA2|NAND_S2_A|NAND_S2_A_STUB|NAND_S2_A_VIA|NAND_S2_A_VIA2|Q|Y$4",
+      "reference": "RING_BIT3",
+      "pin": true
+    },
+    {
+      "layout": "A|INV_Q_Y|INV_Q_Y_VIA|INV_Q_Y_VIA2|NAND_S2_A|NAND_S2_A_STUB|NAND_S2_A_VIA|NAND_S2_A_VIA2|Q|Y$5",
+      "reference": "RING_BIT4",
+      "pin": true
+    }
+  ]
+}

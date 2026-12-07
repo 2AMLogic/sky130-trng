@@ -63,6 +63,10 @@ diverged in the failure direction:
   per-script ``def _check`` / ``def _raises`` fork (two had regrown after
   #55, one ``_raises`` with its parameters swapped), and every PR-blocking
   script imports ``design/_test_check.py`` (issue #845's guard).
+- the sim-side library-seam probes must stay in ``design/_test_check.py``:
+  no test under ``sim/`` defines the poisoned-import helper or collects
+  imports by walking ``ast.Import`` inline again, and the four suites #928
+  consolidated import the shared harness (issue #928's guard).
 """
 from __future__ import annotations
 
@@ -96,7 +100,13 @@ from _klt_common import (  # noqa: E402
     write_json,
 )
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "design"))
-from _test_check import Checker, imports_of  # noqa: E402
+from _test_check import (  # noqa: E402
+    BY_PATH_FORK,
+    Checker,
+    import_with_file_access_poisoned,
+    imports_of,
+    sim_campaign_sources,
+)
 
 _checker = Checker()
 _check = _checker.check
@@ -895,6 +905,96 @@ def check_standalone_tests_share_test_check() -> None:
                    ("_test_check" in roots) == wanted, sorted(roots))
 
 
+def check_sim_tests_share_the_seam_probes() -> None:
+    """Issue #928's regression guard: the sim-side library-seam probes live
+    in ``design/_test_check.py`` -- ``imports_of``,
+    ``import_with_file_access_poisoned``, ``sim_campaign_sources`` and
+    ``BY_PATH_FORK`` -- so a test under ``sim/`` must neither define the
+    poisoned-import helper nor walk ``ast.Import`` / ``ast.ImportFrom``
+    inline again (the five collectors and two helper copies #928 retired),
+    and the four suites it consolidated must import the shared harness.
+    Two fork scans read the aliases an import binds for their own sake --
+    the bundle-gz IO-call scan and the ``isclose`` scan -- and are carved
+    out; a carve-out that stops naming the node is stale. Each probe is then
+    shown live: the shapes it must refuse, and the near-misses it must leave
+    alone."""
+    repo = Path(__file__).resolve().parent.parent
+    tests = sorted(path.relative_to(repo).as_posix()
+                   for path in (repo / "sim").rglob("test_*.py"))
+    fork = re.compile(r"^\s*(?:async\s+)?def _import_with_file_access_poisoned\b"
+                      r"|\bast\.Import(?:From)?\b", re.M)
+    carve_outs = {
+        "sim/tests/test_evidence_record_artifacts.py",
+        "sim/tests/test_replay_equal.py",
+    }
+    for relpath in tests:
+        hit = fork.search((repo / relpath).read_text())
+        if relpath in carve_outs:
+            _check(f"{relpath} still walks ast.Import (else drop its carve-out)", hit is not None)
+        else:
+            _check(f"{relpath} carries no fork of the shared seam probes",
+                   hit is None, hit.group(0) if hit else None)
+    _check("the carve-outs name scripts that exist",
+           all(c in tests for c in carve_outs), sorted(c for c in carve_outs if c not in tests))
+    anchors = (
+        "sim/tests/test_raw_bit_battery.py",
+        "sim/tests/test_raw_bit_volume_model.py",
+        "sim/tests/test_ro_array_math.py",
+        "sim/tests/test_signoff_attest.py",
+    )
+    _check("the scan covers the four suites #928 consolidated",
+           all(a in tests for a in anchors), sorted(a for a in anchors if a not in tests))
+    for relpath in anchors:
+        roots, _ = imports_of(repo / relpath)
+        _check(f"{relpath} takes the seam probes from the shared harness",
+               "_test_check" in roots, sorted(roots))
+    fork_shapes = {
+        "helper": "def _import_with_file_access_poisoned(path):\n    pass\n",
+        "method": "class T:\n    def _import_with_file_access_poisoned(self, path):\n        pass\n",
+        "async": "async def _import_with_file_access_poisoned(path):\n    pass\n",
+        "import-walk": "for node in ast.walk(tree):\n    if isinstance(node, ast.Import):\n        pass\n",
+        "importfrom-walk": "elif isinstance(n, ast.ImportFrom) and n.level == 0:\n    pass\n",
+    }
+    near_misses = {
+        "shared-call": "fresh = import_with_file_access_poisoned(REPO_ROOT / lib)\n",
+        "call-walk": "called = {n.func.id for n in ast.walk(fn) if isinstance(n.func, ast.Call)}\n",
+        "prose": '"""The probe _import_with_file_access_poisoned lives in _test_check."""\n',
+    }
+    for name, text in fork_shapes.items():
+        found = fork.findall(text)
+        _check(f"the guard catches the {name} fork shape", len(found) == 1, found)
+    for name, text in near_misses.items():
+        found = fork.findall(text)
+        _check(f"the guard stays silent on the {name} near-miss", found == [], found)
+    for text in ('m = __import__("loadmod")', "er = __import__('evidence_record')",
+                 'if 0: load_module("x", None)', "from loadmod import load_module",
+                 "import evidence_record", "from evidence_record.mint import mint_record"):
+        _check(f"the by-path fork probe catches {text}", BY_PATH_FORK.search(text) is not None, text)
+    for text in ("`evidence_record.mint_record` instead carries an `analysis` key",
+                 "Does not call load_module at import time.", "from loadmod_x import y",
+                 '__import__("math")'):
+        _check(f"the by-path fork probe stays silent on {text!r}", BY_PATH_FORK.search(text) is None, text)
+    with tempfile.TemporaryDirectory() as td:
+        clean = Path(td) / "clean.py"
+        clean.write_text("from pathlib import Path\n\ndef read(p):\n    return p.read_text()\n")
+        fresh = import_with_file_access_poisoned(clean)
+        _check("the poisoned import probe imports a module that reads no file at import",
+               fresh.read(clean) == clean.read_text())
+        scanning = Path(td) / "scanning.py"
+        scanning.write_text("from pathlib import Path\nlist(Path('records').glob('*.json'))\n")
+        _checker.raises("the poisoned import probe catches an import-time record scan",
+                        lambda: import_with_file_access_poisoned(scanning),
+                        "import-time file access in scanning.py", exc_type=AssertionError)
+        fake = Path(td) / "repo"
+        for rel in ("sim/a/x.py", "sim/bin/y.py", "sim/a/notes.txt", "other/z.py",
+                    "sim/tests/test_x.py", "sim/tests/helper.py", "sim/tests/deep/test_y.py"):
+            (fake / rel).parent.mkdir(parents=True, exist_ok=True)
+            (fake / rel).write_text(rel)
+        _check("the campaign walk reads sim/ outside sim/tests/ only",
+               sim_campaign_sources(fake) == [("sim/a/x.py", "sim/a/x.py"), ("sim/bin/y.py", "sim/bin/y.py")],
+               sim_campaign_sources(fake))
+
+
 def main() -> int:
     check_klt_version_is_bare()
     check_klt_version_fails_closed()
@@ -921,6 +1021,7 @@ def main() -> int:
     check_the_gds_geometry_helpers_live_in_one_place()
     check_the_continuation_folder_lives_in_one_place()
     check_standalone_tests_share_test_check()
+    check_sim_tests_share_the_seam_probes()
     return _checker.summary("layout/test_klt_common.py")
 
 

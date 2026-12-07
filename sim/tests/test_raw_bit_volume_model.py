@@ -6,7 +6,6 @@ library it re-exports, sim/bin/raw_bit_model.py (stdlib only).
 """
 from __future__ import annotations
 
-import ast
 import contextlib
 import io
 import json
@@ -20,7 +19,14 @@ from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "sim" / "bin"))
+sys.path.insert(0, str(REPO_ROOT / "design"))
 from loadmod import load_module  # noqa: E402
+from _test_check import (  # noqa: E402
+    BY_PATH_FORK,
+    import_with_file_access_poisoned,
+    imports_of,
+    sim_campaign_sources,
+)
 import bitstream_stats  # noqa: E402
 import raw_bit_model  # noqa: E402
 import raw_bit_volume  # noqa: E402
@@ -205,40 +211,19 @@ class SharedLibrarySeam(unittest.TestCase):
         self.assertIn(self.LIBRARY, role)
 
     def test_library_imports_only_stdlib_and_its_seam_siblings(self):
-        tree = ast.parse((REPO_ROOT / self.LIBRARY).read_text())
-        modules = set()
-        for node in ast.walk(tree):
-            if isinstance(node, ast.Import):
-                modules.update(alias.name for alias in node.names)
-            elif isinstance(node, ast.ImportFrom):
-                modules.add(node.module)
-        self.assertEqual(modules, {"__future__", "hashlib", "json", "math", "random", "sys",
-                                   "pathlib", "_hashing", "bitstream_stats"})
+        self.assertEqual(imports_of(REPO_ROOT / self.LIBRARY)[0],
+                         {"__future__", "hashlib", "json", "math", "random", "sys",
+                          "pathlib", "_hashing", "bitstream_stats"})
 
     def test_library_executes_nothing_by_path(self):
         src = (REPO_ROOT / self.LIBRARY).read_text()
-        for needle in ("load_module", "evidence_record", "mint_behavioral_record"):
-            self.assertNotIn(needle, src, needle)
+        hit = BY_PATH_FORK.search(src)
+        self.assertIsNone(hit, hit.group(0) if hit else None)
+        self.assertNotIn("mint_behavioral_record", src)
 
     def test_library_import_scans_no_records(self):
-        fresh = self._import_with_file_access_poisoned(REPO_ROOT / self.LIBRARY)
+        fresh = import_with_file_access_poisoned(REPO_ROOT / self.LIBRARY)
         self.assertIs(fresh.mcv_estimate, bitstream_stats.mcv_estimate)
-
-    def test_the_import_probe_would_catch_a_record_scan(self):
-        with tempfile.TemporaryDirectory() as td:
-            scanning = Path(td) / "scanning.py"
-            scanning.write_text("from pathlib import Path\nlist(Path('records').glob('*.json'))\n")
-            with self.assertRaises(AssertionError):
-                self._import_with_file_access_poisoned(scanning)
-
-    @staticmethod
-    def _import_with_file_access_poisoned(path: Path):
-        """A fresh import of `path` with glob / read_text / open poisoned to fail loudly."""
-        why = f"import-time file access in {path.name}"
-        with mock.patch.object(Path, "glob", side_effect=AssertionError(why)), \
-                mock.patch.object(Path, "read_text", side_effect=AssertionError(why)), \
-                mock.patch("builtins.open", side_effect=AssertionError(why)):
-            return load_module(path.stem + "_import_probe", path)
 
     def test_cli_imports_the_record_helpers_from_the_shared_reader(self):
         self.assertIs(m.extract_sequence, raw_bit_volume.extract_sequence)
@@ -254,12 +239,9 @@ class SharedLibrarySeam(unittest.TestCase):
                 self.assertRegex((REPO_ROOT / rel).read_text(), r"(?m)^from raw_bit_model import ")
 
     def test_no_campaign_executes_the_cli_by_path(self):
-        for path in sorted((REPO_ROOT / "sim").rglob("*.py")):
-            rel = path.relative_to(REPO_ROOT).as_posix()
-            if rel.startswith("sim/tests/"):
-                continue
+        for rel, text in sim_campaign_sources(REPO_ROOT):
             with self.subTest(script=rel):
-                self.assertIsNone(self.BY_PATH.search(path.read_text()), rel)
+                self.assertIsNone(self.BY_PATH.search(text), rel)
 
     def test_the_by_path_scan_would_catch_a_re_fork(self):
         for src in ('brb = load_module("behavioral_raw_bit", p)\n',
@@ -279,23 +261,17 @@ class VolumeReaderSeam(unittest.TestCase):
                    "volume_record", "h_record", "bits"}
 
     def test_library_imports_only_stdlib_and_its_hashing_sibling(self):
-        tree = ast.parse((REPO_ROOT / self.LIBRARY).read_text())
-        modules = set()
-        for node in ast.walk(tree):
-            if isinstance(node, ast.Import):
-                modules.update(alias.name for alias in node.names)
-            elif isinstance(node, ast.ImportFrom):
-                modules.add(node.module)
-        self.assertEqual(modules, {"__future__", "json", "re", "sys", "pathlib", "_hashing"})
+        self.assertEqual(imports_of(REPO_ROOT / self.LIBRARY)[0],
+                         {"__future__", "json", "re", "sys", "pathlib", "_hashing"})
 
     def test_library_executes_nothing_by_path(self):
         src = (REPO_ROOT / self.LIBRARY).read_text()
-        for needle in ("load_module", "loadmod", "mint_behavioral_record",
-                       "from evidence_record", "import evidence_record"):
-            self.assertNotIn(needle, src, needle)
+        hit = BY_PATH_FORK.search(src)
+        self.assertIsNone(hit, hit.group(0) if hit else None)
+        self.assertNotIn("mint_behavioral_record", src)
 
     def test_library_import_scans_no_records(self):
-        fresh = SharedLibrarySeam._import_with_file_access_poisoned(REPO_ROOT / self.LIBRARY)
+        fresh = import_with_file_access_poisoned(REPO_ROOT / self.LIBRARY)
         self.assertEqual(fresh.TS20US_SOURCES, raw_bit_volume.TS20US_SOURCES)
         self.assertEqual(fresh.REPO_ROOT, REPO_ROOT)
 
