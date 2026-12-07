@@ -21,12 +21,15 @@ itself; `--check` compares against those files instead.
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import struct
+import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+REPO = HERE.parents[3]
+sys.path.insert(0, str(REPO / "layout" / "bin"))
+from _hashing import sha256_file  # noqa: E402
 
 #: columns in output order: (header, rawfile vector). The sampler nodes are
 #: resolved from plan.json's `sampler_map` (the library port each sampler
@@ -181,13 +184,9 @@ def main(argv: list[str] | None = None) -> int:
         raise SystemExit(f"{len(rows)} sampled rows for {len(instants())} instants")
     csv = [",".join(h for h, _ in cols)]
     csv += [",".join(f"{v:.9g}" for v in (t, *r)) for t, r in zip(taken, rows)]
-    h = hashlib.sha256()
-    with open(args.raw, "rb") as f:
-        for chunk in iter(lambda: f.read(1 << 24), b""):
-            h.update(chunk)
     meta = {
         "source": "the probe run's waveform.raw (not committed; the deck's own .save set)",
-        "raw_sha256": h.hexdigest(), "raw_bytes": args.raw.stat().st_size,
+        "raw_sha256": sha256_file(args.raw), "raw_bytes": args.raw.stat().st_size,
         "raw_points": npoints, "raw_vectors": len(names),
         "columns": [h for h, _ in cols],
         "windows_s": [list(w) for w in WINDOWS],

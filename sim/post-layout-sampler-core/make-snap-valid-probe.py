@@ -43,7 +43,6 @@ output. Nothing here simulates anything.
 from __future__ import annotations
 
 import argparse
-import hashlib
 import importlib.util
 import json
 import sys
@@ -53,7 +52,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 sys.path.insert(0, str(REPO / "layout" / "bin"))
-from _hashing import sha256_file  # noqa: E402
+from _hashing import sha256_file, sha256_text  # noqa: E402
 
 ARCHIVE = HERE / "corners" / "ts20u-125C-1.98V"
 PEX_LIB = REPO / "layout" / "pex-sampler-core" / "sampler_core_pex.spice"
@@ -351,7 +350,7 @@ def main(argv: list[str] | None = None) -> int:
     with tempfile.TemporaryDirectory() as td:
         base_req = gen.make_request(Path(td) / "base", 125.0)
     body = gen.deck_body(False)
-    if hashlib.sha256(body.encode()).hexdigest() != archived_sha:
+    if sha256_text(body) != archived_sha:
         raise SystemExit("base deck is not PR #628's hot deck")
     saves = probe_saves(s0, s1)
     extra = ["", "* ---- issue #865 probe: saved nodes (no circuit change) ---------"]
@@ -397,7 +396,7 @@ def main(argv: list[str] | None = None) -> int:
         "archived_run": {"directory": str(ARCHIVE.relative_to(REPO)),
                          "netlist_sha256": archived_sha,
                          "report": "report.json"},
-        "netlist_sha256": hashlib.sha256(deck.encode()).hexdigest(),
+        "netlist_sha256": sha256_text(deck),
         "netlist_delta": "appended .save lines only; every archived card unchanged",
         "request_delta": {"backend": "local (no batch block)",
                           "options.waveforms": "true (the rawfile for the trace)",
