@@ -141,6 +141,46 @@
   },
   "sampler_map": [
     {
+      "d_net": "ro2",
+      "nodes": {
+        "clk": "xarr.xpex.clk__t35",
+        "clkb": "xarr.xpex.clkb__t34",
+        "d": "xarr.xpex.ro2__t4",
+        "m": "xarr.xpex.m__t24",
+        "m_nand": "xarr.xpex.m__t54",
+        "mb": "xarr.xpex.mb__t04",
+        "mb_nand": "xarr.xpex.mb__t64",
+        "mc": "xarr.xpex.mc__t14",
+        "qb": "xarr.xpex.qb__t44",
+        "rst_n": "xarr.xpex.rst_n__t1",
+        "rst_n_slave": "xarr.xpex.rst_n__t3",
+        "s": "xarr.xpex.s__t04",
+        "s_gate": "xarr.xpex.s__t34"
+      },
+      "port": "raw_bit",
+      "q_fragment": "raw_bit__t0"
+    },
+    {
+      "d_net": "xo",
+      "nodes": {
+        "clk": "xarr.xpex.clk__t22",
+        "clkb": "xarr.xpex.clkb__t2",
+        "d": "xarr.xpex.xo__t3",
+        "m": "xarr.xpex.m__t2",
+        "m_nand": "xarr.xpex.m__t0",
+        "mb": "xarr.xpex.mb__t1",
+        "mb_nand": "xarr.xpex.mb__t0",
+        "mc": "xarr.xpex.mc__t0",
+        "qb": "xarr.xpex.qb__t4",
+        "rst_n": "xarr.xpex.rst_n__t10",
+        "rst_n_slave": "xarr.xpex.rst_n__t11",
+        "s": "xarr.xpex.s__t0",
+        "s_gate": "xarr.xpex.s__t2"
+      },
+      "port": "raw_valid",
+      "q_fragment": "raw_bit__t02"
+    },
+    {
       "d_net": "vdd",
       "nodes": {
         "clk": "xarr.xpex.clk__t25",
@@ -159,6 +199,26 @@
       },
       "port": "ring_bit1",
       "q_fragment": "raw_bit__t03"
+    },
+    {
+      "d_net": "ro1",
+      "nodes": {
+        "clk": "xarr.xpex.clk__t28",
+        "clkb": "xarr.xpex.clkb__t33",
+        "d": "xarr.xpex.ro1__t4",
+        "m": "xarr.xpex.m__t23",
+        "m_nand": "xarr.xpex.m__t53",
+        "mb": "xarr.xpex.mb__t03",
+        "mb_nand": "xarr.xpex.mb__t63",
+        "mc": "xarr.xpex.mc__t03",
+        "qb": "xarr.xpex.qb__t43",
+        "rst_n": "xarr.xpex.rst_n__t9",
+        "rst_n_slave": "xarr.xpex.rst_n__t8",
+        "s": "xarr.xpex.s__t03",
+        "s_gate": "xarr.xpex.s__t33"
+      },
+      "port": "ring_bit2",
+      "q_fragment": "raw_bit__t04"
     },
     {
       "d_net": "ro3",
@@ -199,66 +259,6 @@
       },
       "port": "ring_bit4",
       "q_fragment": "raw_bit__t06"
-    },
-    {
-      "d_net": "xo",
-      "nodes": {
-        "clk": "xarr.xpex.clk__t22",
-        "clkb": "xarr.xpex.clkb__t2",
-        "d": "xarr.xpex.xo__t3",
-        "m": "xarr.xpex.m__t2",
-        "m_nand": "xarr.xpex.m__t0",
-        "mb": "xarr.xpex.mb__t1",
-        "mb_nand": "xarr.xpex.mb__t0",
-        "mc": "xarr.xpex.mc__t0",
-        "qb": "xarr.xpex.qb__t4",
-        "rst_n": "xarr.xpex.rst_n__t10",
-        "rst_n_slave": "xarr.xpex.rst_n__t11",
-        "s": "xarr.xpex.s__t0",
-        "s_gate": "xarr.xpex.s__t2"
-      },
-      "port": "raw_valid",
-      "q_fragment": "raw_bit__t02"
-    },
-    {
-      "d_net": "ro1",
-      "nodes": {
-        "clk": "xarr.xpex.clk__t28",
-        "clkb": "xarr.xpex.clkb__t33",
-        "d": "xarr.xpex.ro1__t4",
-        "m": "xarr.xpex.m__t23",
-        "m_nand": "xarr.xpex.m__t53",
-        "mb": "xarr.xpex.mb__t03",
-        "mb_nand": "xarr.xpex.mb__t63",
-        "mc": "xarr.xpex.mc__t03",
-        "qb": "xarr.xpex.qb__t43",
-        "rst_n": "xarr.xpex.rst_n__t9",
-        "rst_n_slave": "xarr.xpex.rst_n__t8",
-        "s": "xarr.xpex.s__t03",
-        "s_gate": "xarr.xpex.s__t33"
-      },
-      "port": "ring_bit2",
-      "q_fragment": "raw_bit__t04"
-    },
-    {
-      "d_net": "ro2",
-      "nodes": {
-        "clk": "xarr.xpex.clk__t35",
-        "clkb": "xarr.xpex.clkb__t34",
-        "d": "xarr.xpex.ro2__t4",
-        "m": "xarr.xpex.m__t24",
-        "m_nand": "xarr.xpex.m__t54",
-        "mb": "xarr.xpex.mb__t04",
-        "mb_nand": "xarr.xpex.mb__t64",
-        "mc": "xarr.xpex.mc__t14",
-        "qb": "xarr.xpex.qb__t44",
-        "rst_n": "xarr.xpex.rst_n__t1",
-        "rst_n_slave": "xarr.xpex.rst_n__t3",
-        "s": "xarr.xpex.s__t04",
-        "s_gate": "xarr.xpex.s__t34"
-      },
-      "port": "raw_bit",
-      "q_fragment": "raw_bit__t0"
     }
   ],
   "saved_probe_nodes": [

@@ -46,7 +46,6 @@ import argparse
 import hashlib
 import importlib.util
 import json
-import re
 import sys
 import tempfile
 from pathlib import Path
@@ -171,8 +170,9 @@ def map_samplers(pex: Path = PEX_LIB) -> list[dict]:
     """The six sampler copies of the PEX core, traced by connectivity.
 
     Each entry names the library port the output inverter drives, the
-    top-level net on the input gate, and the fragments to probe. The order
-    is the extractor's: copy k's fragments carry `__t<k><i>`.
+    top-level net on the input gate, and the fragments to probe. Entries
+    follow OUTPUT_PORTS; the extractor's fragment numbers carry no copy
+    index, so they are never parsed.
     """
     N = _Netlist(pex)
     vdd, vss = N.comp("vdd"), N.comp("vss")
@@ -218,10 +218,10 @@ def map_samplers(pex: Path = PEX_LIB) -> list[dict]:
                 "rst_n": rst_p[2], "rst_n_slave": srst_p[2],
             },
         })
-    samplers.sort(key=lambda s: int(re.search(r"__t(\d)", s["nodes"]["m"]).group(1)))
     by_port = {s["port"]: s for s in samplers}
-    if sorted(by_port) != sorted(OUTPUT_PORTS):
+    if len(samplers) != len(OUTPUT_PORTS) or sorted(by_port) != sorted(OUTPUT_PORTS):
         raise SystemExit(f"sampler map covers {sorted(by_port)}, not {OUTPUT_PORTS}")
+    samplers = [by_port[p] for p in OUTPUT_PORTS]
     for s in samplers:
         for k, v in s["nodes"].items():
             s["nodes"][k] = f"{DUT}.{CORE_INSTANCE}.{v}"

@@ -54,7 +54,8 @@ def columns() -> list[tuple[str, str]]:
     return cols + TAIL
 
 
-#: sample instants: (from, to, step) in seconds; the nearest raw point is taken
+#: sample instants: (from, to, step) in seconds, `to` a whole number of steps
+#: after `from`; the nearest raw point to each is taken
 WINDOWS = [
     (240e-9, 420e-9, 5e-9),      # reset release at 300 ns, first capture at 320 ns
     (318e-9, 326e-9, 0.5e-9),
@@ -63,14 +64,17 @@ WINDOWS = [
     (30.26e-6, 30.32e-6, 1e-9),  # the 30.28 us falling edge: slave opaque
     (30.5e-6, 35.25e-6, 250e-9),
     (35.29e-6, 35.31e-6, 1e-9),  # the 35.3 us snapshot
-    (35.5e-6, 40.3e-6, 500e-9),
+    (35.5e-6, 40.0e-6, 500e-9),
 ]
 
 
 def instants() -> list[float]:
     out = []
     for a, b, step in WINDOWS:
-        out += [a + k * step for k in range(int(round((b - a) / step)) + 1)]
+        n = (b - a) / step
+        if abs(n - round(n)) > 1e-9:
+            raise SystemExit(f"window {a}-{b} is not a whole number of {step} steps")
+        out += [a + k * step for k in range(int(round(n)) + 1)]
     return out
 
 

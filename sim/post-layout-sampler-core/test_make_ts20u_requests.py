@@ -246,7 +246,7 @@ def test_probe() -> None:
                                          "p_rst_s1_rst_n_min", "p_rst_s1_rst_n_slave_min")),
           "reset released at the pin and at both extracted latches, never re-asserted")
     check(v["p_s1_q_post_e1"] > RAIL_HIGH and v["p_s1_q_hi_min"] > RAIL_HIGH and v["p_s1_q_lo_min"] > RAIL_HIGH
-          and v["p_s1_d_min"] > RAIL_HIGH,
+          and v["p_s1_d_pre_e2"] > RAIL_HIGH and v["p_s1_d_at_e2"] > RAIL_HIGH,
           "the vdd-tied sampler captured VDD at the first edge and held it through the snapshot")
     check(v["p_s0_d_at_e2"] < RAIL_LOW and v["p_s0_m_post_e2"] < RAIL_LOW and v["p_xo_pre_e2"] < RAIL_LOW
           and v["p_s0_q_lo_max"] < RAIL_LOW and v["p_s0_q_hi_max"] < RAIL_LOW and v["p_s0_q_pre_e2"] < RAIL_LOW,

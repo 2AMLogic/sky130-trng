@@ -51,7 +51,7 @@ disagrees with the design's `d` pin.
 | deck | `36342ad55f4e...` | `461b2c138a50...` = the archived deck plus `.save` lines; every archived card unchanged (`plan.json` pins both) |
 | request | 74 cards, backend batch | the same 74 (the two `*_snap_valid` now with the rail limits) plus 81 probe cards, backend local, `waveforms: true` |
 | PDK | open_pdks `f6eeac7d`, search root `~/.ciel` | the same revision, `--pdk-root ~/.ciel` |
-| simulator | ngspice 47 (fleet runner klt 0.9.0, m6i.4xlarge, 2758 s) | ngspice 47 (local build 2026-11-13, klt 0.10.1.dev915, 2961 s) |
+| simulator | ngspice 47 (fleet runner klt 0.9.0, m6i.4xlarge, 2758 s) | ngspice 47 (local build 2026-11-13, klt 0.10.1.dev959, 2656 s) |
 
 The probe reproduces the archived run: all 74 common cards agree to the last
 recorded digit (largest relative difference 0), including `x_snap_valid` =
@@ -101,8 +101,10 @@ not a sampling glitch.
 `s0` captured `xo` LOW at E1 as well, so its output never moves: it is LOW
 before E2, after E2, across the falling edge at 30.28 us and at 35.3 us, with
 no transition in between. `s1` went HIGH at the first capture and stays there;
-`p_s1_d_min` shows its input never leaving 1.98 V. Nothing is lost across the
-15 us hold at the maximum-leakage corner, on either sampler.
+its input reads 1.980 V at both capture edges and in every sampled row of
+`trace.csv`. After the next rising edge (40.32 us) `praw_valid` reads 1.98 V
+again: the sampler keeps capturing `xo`. Nothing is lost across the 15 us hold
+at the maximum-leakage corner, on either instrumented sampler.
 
 **In-deck schematic control.** `v(raw_valid)` reads 0.404 mV at 250 ns and
 1.980 V at 400 ns, and stays within 1.9743 ... 1.9894 V from 400 ns to
@@ -116,10 +118,11 @@ bit, not evidence of a working `raw_valid`.
 ## Verdict for DR-0021
 
 599.616 uW stands as a measurement of a functioning hot-corner extracted
-circuit on open_pdks `f6eeac7d`: every sampler captured and held, and port
-names do not change the circuit or its rail currents. It remains a recorded
-failure against the README's `< 500 uW` whole-block target. DR-0021's decision
-(P-C) is unchanged.
+circuit on open_pdks `f6eeac7d`: both instrumented samplers captured and
+held, all six extracted outputs sit at a rail at the snapshot, and port names
+do not change the circuit or its rail currents. It remains a recorded failure
+against the README's `< 500 uW` whole-block target. DR-0021's decision (P-C)
+is unchanged.
 
 ## Limits
 
@@ -142,13 +145,13 @@ had labelled every card `characterization_without_limits` under
 |---|---|
 | `request.json`, `plan.json` | the probe request (regenerate with `make-snap-valid-probe.py <corners>`); `plan.json` carries the deck sha, the sampler map and the alias check |
 | `report.json` | `klt sim` report: 155 cards, status `fail` on `x_snap_valid` |
-| `trace.csv`, `trace.json` | the reduced waveform (267 rows) and its provenance: the raw's sha256, 808,110 points x 61 vectors, the sample windows |
+| `trace.csv`, `trace.json` | the reduced waveform (266 rows) and its provenance: the raw's sha256, 808,110 points x 63 vectors, the sample windows |
 | `grade-snap-valid.py`, `grading.json` | the evaluator demonstration |
 | `reduce-trace.py` | rawfile to `trace.csv` |
 
 `netlist.cir` is gitignored like every deck under `corners/`: it is the
-generator's output. The rawfile is not committed (1.1 GB); `trace.json` records
-its sha256.
+generator's output. The rawfile is not committed (1.19 GB); `trace.json`
+records its sha256.
 
 ## Reproduce
 
