@@ -78,9 +78,10 @@ connectivity graph and collapsed a routed design into one island with a
 false `erc.supply_short` (klayout-tools#2169, gf180-drone-fc's FRICTION
 F-034). klayout-tools 0.6.0 — the first tagged release carrying the fix
 (#2186: ties are evaluated in their own second extraction and cannot
-touch `gates[]` or the `nets[]` findings) — is both the CI grader pin
-(since issue #160) and the build the committed report now records, so
-the spec declares its ties:
+touch `gates[]` or the `nets[]` findings) — is the build the committed
+report records, and it was the `signoff-check` grader pin in
+`.github/workflows/ci.yml` from issue #160 until #164 moved it, so the
+spec declares its ties:
 
 - **Six entries, one per distinct well/substrate-to-supply tie.** The
   measured partition of the 90 merged nwell regions (klayout.db
