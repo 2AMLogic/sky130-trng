@@ -221,7 +221,7 @@ class CommittedRecords(unittest.TestCase):
             self.assertEqual(rc, 0, err.getvalue())
 
     def test_a_tampered_record_fails_the_replay(self) -> None:
-        (slug, paths), = _reread_records().items()
+        paths = next(iter(_reread_records().values()))
         rec = json.loads(paths[0].read_text())
         rec["reports"][0]["reread"]["raw_valid"] = 0.0
         with tempfile.TemporaryDirectory() as td:
