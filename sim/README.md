@@ -276,6 +276,33 @@ Two rules from the root `CLAUDE.md` govern everything under this directory:
   `digital-repaired-compaction/runs/20261010-092825-main`.
   The allowlist honours artifact paths too.
 
+  Public evidence content (issue #708): a record minted from here on omits
+  the instance-identifying fields of a `klt` response's `environment.remote`
+  block (`instance_id`, `ami_id`, `availability_zone`) and client absolute
+  paths (e.g. `environment.client_ngspice_binary`, and the `log` / `deck`
+  and other artifact paths that point into a client worktree), and keeps
+  `instance_type`, `job_id` and every other key. `instance_type` is what a
+  reader needs to interpret a runtime figure; the identifiers add no
+  reproducibility value that it, `job_id` and the provenance hashes do not
+  already carry. This is an operator decision (2026-12-06), so their
+  absence from a new record is deliberate, not missing provenance. It
+  covers new records only: records already committed keep those fields and
+  are not rewritten or redacted, this directory being append-only. The `klt`
+  emitters are being fixed upstream
+  ([klayout-tools#9187](https://github.com/2AMLogic/klayout-tools/issues/9187));
+  until that fix ships in the `klt` release a run uses, redact by hand
+  before committing: the `instance_id`, `ami_id` and `availability_zone`
+  keys, `client_ngspice_binary`, and every absolute client path wherever it
+  appears (artifact `log` / `deck` paths, `.loom/worktrees/...` locations,
+  home directories), whether in the saved response (`report.json`,
+  `*.klt-sim.json`, `klt pex --measure-command` responses) or in a record or
+  summary derived from it. Where a reference is still needed, use a
+  repo-relative path; otherwise omit the client-local location. Keep
+  `job_id`, `instance_type` and the provenance hashes. Redact the response
+  before running a reducer that hashes it into the record (`report_sha256`,
+  `response_sha256`), so the cited hash is the hash of the file as
+  committed.
+
 ## Quick start
 
 ```bash
@@ -1487,7 +1514,9 @@ ids and the submitting client version are in the records. See the open `2AMLogic
    `manifests/artifacts/<slug>-<record-id>.manifest.json` and the summary
    `sim/<slug>/artifacts/<record-id>.md`. The raw logs are not committed: they
    are in the artifact store, and the manifest's sha256s are what make the
-   record auditable (see "Artifact store" below).
+   record auditable (see "Artifact store" below). Nothing committed may
+   carry the instance identifiers or client paths the public-evidence rule
+   excludes ("Public evidence content", under the append-only rule above).
 
 A record id is never reused: the runner refuses to start if
 `sim/<slug>/records/<record-id>.md` (or its `.json` twin, or the matching
