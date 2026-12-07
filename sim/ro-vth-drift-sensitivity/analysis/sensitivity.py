@@ -29,7 +29,6 @@ from __future__ import annotations
 
 import argparse
 import glob
-import hashlib
 import gzip
 import json
 import math
@@ -48,7 +47,7 @@ sys.path.insert(0, str(REPO / "layout" / "bin"))
 from measurement_names import measurements_by_name  # noqa: E402  (#670: the array deck's names are lifted from a template)
 import aging  # noqa: E402
 import campaign as C  # noqa: E402
-from _hashing import sha256_json  # noqa: E402  (issue #669: the one canonical-JSON digest, verified byte-identically by behavioral_raw_bit.py)
+from _hashing import sha256_bytes, sha256_json  # noqa: E402  (issue #669: the one canonical-JSON digest, verified byte-identically by behavioral_raw_bit.py)
 from replay_equal import replay_equal as _replay_equal  # noqa: E402  (issue #519: one shared replay equality)
 from evidence_record import mint_record, new_record_id, read_corner_bundle, write_corner_bundle  # noqa: E402
 from lock_proximity import closeness as lock_closeness, ratio_label  # noqa: E402
@@ -933,7 +932,7 @@ def check(recpath):
     for nm, pl, rs in chunks:
         info = pl["info"]
         nl_bytes = (cdir / f"{nm}.netlist.cir").read_bytes()
-        nl_sha = hashlib.sha256(nl_bytes).hexdigest()
+        nl_sha = sha256_bytes(nl_bytes)
         resp_raw = ((rs.get("provenance") or {}).get("input") or {}).get("content_hash")
         # compare the complete tagged identifier: only a literal `sha256:` prefix
         # is stripped, so another algorithm tag (or any other prefix) mismatches
