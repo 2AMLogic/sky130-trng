@@ -1490,6 +1490,18 @@ set the output is unverified. The reducer binds the six fleet reports to
 their PVT and to the original PEX wiring evidence. Four output aliases in
 that library disagree with the contemporaneous LVS correspondence (#865).
 
+Issue #865 traced the low `raw_valid` snapshot in PR #628's hot extracted
+20 us run. A single-corner probe of that deck, run locally on the same
+open_pdks revision, reproduced all 74 archived cards to the last digit and
+showed both instrumented samplers capturing and holding correctly: the LOW
+is a sample of the combining node, because the committed PEX library names
+the `xo` sampler's output `raw_valid` and the `vdd`-tied sampler's output
+`ring_bit1` (four stale aliases in `layout/pex-sampler-core/pex.json`, #942).
+599.6 uW stands as a functioning hot-corner measurement and a recorded
+failure against `< 500 uW`. The two deterministic `*_snap_valid` snapshots
+now carry VDD +/- 50 mV limits. The evidence is in
+`post-layout-sampler-core/corners/ts20u-125C-1.98V-probe/`.
+
 ## Threshold-shift (BTI/HCI-like) sensitivity of the RO array (issue #254)
 
 `ro-vth-drift-sensitivity/` is a bounded **sensitivity** campaign: a repository-owned gate-offset
