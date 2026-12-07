@@ -47,7 +47,6 @@ partial table. No klt, no PDK, no ngspice runs here.
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import math
 import re
@@ -126,10 +125,6 @@ def read_json(p: Path) -> dict:
         raise EvidenceError(f"missing input {p}") from None
     except (OSError, ValueError) as exc:
         raise EvidenceError(f"unreadable input {p}: {exc}") from None
-
-
-def sha256_file(p: Path) -> str:
-    return hashlib.sha256(p.read_bytes()).hexdigest()
 
 
 def corner_measurements(report: dict, name: str) -> dict[str, float]:

@@ -45,11 +45,16 @@ import json
 import math
 import re
 import shutil
+import sys
 import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
+sys.path.insert(0, str(REPO / "sim" / "bin"))
+from replay_equal import replay_equal  # noqa: E402  (DR-0020: the one float rule, never a private one)
+
+close = replay_equal
 
 
 def _load(name: str, path: Path):
@@ -106,10 +111,10 @@ def test_pex_resize() -> None:
             continue
         dw = float(mx["w"]) - float(my.group(3))
         ok_geom &= (float(my.group(3)) * 2 == float(mx["w"])
-                    and math.isclose(float(my.group(4)) * 2, float(mx["as"]))
-                    and math.isclose(float(my.group(5)) * 2, float(mx["ad"]))
-                    and math.isclose(float(my.group(6)), float(mx["ps"]) - 2 * dw)
-                    and math.isclose(float(my.group(7)), float(mx["pd"]) - 2 * dw)
+                    and close(float(my.group(4)) * 2, float(mx["as"]))
+                    and close(float(my.group(5)) * 2, float(mx["ad"]))
+                    and close(float(my.group(6)), float(mx["ps"]) - 2 * dw)
+                    and close(float(my.group(7)), float(mx["pd"]) - 2 * dw)
                     and my.group(1) == mx.group("nodes") and my.group(2) == mx["dev"])
     check(ok_geom, "every rewritten card: W, AS, AD halve; PS, PD lose 2 dW; nodes and type kept")
     p = sum(1 for x, _ in changed if "pfet" in x and "W=1.68" in x)
@@ -254,24 +259,24 @@ def test_arithmetic() -> None:
     m = synth_meas((-1e-5,) * 4, -2e-5, {"i_vddx12_act": -1e-5, "i_vddx3_act": -3e-6,
                                            "i_vddsb_act": -4e-6, "i_vddsr_act": -2e-6, "i_vddsv_act": -1e-7})
     g = R.group_uw(m)
-    check(math.isclose(g["rings"], 4 * 10e-6 * 1.98 * 1e6), "rings = 4 rails x VDD")
-    check(math.isclose(g["buffers"], 20e-6 * 1.98 * 1e6), "buffers = their rail x VDD")
-    check(math.isclose(g["xor12"], 10e-6 * 1.98 * 1e6) and math.isclose(g["xor3"], 3e-6 * 1.98 * 1e6),
+    check(close(g["rings"], 4 * 10e-6 * 1.98 * 1e6), "rings = 4 rails x VDD")
+    check(close(g["buffers"], 20e-6 * 1.98 * 1e6), "buffers = their rail x VDD")
+    check(close(g["xor12"], 10e-6 * 1.98 * 1e6) and close(g["xor3"], 3e-6 * 1.98 * 1e6),
           "each XOR level on its own rail")
-    check(math.isclose(g["samplers"], (4e-6 + 2e-6 + 1e-7) * 1.98 * 1e6), "samplers = sb + sr + sv")
-    check(math.isclose(g["shared"], sum(g[k] for k in ("buffers", "xor12", "xor3", "samplers"))),
+    check(close(g["samplers"], (4e-6 + 2e-6 + 1e-7) * 1.98 * 1e6), "samplers = sb + sr + sv")
+    check(close(g["shared"], sum(g[k] for k in ("buffers", "xor12", "xor3", "samplers"))),
           "shared VDD = buffers + both XOR levels + samplers")
-    check(math.isclose(g["total"], g["rings"] + g["shared"]), "total = rings + shared")
+    check(close(g["total"], g["rings"] + g["shared"]), "total = rings + shared")
     check(R.verdict(499.999999) == "PASS" and R.verdict(500.0) == "FAIL" and R.verdict(500.000001) == "FAIL",
           "verdict is strict: exactly 500 uW fails")
     e = R.entropy_margin(5.0, 5.0, 6.0e-3, 5.946e-3, 19.31e-6)
     check(e["q_ratio"] == 6.0e-3 / 5.946e-3 and e["t0_shift_pct"] == 0.0, "margin: identical period, identical Q")
     e = R.entropy_margin(5.0, 5.5, 6.0e-3, 5.946e-3, 19.31e-6)
-    check(math.isclose(e["q_array"], 6.0e-3 * (5.0 / 5.5) ** 3), "Q scales with the cube of the period ratio")
-    check(math.isclose(e["t_s_min_us"], 19.31 / ((5.0 / 5.5) ** 3)), "a slower ring needs a longer T_s")
-    check(math.isclose(R.n_max_combine(1.6e-9, 122e-12), 1.6e-9 / 2 / 122e-12), "N_max_combine = T_0 / (2 w_90)")
+    check(close(e["q_array"], 6.0e-3 * (5.0 / 5.5) ** 3), "Q scales with the cube of the period ratio")
+    check(close(e["t_s_min_us"], 19.31 / ((5.0 / 5.5) ** 3)), "a slower ring needs a longer T_s")
+    check(close(R.n_max_combine(1.6e-9, 122e-12), 1.6e-9 / 2 / 122e-12), "N_max_combine = T_0 / (2 w_90)")
     sw = {R.ram.SWING_KEY[w]: s for w, s in zip(R.ram.WIDTHS_DESC, (1.04, 1.03, 1.0, 0.95, 0.85, 0.6, 0.4, 0.2, 0.1))}
-    check(math.isclose(R.w90_of(sw) * 1e12, 140 + (0.95 - 0.9) / (0.95 - 0.85) * (100 - 140)),
+    check(close(R.w90_of(sw) * 1e12, 140 + (0.95 - 0.9) / (0.95 - 0.85) * (100 - 140)),
           "w_90 is the committed interpolation between the bracketing widths")
     sw2 = dict(sw, **{R.ram.SWING_KEY[w]: 0.95 for w in R.ram.WIDTHS_DESC})
     check(raises(R.w90_of, R.EvidenceError, sw2), "a sweep that never reaches 0.90 refuses")
@@ -336,10 +341,10 @@ def test_load_ts20u() -> None:
             write_ts20u_dir(d, "gate", "m40C", vals, "d" * 64)
             r = R.load_ts20u("gate", "m40C")
             x = r["legs"]["x"]
-            check(math.isclose(x["rings_uw"], 4 * 10e-6 * 1.98 * 1e6) and math.isclose(x["block_uw"], 220e-6 * 1.98 * 1e6),
+            check(close(x["rings_uw"], 4 * 10e-6 * 1.98 * 1e6) and close(x["block_uw"], 220e-6 * 1.98 * 1e6),
                   "legs: rails and block from the .meas cards, signed, times VDD")
-            check(math.isclose(x["total_uw"], x["helper_uw"]), "a helper that agrees loads")
-            check(all(math.isclose(t, 5.0) for t in x["periods_ns"]), "ring periods = (rise13 - rise3) / 10")
+            check(close(x["total_uw"], x["helper_uw"]), "a helper that agrees loads")
+            check(all(close(t, 5.0) for t in x["periods_ns"]), "ring periods = (rise13 - rise3) / 10")
             check(R.verdict(x["total_uw"]) == "FAIL" and R.verdict(r["legs"]["s"]["total_uw"]) == "PASS",
                   "514.8 uW fails, 277.2 uW passes")
             # helper disagrees
@@ -405,7 +410,7 @@ def test_verdict_failed_job() -> None:
             check(r["job_outcome"] == "completed; verdict fail (klt exit 3)"
                   and r["failed_limits"] == ["x_snap_valid"],
                   "a job that ended in klt's verdict exit loads, and names the card that missed its limit")
-            check(math.isclose(r["legs"]["x"]["total_uw"], (4 * 1e-5 + 2.2e-4) * 1.98 * 1e6),
+            check(close(r["legs"]["x"]["total_uw"], (4 * 1e-5 + 2.2e-4) * 1.98 * 1e6),
                   "its measurements are reduced, not discarded")
             rep = verdict_failed_report(vals, state="failed", code="3", status="fail", engine_exit=1)
             (d / "report.json").write_text(json.dumps(rep))
@@ -511,7 +516,7 @@ def test_committed_probes() -> None:
         check(rf["ring_gate_max_save_uw"][tag] < 0.04 * summary["probes"][f"split-base-std-{tag}"]["total"]
               and rf["bias_fixed_sigma_max_save_uw"][tag] < 3.0,
               f"{tag}: ring gating and bias are bounded under 4 % / 3 uW by the DR-0003 margin")
-    check(math.isclose(summary["refuted_by_dr0003"]["duty_floor"],
+    check(close(summary["refuted_by_dr0003"]["duty_floor"],
                        1 / summary["dr0003_inputs"]["margin_ratio"]), "duty floor is the reciprocal of the margin")
     check(summary.get("ts20u") is None, "probes-only summary carries no fleet block")
     check("sampler_output_aliases" not in summary and "pr628_agreement_uw" not in summary,
@@ -585,8 +590,7 @@ def test_committed_fleet() -> None:
         check("wires the six sampler outputs as the design does" in body,
               "with an agreeing descriptor, the record says the library is wired as designed")
     dg = summary["digital_leakage_125c_uw"]
-    check(math.isclose(dg["liberty_100c_view_uw"], 19.3287, abs_tol=1e-4)
-          and math.isclose(dg["extrapolated_125c_uw"], 73.8013, abs_tol=1e-4),
+    check(dg["liberty_100c_view_uw"] == 19.3287 and dg["extrapolated_125c_uw"] == 73.8013,
           "the digital leakage figures are read from DR-0018's standby record")
     check(R.TARGET_UW - x["gatex"]["125C"] < dg["liberty_100c_view_uw"],
           "the projected G+X headroom at +125 C is below the digital leakage lower bound")
