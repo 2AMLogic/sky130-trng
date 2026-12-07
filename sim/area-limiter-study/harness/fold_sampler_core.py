@@ -9,7 +9,7 @@ origins, ``layout/sampler_dff/compose.response.json``'s and
 composed, no DRC/LVS run -- every figure is labelled an estimate in the
 record.
 
-Fold F1 (the recommended estimate): the six-sampler bank -- the width
+Fold F1 (candidate for rail extraction): the six-sampler bank -- the width
 driver at 55.66 um pitch -- is folded into two rows of three; the
 ro_array_core ring row keeps its committed internal geometry byte-for-byte
 (all four rings in one row at the 55.3 um pitch DR-0003 draws), so the

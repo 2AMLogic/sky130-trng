@@ -140,7 +140,7 @@ macros. The four-word study reported the following areas.
 The two-word physical comparison awaits #702/#703. Amending the target would
 change the constraint for future designs and requires an operator rationale.
 
-[Area study (#599), folded floorplans and FIFO sizing](../../sim/area-limiter-study/records/20261206-151929-59a79273.md)
+[Four-word layout area efficiency and fold estimates (#599)](../../sim/area-limiter-study/README.md#area-comparison) · [Measured FIFO sizing and attribution](../../sim/area-limiter-study/records/20261121-082710-14fc78f.md)
 
 ## Operator options: power (pending evidence, not pre-decided)
 

@@ -24,7 +24,8 @@ record links its raw artifacts through its committed manifest.
   [Production mapping and equivalence](../digital-synthesis/records/20261203-175028-5587b2ac.md)
 * **Item 2 (estimated — placement dry run)**: folded `sampler_core`
   arrangements from the committed cell recipe's own geometry. F1 (samplers
-  3+3, ring row byte-identical) is the recommended estimate.
+  3+3, ring row byte-identical) is the first candidate for extraction.
+  The rail-drop estimate below limits that recommendation to a geometry study.
 * **Item 3 (measured inputs, exact arithmetic)**: the composition-overhead
   account — non-macro area of the drawn four-word block decomposed into
   five disjoint rectangles.
@@ -49,6 +50,47 @@ met5 lanes with at least 7 µm pitch. The fixed-edge estimate omits a new
 escape corridor for the four taps west of the digital east edge at x = 200 µm.
 [Fold geometry and all floorplan rows](records/20261206-151929-59a79273.md)
 
+### Area efficiency of the four-word GDS
+
+**Economy review — revise the east-side floorplan.** The all-layer overview
+and quadrant renders show a dense digital macro in the southwest. Its east
+pins need access to the analog row above. The southeast quadrant contains
+long signal routes with open space between them. The top band contains the
+ring and sampler circuitry, their supplies and the boundary pads.
+
+| `klt economy` metric on `trng_whole` | Result |
+|---|---|
+| Drawn area / bounding-box area | 65,381.1 / 126,116.4 µm² = 51.84% (mixed-signal rubric range 40–65%) |
+| Bounding-box tightness | 1.0, drawn geometry reaches every edge |
+| Low-density margins (west, east, south, north) | 0, 94.54, 0, 55.58 µm |
+| Largest connected empty region | 18,109.5 µm² (14.36% of the block), within x = 200.00–330.96 µm, y = 0–271.10 µm |
+
+The empty region occupies 51% of its own rectangular bounds. The 32,091.7 µm²
+southeast rectangle in item 3 counts the entire strip beside the digital
+macro, including routing. For #611, compare an aligned placement with the
+fixed east pin edge, reroute the four shared taps and measure the resulting
+outline. Preserve the ring spacing and pad access during that comparison.
+The geometry supports revising the placement. The amount recoverable still
+depends on a routed comparison.
+[Whole-block floorplan and routing](../../layout/trng_whole/README.md) ·
+[Area-efficiency rubric](../../signoff/design-evidence-tiers.md) ·
+[Geometry record, item 3](records/20261206-151929-59a79273.md)
+
+To reproduce from the repository root, use the committed four-word GDS
+(SHA-256 `af2f8dfe2800599e97d769bdedd14924c9fa3f24fc7e1c4f43ccd72ac5572ddd`).
+The review used klt `0.9.2.dev111+g978f7464fae1` and KLayout 0.30.14.
+The 50,000 µm² budget check fails. The requested tightness check passes.
+The artifact broker was unavailable for this review. The commands regenerate
+the numeric report and overview, and `klt render --bbox` accepts a quadrant
+of the overview's reported `actual_extent` for closer inspection.
+
+```sh
+klt economy layout/trng_whole/trng_whole.gds --top trng_whole \
+  --budget-um2 50000 --area-eff-require-bbox-tightness --format json
+klt render layout/trng_whole/trng_whole.gds --top trng_whole \
+  --width 480 --height 480 --output /tmp/trng-whole-economy --format json
+```
+
 ### Digital area and FIFO depth
 
 At TT, 25 °C, 1.80 V, FIFO storage accounts for 10,542.6 µm² of the
@@ -67,22 +109,30 @@ of the 37,787.5 µm² die. After repair, 23,431.2 µm² of cells occupy
 62.01% of the die or 69.88% of the 33,532.2 µm² core. The area study
 scales from the **unconstrained** September netlist (`d03e7f46…`),
 which maps to 22,203.7952 µm². Dividing that area by the rep65 die area
-gives 58.76%. Its reciprocal, 1.702, is the assumed die area per unit of
-unconstrained synthesized area across the two runs.
+gives 58.76%. Its reciprocal, 1.702, is a one-point estimate of die area per
+unit of unconstrained synthesized area. Applying it to FIFO-2 scales the
+core-to-die margin along with the cells. A fixed-margin sensitivity keeps the
+rep65 equivalent-square margin of (√37,787.5 − √33,532.2)/2 ≈ 5.6 µm on
+each side. Scaling core area by the same cell-area ratio
+(16,129.2 / 22,203.8) then adding the two margins gives a 167.3 µm side
+and about 28,000 µm² of die, 2% above the proportional estimate. The F1
+fixed-edge footprint rises from 0.0612 to 0.0616 mm². Both cases assume the
+same repair growth and core utilization as the reference, pending #702.
 [September synthesis record](../digital-synthesis/records/20260910-001436-a4c3194.md) ·
 [Rep65 routing record](../digital-repaired-compaction/records/20261010-105914-824542d.md) ·
 [Rep65 netlist provenance](../digital-repaired-compaction/runs/20261010-092825-main/rep65-slew0531/pnr-output.json)
 
-With F1 fixed, a **114.78 µm digital square** gives equality at 0.050000 mm².
-Alignment adds 2.15 µm of escape width and reduces the allowable square side
-to 112.58 µm. At the cross-run scaling above, the fixed-edge square allows
-about **7,741 µm²** of synthesized cells. Reaching equality would require
-cuts of about 8,390 µm² for the study variant or 8,520 µm² for production.
+With F1 fixed, the estimated digital square side at equality is about
+**115 µm** at the fixed pin edge and **113 µm** with the 2.15 µm alignment
+escape. The strict target requires smaller sides. At the one-point scale
+above, the fixed-edge square allows about **7,700 µm²** of synthesized
+cells. Reaching equality would require cuts of roughly 8,400 µm² for the
+study variant or 8,500 µm² for production.
 Removing all 4,722.0 µm² of FIFO storage and 186.4 µm² of FIFO control
 attributed in the study variant would still leave 11,221 µm². Even if
-repaired cells occupied 80% of that square die, using the same cross-run
-conversion would give a synthesized budget of only
-114.78² × 0.80 × (22,203.7952 / 23,431.2) ≈ 9,990 µm².
+repaired cells occupied 80% of that square die, converting back to
+synthesized area at the cross-run ratio (22,203.8 / 23,431.2) would give
+a budget of about 10,000 µm².
 
 Aspect ratio matters because F1 already sets the width. For example, giving
 the estimated 27,449.47 µm² FIFO-2 die F1’s full 220.4 µm width would
@@ -130,10 +180,24 @@ klayout-tools#2738. #611 tracks folded whole-block composition.
 
 F1 changes the supply path and places clocked samplers opposite one another.
 The 0.17 µm wide met1 extensions run 53.265 µm from row B to the VDD
-strap and 57.565 µm to VSS. This placement study models their lengths
-only. Qualifying F1 requires extracted supply and return resistance and
-switching current to determine droop at the ring rails. At SS, −40 °C,
-1.62 V, DR-0012 puts static margin exhaustion at 3.93 mV below nominal.
+strap and 57.565 µm to VSS. The SKY130A HD nominal tech LEF gives met1
+0.125 Ω/square. With the aggregate row-B current traversing both extensions,
+`R = sheet resistance × length / width` gives 39.2 Ω on VDD and 42.3 Ω
+on VSS. At 50 µA through the pair the wire alone drops 4.1 mV. The min/max
+interconnect LEFs give 0.105/0.145 Ω/square, or 68–95 Ω for the loop.
+These inputs are the `LAYER met1` sections of
+`sky130_fd_sc_hd__{min,nom,max}.tlef` in the study's open_pdks build
+(`f6eeac7d`).
+
+For comparison, DR-0012 measures static margin exhaustion at the **ring
+rails** at 3.93 mV below nominal (SS, −40 °C, 1.62 V). That voltage across
+the two added wires corresponds to 48 µA nominal, or 42 µA at maximum sheet
+resistance. The extensions serve the three row-B samplers. The rings have
+separate `vddr1`–`vddr4` feeds and share VSS. An edge-coincident sampler
+current and its transfer through the common return to the rings require
+extraction. For #609, measure both the local row-B VDD–VSS waveform and
+each ring's rail-to-local-ground waveform with all three samplers clocked.
+Any wider rails or additional straps must fit the floorplan used for the estimate.
 The three pairs of samplers now face each other across a 12.965 µm gap
 (23.635 µm row pitch less 10.670 µm sampler height) and share a clock.
 DR-0009 measured one row. Repeat its tied/float/solo substrate comparison
@@ -150,12 +214,11 @@ unverified routing and support-cell allowance for the four output buffers
 and three XOR cells. Substituting the bare 5.520 µm `ro_ring5` child
 height at 55.3 µm pitch reduces F2’s height to 108.165 µm and the
 edge-aligned square-macro estimate to 0.051018 mm² at the assumed rep65
-scale. That sensitivity cannot bound the production footprint. For example,
-if the same 16,129.2 µm² of synthesized cells occupied 70% of the core
-and the core occupied 88.74% of the die as in rep65, the digital square
-would have a 161.14 µm side. The same bare-ring geometry would then give
-(163.98 + 2.15) × (161.14 + 108.165 + 20.005 + 10.14) µm², or
-0.049747 mm². Both calculations omit support-cell placement and routing.
+scale. This sensitivity includes rep65's repair growth in the die-area
+scale. The resulting 165.68 µm digital square sets the width as well as
+the digital height. The bare-ring area is
+(165.68 + 2.15) × (165.68 + 108.165 + 20.005 + 10.14) µm²,
+about 0.0510 mm². Support-cell placement and routing remain unverified.
 The production comparison requires the routed two-word macro (#702) and
 its composed outline (#703).
 F1 preserves ring spacing; F2 gives each ring a vertical neighbour, with
@@ -179,7 +242,11 @@ A-1 and A-2 remains with the operator.
 For A-1 (hold the area target),
 the gf180 sibling adopted option C in DR-0019, recording its miss and
 holding the same limit while it settled FIFO depth. DR-0020 then selected
-two words per path.
+two words per path. SKY130 has already adopted two words in DR-0004.
+Its row 7 stays in the proposed DR-0010 packet because #599 commissions
+an evidence link only and reserves the disposition for the operator. The
+routed two-word macro (#702) and composed footprint (#703) will supply the
+physical comparison for that decision.
 [gf180-trng DR-0019](https://github.com/2AMLogic/gf180-trng/blob/13e78e4a/spec/decision-records/DR-0019-area-row-versus-output-fifo-dominated-digital-section.md) ·
 [gf180-trng DR-0020](https://github.com/2AMLogic/gf180-trng/blob/13e78e4a/spec/decision-records/DR-0020-fifo-depth-set-to-two-against-power-area-and-streaming.md)
 
@@ -192,6 +259,7 @@ gives an F1 width of 218.675 µm and a fixed-edge minimum of 0.060740 mm²
 with square digital macros. The December geometry includes the VSS landing
 and gives 220.400 µm and 0.061219 mm² respectively. Replay the current
 geometry from the November gate measurement with the following command.
+For the December record's original wording, use producer revision `59a79273`.
 [December geometry record](records/20261206-151929-59a79273.md)
 
 ```sh

@@ -717,8 +717,8 @@ def build_geometry_body(s: dict) -> str:
         f"{s['item2_fold']['fold_f2']['height_um']} um = "
         f"{s['item2_fold']['fold_f2']['area_um2']} um2 -- macro area GROWS "
         f"by {s['item2_fold']['fold_f2']['delta_area_um2']} um2 and the "
-        f"vertical ring adjacency is unmeasured (recorded, not recommended; "
-        f"F1 remains the recommended fold). "
+        f"vertical ring adjacency is unmeasured (recorded, not recommended). "
+        f"F1 is a placement candidate pending extraction of its row-B rails. "
         f"{s['item2_fold']['fold_f2']['placement_assumption']}",
         "",
         *route_tbl,
