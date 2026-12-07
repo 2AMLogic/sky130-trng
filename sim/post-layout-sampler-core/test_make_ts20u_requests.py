@@ -240,7 +240,9 @@ def test_probe() -> None:
     disposition cites."""
     print("snap_valid probe:")
     with tempfile.TemporaryDirectory() as td:
-        subprocess.run([sys.executable, str(PROBE_GEN), td], check=True, capture_output=True)
+        r = subprocess.run([sys.executable, str(PROBE_GEN), td], capture_output=True, text=True)
+        if r.returncode:
+            raise SystemExit(f"probe generator failed ({r.returncode}): {r.stderr.strip()}")
         out = Path(td) / PROBE.name
         for name in ("request.json", "plan.json"):
             check((out / name).read_bytes() == (PROBE / name).read_bytes(),

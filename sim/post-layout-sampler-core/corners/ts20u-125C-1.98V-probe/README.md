@@ -154,7 +154,11 @@ had labelled every card `characterization_without_limits` under
 | `redact-report.py` | drops the client-local paths from `report.json` |
 
 `netlist.cir` is gitignored like every deck under `corners/`: it is the
-generator's output. The rawfile is not committed (1.19 GB); `trace.json`
+generator's output. Because it is not tracked, the generator does not read it:
+`archived_pex_library.spice` is a verbatim copy of the PEX library PR #628's
+deck inlined (`layout/pex-sampler-core/sampler_core_pex.spice` at `da45e124`,
+before #942 re-extracted it; sha256 `2aad0267...`, pinned in `plan.json` and
+re-checked on every run), so a fresh checkout regenerates the same deck. The rawfile is not committed (1.19 GB); `trace.json`
 records its sha256.
 
 ## Reproduce

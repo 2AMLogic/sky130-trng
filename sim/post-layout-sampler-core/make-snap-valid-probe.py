@@ -66,7 +66,10 @@ DESIGN_LIB = REPO / "design" / "sampler_core.spice"
 #: the archived run used, recovered from the committed probe deck.
 STALE_LIBRARY_SHA256 = "2aad0267cba9c927a33ab2adfc9f869f962137ac089393a3a79b59d950f05521"
 STALE_ALIAS_TABLE = REPO / "sim" / "sampler-core-sizing-study" / "analysis" / "fleet-wiring.json"
-PROBE_DECK = HERE / "corners" / "ts20u-125C-1.98V-probe" / "netlist.cir"
+#: tracked verbatim copy of that library (layout/pex-sampler-core/sampler_core_pex.spice
+#: at da45e124, before #942). The probe deck itself is gitignored, so it cannot
+#: be the source on a fresh checkout; this file is, and its sha is re-checked.
+ARCHIVED_LIBRARY = HERE / "corners" / "ts20u-125C-1.98V-probe" / "archived_pex_library.spice"
 LIB_BEGIN = "* ---- committed post-layout library (sampler_core_pex) ----\n"
 LIB_END = "\n* ---- substrate return node"
 
@@ -264,14 +267,13 @@ def descriptor_aliases(stale: bool = False) -> dict[str, str]:
 
 
 def archived_library() -> str:
-    """The PEX library block PR #628's deck inlined, from the committed probe deck.
+    """The PEX library block PR #628's deck inlined, from the tracked evidence copy.
 
     Refuses anything that does not hash to the plan-pinned library.
     """
-    deck = PROBE_DECK.read_text()
-    lib = deck[deck.index(LIB_BEGIN) + len(LIB_BEGIN):deck.index(LIB_END)]
+    lib = ARCHIVED_LIBRARY.read_text()
     if sha256_text(lib) != STALE_LIBRARY_SHA256:
-        raise SystemExit("the committed probe deck's library is not the archived one")
+        raise SystemExit("the committed archived library copy is not the archived one")
     return lib
 
 
