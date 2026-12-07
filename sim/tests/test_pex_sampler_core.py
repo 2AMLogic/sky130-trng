@@ -6,6 +6,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 SIM = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SIM / "bin"))
@@ -230,6 +231,29 @@ class RenameExtractedNetlist(unittest.TestCase):
         formal = reread[0]["formal_pex_597"]
         self.assertTrue(formal["carries_the_stale_table"])
         self.assertEqual(formal["rows_affected"], [])
+
+
+class RereadMint(unittest.TestCase):
+    """issue #935 follow-up: `output-alias-reread.py --emit` goes through the real
+    `mint_record` (which owns the provenance keys) and what it writes replays
+    under `--check`. Nothing else reached `mint()`, so a writer-contract change
+    could leave `--emit` raising while CI stayed green."""
+
+    def test_emit_mints_records_that_replay_under_check(self):
+        reread = load_module("output_alias_reread", SIM / "post-layout-sampler-core/analysis/output-alias-reread.py")
+        # under the repo root: mint_record reports the written path relative to it
+        with tempfile.TemporaryDirectory(dir=reread.REPO, prefix=".tmp-reread-mint-") as td:
+            recs = {slug: Path(td) / slug for slug in reread.RECORDS}
+            with mock.patch.dict(reread.RECORDS, recs):
+                self.assertEqual(reread.mint("tester@example.invalid"), 0)
+                minted = sorted(p for d in recs.values() for p in d.glob("*.json"))
+                self.assertEqual(len(minted), len(recs))
+                for path in minted:
+                    rec = json.loads(path.read_text())
+                    self.assertEqual(rec["supersedes"], "(none) -- re-reads")
+                    self.assertEqual(rec["author"], "tester@example.invalid")
+                    self.assertIn("Supersedes: (none) -- re-reads", path.with_suffix(".md").read_text())
+                    self.assertEqual(reread.check(path), 0, path)
 
 
 if __name__ == "__main__":

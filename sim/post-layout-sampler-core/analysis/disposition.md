@@ -54,24 +54,39 @@ The 20 us runs used extracted netlist `2aad0267…`.
 The two 20 us runs establish neither a functioning maximum across the
 envelope nor a basis for P-A's allowance.
 
-**Open item: `x_snap_valid` reads logic LOW in the hot extracted leg.**
+**Resolved 2026-12-07 (#865): `x_snap_valid` reads the wrong sampler.**
 `raw_valid` is the one sampler output with a deterministic expected
-value (`design/sampler_core.spice` ties the `d` pin of `xsv` to `vdd`,
-reset is released for the whole run, and the capture edge at 20.32 us
-precedes the 35.3 us snapshot by 15 us). In the committed 20 us reports
-`s_snap_valid` and `x_snap_valid` read 1.98 V (VDD) at -40 C (schematic
-and extracted) and for the +125 C schematic leg, but `x_snap_valid` reads
-0.000397 V at ff / +125 C / 1.98 V extracted. This 20 us deck drew
-599.616 uW, 50.384 uW below P-A's proposed 650 uW allocation. The
-47.4 uW figure above uses #597's separate 100 ns extracted maximum.
-At the snapshot the clock is low, the master latch is transparent to
-VDD, and the slave holds the captured value through feedback. A single
-output sample cannot distinguish a capture failure from a hold failure
-or a simulation artifact. The runner reports `pass` for a measurement
-without voltage limits. Issue #865 tracks the hot extracted waveform
-and a voltage limit on the deterministic valid output. Until that check,
-599.616 uW characterizes this deck and a functioning hot worst case
-remains unverified.
+value (`design/sampler_core.spice` ties the `d` pin of `xsv` to `vdd`).
+In the committed 20 us reports `s_snap_valid` and `x_snap_valid` read
+1.98 V at -40 C and for the +125 C schematic leg, but `x_snap_valid`
+reads 0.000397 V at ff / +125 C / 1.98 V extracted. The LOW is not a
+capture or hold failure and not the deck. The committed PEX library
+(`2aad0267...`) wires the port named `raw_valid` to the sampler whose
+input is `xo`: four of the six sampler-output aliases in
+`layout/pex-sampler-core/pex.json` have disagreed with
+`layout/sampler_core/lvs.json` since the cell chain was regenerated
+(`3588d770`), and the re-extraction of #184 carried the stale table. The
+`vdd`-tied sampler drives the port named `ring_bit1`, and that port read
+1.98 V in both extracted reports (`x_snap_bit1`).
+
+A single-corner probe of PR #628's own hot deck
+([`corners/ts20u-125C-1.98V-probe`](../corners/ts20u-125C-1.98V-probe/README.md))
+ran locally on the same open_pdks revision (`f6eeac7d`) and reproduced
+all 74 archived cards to the last digit, including the 599.616 uW total.
+Its trace shows reset released at 300 ns and never re-asserted at either
+latch, the `vdd`-tied sampler capturing VDD at the 320 ns edge and holding
+it to the 35.3 us snapshot, and the `xo` sampler capturing `xo` LOW at
+the 20.32 us edge and holding it unchanged to the snapshot. Nothing is
+lost across the 15 us hold at the maximum-leakage corner.
+
+599.616 uW therefore characterizes a functioning hot-corner extracted
+circuit and remains a recorded failure against `< 500 uW`. The two
+`*_snap_valid` snapshots now carry VDD +/- 50 mV limits in the 20 us
+request generator; the archived LOW fails them and the three near-rail
+readings pass. The archived reports passed only because no card carried a
+limit. Extracted-leg readings of `raw_bit`, `raw_valid`, `ring_bit1` and
+`ring_bit2` from that library stay misnamed until the descriptor is
+corrected (#942); the tool-side need is klayout-tools#9334.
 
 Whole-block power remains #174's row and is not claimable from these
 numbers; the formal 12-corner PEX table is #597's.
