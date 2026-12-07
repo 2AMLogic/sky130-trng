@@ -186,6 +186,31 @@ name: CI
 #     runs on every PR since issue #542 removed the path filters.
 #     No klt, no PDK, no ngspice.
 #
+# sim/post-layout-sampler-core/test_make_ts20u_requests.py (issue #604) --
+#     stdlib-only unit test of the Ts = 20 us sampler_core active-power
+#     request generator. The fleet run's honesty rests on three properties
+#     nobody can eyeball in a 460 kB inlined deck: the body must be a
+#     circuit BODY (no .lib/.temp/.tran/.meas/.control/.end, no title card)
+#     with both committed netlists inlined verbatim; the three recorded
+#     stimulus deviations must be in the cards themselves (clk at 20 us with
+#     the control's own 49.8 % duty and 320 ns first edge; en/rst PULSE
+#     widths that never fall inside tstop while keeping the 5 ns / 300 ns
+#     release instants that make the 50-250 ns reset window
+#     stimulus-identical to the committed 100 ns controls; tstep 50p under
+#     the fleet's 3600 s whole-job ceiling); and every measurement window
+#     must sit inside the .tran stop with W_ACT exactly one complete clk
+#     period, edges at both endpoints. Deterministic re-emission is pinned
+#     so a regenerated request can never silently drift from the committed
+#     plan.json hashes. No klt, no PDK, no ngspice.
+#
+# sim/tests/test_active_power_budget.py (issue #604) -- stdlib-only unit
+#     test of the active-power-budget reduction: signed rail sums x 1.98 V,
+#     headroom sign, strict PASS/FAIL grading against the bound (pinned at
+#     499.99 / 500 / 500.01 uW), the W_RST cross-run anchor
+#     delta, verbatim disposition appending, and the two refusal paths
+#     (missing measurement, non-ok ff corner never emit a partial table).
+#     No klt, no PDK, no ngspice.
+#
 # sim/tests/test_gate_model.py (issue #486) -- stdlib-only unit test of the
 #     gate-level digital model generator (sim/post-layout-whole-block/make-gate-model.py),
 #     the ngspice realisation DR-0017 option (b) left open. The strong check
@@ -377,6 +402,17 @@ name: CI
 #     shutil.which("vvp"), ...) -- SKIPS (an explicit skip, not a silent
 #     pass) on a runner without iverilog/vvp, which CI does not install.
 #
+# sim/sampler-core-sizing-study/test_study.py (issue #921) -- stdlib-only unit
+#     test of the sampler_core sizing-study generators and reducer: the PEX
+#     XOR main-structure rewrite (exactly 24 cards, W and AS/AD halved, PS/PD
+#     less 2 dW), the minimum-width xor2 rewrite, the Ts = 20 us decks (the
+#     `base` control is PR #628's deck byte for byte; the clock-gated
+#     candidate differs only in its clk cards, header and graded helper), the
+#     signed rail-sum power and strict < 500 uW verdict, the matched-fleet and
+#     done-job refusal paths, the DR-0003 entropy-margin arithmetic, the
+#     committed w_90 interpolation, and the full reduction over the committed
+#     pre-layout probes. No klt, no PDK, no ngspice.
+#
 # sim/bin/check_records_append_only.py (sim/ + measurements/ append-only record rule, issues #232/#269)
 #     Pure Python + git. `sim/` results and `measurements/` silicon evidence are
 #     append-only (sim/README.md, measurements/README.md): the job diffs
@@ -546,6 +582,12 @@ jobs:
       - name: sim/post-layout-whole-block/test_make_requests.py (issue #488 driven-input PWL holds then switches; capture points at a rail; grid timeouts pinned)
         run: python3 sim/post-layout-whole-block/test_make_requests.py
 
+      - name: sim/post-layout-sampler-core/test_make_ts20u_requests.py (issue #604 Ts=20us request generator -- circuit-body shape, recorded stimulus deviations, windows inside tstop, fleet-ceiling fit, determinism)
+        run: python3 sim/post-layout-sampler-core/test_make_ts20u_requests.py
+
+      - name: sim/tests/test_active_power_budget.py (issue #604 budget reduction -- signed rail sums, headroom, anchor delta, strict verdict boundary, refusal paths)
+        run: python3 sim/tests/test_active_power_budget.py
+
       - name: sim/post-layout-whole-block/test_cross_check_icarus_sdf.py (issue #812 Icarus+SDF vs gate-model cross-check comparison unit test, fail-closed paths + pinned stimulus digests; previously not run by CI, issue #828)
         run: python3 sim/post-layout-whole-block/test_cross_check_icarus_sdf.py
 
@@ -602,6 +644,9 @@ jobs:
 
       - name: sim/tests/test_xor_alternatives.py (issue #282 XOR-combining alternatives study unit test)
         run: python3 sim/tests/test_xor_alternatives.py
+
+      - name: sim/sampler-core-sizing-study/test_study.py (issue #921 sampler_core sizing-study generators and reducer: PEX/XOR rewrites, PR #628 byte-identical control deck, strict power verdict, matched-fleet refusals, DR-0003 margin arithmetic)
+        run: python3 sim/sampler-core-sizing-study/test_study.py
 
   sim-records-append-only:
     name: sim/ + measurements/ append-only evidence rule (no edit/delete/rename of committed records or raw artifacts)

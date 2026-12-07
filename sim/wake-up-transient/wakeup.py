@@ -84,6 +84,7 @@ from replay_equal import replay_equal as _replay_equal  # noqa: E402  (issue #51
 from request_dir import load_request_dir  # noqa: E402
 from raw_bit_model import PVT_POINTS_BASE, PVT_POINTS_HOT  # noqa: E402
 from raw_bit_model import calibration as model_calibration  # noqa: E402  (this module's own calibration() wraps it)
+from evidence_record import fleet_job_ids  # noqa: E402  (issue #930: the one fleet job-id reader)
 
 PROV = "simulation-derived; provisional until silicon"
 TOLS = (0.01, 0.005)            # settling tolerances (fractional period error); the steady-state
@@ -787,12 +788,8 @@ def _backend(mine):
 
 
 def _jobs(mine):
-    """Fleet job ids, one per shard: a sharded batch run reports `remote.fleet[]`, a single job `remote.job_id`."""
-    out = []
-    for _, _, rs in mine:
-        remote = (rs or {}).get("environment", {}).get("remote") or {}
-        out += [f["job_id"] for f in remote.get("fleet", []) if f.get("job_id")] or [remote.get("job_id")]
-    return out
+    """Fleet job ids, one per shard, over the responses in `mine` (`evidence_record.fleet_job_ids`)."""
+    return [j for _, _, rs in mine for j in fleet_job_ids(rs)]
 
 
 def det_build(chunks, temp, vdd):

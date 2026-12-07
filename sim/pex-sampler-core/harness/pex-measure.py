@@ -71,9 +71,11 @@ TEMPLATE_PATH = Path(__file__).resolve().parents[1] / "testbench" / "tb_sampler_
 # longest-key-first alias match and the X-card / declared-model /
 # unitless-geometry device-card check can never drift between the library
 # builder and this measurement leg again.
+sys.path.insert(0, str(REPO_ROOT / "sim" / "bin"))
 sys.path.insert(0, str(REPO_ROOT / "layout" / "bin"))
 from _klt_common import BuildError, klt_version  # noqa: E402
 from _pex_rewrite import join_continuations, rewrite_standalone  # noqa: E402
+from evidence_record import fleet_job_ids  # noqa: E402  (issue #930: the one fleet job-id reader)
 
 # design/sampler_core.spice's own .subckt sampler_core pin declaration -- the
 # SCHEMATIC leg's interface, and the body template's instantiation order.
@@ -500,8 +502,8 @@ def main(argv: list[str]) -> int:
         for (temp, vdd), (_, request), future in zip(points, requests, futures):
             report = future.result()
             corners_out.extend(response_corners(report, request, vdd))
-            remote = report.get("environment", {}).get("remote") or {}
-            jobs.append({"point": f"{temp:g}C/{vdd:g}V", "job_id": remote.get("job_id")})
+            ids = fleet_job_ids(report)
+            jobs.append({"point": f"{temp:g}C/{vdd:g}V", "job_id": ids[0] if len(ids) == 1 else ids})
 
     manifest = {
         "side": side,
