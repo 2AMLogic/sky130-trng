@@ -5,10 +5,9 @@ the two corners that miss it, ff / 1.98 V at -40 C and +125 C, to a bounded
 sizing study. This directory is that study. Everything here is
 simulation-derived and provisional until silicon.
 
-The evidence is record `20261206-235526-47c5c47d` under `records/`
-(`analysis/study.py --emit-record` mints it; `--check` replays it). This
-page says what is in the directory, what the record found, and how to
-regenerate it.
+The [corrected study record](records/20261207-021900-1e19af50.md) supersedes
+`20261206-235526-47c5c47d`. It reuses the six fleet reports and gives the
+evidence limits for clock gating and sample validity.
 
 ## Result in one table
 
@@ -25,9 +24,10 @@ G+X clears the core-only bound on a projection and leaves 44.5 / 18.1 uW for
 the digital section and every other load; at +125 C that is below the digital
 section's standby leakage alone on DR-0018's survey. Neither outcome the
 issue names as done is reached, so the record goes back to the operator with
-these limits. Sample validity on the extracted circuit is unverified for
-every variant until the PEX library's sampler-output wiring is corrected
-(#865); see the second rule below.
+these limits. Gated jitter and candidate entropy remain open. The ring
+periods at the entropy corner precede the first clock edge. The baseline
+behavioural minimum is 0.6674 bit/sample over 18 corners with 1,048,576
+samples each. See sections 5 and 6 of the corrected record.
 
 ## What was measured
 
@@ -45,7 +45,7 @@ both legs of the #604 control deck:
   PR #628's own reports.
 - `gate`: candidate G, sampler clock gating. The clk LOW phase, the sampler
   masters' transparent window, narrows from 10.04 us to 200 ns per period.
-  Rings, combining tree and every capture edge are unchanged.
+  The clock retains the scheduled rising edges at 0.32 us and 20.32 us.
 - `gatex`: candidates G + X, the committed `xor2` with its main structure
   halved to the minimum width. The extracted leg is a labelled projection.
 
@@ -59,7 +59,7 @@ both legs of the #604 control deck:
 | `make-ts20u-requests.py` | the three Ts = 20 us deck variants and their graded cards |
 | `submit-ts20u.py` | submit, status and collect for the fleet jobs (`--wait-for-capacity 600`, never a hand-launched grid) |
 | `corners/<name>/` | per request: `request.json`, `plan.json`, the collected `report.json`; the deck itself is regenerated, not committed |
-| `records/` | the append-only reduction record (`20261206-235526-47c5c47d.md`, `.json`) |
+| `records/` | append-only Markdown and JSON study records |
 | `test_study.py` | stdlib-only unit test; wired into CI |
 
 ## Reproduce
@@ -70,7 +70,7 @@ python3 sim/sampler-core-sizing-study/analysis/study.py
 
 # replay the committed record
 python3 sim/sampler-core-sizing-study/analysis/study.py --check \
-    sim/sampler-core-sizing-study/records/20261206-235526-47c5c47d.json
+    sim/sampler-core-sizing-study/records/20261207-021900-1e19af50.json
 
 # regenerate the probe requests and re-run them locally, one corner at a time
 python3 sim/sampler-core-sizing-study/make-probe-requests.py \
@@ -93,10 +93,12 @@ runner is klt 0.9.x: `submit-ts20u.py`'s docstring gives the pinned client
   its limit. Such a job completed, and its report is reduced like any other;
   the record names the cards that missed. Any other way for a job to end
   refuses the reduction.
-- **A validity reading needs the right wiring.** The extracted leg's graded
-  `raw_valid` card (logic high at the snapshot; its `d` pin is tied to VDD)
-  is a validity result only if the extracted library wires that port as the
-  design does. The reducer compares the six sampler-output aliases of
-  `layout/pex-sampler-core/pex.json` with the LVS record they cite and, where
-  they disagree, reports the extracted-leg readings as measurements of the
-  committed library rather than as validity results.
+- **The output wiring belongs to the simulated deck.** Each report must match
+  its row's process, temperature and every supply rail. For the fleet jobs the
+  reducer also checks the deck and PEX library hashes against the six output
+  aliases and LVS rows preserved in `analysis/fleet-wiring.json`. The snapshot
+  identifies the source commit and both source file hashes. Four aliases in
+  those decks disagree with LVS (#865). On the schematic, all six
+  `raw_valid` readings are high at 35.3 us. Either of the two preceding
+  rising edges could set the tied-high sampler, so capture at 20.32 us is
+  unverified on both legs.

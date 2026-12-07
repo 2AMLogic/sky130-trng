@@ -39,8 +39,10 @@ committed reports and probes are read as files.
 from __future__ import annotations
 
 import copy
+from contextlib import redirect_stderr
 import hashlib
 import importlib.util
+import io
 import json
 import math
 import re
@@ -610,8 +612,14 @@ def test_committed_fleet() -> None:
 
 def test_record_replay() -> None:
     print("record replay")
-    r = R.RECORDS / (R.ORIGINAL_RECORD + ".json")
-    check(R.main(["--check", str(r)]) == 0, f"replays {r.name} as superseded")
+    original = R.RECORDS / (R.ORIGINAL_RECORD + ".json")
+    corrected = R.RECORDS / "20261207-021900-1e19af50.json"
+    for path in (original, corrected):
+        record = R.read_json(path)
+        check(record["record_id"] == path.stem and record["repo_dirty"] is False,
+              f"{path.name} identifies a clean producer revision")
+        check(R.main(["--check", str(path)]) == 0, f"replays {path.name}")
+    check(R.read_json(corrected)["supersedes"] == original.stem, "the correction cites the original record")
     read = R.read_json
     for source, field in ((R.BATTERY_RECORD, "h_min_bits"), (R.VOLUME_RECORD, "n"),
                           (R.BATTERY_RECORD, "record_id")):
@@ -626,7 +634,10 @@ def test_record_replay() -> None:
                     doc[field] = "other-battery"
             return doc
         with patch.object(R, "read_json", side_effect=changed):
-            check(R.main(["--check", str(r)]) == 1, f"replay detects changed {field}")
+            for path in (original, corrected):
+                with redirect_stderr(io.StringIO()) as error:
+                    status = R.main(["--check", str(path)])
+                check(status == 1 and "check FAIL" in error.getvalue(), f"{path.name}: detects changed {field}")
 
 
 def main() -> int:
