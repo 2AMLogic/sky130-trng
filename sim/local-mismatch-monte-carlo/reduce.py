@@ -451,11 +451,11 @@ def emit_record(reqdir, sha=None):
         rows, S = allc[cn]
         mine = [(nm, pl, rs) for nm, pl, rs in chunks if pl["corner"] == cn]
         now, rid_sha, rid = new_record_id(Path(REPO), offset=n)
-        sha = sha or rid_sha          # test seam: overrides only the footer sha; ids still come from new_record_id() off repo HEAD
+        sha = sha or rid_sha          # test seam: overrides the recorded sha (footer and JSON repo_sha); ids still come from new_record_id() off repo HEAD
         cdir = os.path.join(REPO, "sim", SLUG, "corners", rid)
         rdir = os.path.join(REPO, "sim", SLUG, "records")
         jobs = write_corner_bundle(cdir, reqdir, mine, records_dir=rdir, rid=rid)
-        rec = {"record_id": rid, "slug": SLUG, "claim": CLAIM, "level": "transistor", "status": PROV,
+        rec = {"slug": SLUG, "claim": CLAIM, "level": "transistor", "status": PROV,
                "seed": {"array": S["seeds_array"], "sampler": S["seeds_sampler"],
                         "rule": "klt monte_carlo.seed of request i = seed0 + i - 1; same seeds at every corner (paired draws)"},
                "pvt": S["pvt"],
@@ -464,7 +464,7 @@ def emit_record(reqdir, sha=None):
                            "models_lib_sha256": mine[0][2]["environment"]["models_lib_sha256"],
                            "submitter_klt": sorted({rs["provenance"]["klt_version"] for _, _, rs in mine}),
                            "responses": f"sim/{SLUG}/corners/{rid}/*.klt-sim.json.gz"},
-               "supersedes": "(none)", "summary": S, "rows": rows, "timestamp_utc": now.isoformat()}
+               "summary": S, "rows": rows}
         header, body = render_md(rid, cn, S, jobs)
         out = mint_record(Path(rdir), Path(REPO), rid, header, body, rec,
                           author="loom-builder@sky130-trng", now=now, sha=sha)
