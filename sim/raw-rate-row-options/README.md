@@ -28,8 +28,10 @@ standby (N+2 DFFs) rows as distinct scenarios, and derives the metastability fre
 and reports the spacing limits and sampler-offset examples at their measured corners. The
 [power and spacing revision](records/20261206-160812-be7616d7.md) compares active power across the measured corners
 and labels the three-stage spacing estimates as hypothetical transfers from the five-stage ring.
-The [current record](records/20261206-174846-d0dbaaec.md) uses the lowest modeled five-stage
+The [matched-grid revision](records/20261206-174846-d0dbaaec.md) uses the lowest modeled five-stage
 rate across the 12 matched jitter and loaded-period points for option S.
+The [current record](records/20261207-001235-915fbb5f.md) compares both five-stage jitter baselines
+and includes the measured 20 µs sampler-core power at both ff corners.
 
 | Config | Deck | Role |
 |---|---|---|
