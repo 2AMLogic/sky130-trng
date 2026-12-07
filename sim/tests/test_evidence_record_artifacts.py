@@ -1453,5 +1453,116 @@ class NoRemoteJobIdReads(unittest.TestCase):
         self.assertEqual(self._scan(clean), set())
 
 
+# --- static guard: no reserved record key in a mint_record summary (issue #935) ---
+
+
+def _reserved_summary_keys(root: Path = REPO) -> dict[str, list[tuple[int, str]]]:
+    """Sim-relative paths whose `mint_record(...)` summary carries a writer-owned
+    name (`er.RESERVED_RECORD_KEYS`) the caller assembled itself, each with the
+    `(line, key)` pairs (issue #935).
+
+    The summary is the sixth positional argument or `summary=`. It is checked
+    when it is a dict literal, or a name the same file builds from one: a
+    literal key, or a `name["key"] = ...` store, minus any `name.pop("key")` /
+    `del name["key"]` of that key (a record cloned from an earlier one drops
+    them first). Dicts nested inside the summary are its own data, not record
+    metadata. A summary built in another function is out of reach; the call
+    sites' own tests cover those.
+    """
+    reserved = set(er.RESERVED_RECORD_KEYS)
+    hits: dict[str, list[tuple[int, str]]] = {}
+    for path in sorted((root / "sim").rglob("*.py")):
+        rel = path.relative_to(root).as_posix()
+        if rel == "sim/bin/evidence_record.py" or rel.startswith("sim/tests/") or path.name.startswith("test_"):
+            continue
+        try:
+            tree = ast.parse(path.read_text())
+        except (SyntaxError, ValueError, UnicodeDecodeError):
+            continue
+        nodes = list(ast.walk(tree))
+
+        def literal_keys(d):
+            return [(k.lineno, k.value) for k in d.keys if _str(k) in reserved]
+
+        added: dict[str, list[tuple[int, str]]] = {}
+        dropped: dict[str, set[str]] = {}
+        for n in nodes:
+            targets = []
+            if isinstance(n, ast.Assign):
+                targets = [(t, n.value) for t in n.targets]
+            elif isinstance(n, ast.AnnAssign) and n.value is not None:
+                targets = [(n.target, n.value)]
+            for t, v in targets:
+                if isinstance(t, ast.Name) and isinstance(v, ast.Dict):
+                    added.setdefault(t.id, []).extend(literal_keys(v))
+                elif (isinstance(t, ast.Subscript) and isinstance(t.value, ast.Name)
+                      and _str(t.slice) in reserved):
+                    added.setdefault(t.value.id, []).append((n.lineno, _str(t.slice)))
+            if isinstance(n, ast.Delete):
+                for t in n.targets:
+                    if isinstance(t, ast.Subscript) and isinstance(t.value, ast.Name) and _str(t.slice):
+                        dropped.setdefault(t.value.id, set()).add(_str(t.slice))
+            if (isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "pop"
+                    and isinstance(n.func.value, ast.Name) and n.args and _str(n.args[0])):
+                dropped.setdefault(n.func.value.id, set()).add(_str(n.args[0]))
+        found = []
+        for n in nodes:
+            if not (isinstance(n, ast.Call) and getattr(n.func, "id", getattr(n.func, "attr", None)) == "mint_record"):
+                continue
+            arg = n.args[5] if len(n.args) > 5 else next((k.value for k in n.keywords if k.arg == "summary"), None)
+            if isinstance(arg, ast.Dict):
+                found += literal_keys(arg)
+            elif isinstance(arg, ast.Name):
+                found += [(ln, k) for ln, k in added.get(arg.id, []) if k not in dropped.get(arg.id, set())]
+        if found:
+            hits[rel] = sorted(set(found))
+    return hits
+
+
+class NoReservedKeysInMintSummary(unittest.TestCase):
+    """Static guard (issue #935): `mint_record` writes `RESERVED_RECORD_KEYS`
+    itself, so no call site may put one into the summary it passes -- the
+    writer refuses the clash, and a reducer nothing else exercises would raise
+    on every `--emit` (`output-alias-reread.py` did, green CI notwithstanding)."""
+
+    def test_no_call_site_assembles_a_writer_owned_key(self):
+        self.assertEqual(_reserved_summary_keys(), {},
+                         "a mint_record summary carries a writer-owned key -- drop it and pass the "
+                         "value through the matching mint_record argument (issue #935)")
+
+    def _scan(self, files: dict[str, str]) -> dict:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            for rel, text in files.items():
+                ast.parse(text)
+                p = root / rel
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_text(text)
+            return _reserved_summary_keys(root)
+
+    def test_detector_flags_the_hand_assembled_tails(self):
+        bad = {
+            "sim/a/literal.py": 'mint_record(d, r, rid, h, b, {"x": 1, "author": a}, author=a, now=n, sha=s)\n',
+            "sim/a/spread.py": 'summary = {**S, "record_id": rid, "repo_sha": sha}\n'
+                               'if not mint_record(d, r, rid, h, b, summary, author=a, now=n, sha=s):\n    pass\n',
+            "sim/a/store.py": 'rec = build()\nrec["timestamp_utc"] = now\nout = mint_record(d, r, rid, h, b, rec, author=a, now=n, sha=s)\n',
+            "sim/a/kw.py": 'out = mint_record(d, r, rid, h, b, summary={"supersedes": x}, author=a, now=n, sha=s)\n',
+        }
+        self.assertEqual(set(self._scan(bad)), set(bad))
+
+    def test_detector_passes_nested_ids_pops_and_other_callees(self):
+        clean = {
+            "sim/a/nested.py": 'out = {"points": [{"record_id": 1}]}\nmint_record(d, r, rid, h, b, out, author=a, now=n, sha=s)\n',
+            "sim/a/popped.py": 'rec = dict(old)\nrec["supersedes"] = 1\nrec.pop("supersedes")\n'
+                               'del rec["record_id"]\nrec = {**rec}\nmint_record(d, r, rid, h, b, rec, author=a, now=n, sha=s)\n',
+            "sim/a/other.py": 'x = {"author": 1}\nother(d, r, rid, h, b, x)\n',
+            "sim/bin/evidence_record.py": 'mint_record(d, r, rid, h, b, {"author": 1})\n',
+            "sim/tests/test_x.py": 'mint_record(d, r, rid, h, b, {"author": 1})\n',
+            "sim/a/broken.py": "def (:\n",
+        }
+        clean.pop("sim/a/broken.py")  # ast.parse in _scan would reject it; the detector skips it
+        self.assertEqual(self._scan(clean), {})
+
+
 if __name__ == "__main__":
     unittest.main()
