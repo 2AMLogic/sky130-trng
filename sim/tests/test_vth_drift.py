@@ -10,6 +10,7 @@ discriminating checks named, the kind/pass gate still firing first.
     python3 sim/tests/test_vth_drift.py
 """
 import copy
+import io
 import json
 import math
 import os
@@ -17,6 +18,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -636,6 +638,94 @@ class CalibrationPinTests(unittest.TestCase):
                     bad["entries"][key][field] = v * factor
                     ok, _n = S.calibration_leg(rec, bad, cal_committed)
                     self.assertEqual(ok, expect_ok, (field, factor))
+
+
+class ResponseDigestReplayTests(unittest.TestCase):
+    """Issue #796: a grid replay fails when a response names another input netlist."""
+
+    TIP = "20261113-150554-fb302c35"
+
+    def _check(self, mutate=None):
+        """`S.check` on the tip record with `mutate(chunks)` applied to the loaded
+        responses in memory only; nothing on disk is touched."""
+        orig = S.load_committed
+
+        def patched(cdir, prefix=None):
+            chunks = orig(cdir, prefix=prefix)
+            if mutate:
+                mutate(chunks)
+            return chunks
+        S.load_committed = patched
+        self.addCleanup(setattr, S, "load_committed", orig)
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            rc = S.check(str(SLUG / "records" / f"{self.TIP}.json"))
+        return rc, out.getvalue(), err.getvalue()
+
+    @staticmethod
+    def _with_digest(digest):
+        def mutate(chunks):
+            chunks[0][2]["provenance"]["input"]["content_hash"] = digest
+        return mutate
+
+    def test_tip_record_replays_with_its_generator_hash_diagnostic(self):
+        rc, out, err = self._check()
+        self.assertEqual(rc, 0, out + err)
+        self.assertIn("netlists regenerate byte-identically: YES", out)
+        self.assertIn("generator hashes: DIFFER", out)
+
+    def test_a_mismatched_response_digest_fails_replay_and_names_the_request(self):
+        chunks = S.load_committed(str(SLUG / "corners" / self.TIP))
+        self.assertGreater(len(chunks), 1)
+        name, plan_sha = chunks[0][0], chunks[0][1]["info"]["netlist_sha256"]
+        self.assertEqual(chunks[0][2]["provenance"]["input"]["content_hash"].split(":")[-1], plan_sha)
+        another = chunks[1][2]["provenance"]["input"]["content_hash"]
+        self.assertNotEqual(another.split(":")[-1], plan_sha)
+        for label, digest in (("zeroed", "sha256:" + "0" * 64), ("another request's", another)):
+            with self.subTest(digest=label):
+                rc, out, err = self._check(self._with_digest(digest))
+                self.assertEqual(rc, 1, out + err)
+                self.assertIn("netlists regenerate byte-identically: YES", out)
+                self.assertIn("input digests agree: NO", out)
+                self.assertIn(name, err)
+                self.assertIn(digest, err)
+                self.assertIn(plan_sha, err)
+
+    def test_a_response_without_an_input_digest_fails_replay_and_names_the_request(self):
+        def mutate(chunks):
+            del chunks[0][2]["provenance"]["input"]["content_hash"]
+        name = S.load_committed(str(SLUG / "corners" / self.TIP))[0][0]
+        rc, out, err = self._check(mutate)
+        self.assertEqual(rc, 1, out + err)
+        self.assertIn("netlists regenerate byte-identically: YES", out)
+        self.assertIn("input digests agree: NO", out)
+        self.assertIn(name, err)
+
+    def test_a_different_digest_algorithm_with_the_same_hex_fails_replay(self):
+        chunks = S.load_committed(str(SLUG / "corners" / self.TIP))
+        name = chunks[0][0]
+        hexv = chunks[0][1]["info"]["netlist_sha256"]
+        rc, out, err = self._check(self._with_digest("sha3-256:" + hexv))
+        self.assertEqual(rc, 1, out + err)
+        self.assertIn("netlists regenerate byte-identically: YES", out)
+        self.assertIn("input digests agree: NO", out)
+        self.assertIn(name, err)
+        self.assertIn("sha3-256:" + hexv, err)
+
+    def test_changed_line_endings_in_a_stored_netlist_fail_replay(self):
+        name = S.load_committed(str(SLUG / "corners" / self.TIP))[0][0]
+        target = f"{name}.netlist.cir"
+        orig = Path.read_bytes
+
+        def crlf(self_):
+            data = orig(self_)
+            return data.replace(b"\n", b"\r\n") if self_.name == target else data
+        Path.read_bytes = crlf
+        self.addCleanup(setattr, Path, "read_bytes", orig)
+        rc, out, err = self._check()
+        self.assertEqual(rc, 1, out + err)
+        self.assertIn("netlists regenerate byte-identically: NO", out)
+        self.assertIn(name, err)
 
 
 class RecordImmutabilityTests(unittest.TestCase):
