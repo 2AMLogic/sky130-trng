@@ -58,7 +58,7 @@ Everything sky130-derived is simulation-derived and provisional until silicon.
 | # | README row | README target (stretch) | Measured / derived on sky130 (citation) | Proposed disposition |
 |---|---|---|---|---|
 | 1 | Entropy source | N-way free-running RO array, XOR-combined ahead of one sampler; N re-sized from a jitter budget at the entropy-binding corner (stretch: metastability hybrid secondary tap) | `N = 4` five-stage rings, balanced 3-gate XOR tree: `N_max_combine = 6`, entropy floor at 50 kbps is `N >= 4` (DR-0003 §1–3; `sim/xor-combining-bandwidth/`, `sim/ro-array-operating-point/`). Entropy-binding corner `ss`/−40 °C/1.62 V (DR-0002). The `N` the row asked to be "re-sized" has been re-sized. No metastability-hybrid evidence exists. | **keep** (text already satisfied by DR-0003's `N = 4`; ratifying DR-0002/DR-0003 closes it). Stretch: **defer** — no issue or evidence exists; leave as an unevidenced stretch. |
-| 2 | Raw rate | `> 1 Mbps` sustained at the raw tap, binding at the slowest-RO corner (stretch `> 4 Mbps`) | Architectural ceiling **~78 kbps at any `N`**, set by the XOR combining gate's bandwidth, binding at `ff`/−40 °C/1.98 V (DR-0003 §1–2, table; `sim/xor-combining-bandwidth/`, `sim/ro-array-operating-point/`). Chosen operating point **50 kbps** (`T_s` = 20 µs, `N = 4`, guaranteed `H` = 0.5415 against `H0` = 0.5; smallest `T_s` at which `N = 4` clears the requirement is 19.31 µs = 51.78 kbps). | **amend to 50 kbps** (DR-0003 §3, carried here unchanged; ceiling ~78 kbps stated alongside). **Cost, stated explicitly:** the `> 4 Mbps` stretch becomes unreachable with this RO + XOR topology (as is the `> 1 Mbps` target itself, by roughly two orders of magnitude); only redesigning the combining gate (wider devices, a different tree) raises the ceiling, per DR-0003's own "Follow-up required". This holds for the five-stage ring; the R-B qualification below reports 104 kbps for two three-stage rings through the same XOR over nine matched points, so a ring change also moves the ceiling under that assumption. Ratifying this amendment accepts that cost. |
+| 2 | Raw rate | `> 1 Mbps` sustained at the raw tap, binding at the slowest-RO corner (stretch `> 4 Mbps`) | Architectural ceiling **~78 kbps at any `N`**, set by the XOR combining gate's bandwidth, binding at `ff`/−40 °C/1.98 V (DR-0003 §1–2, table; `sim/xor-combining-bandwidth/`, `sim/ro-array-operating-point/`). Chosen operating point **50 kbps** (`T_s` = 20 µs, `N = 4`, guaranteed `H` = 0.5415 against `H0` = 0.5; smallest `T_s` at which `N = 4` clears the requirement is 19.31 µs = 51.78 kbps). | **amend to 50 kbps** (DR-0003 §3, carried here unchanged; ceiling ~78 kbps stated alongside). **Cost, stated explicitly:** the `> 4 Mbps` stretch becomes unreachable with this RO + XOR topology (as is the `> 1 Mbps` target itself, by roughly two orders of magnitude); only redesigning the combining gate (wider devices, a different tree) raises the ceiling, per DR-0003's own "Follow-up required". This holds for the five-stage ring; the mean-edge-spacing model under R-B below estimates 104 kbps for two three-stage rings through the same XOR over nine matched points. Ratifying this amendment accepts that cost. |
 | 3 | Raw min-entropy per bit | `H0` = 0.5 bit/sample as a design *target* at the entropy-binding corner (a sizing input, not a claim) | Not settled by evidence; three non-comparable sources. (a) Transistor-level, 24 raw bits/corner, one seed, at `T_s` = 100 ns (not DR-0003's 20 µs): `H_hat` = 0.3053 (`tt`/`ff`), 0.1898 (`ss`) — `sim/raw-bit-min-entropy/records/20260906-003407-6b86c9c.md`. (b) Behavioral (not transistor-level), 131072-bit streams at the literal 20 µs: `H_MCV` ≈ 0.985–0.990 at the corners listed, independence assumed by construction — `sim/raw-bit-volume-campaign/records/20261008-061809-56e0fb7.md`, `…20261008-135454-847b454.md`. (c) Static bias from local mismatch, `H_bias` worst case: `tt` 0.4718 (60 of 1800 array×sampler pairings below DR-0004's 0.5 floor), `ss` 0.6425, `ff` 0.6800 — `sim/local-mismatch-monte-carlo/records/20261009-111125-e57ad27.md`, `…111126…`, `…111127…`. | **defer to #221**, which asks whether the floor, the operating point and the lock-proximity criterion need amending or a trim/selection mechanism is required. This record neither restates nor pre-empts that analysis. Until #221 is decided the README value stays as is (**keep, provisionally**). |
 | 4 | Quality | designed-for-SP 800-90B (raw access + RCT/APT + entropy-source model); validation deferred to silicon (stretch: AIS-31 PTG.2 structure) | Raw access never gated, RCT/APT, start-up test (DR-0004 §2, §2.5, §4.1). Only Tier 1/Tier 2 work exists; the repository makes no Tier 3 claim (DR-0004 §3.3). No AIS-31 work exists. | **keep** (the "designed-for, validation deferred" wording already matches the evidence). Stretch: **defer** — no evidence or owning issue. |
 | 5 | Conditioning | non-vetted CRC-32 LFSR compression, `K` = 8 (256 raw bits : one 32-bit word) (stretch: vetted conditioner if area budget allows) | Implemented as specified: generator `0x04C11DB7`, register seeded `0xFFFFFFFF`, re-seeded per 256-bit block (DR-0004 §3.1; `sim/digital-conditioner-equivalence/`). The conditioner is part of the digital section. At two-word depth that section maps to 1,748 cells, 16,264.35 µm² unconstrained and 16,179.27 µm² at 50 kHz ([same-toolchain mapping comparison](../../sim/digital-synthesis/records/20261203-170822-4eb71307.md)). The historical four-word section occupied 22,099.95 µm² at 50 kHz. The stretch is gated on "area budget allows", and the last drawn block (four-word FIFOs) missed the area target in row 7. | **keep.** Stretch: **defer to the area decision** (row 7); it cannot be evaluated until the operator chooses the area option. |
@@ -117,7 +117,10 @@ Structural-lever evidence for R-B (#600, [corrected study record](../../sim/raw-
 The 39 schematic-level corner results include two controls. The five-stage
 jitter control reproduces the committed period to 0.02%, and the deterministic
 swing/current control agrees within 0.5% at every point. The ~78 kbps ceiling
-and 78-ring sizing above apply to the committed five-stage design. Sampling
+and 78-ring sizing above apply to the committed five-stage design. At its chosen
+20 µs interval, the sampler core alone fails the retained < 500 µW target.
+DR-0021 gives schematic/extracted totals of 519.1/577.2 µW at −40 °C and
+569.1/599.6 µW at +125 °C (ff / 1.98 V, open_pdks `f6eeac7d`, rings included). Sampling
 each ring before digital XOR removes the analog combining limit. Across the
 12 matched jitter and loaded-period points, the five-stage rate is lowest at
 tt / −40 °C / 1.62 V. The model gives 89.84 kbps for seven rings with the full
@@ -132,7 +135,11 @@ draws had an adjacent period ratio below 1.02. Physical injection locking remain
 undetermined. Three-stage tuning span and mismatch spread are unmeasured. For the
 three-stage option, ss / −40 °C / 1.62 V gives the lowest modeled Q of the
 12 points studied. One 20-period bare-ring jitter draw and the buffer-loaded
-period give an estimated **4.02×** ring5’s per-ring Q there. This gain and
+period give an estimated **4.02×** ring5’s per-ring Q there. All 12 ratios use
+ring3 on open_pdks `f6eeac7d` and historical ring5 jitter and periods on
+`c6d73a35`. Against the same-batch ring5 control at ss the ratio is **4.60×**
+(309.224 / 67.272 s⁻¹). Single draws cannot isolate stage count or PDK effects.
+These estimates and
 all derived ring counts and rates assume that loading preserves jitter and
 that ring5’s 0.646 ps noise-off floor at tt / 27 °C / 1.80 V applies to ring3.
 The ss draw spans 46.710 ns and gives raw σ₈ = 4.969 ps against √8·σ₁ = 7.967 ps.
@@ -145,9 +152,10 @@ one archived draw per process; the cross-run envelope also uses probe values
 hard-coded in `reduce.py` (`CONTROL_PROBE_PS`) and pads its extrema by 10 %.
 The control therefore supports replay of the archived draw within that padded
 gate, not an independent multi-draw confirmation.
-The XOR width bench uses rail-to-rail pulses with 8 ps edges. Keeping that
-analog XOR and changing only the ring from five stages to three raises the
-modeled ceiling to 104 kbps (two rings) over the nine matched width points.
+The XOR width bench uses rail-to-rail pulses with 8 ps edges. For three-stage rings driving that
+analog XOR, the mean-edge-spacing rule estimates 104 kbps (two rings) over
+nine matched width points. Asynchronous edges can arrive closer together
+than their mean. Buffered-waveform and sampled-entropy evidence is missing.
 The 125 °C points lack matching widths. Sustained whole-block throughput
 above 1 Mbps remains open. At ff / 125 °C / 1.98 V the loaded period is
 429 ps, the ring-node swing is 0.165 × Vdd and the buffer swing is 0.511 × Vdd
@@ -179,8 +187,10 @@ The 20-ring idle estimate of 147 µW uses the four-word digital estimate
 extrapolated to 125 °C; with the two-word estimate (73.8013 µW) and the same
 analog assumptions the S+J total is 117.08 µW (S: 233.83 µW). Using ring5’s 0.255 µA stopped current in place of ring3’s
 0.128 µA adds 5.0 µW at that corner. Whole-block power, sustained rate and
-a composed floorplan remain open. The study fixes device width and length
-and uses ideal DC rails.
+a composed floorplan remain open for S+J. The array estimates multiply one
+geometry’s power and σ₁²/T₀³ by N. The drawn array staggers starvation widths
+from 0.42 to 0.48 µm to space the periods. Power and jitter across these
+widths are unmeasured. Both study decks use ideal DC rails.
 
 ## Operator options: area (not pre-decided)
 

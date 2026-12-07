@@ -33,7 +33,7 @@ rate across the 12 matched jitter and loaded-period points for option S.
 
 | Config | Deck | Role |
 |---|---|---|
-| `ctrl5` | `tb_ring_jitter_klt.spice` | the committed 5-stage transient-noise jitter vehicle itself at ss/tt/ff, -40 C, 1.62 V -- baseline control vs committed record `20260825-060208-54f5715`. Two-tier gate: `tbar` +-(1/2)% (deterministic), `sigma_1` statistical (+-(35)% at the historical operating point’s binding corner `ss`, +-(60)% coarse elsewhere, plus a same-build draw-envelope check) because ngspice-47 `trnoise` is not same-seed replayable. |
+| `ctrl5` | `tb_ring_jitter_klt.spice` | the committed 5-stage transient-noise jitter vehicle itself at ss/tt/ff, -40 C, 1.62 V -- baseline control vs committed record `20260825-060208-54f5715`. Two-tier gate: `tbar` +-(1/2)% (deterministic), `sigma_1` statistical (+-(35)% at the historical operating point’s binding corner `ss`, +-(60)% coarse elsewhere, plus the padded envelope of archived and manually transcribed draws described under Findings) because ngspice-47 `trnoise` is not same-seed replayable. |
 | `ring3` | `tb_ring_jitter_klt.spice` | the 3-inversion ring's jitter + swing on the noise vehicle, 4 (T,V) x {tt,ss,ff}. |
 | `sc5` | `tb_ring_swing_current_klt.spice` | the committed deterministic swing/current deck (`sim/ro-ring5-swing-and-current/`'s own method) re-run on its own 4 x 3 grid -- deterministic baseline control: loaded `tbar`/swing +-(2)%, currents +-(5)% vs the four committed records. |
 | `sc3` | `tb_ring_swing_current_klt.spice` | the same measurement on the 3-inversion ring: its own LOADED period (no ratio estimate), its own per-ring supply current for the power row, and the buffered-output swing that answers DR-0002 Sec 2's sub-five-stage question. |
@@ -83,8 +83,17 @@ Proposed DR-0012. The study assumes no particular regulator or filter.
 - `sc5` reproduces the committed deterministic grid to <0.5% at every point
   (tbar to 1e-3); `ctrl5`'s `tbar` to +-(0.02)% with `sigma_1` inside the
   statistical gates.
+- At the committed four-ring operating point (20 µs), the sampler core alone
+  fails the retained < 500 µW whole-block target. At ff / 1.98 V on open_pdks
+  `f6eeac7d`, schematic/extracted totals are 519.1/577.2 µW at −40 °C and
+  569.1/599.6 µW at +125 °C. Both totals include the rings.
+  [DR-0021](../../spec/decision-records/DR-0021-analog-active-power-budget.md)
 - For J, the lowest modeled Q among the 12 ring3 points occurs at ss / −40 °C / 1.62 V.
-  One 20-period jitter draw gives an estimated **4.02×** ring5’s Q there.
+  All 12 gain ratios compare three-stage draws on open_pdks `f6eeac7d` with
+  historical five-stage jitter and loaded periods on `c6d73a35`. At this corner
+  the ratio is **4.02×**. Using the five-stage control from the same batch gives
+  **4.60×** (309.224 / 67.272 s⁻¹). Each jitter estimate uses one 20-period draw,
+  so the comparison cannot isolate stage count or the effect of the PDK revision.
   The gain, ring counts and rates assume that the buffer preserves bare-ring
   jitter and that ring5’s nominal 0.646 ps noise-off floor applies to ring3.
   The ss draw spans 46.710 ns and gives raw σ₈ = 4.969 ps against √8·σ₁ = 7.967 ps.
@@ -112,13 +121,19 @@ Proposed DR-0012. The study assumes no particular regulator or filter.
   values (not replayed) padded by 10 %. The buffered output is at or above
   0.95 x Vdd at 8 of the 9 -40 C / 27 C points (exception ff/27 C/1.80 V,
   0.947235) and falls to 0.51-0.85 at 125 C. `N_max_combine`
-  is 2 (104 kbps) over the nine points shared with the XOR width bench.
+  is 2 under the mean-edge-spacing rule, giving an estimated 104 kbps over the
+  nine points shared with the XOR width bench. Asynchronous edges can arrive
+  closer than that mean. Sustained throughput requires measurements of the
+  buffered waveform and sampled entropy.
   Its 8 ps rail-to-rail edges exclude the hot buffered waveform. At ff /
   125 °C / 1.98 V the loaded period is 429 ps and buffer swing is 0.511 × Vdd.
   The combining limit at 125 °C is unmeasured.
 - Lever S removes the combining cap. The entropy model requires N = 78
   (ring5) or 20 (ring3) at 1 Mbps. Rings and buffers alone draw 3.4–10.3×
-  the active-power budget at those counts with open buffer outputs. The limiting quantity is
+  the active-power budget at those counts with open buffer outputs. Power and
+  entropy scaling assign identical per-ring power and σ₁²/T₀³ to every ring.
+  The committed array detunes the starvation widths from 0.42 to 0.48 µm for
+  period spacing. Per-width power and jitter were not measured. The limiting quantity is
   the **peak power per ring and buffer**. At ff / 125 °C / 1.98 V the archive gives
   66.31 µW for ring5 and 84.36 µW for ring3. The strict 500 µW budget permits
   seven five-stage rings and buffers. Their conditional rate bound is 89.84 kbps

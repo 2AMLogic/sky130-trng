@@ -79,6 +79,7 @@ from loadmod import load_module  # noqa: E402
 from replay_equal import replay_diff  # noqa: E402
 
 MR = load_module("rrro_make_requests", HERE / "make-requests.py")
+CORE_POWER = load_module("rrro_core_power", REPO / "sim/post-layout-sampler-core/analysis/reduce-active-power-budget.py")
 from evidence_record import mint_record, new_record_id, read_corner_bundle, write_corner_bundle  # noqa: E402
 from request_dir import load_request_dir  # noqa: E402
 
@@ -1029,6 +1030,13 @@ LEGACY_MISSING_KEYS = {
 }
 
 
+# These published formats predate the explicit power and gain baselines.
+PRE_COMPARISON_RECORDS = set(LEGACY_MISSING_KEYS) | {
+    "20261206-151231-aeffcf4e", "20261206-160812-be7616d7",
+    "20261206-170338-12774016", "20261206-174846-d0dbaaec",
+}
+
+
 def derive_verdicts(red: dict) -> dict:
     """Inequalities the narrative states, evaluated on this run's numbers."""
     power, ds, bound = red["power"], red["draw_sensitivity"], red["ring_power_bound"]
@@ -1300,7 +1308,13 @@ def render_body(rows, red, ctrl_j, ctrl_sc, extra) -> str:
     A("noise-off floor (0.646 ps at tt / 27 C / 1.80 V) applies to ring3 at each")
     A("corner. Loaded ring3 jitter and its noise-off floor are unmeasured.")
     A("")
-    A("| T (C) | Vdd (V) | corner | `tbar` unloaded (ns) | `T_0` loaded (ns) | `sigma_1` corr (ps) | swing ring (det) | swing buf | `i_ring`+`i_buf` (uA) | `Q_ring` | vs ring5 |")
+    comparison = extra["baseline_comparison"]
+    historical_pdk = comparison["historical_ring5_pdk"][:8]
+    A(f"All 12 gain ratios divide three-stage Q from this batch (`{comparison['study_pdk']}`) "
+      f"by five-stage Q from the historical jitter and loaded-period records (open_pdks `{historical_pdk}`) "
+      "at the same process, voltage and temperature.")
+    A("")
+    A("| T (C) | Vdd (V) | corner | `tbar` unloaded (ns) | `T_0` loaded (ns) | `sigma_1` corr (ps) | swing ring (det) | swing buf | `i_ring`+`i_buf` (uA) | `Q_ring` | vs historical ring5 |")
     A("|---|---|---|---|---|---|---|---|---|---|---|")
     for p in e["ring3"]["points"]:
         A(f"| {p['temp_c']:g} | {p['vdd_v']:g} | `{p['corner']}` | {p['tbar_unloaded_s']*1e9:.4f} | "
@@ -1311,7 +1325,12 @@ def render_body(rows, red, ctrl_j, ctrl_sc, extra) -> str:
     A("")
     A(f"- At ss / -40 C / 1.62 V, the model estimates "
       f"**{e['ring3']['q_gain_vs_ring5_binding']:.2f}x** the five-stage ring's "
-      f"per-ring `Q` at the lowest modeled Q among the 12 ring3 points. The stage-count law predicts "
+      f"historical per-ring `Q` at the lowest modeled Q among the 12 ring3 points. "
+      f"Using the same-batch five-stage jitter (`ctrl5`) and loaded period (`sc5`) instead, "
+      f"the three- and five-stage coefficients σ₁²/T₀³ are {e['k3']:.3f} and "
+      f"{comparison['batch_ring5_k']:.3f} s⁻¹, a ratio of **{comparison['gain_vs_batch_ring5']:.2f}x**. "
+      "With one draw per ring and baseline, these ratios cannot separate stage count, draw variation "
+      "and differences between PDK revisions. The stage-count law predicts "
       f"{e['ring3']['law_gain']:.2f}x. The single draw leaves the size of the "
       "gain uncertain. Under the entropy model, `N_min_entropy(1 Mbps)` drops from "
       f"{e['ring5']['n_min_entropy_1mbps']} to "
@@ -1363,16 +1382,18 @@ def render_body(rows, red, ctrl_j, ctrl_sc, extra) -> str:
       "numbers show reduced swing only: **the margin to non-oscillation is unswept and open**. "
       "They are at nominal devices; mismatch and supply noise are not applied. "
       "Whether the swing suffices is not decided here.")
-    A(f"- **Combining still binds J alone**: `N_max_combine(ring3)` = "
+    A(f"- **Mean edge spacing with J alone.** `N_max_combine(ring3)` = "
       f"{e['ring3']['n_max_combine']} (worst {e['ring3']['n_max_combine_worst']['corner']} / "
       f"{e['ring3']['n_max_combine_worst']['temp_c']:g} C / "
       f"{e['ring3']['n_max_combine_worst']['vdd_v']:g} V: loaded `T_0` "
       f"{e['ring3']['n_max_combine_worst']['t0_loaded_s']*1e9:.3f} ns vs `w_90` "
-      f"{e['ring3']['n_max_combine_worst']['w90_s']*1e12:.1f} ps -- a faster ring "
-      "tightens the modeled bandwidth limit). "
-      f"The **{e['ring3']['ceiling_kbps']:.1f} kbps** bound covers only the nine "
+      f"{e['ring3']['n_max_combine_worst']['w90_s']*1e12:.1f} ps, giving "
+      f"T₀/(2 w₉₀) = {e['ring3']['n_max_combine_worst']['n_max_combine']:.2f} before rounding down). "
+      "Asynchronous edges can arrive closer together than their mean spacing. "
+      f"The **{e['ring3']['ceiling_kbps']:.1f} kbps** model estimate covers the nine "
       "matched width points. The XOR bench drives rail-to-rail pulses with 8 ps edges. "
-      "All three 125 C points lack width data for the actual buffered waveform.")
+      "All three 125 C points lack width data for the actual buffered waveform. Sustained raw throughput "
+      "would require buffered-waveform and sampled-entropy measurements.")
     A("")
     A(f"The {e['ring5_pvt_fit']['points']}-point fit varies process, voltage and "
       "temperature on one five-stage geometry. The log-log slope of corrected "
@@ -1396,7 +1417,11 @@ def render_body(rows, red, ctrl_j, ctrl_sc, extra) -> str:
     A("applies and `N` is set by the entropy law alone. The rows that bind become")
     power = e["power"]
     A("power, area, idle and lock proximity. Peak per-ring power is the maximum of "
-      "Vdd × (ring current + buffer current) across the measured corners for each topology.")
+      "Vdd × (ring current + buffer current) across the measured corners for each topology. "
+      "Array estimates multiply one geometry’s power and jitter coefficient σ₁²/T₀³ by N. "
+      "The committed array staggers starvation widths from 0.42 to 0.48 µm for period spacing "
+      "(`design/sampler_core.spice`). Applying the estimates to a detuned array assumes equal "
+      "coefficients across widths. Per-width power and jitter remain unmeasured.")
     A("")
     ring5 = e["ring5"]
     A(f"Across {ring5['matched_points']} matched five-stage points, option S has its lowest "
@@ -1538,13 +1563,20 @@ def render_body(rows, red, ctrl_j, ctrl_sc, extra) -> str:
     area = e['area']
     A("| option | entropy model at 1 Mbps | active power (< 500 uW) | whole-block area (< 0.05 mm²) | conditional raw-rate upper bound |")
     A("|---|---|---|---|---|")
-    A(f"| committed (ring5, analog XOR) | combining prevents 1 Mbps | "
-      f"{power['array125_anchor_uw']:.0f} uW array alone at N = 4 | unmet "
+    core_rows = comparison["sampler_core_20us"]
+    core_power = ", ".join(
+        f"{row['schematic_uw']:.1f}/{row['extracted_uw']:.1f} µW at {row['temp_c']:+d} °C"
+        for row in core_rows)
+    failed = any(row[leg] >= ROW_ACTIVE_UW for row in core_rows for leg in ("schematic_uw", "extracted_uw"))
+    A(f"| committed (ring5, analog XOR) | combining prevents 1 Mbps in the model | "
+      f"**{'FAIL' if failed else 'within budget for core alone'}** at N = 4, Tₛ = 20 µs. "
+      f"Sampler core, schematic/extracted at ff / 1.98 V: {core_power}. "
+      f"The separate {power['array125_anchor_uw']:.0f} µW hot array figure counts rings already in these totals. | unmet "
       f"(four-word block, {COMMITTED_WHOLE_MM2:.6f} mm² placed; two-word footprint unmeasured) | {e['committed']['ceiling_kbps']:.1f} kbps "
       f"at the combining limit (N = 6), 50 kbps chosen at N = 4 |")
-    A(f"| J only (ring3, analog XOR) | combining prevents 1 Mbps | whole-block power "
+    A(f"| J only (ring3, analog XOR) | mean-spacing model falls below 1 Mbps | whole-block power "
       f"unmeasured | four-word digital macro exceeds target; two-word footprint unmeasured | {e['ring3']['ceiling_kbps']:.0f} "
-      f"kbps over the nine matched width points (N = {e['ring3']['n_max_combine']}) |")
+      f"kbps estimated from mean edge spacing over nine matched width points (N = {e['ring3']['n_max_combine']}) |")
     for label, n, active_uw, analog, rate, n_power in (
         ("S only (ring5)", ring5['n_min_entropy_1mbps'], power['S_uw'],
          area['S_ring5'], bound['rate_kbps_ring5'], power['n_power_row_ring5']),
@@ -1555,6 +1587,11 @@ def render_body(rows, red, ctrl_j, ctrl_sc, extra) -> str:
           f"{active_uw/1e3:.2f} mW at N = {n} | {analog['macro_density_um2']/1e6:.3f} "
           f"mm² analog estimate at N = {n}, plus digital and routing | "
           f"{rate:.2f} kbps at N = {n_power} (ring + buffer power limit) |")
+    A("")
+    A("The committed sampler-core totals include the four ring rails and shared VDD "
+      "(buffers, XOR and samplers). DR-0021 retains the strict whole-block power target. "
+      "The 20 µs simulation reports are "
+      + " and ".join(f"[{r['temp_c']:+d} °C](../../../{r['report']}) (`{r['pdk']}`)" for r in core_rows) + ".")
     A("")
     ds = e["draw_sensitivity"]
     sc = V["scales"]
@@ -1617,7 +1654,30 @@ def load_reqdir(reqdir):
     return chunks, rows
 
 
-def study_results(rows):
+def baseline_comparison(rows, red, worker_pdk_stamp):
+    point = tuple(red["ring3"]["binding_corner"])
+    binding = {r["config"]: r for r in rows if key_of(r["temp_c"], r["vdd_v"], r["corner"]) == point}
+    control_k = binding["ctrl5"]["sigma_1_corrected"] ** 2 / binding["sc5"]["t0_loaded_s"] ** 3
+    core = []
+    for temp, tag in ((-40, "m40C"), (125, "125C")):
+        directory = CORE_POWER.SLUG / "corners" / f"ts20u-{tag}-1.98V"
+        run = CORE_POWER.fleet_run(directory, temp, "20u")
+        report = json.loads((directory / "report.json").read_text())
+        core.append({
+            "report": f"sim/post-layout-sampler-core/corners/{directory.name}/report.json",
+            "pdk": report["provenance"]["pdk"]["version"], "temp_c": temp,
+            "schematic_uw": CORE_POWER.uw(run["schematic"]["total_a"]),
+            "extracted_uw": CORE_POWER.uw(run["extracted"]["total_a"]),
+        })
+    return {
+        "historical_ring5_pdk": json.loads(CTRL_RECORD.read_text())["pdk"]["installed_commit"],
+        "study_pdk": worker_pdk_stamp,
+        "batch_ring5_k": control_k, "gain_vs_batch_ring5": red["k3"] / control_k,
+        "sampler_core_20us": core,
+    }
+
+
+def study_results(rows, worker_pdk_stamp):
     """The complete set of derived fields saved and verified on replay."""
     mismatch = load_mismatch_corners()
     red = full_reduction(rows, mismatch)
@@ -1633,6 +1693,7 @@ def study_results(rows):
         "control_jitter": ctrl_j,
         "control_sc": control_gate_sc(rows, load_ring5_loaded()),
         "reduction": red,
+        "baseline_comparison": baseline_comparison(rows, red, worker_pdk_stamp),
         "conclusion": verdicts["conclusion"],
         "limiting_quantity": (f"peak per-ring active power ({peak_corners}) "
                               f"against the < {ROW_ACTIVE_UW:g} uW active-power row"),
@@ -1652,11 +1713,11 @@ def study_results(rows):
 
 def emit_record(reqdir, author="loom-builder@sky130-trng"):
     chunks, rows = load_reqdir(reqdir)
-    results = study_results(rows)
+    provenance = batch_provenance(chunks)
+    results = study_results(rows, provenance["worker_pdk_stamp"])
     red = results["reduction"]
     now, sha, rid = new_record_id(REPO)
     body = render_body(rows, red, results["control_jitter"], results["control_sc"], results)
-    provenance = batch_provenance(chunks)
     jobs = provenance["jobs"]
     header = [
         f"# {rid} -- {SLUG}", "",
@@ -1721,21 +1782,14 @@ def emit_superseding(prior_rid, author="loom-doctor@sky130-trng"):
     prior_md = (records / f"{prior_rid}.md").read_text().splitlines()
     cut = prior_md.index("---")
     citation = prior_json["klt_sim"]["responses"]
-    cdir = HERE / "corners" / re.fullmatch(
-        rf"sim/{SLUG}/corners/([0-9]{{8}}-[0-9]{{6}}-[0-9a-f]+)/\*\.klt-sim\.json\.gz",
-        citation)[1]
-    chunks = read_corner_bundle(cdir)
-    rows = load_verified_rows(
-        chunks, netlist_path=lambda n: cdir / f"{n}.netlist.cir",
-        request_path=lambda n: cdir / f"{n}.request.json")
+    chunks, rows = archived_rows(prior_json)
     klt = {**batch_provenance(chunks), "responses": citation}
-    results = study_results(rows)
+    results = study_results(rows, klt["worker_pdk_stamp"])
     now, sha, rid = new_record_id(REPO)
     body = render_body(rows, results["reduction"], results["control_jitter"], results["control_sc"], results)
     header = [f"# {rid} -- Raw-rate options, interpretation tied to computed results", "",
               f"This record supersedes [{prior_rid}]({prior_rid}.md). It reuses the original batch "
-              "measurements and derives the five-stage option S rate from the lowest coefficient "
-              "across matched jitter and loaded-period corners.", ""]
+              "measurements with the current reducer.", ""]
     prior_details = [line.replace(prior_rid, rid) for line in prior_md[2:cut + 1]
                      if not line.startswith(("This analysis reuses", "This record supersedes"))]
     header += ["\n".join(prior_details).lstrip("\n"), ""]
@@ -1788,9 +1842,7 @@ def legacy_power_and_spacing_fields(result):
         red["lock"][old + "_expected_pairs_within_2pct_unspaced"] = lock[model]["expected_pairs_within_2pct_unspaced"]
 
 
-def check_record(recpath, *, corners_dir=None):
-    rec = json.loads(Path(recpath).read_text())
-    rid = rec["record_id"]
+def archived_rows(rec, *, corners_dir=None):
     # A corrected interpretation can cite the original run's immutable bundle.
     citation = rec["klt_sim"]["responses"]
     match = re.fullmatch(rf"sim/{SLUG}/corners/([0-9]{{8}}-[0-9]{{6}}-[0-9a-f]+)/\*\.klt-sim\.json\.gz", citation)
@@ -1803,14 +1855,25 @@ def check_record(recpath, *, corners_dir=None):
         netlist_path=lambda n: cdir / f"{n}.netlist.cir",
         request_path=lambda n: cdir / f"{n}.request.json",
     )
+    return chunks, rows
+
+
+def check_record(recpath, *, corners_dir=None):
+    rec = json.loads(Path(recpath).read_text())
+    rid = rec["record_id"]
+    citation = rec["klt_sim"]["responses"]
+    chunks, rows = archived_rows(rec, corners_dir=corners_dir)
     provenance = batch_provenance(chunks)
+    results = study_results(rows, provenance["worker_pdk_stamp"])
+    if rid in PRE_COMPARISON_RECORDS:
+        del results["baseline_comparison"]
     if rid == "20261121-115332-7b5b48ca":
         # The original summary predates publication of digest scope and worker provenance.
         provenance = {k: provenance[k] for k in ("jobs", "backend", "models_lib_sha256")}
     elif rid in LEGACY_MISSING_KEYS:
         # These revisions reported only the worker's executed stamp text.
         del provenance["worker_pdk"]
-    expected = {"klt_sim": {**provenance, "responses": citation}, **study_results(rows)}
+    expected = {"klt_sim": {**provenance, "responses": citation}, **results}
     legacy_spacing = rid in LEGACY_MISSING_KEYS or rid == "20261206-151231-aeffcf4e"
     if legacy_spacing or rid == "20261206-160812-be7616d7":
         # These seven publications used the historical ss coefficient for option S.

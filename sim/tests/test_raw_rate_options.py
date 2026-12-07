@@ -250,6 +250,25 @@ class ControlGates(unittest.TestCase):
             RD.control_gate_jitter(rows, targets)
 
 
+def assert_record_markdown(case, path):
+    rec = json.loads(path.read_text())
+    case.assertEqual(path.stem, rec["record_id"])
+    chunks, rows = RD.archived_rows(rec)
+    stamp = RD.batch_provenance(chunks)["worker_pdk_stamp"]
+    res = RD.study_results(rows, stamp)
+    body = RD.render_body(rows, res["reduction"], res["control_jitter"], res["control_sc"], res)
+    md = path.with_suffix(".md").read_text()
+    header, rest = md.split("---\n", 1)
+    saved_body, footer = rest.rsplit("\n---\n", 1)
+    case.assertEqual(body, saved_body)
+    parent = rec.get("supersedes")
+    case.assertIn(f"- Supersedes: {parent or '(none)'}", footer.splitlines())
+    if parent is not None:
+        case.assertTrue((path.parent / f"{parent}.json").is_file())
+        case.assertIn(f"]({parent}.md)", header)
+    case.assertIn("Post-layout `tcq` is 0.138-0.299 ns", body)
+
+
 class CommittedRecordReplay(unittest.TestCase):
     """The committed record must replay from its corners bundle (no simulator)."""
 
@@ -359,22 +378,11 @@ class CommittedRecordReplay(unittest.TestCase):
                 self.assertEqual(RD.check_record(self.record), 0)
                 self.assertEqual(RD.known_answer(), 0)
 
-    def test_markdown_body_matches_committed_record_including_tcq_range(self):
-        rec = json.loads(self.record.read_text())
-        cdir = Path(D, "corners", rec["record_id"])
-        chunks = RD.read_corner_bundle(cdir)
-        rows = RD.load_verified_rows(
-            chunks,
-            netlist_path=lambda n: cdir / f"{n}.netlist.cir",
-            request_path=lambda n: cdir / f"{n}.request.json",
-        )
-        res = RD.study_results(rows)
-        body = RD.render_body(rows, res["reduction"], res["control_jitter"], res["control_sc"], res)
-        self.assertIn("Post-layout `tcq` is 0.138-0.299 ns", body)
-        # The latest record reinterprets the same archived run.
-        md_text = max(self.record.parent.glob("*.md")).read_text()
-        md_body = md_text.split("---\n", 1)[1].rsplit("\n---\n", 1)[0]
-        self.assertEqual(body, md_body)
+    def test_current_record_markdown_replays_from_each_cited_bundle(self):
+        for path in self.record.parent.glob("*.json"):
+            if path.stem not in RD.PRE_COMPARISON_RECORDS:
+                with self.subTest(record=path.stem):
+                    assert_record_markdown(self, path)
 
     def test_known_answer(self):
         self.assertEqual(RD.known_answer(), 0)
@@ -497,6 +505,31 @@ class RecordPublication(unittest.TestCase):
         with self.assertRaisesRegex(RD.ReductionError, "jobs"):
             RD.check_record(path)
 
+    def test_fresh_draw_and_correction_replay_in_one_directory(self):
+        # The correction cites the original bundle. The later fresh record owns a different draw.
+        correction_id = "20261206-230000-abcd1234"
+        now, sha, _ = RD.new_record_id(RD.REPO)
+        with patch.object(RD, "new_record_id", return_value=(now, sha, correction_id)):
+            self.assertEqual(RD.emit_superseding(self.prior), 0)
+        response = self.reqdir / "ring3-27C-1.8V" / "resp.json"
+        data = json.loads(response.read_text())
+        tt = next(c for c in data["corners"] if c["process"] == "tt")
+        next(m for m in tt["measurements"] if m["name"] == "tc10")["value"] += 3e-12
+        response.write_text(json.dumps(data))
+        self.assertEqual(RD.emit_record(self.reqdir), 0)
+
+        correction = self.records / f"{correction_id}.json"
+        fresh = self.records / f"{self.rid}.json"
+        corrected = json.loads(correction.read_text())
+        self.assertEqual(corrected["supersedes"], self.prior)
+        self.assertIn(f"]({self.prior}.md)", correction.with_suffix(".md").read_text())
+        self.assertNotIn("supersedes", json.loads(fresh.read_text()))
+        self.assertNotEqual(corrected["reduction"], json.loads(fresh.read_text())["reduction"])
+        for path in (correction, fresh):
+            with self.subTest(record=path.stem):
+                self.assertEqual(RD.check_record(path), 0)
+                assert_record_markdown(self, path)
+
     def test_fresh_collision_releases_only_its_bundle(self):
         existing = self.records / f"{self.rid}.md"
         existing.write_text("existing record")
@@ -530,7 +563,8 @@ class DerivedNarrative(unittest.TestCase):
         cls.rows = RD.load_verified_rows(
             chunks, netlist_path=lambda n: cdir / f"{n}.netlist.cir",
             request_path=lambda n: cdir / f"{n}.request.json")
-        cls.res = RD.study_results(cls.rows)
+        cls.stamp = RD.batch_provenance(chunks)["worker_pdk_stamp"]
+        cls.res = RD.study_results(cls.rows, cls.stamp)
 
     def red(self):
         return json.loads(json.dumps(self.res["reduction"]))
@@ -622,7 +656,7 @@ class DerivedNarrative(unittest.TestCase):
         rows = [r.copy() for r in self.rows]
         r = next(r for r in rows if (r["config"], r["temp_c"], r["corner"]) == ("sc3", 27, "ff"))
         r["i_ring_run_a"] = 100 / r["vdd_v"] / 1e6 - r["i_buf_a"]
-        result = RD.study_results(rows)
+        result = RD.study_results(rows, self.stamp)
         power = result["reduction"]["power"]
         self.assertEqual(power["ring3_peak_power"]["per_ring_uw"], 100.0)
         self.assertEqual(power["n_power_row_ring3"], 4)
@@ -674,11 +708,18 @@ class DerivedNarrative(unittest.TestCase):
         self.assertAlmostEqual(i2["S_ring3"]["two_word_xt_total_uw"], 117.08, places=2)
         self.assertAlmostEqual(i2["S_ring5"]["two_word_xt_total_uw"], 233.83, places=2)
 
-    def test_latest_record_carries_new_fields(self):
-        rec = json.loads(max(Path(D, "records").glob("*.json")).read_text())
-        for key in RD.LATE_KEYS:
-            self.assertIn(key, rec)
-        self.assertTrue(Path(D, "records", rec["supersedes"] + ".json").is_file())
+    def test_gain_baselines_and_sampler_core_power(self):
+        comparison = self.res["baseline_comparison"]
+        self.assertTrue(comparison["historical_ring5_pdk"].startswith("c6d73a35"))
+        self.assertIn("f6eeac7d", comparison["study_pdk"])
+        self.assertAlmostEqual(comparison["batch_ring5_k"], 67.272, places=3)
+        self.assertAlmostEqual(comparison["gain_vs_batch_ring5"], 4.60, places=2)
+        body = self.body(self.red())
+        self.assertIn("**4.02x**", body)
+        self.assertIn("**4.60x**", body)
+        row = next(line for line in body.splitlines() if line.startswith("| committed (ring5, analog XOR)"))
+        for term in ("**FAIL**", "519.1/577.2", "569.1/599.6", "20 µs", "schematic/extracted"):
+            self.assertIn(term, row)
 
     def test_earlier_record_still_replays_without_bench_conditions(self):
         rec = Path(D, "records", "20261206-100557-837fb99c.json")
