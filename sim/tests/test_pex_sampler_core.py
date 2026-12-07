@@ -185,16 +185,51 @@ class RenameExtractedNetlist(unittest.TestCase):
         self._rejects(raw.replace(self.ANCHOR, self.ANCHOR + "\n" + mcard, 1),
                       "is not a subcircuit call")
 
+    #: the sampler outputs whose aliases issue #942 rebuilt in the descriptor
+    OUTPUTS = {"raw_bit", "raw_valid", "ring_bit1", "ring_bit2", "ring_bit3", "ring_bit4"}
+
     def test_net_aliases_match_the_layout_descriptor(self):
         """net-aliases.json must stay the verbatim copy of the layout
         descriptor's cells[0].net_aliases it documents itself as (its
         retirement waits for the #371/#372 PEX re-mint, so drift is
-        guarded here instead)."""
+        guarded here instead).
+
+        Issue #942 is the one sanctioned divergence. The descriptor's six
+        sampler-output aliases were rebuilt from layout/sampler_core/lvs.json;
+        the harness copy could not follow, because it is a pinned input of the
+        signoff-cited run (RUN/input-hashes.json; check_signoff_sim_freshness.py
+        --item 7.analog re-hashes it) and may change only when that run is
+        re-minted from the corrected descriptor. Until then the copy is frozen
+        to the cited run's digest, its stale six are re-labelled -- not
+        re-measured -- by sim/post-layout-sampler-core/analysis/
+        output-alias-reread.py, and any drift beyond those six fails here."""
         layout_aliases = json.loads(
             (SIM.parent / "layout" / "pex-sampler-core" / "pex.json").read_text()
         )["cells"][0]["net_aliases"]
         committed = json.loads((SLUG / "net-aliases.json").read_text())["aliases"]
-        self.assertEqual(committed, layout_aliases)
+        if committed == layout_aliases:
+            return  # re-minted from the corrected descriptor: the verbatim rule holds
+        self.assertEqual(set(committed), set(layout_aliases), "the two tables alias the same nets")
+        moved = {k for k in committed if committed[k] != layout_aliases[k]}
+        for key in moved:
+            self.assertIn(committed[key], self.OUTPUTS, f"{key}: only a sampler output may differ")
+            self.assertIn(layout_aliases[key], self.OUTPUTS, f"{key}: only a sampler output may differ")
+        self.assertEqual({committed[k] for k in moved}, {layout_aliases[k] for k in moved},
+                         "the divergence re-labels the same six ports; it adds and drops none")
+        self.assertGreaterEqual(len(moved), 4, "the #942 re-labelling moves at least four outputs")
+        # frozen to the cited run's pin: it may move only with a re-minted run
+        pinned = json.loads((RUN / "input-hashes.json").read_text())["sim/pex-sampler-core/net-aliases.json"]
+        self.assertEqual(sha256_file(SLUG / "net-aliases.json", prefix=True), pinned,
+                         "net-aliases.json drifted from the signoff-cited run's pin: re-mint that "
+                         "run from the corrected descriptor and update the citation, do not edit it")
+        # the stale six do not move a reported row of that run (re-read record)
+        reread = [json.loads(p.read_text()) for p in
+                  (SIM / "post-layout-sampler-core" / "records").glob("*.json")]
+        reread = [r for r in reread if r.get("issue") == 942]
+        self.assertEqual(len(reread), 1, "exactly one #942 re-read record under post-layout-sampler-core")
+        formal = reread[0]["formal_pex_597"]
+        self.assertTrue(formal["carries_the_stale_table"])
+        self.assertEqual(formal["rows_affected"], [])
 
 
 if __name__ == "__main__":
