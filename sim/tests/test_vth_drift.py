@@ -10,14 +10,19 @@ discriminating checks named, the kind/pass gate still firing first.
     python3 sim/tests/test_vth_drift.py
 """
 import copy
+import io
 import json
 import math
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from datetime import datetime, timezone
 from pathlib import Path
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
@@ -29,6 +34,7 @@ import campaign as C  # noqa: E402
 import sensitivity as S  # noqa: E402
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, str(REPO / "sim" / "bin"))
+import evidence_record as er  # noqa: E402
 from loadmod import load_module  # noqa: E402
 from recorddiff import field_diff  # noqa: E402
 import lock_proximity as LP  # noqa: E402
@@ -432,6 +438,57 @@ class LockProximityCorrectionTests(unittest.TestCase):
         self.assertEqual(S.check(str(self._rec(self.SUPERSEDING))), 0)
         self.assertIn(f"- Supersedes: {self.SUPERSEDED}",
                       (SLUG / "records" / f"{self.SUPERSEDING}.md").read_text())
+
+    #: the id `supersede()` mints under the pinned clock in the sandbox test below.
+    SANDBOX_NEW = "20990101-000000-abc1234"
+
+    def test_supersede_states_its_own_provenance_never_its_parents(self):
+        """Issue #935: the superseding JSON is cloned from its parent, so the
+        parent's writer-owned keys -- its provenance and its working-tree
+        disclosure -- are dropped before the mint, and mint_record writes this
+        mint's values from the same arguments as the footer. The sandbox is a
+        symlink farm over the slug directory (the supersede path re-hashes the
+        generator sources) with real `records/` and `corners/` directories, so
+        the committed tree is read only."""
+        now = datetime(2099, 1, 1, tzinfo=timezone.utc)
+        before = sorted(os.listdir(SLUG / "records"))
+        with tempfile.TemporaryDirectory() as td:
+            fake_repo = Path(td)
+            sdir = fake_repo / "sim" / SLUG.name
+            sdir.mkdir(parents=True)
+            for entry in SLUG.iterdir():
+                if entry.name not in ("records", "corners"):
+                    os.symlink(entry, sdir / entry.name)
+            (sdir / "records").mkdir()
+            shutil.copytree(SLUG / "corners" / self.SUPERSEDED, sdir / "corners" / self.SUPERSEDED)
+            parent = json.load(open(self._rec(self.SUPERSEDED)))
+            parent.update(author="parent", repo_sha="parentsha", repo_dirty=True, repo_dirty_paths=["f.py"])
+            recpath = fake_repo / "parent.json"
+            recpath.write_text(json.dumps(parent))
+            real = (S.SLUGDIR, S.REPO)
+            S.SLUGDIR, S.REPO = sdir, fake_repo
+            try:
+                with mock.patch.object(S, "new_record_id", return_value=(now, "abc1234", self.SANDBOX_NEW)), \
+                        redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+                    self.assertEqual(S.supersede(str(recpath)), 0)
+                    self.assertEqual(S.check(str(sdir / "records" / f"{self.SANDBOX_NEW}.json")), 0)
+            finally:
+                S.SLUGDIR, S.REPO = real
+            rec = json.loads((sdir / "records" / f"{self.SANDBOX_NEW}.json").read_text())
+            self.assertEqual({k: rec[k] for k in ("record_id", "supersedes", "author", "repo_sha", "timestamp_utc")},
+                             {"record_id": self.SANDBOX_NEW, "supersedes": self.SUPERSEDED,
+                              "author": "loom-builder@sky130-trng", "repo_sha": "abc1234",
+                              "timestamp_utc": now.isoformat()})
+            # the sandbox is not a git repo: the disclosure is unknown, never the parent's "dirty"
+            self.assertIsNone(rec["repo_dirty"])
+            self.assertNotIn("repo_dirty_paths", rec)
+            md = (sdir / "records" / f"{self.SANDBOX_NEW}.md").read_text()
+            self.assertIn(f"- Supersedes: {self.SUPERSEDED}", md)
+            self.assertIn("- Repo commit: `abc1234`", md)
+            # everything that is not writer-owned is still the parent's content, re-reduced
+            self.assertEqual({k for k in rec if k not in er.RESERVED_RECORD_KEYS},
+                             {k for k in parent if k not in er.RESERVED_RECORD_KEYS})
+        self.assertEqual(sorted(os.listdir(SLUG / "records")), before, "the committed records directory was written to")
 
     def test_correction_moves_only_the_lock_proximity_fields(self):
         """Re-reducing the superseded record's own committed responses differs
