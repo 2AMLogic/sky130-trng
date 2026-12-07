@@ -1,0 +1,310 @@
+{
+  "alias_check": {
+    "descriptor": "layout/pex-sampler-core/pex.json",
+    "lvs_record": "layout/sampler_core/lvs.json",
+    "mismatched_ports": [
+      "raw_bit",
+      "raw_valid",
+      "ring_bit1",
+      "ring_bit2"
+    ],
+    "ports": {
+      "raw_bit": {
+        "agrees": false,
+        "descriptor_net": "a|inv_q_y|inv_q_y_via|inv_q_y_via2|nand_s2_a|nand_s2_a_stub|nand_s2_a_via|nand_s2_a_via2|q|y",
+        "design_d_pin": "xo",
+        "library_d_pin": "ro2",
+        "lvs_net_for_that_extractor_net": "ring_bit2"
+      },
+      "raw_valid": {
+        "agrees": false,
+        "descriptor_net": "a|inv_q_y|inv_q_y_via|inv_q_y_via2|nand_s2_a|nand_s2_a_stub|nand_s2_a_via|nand_s2_a_via2|q|y$1",
+        "design_d_pin": "vdd",
+        "library_d_pin": "xo",
+        "lvs_net_for_that_extractor_net": "raw_bit"
+      },
+      "ring_bit1": {
+        "agrees": false,
+        "descriptor_net": "a|inv_q_y|inv_q_y_via|inv_q_y_via2|nand_s2_a|nand_s2_a_stub|nand_s2_a_via|nand_s2_a_via2|q|y$2",
+        "design_d_pin": "ro1",
+        "library_d_pin": "vdd",
+        "lvs_net_for_that_extractor_net": "raw_valid"
+      },
+      "ring_bit2": {
+        "agrees": false,
+        "descriptor_net": "a|inv_q_y|inv_q_y_via|inv_q_y_via2|nand_s2_a|nand_s2_a_stub|nand_s2_a_via|nand_s2_a_via2|q|y$3",
+        "design_d_pin": "ro2",
+        "library_d_pin": "ro1",
+        "lvs_net_for_that_extractor_net": "ring_bit1"
+      },
+      "ring_bit3": {
+        "agrees": true,
+        "descriptor_net": "a|inv_q_y|inv_q_y_via|inv_q_y_via2|nand_s2_a|nand_s2_a_stub|nand_s2_a_via|nand_s2_a_via2|q|y$4",
+        "design_d_pin": "ro3",
+        "library_d_pin": "ro3",
+        "lvs_net_for_that_extractor_net": "ring_bit3"
+      },
+      "ring_bit4": {
+        "agrees": true,
+        "descriptor_net": "a|inv_q_y|inv_q_y_via|inv_q_y_via2|nand_s2_a|nand_s2_a_stub|nand_s2_a_via|nand_s2_a_via2|q|y$5",
+        "design_d_pin": "ro4",
+        "library_d_pin": "ro4",
+        "lvs_net_for_that_extractor_net": "ring_bit4"
+      }
+    }
+  },
+  "analysis": {
+    "args": "50p 40.4u uic",
+    "kind": "tran"
+  },
+  "archived_measurement_count": 74,
+  "archived_run": {
+    "directory": "sim/post-layout-sampler-core/corners/ts20u-125C-1.98V",
+    "netlist_sha256": "36342ad55f4ec1c3a290aa455275e2fb03f791011833a66a0d412faf3b5100b9",
+    "report": "report.json"
+  },
+  "corners": {
+    "process": [
+      "ff"
+    ],
+    "supply_v": {
+      "Vdd": [
+        1.98
+      ],
+      "Vddp": [
+        1.98
+      ],
+      "Vddr1": [
+        1.98
+      ],
+      "Vddr2": [
+        1.98
+      ],
+      "Vddr3": [
+        1.98
+      ],
+      "Vddr4": [
+        1.98
+      ],
+      "Vddrp1": [
+        1.98
+      ],
+      "Vddrp2": [
+        1.98
+      ],
+      "Vddrp3": [
+        1.98
+      ],
+      "Vddrp4": [
+        1.98
+      ]
+    },
+    "temperature_c": [
+      125.0
+    ]
+  },
+  "design_lib": {
+    "path": "design/sampler_core.spice",
+    "sha256": "34a9af2714b7cfd71092c9733fb4007a61747b032eadcf5491ae9db811999b71"
+  },
+  "instants_s": {
+    "e2": 2.0320000000000002e-05,
+    "e3": 4.032000000000001e-05,
+    "f2": 3.028e-05,
+    "hold_hi": [
+      2.04e-05,
+      3.027e-05
+    ],
+    "hold_lo": [
+      3.03e-05,
+      4.0300000000000004e-05
+    ],
+    "post_e2": 2.0340000000000002e-05,
+    "post_f2": 3.03e-05,
+    "pre_e2": 2.0319000000000003e-05,
+    "pre_f2": 3.027e-05,
+    "snapshot": 3.53e-05
+  },
+  "name": "ts20u-125C-1.98V-probe",
+  "netlist_delta": "appended .save lines only; every archived card unchanged",
+  "netlist_sha256": "f0cfcd615bbff0f0eb33502e7a35fba42e7c3d2aadb4769c3642877482fe2217",
+  "pex_lib": {
+    "path": "layout/pex-sampler-core/sampler_core_pex.spice",
+    "sha256": "2aad0267cba9c927a33ab2adfc9f869f962137ac089393a3a79b59d950f05521"
+  },
+  "probe_measurement_count": 81,
+  "purpose": "issue #865: why x_snap_valid reads LOW at ff/125C/1.98V extracted",
+  "request_delta": {
+    "backend": "local (no batch block)",
+    "measurements": "the archived 74 (two now with rail limits) plus the probe cards",
+    "options.waveforms": "true (the rawfile for the trace)"
+  },
+  "sampler_map": [
+    {
+      "d_net": "vdd",
+      "nodes": {
+        "clk": "xarr.xpex.clk__t25",
+        "clkb": "xarr.xpex.clkb__t22",
+        "d": "xarr.xpex.vdd__t27",
+        "m": "xarr.xpex.m__t12",
+        "m_nand": "xarr.xpex.m__t52",
+        "mb": "xarr.xpex.clk__t18",
+        "mb_nand": "xarr.xpex.mb__t62",
+        "mc": "xarr.xpex.mc__t02",
+        "qb": "xarr.xpex.qb__t42",
+        "rst_n": "xarr.xpex.rst_n__t12",
+        "rst_n_slave": "xarr.xpex.rst_n__t7",
+        "s": "xarr.xpex.s__t02",
+        "s_gate": "xarr.xpex.s__t32"
+      },
+      "port": "ring_bit1",
+      "q_fragment": "raw_bit__t03"
+    },
+    {
+      "d_net": "ro3",
+      "nodes": {
+        "clk": "xarr.xpex.clk__t31",
+        "clkb": "xarr.xpex.clkb__t25",
+        "d": "xarr.xpex.ro3__t4",
+        "m": "xarr.xpex.m__t15",
+        "m_nand": "xarr.xpex.m__t55",
+        "mb": "xarr.xpex.clk__t6",
+        "mb_nand": "xarr.xpex.mb__t65",
+        "mc": "xarr.xpex.mc__t05",
+        "qb": "xarr.xpex.qb__t45",
+        "rst_n": "xarr.xpex.rst_n__t2",
+        "rst_n_slave": "xarr.xpex.rst_n__t4",
+        "s": "xarr.xpex.s__t05",
+        "s_gate": "xarr.xpex.s__t25"
+      },
+      "port": "ring_bit3",
+      "q_fragment": "raw_bit__t05"
+    },
+    {
+      "d_net": "ro4",
+      "nodes": {
+        "clk": "xarr.xpex.clk__t20",
+        "clkb": "xarr.xpex.clkb__t26",
+        "d": "xarr.xpex.ro4__t3",
+        "m": "xarr.xpex.m__t16",
+        "m_nand": "xarr.xpex.m__t56",
+        "mb": "xarr.xpex.clk__t9",
+        "mb_nand": "xarr.xpex.mb__t66",
+        "mc": "xarr.xpex.mc__t06",
+        "qb": "xarr.xpex.qb__t46",
+        "rst_n": "xarr.xpex.rst_n__t5",
+        "rst_n_slave": "xarr.xpex.rst_n__t6",
+        "s": "xarr.xpex.s__t06",
+        "s_gate": "xarr.xpex.s__t26"
+      },
+      "port": "ring_bit4",
+      "q_fragment": "raw_bit__t06"
+    },
+    {
+      "d_net": "xo",
+      "nodes": {
+        "clk": "xarr.xpex.clk__t22",
+        "clkb": "xarr.xpex.clkb__t2",
+        "d": "xarr.xpex.xo__t3",
+        "m": "xarr.xpex.m__t2",
+        "m_nand": "xarr.xpex.m__t0",
+        "mb": "xarr.xpex.clk__t12",
+        "mb_nand": "xarr.xpex.mb__t0",
+        "mc": "xarr.xpex.mc__t0",
+        "qb": "xarr.xpex.qb__t4",
+        "rst_n": "xarr.xpex.rst_n__t10",
+        "rst_n_slave": "xarr.xpex.rst_n__t11",
+        "s": "xarr.xpex.s__t0",
+        "s_gate": "xarr.xpex.s__t2"
+      },
+      "port": "raw_valid",
+      "q_fragment": "raw_bit__t02"
+    },
+    {
+      "d_net": "ro1",
+      "nodes": {
+        "clk": "xarr.xpex.clk__t28",
+        "clkb": "xarr.xpex.clkb__t33",
+        "d": "xarr.xpex.ro1__t4",
+        "m": "xarr.xpex.m__t23",
+        "m_nand": "xarr.xpex.m__t53",
+        "mb": "xarr.xpex.clk__t15",
+        "mb_nand": "xarr.xpex.mb__t63",
+        "mc": "xarr.xpex.mc__t03",
+        "qb": "xarr.xpex.qb__t43",
+        "rst_n": "xarr.xpex.rst_n__t9",
+        "rst_n_slave": "xarr.xpex.rst_n__t8",
+        "s": "xarr.xpex.s__t03",
+        "s_gate": "xarr.xpex.s__t33"
+      },
+      "port": "ring_bit2",
+      "q_fragment": "raw_bit__t04"
+    },
+    {
+      "d_net": "ro2",
+      "nodes": {
+        "clk": "xarr.xpex.clk__t35",
+        "clkb": "xarr.xpex.clkb__t34",
+        "d": "xarr.xpex.ro2__t4",
+        "m": "xarr.xpex.m__t24",
+        "m_nand": "xarr.xpex.m__t54",
+        "mb": "xarr.xpex.clk__t4",
+        "mb_nand": "xarr.xpex.mb__t64",
+        "mc": "xarr.xpex.mc__t14",
+        "qb": "xarr.xpex.qb__t44",
+        "rst_n": "xarr.xpex.rst_n__t1",
+        "rst_n_slave": "xarr.xpex.rst_n__t3",
+        "s": "xarr.xpex.s__t04",
+        "s_gate": "xarr.xpex.s__t34"
+      },
+      "port": "raw_bit",
+      "q_fragment": "raw_bit__t0"
+    }
+  ],
+  "saved_probe_nodes": [
+    "v(pclk)",
+    "v(prst_n)",
+    "v(sclk)",
+    "v(srst_n)",
+    "v(xarr.xo)",
+    "v(xarr.xpex.xo__t3)",
+    "v(xarr.xpex.m__t2)",
+    "v(xarr.xpex.m__t0)",
+    "v(xarr.xpex.clk__t12)",
+    "v(xarr.xpex.mb__t0)",
+    "v(xarr.xpex.mc__t0)",
+    "v(xarr.xpex.s__t0)",
+    "v(xarr.xpex.s__t2)",
+    "v(xarr.xpex.qb__t4)",
+    "v(xarr.xpex.clkb__t2)",
+    "v(xarr.xpex.clk__t22)",
+    "v(xarr.xpex.rst_n__t10)",
+    "v(xarr.xpex.rst_n__t11)",
+    "v(xarr.xpex.vdd__t27)",
+    "v(xarr.xpex.m__t12)",
+    "v(xarr.xpex.m__t52)",
+    "v(xarr.xpex.clk__t18)",
+    "v(xarr.xpex.mb__t62)",
+    "v(xarr.xpex.mc__t02)",
+    "v(xarr.xpex.s__t02)",
+    "v(xarr.xpex.s__t32)",
+    "v(xarr.xpex.qb__t42)",
+    "v(xarr.xpex.clkb__t22)",
+    "v(xarr.xpex.clk__t25)",
+    "v(xarr.xpex.rst_n__t12)",
+    "v(xarr.xpex.rst_n__t7)"
+  ],
+  "timing": {
+    "clk_high_s": 9.96e-06,
+    "clk_t0_s": 3.2e-07,
+    "duty": 0.49799999999999994,
+    "en_release_s": 5e-09,
+    "en_width_s": 5e-05,
+    "rst_release_s": 3e-07,
+    "rst_width_s": 5e-05,
+    "ts_s": 2e-05,
+    "tstep": "50p",
+    "tstop": "40.4u",
+    "uic": true
+  }
+}

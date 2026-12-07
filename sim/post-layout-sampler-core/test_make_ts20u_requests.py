@@ -18,6 +18,12 @@ depend on, with no klt, no PDK, no ngspice:
 * request/plan shape: backend batch, save_mode netlist, 12-digit
   measurement precision, all ten supplies on the 1.98 V axis, process ff,
   the two committed control record paths, and netlist sha256 consistency;
+* issue #865: the two deterministic `*_snap_valid` snapshots carry the
+  VDD +/- 50 mV rail limits and nothing else does, every other request
+  field and the plan still reproduce the archived inputs byte for byte,
+  and the archived readings grade as the issue describes -- the hot
+  extracted 0.000397 V fails, the three near-rail values pass -- where
+  the archived reports, which carried no limit, called all four `pass`;
 * determinism: two emissions are byte-identical.
 """
 from __future__ import annotations
@@ -211,10 +217,11 @@ def main() -> int:
             for window, span in (("_act", "FROM=420n TO=820n"), ("_rst", "FROM=50n TO=250n")):
                 cards = [m["spice"] for m in req["measurements"] if m["name"].endswith(window)]
                 check(len(cards) == 10 and all(span in c for c in cards), f"{tag}: {window} window")
-            for path in (d, dirs[tag]):
-                for name in ("request.json", "plan.json"):
-                    check((path / name).read_bytes() == (HERE / "corners" / path.name / name).read_bytes(),
-                          f"{path.name}: reproduces committed {name}")
+            check(all((d / name).read_bytes() ==
+                      (HERE / "corners" / d.name / name).read_bytes()
+                      for name in ("request.json", "plan.json")),
+                  f"{d.name}: control reproduces committed request.json and plan.json")
+            test_valid_limits(dirs[tag])
         again = emit(tmp / "again")
         for tag in ("m40C", "125C"):
             check((again[tag] / "netlist.cir").read_bytes() ==
@@ -227,6 +234,64 @@ def main() -> int:
         return 1
     print("\nall checks passed")
     return 0
+
+
+#: issue #865: VDD +/- the whole-block program's 50 mV rail tolerance
+VALID_LIMITS = {"min": 1.93, "max": 2.03}
+SNAP_VALID = ("x_snap_valid", "s_snap_valid")
+
+
+def grade(value: float, limits: dict) -> tuple[str, float]:
+    """klt sim's inclusive-bound grade (``_evaluate_limits``), mirrored.
+
+    ``(status, margin)``: no limits -> reported but never fails, as in klt;
+    otherwise margin is the nearer bound's headroom, or the violation.
+    Kept in step with the klt evaluator by
+    ``corners/ts20u-125C-1.98V-probe/grade-snap-valid.py``, which runs klt's
+    own function on the same four readings.
+    """
+    margins = []
+    if "min" in limits:
+        margins.append(value - limits["min"])
+    if "max" in limits:
+        margins.append(limits["max"] - value)
+    if not margins:
+        return "pass", None
+    margin = min(margins)
+    return ("fail" if margin < 0 else "pass"), margin
+
+
+def test_valid_limits(d: Path) -> None:
+    req = json.loads((d / "request.json").read_text())
+    committed = HERE / "corners" / d.name
+    print(f"deterministic valid limits ({d.name}):")
+    limited = {m["name"]: m["limits"] for m in req["measurements"] if "limits" in m}
+    check(sorted(limited) == sorted(SNAP_VALID),
+          "exactly the two *_snap_valid cards carry limits (the ten bit snapshots stay characterization)")
+    check(all(v == VALID_LIMITS for v in limited.values()),
+          "limits are 1.98 V +/- 50 mV (the whole-block program's rail tolerance)")
+    stripped = json.loads(json.dumps(req))
+    for m in stripped["measurements"]:
+        m.pop("limits", None)
+    check(json.dumps(stripped, indent=2) + "\n" == (committed / "request.json").read_text(),
+          f"{d.name}: every other request field reproduces the archived inputs")
+    check((d / "plan.json").read_bytes() == (committed / "plan.json").read_bytes(),
+          f"{d.name}: plan.json still reproduces the archived plan (archived requests preserved)")
+    # what the limit would have done to the archived run of this directory
+    report = json.loads((committed / "report.json").read_text())
+    check(report["status"] == "pass" and report["coverage"]["measurements_with_limits"] == 0,
+          f"{d.name}: archived report passed with no limit checked")
+    for name in SNAP_VALID:
+        row = next(m for m in report["measurements"] if m["name"] == name)
+        value = row["worst_case"]["value"]
+        status, margin = grade(value, limited.get(name, {}))
+        expect = "fail" if (d.name, name) == ("ts20u-125C-1.98V", "x_snap_valid") else "pass"
+        shown = "no limit" if margin is None else f"margin {margin:+.3f} V"
+        check(row["limits"] is None and row["status"] == "pass" and status == expect,
+              f"{d.name}: archived {name} = {value:.6g} V grades {expect} under the limit "
+              f"({shown}; the archived report called it pass)")
+    flipped = grade(1.979999647967, {"min": 0.0, "max": 0.05})
+    check(flipped[0] == "fail", "a deliberately wrong expectation (rail-high value graded against a low band) fails")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,849 @@
+{
+  "netlist": "netlist.cir",
+  "engine": "ngspice",
+  "backend": "local",
+  "netlist_source": "extracted",
+  "models": {
+    "pdk": "sky130A",
+    "lib": "libs.tech/combined/sky130.lib.spice"
+  },
+  "corners": {
+    "process": [
+      "ff"
+    ],
+    "temperature_c": [
+      125.0
+    ],
+    "supply_v": {
+      "Vddrp1": [
+        1.98
+      ],
+      "Vddrp2": [
+        1.98
+      ],
+      "Vddrp3": [
+        1.98
+      ],
+      "Vddrp4": [
+        1.98
+      ],
+      "Vddp": [
+        1.98
+      ],
+      "Vddr1": [
+        1.98
+      ],
+      "Vddr2": [
+        1.98
+      ],
+      "Vddr3": [
+        1.98
+      ],
+      "Vddr4": [
+        1.98
+      ],
+      "Vdd": [
+        1.98
+      ]
+    }
+  },
+  "analysis": {
+    "kind": "tran",
+    "args": "50p 40.4u uic"
+  },
+  "measurements": [
+    {
+      "name": "x_ir1_rst",
+      "unit": "A",
+      "spice": ".meas tran x_ir1_rst AVG i(Vddrp1) FROM=50n TO=250n"
+    },
+    {
+      "name": "x_ir1_act",
+      "unit": "A",
+      "spice": ".meas tran x_ir1_act AVG i(Vddrp1) FROM=20.32u TO=40.32u"
+    },
+    {
+      "name": "x_ir1_lo",
+      "unit": "A",
+      "spice": ".meas tran x_ir1_lo AVG i(Vddrp1) FROM=20.32u TO=30.32u"
+    },
+    {
+      "name": "x_ir1_hi",
+      "unit": "A",
+      "spice": ".meas tran x_ir1_hi AVG i(Vddrp1) FROM=30.32u TO=40.32u"
+    },
+    {
+      "name": "x_ir2_rst",
+      "unit": "A",
+      "spice": ".meas tran x_ir2_rst AVG i(Vddrp2) FROM=50n TO=250n"
+    },
+    {
+      "name": "x_ir2_act",
+      "unit": "A",
+      "spice": ".meas tran x_ir2_act AVG i(Vddrp2) FROM=20.32u TO=40.32u"
+    },
+    {
+      "name": "x_ir2_lo",
+      "unit": "A",
+      "spice": ".meas tran x_ir2_lo AVG i(Vddrp2) FROM=20.32u TO=30.32u"
+    },
+    {
+      "name": "x_ir2_hi",
+      "unit": "A",
+      "spice": ".meas tran x_ir2_hi AVG i(Vddrp2) FROM=30.32u TO=40.32u"
+    },
+    {
+      "name": "x_ir3_rst",
+      "unit": "A",
+      "spice": ".meas tran x_ir3_rst AVG i(Vddrp3) FROM=50n TO=250n"
+    },
+    {
+      "name": "x_ir3_act",
+      "unit": "A",
+      "spice": ".meas tran x_ir3_act AVG i(Vddrp3) FROM=20.32u TO=40.32u"
+    },
+    {
+      "name": "x_ir3_lo",
+      "unit": "A",
+      "spice": ".meas tran x_ir3_lo AVG i(Vddrp3) FROM=20.32u TO=30.32u"
+    },
+    {
+      "name": "x_ir3_hi",
+      "unit": "A",
+      "spice": ".meas tran x_ir3_hi AVG i(Vddrp3) FROM=30.32u TO=40.32u"
+    },
+    {
+      "name": "x_ir4_rst",
+      "unit": "A",
+      "spice": ".meas tran x_ir4_rst AVG i(Vddrp4) FROM=50n TO=250n"
+    },
+    {
+      "name": "x_ir4_act",
+      "unit": "A",
+      "spice": ".meas tran x_ir4_act AVG i(Vddrp4) FROM=20.32u TO=40.32u"
+    },
+    {
+      "name": "x_ir4_lo",
+      "unit": "A",
+      "spice": ".meas tran x_ir4_lo AVG i(Vddrp4) FROM=20.32u TO=30.32u"
+    },
+    {
+      "name": "x_ir4_hi",
+      "unit": "A",
+      "spice": ".meas tran x_ir4_hi AVG i(Vddrp4) FROM=30.32u TO=40.32u"
+    },
+    {
+      "name": "x_ib_rst",
+      "unit": "A",
+      "spice": ".meas tran x_ib_rst AVG i(Vddp) FROM=50n TO=250n"
+    },
+    {
+      "name": "x_ib_act",
+      "unit": "A",
+      "spice": ".meas tran x_ib_act AVG i(Vddp) FROM=20.32u TO=40.32u"
+    },
+    {
+      "name": "x_ib_lo",
+      "unit": "A",
+      "spice": ".meas tran x_ib_lo AVG i(Vddp) FROM=20.32u TO=30.32u"
+    },
+    {
+      "name": "x_ib_hi",
+      "unit": "A",
+      "spice": ".meas tran x_ib_hi AVG i(Vddp) FROM=30.32u TO=40.32u"
+    },
+    {
+      "name": "x_r1a",
+      "unit": "s",
+      "spice": ".meas tran x_r1a when v(xarr.ro1)=0.99 rise=3"
+    },
+    {
+      "name": "x_r1b",
+      "unit": "s",
+      "spice": ".meas tran x_r1b when v(xarr.ro1)=0.99 rise=13"
+    },
+    {
+      "name": "x_r2a",
+      "unit": "s",
+      "spice": ".meas tran x_r2a when v(xarr.ro2)=0.99 rise=3"
+    },
+    {
+      "name": "x_r2b",
+      "unit": "s",
+      "spice": ".meas tran x_r2b when v(xarr.ro2)=0.99 rise=13"
+    },
+    {
+      "name": "x_r3a",
+      "unit": "s",
+      "spice": ".meas tran x_r3a when v(xarr.ro3)=0.99 rise=3"
+    },
+    {
+      "name": "x_r3b",
+      "unit": "s",
+      "spice": ".meas tran x_r3b when v(xarr.ro3)=0.99 rise=13"
+    },
+    {
+      "name": "x_r4a",
+      "unit": "s",
+      "spice": ".meas tran x_r4a when v(xarr.ro4)=0.99 rise=3"
+    },
+    {
+      "name": "x_r4b",
+      "unit": "s",
+      "spice": ".meas tran x_r4b when v(xarr.ro4)=0.99 rise=13"
+    },
+    {
+      "name": "x_xo_max",
+      "unit": "V",
+      "spice": ".meas tran x_xo_max MAX v(xarr.xo) FROM=100n TO=40.4u"
+    },
+    {
+      "name": "x_xo_min",
+      "unit": "V",
+      "spice": ".meas tran x_xo_min MIN v(xarr.xo) FROM=100n TO=40.4u"
+    },
+    {
+      "name": "x_xo_avg",
+      "unit": "V",
+      "spice": ".meas tran x_xo_avg AVG v(xarr.xo) FROM=100n TO=40.4u"
+    },
+    {
+      "name": "x_snap_bit",
+      "unit": "V",
+      "spice": ".meas tran x_snap_bit FIND v(praw_bit) AT=35.3u"
+    },
+    {
+      "name": "x_snap_valid",
+      "unit": "V",
+      "spice": ".meas tran x_snap_valid FIND v(praw_valid) AT=35.3u",
+      "limits": {
+        "min": 1.93,
+        "max": 2.03
+      }
+    },
+    {
+      "name": "x_snap_bit1",
+      "unit": "V",
+      "spice": ".meas tran x_snap_bit1 FIND v(pring_bit1) AT=35.3u"
+    },
+    {
+      "name": "x_snap_bit2",
+      "unit": "V",
+      "spice": ".meas tran x_snap_bit2 FIND v(pring_bit2) AT=35.3u"
+    },
+    {
+      "name": "x_snap_bit3",
+      "unit": "V",
+      "spice": ".meas tran x_snap_bit3 FIND v(pring_bit3) AT=35.3u"
+    },
+    {
+      "name": "x_snap_bit4",
+      "unit": "V",
+      "spice": ".meas tran x_snap_bit4 FIND v(pring_bit4) AT=35.3u"
+    },
+    {
+      "name": "s_ir1_rst",
+      "unit": "A",
+      "spice": ".meas tran s_ir1_rst AVG i(Vddr1) FROM=50n TO=250n"
+    },
+    {
+      "name": "s_ir1_act",
+      "unit": "A",
+      "spice": ".meas tran s_ir1_act AVG i(Vddr1) FROM=20.32u TO=40.32u"
+    },
+    {
+      "name": "s_ir1_lo",
+      "unit": "A",
+      "spice": ".meas tran s_ir1_lo AVG i(Vddr1) FROM=20.32u TO=30.32u"
+    },
+    {
+      "name": "s_ir1_hi",
+      "unit": "A",
+      "spice": ".meas tran s_ir1_hi AVG i(Vddr1) FROM=30.32u TO=40.32u"
+    },
+    {
+      "name": "s_ir2_rst",
+      "unit": "A",
+      "spice": ".meas tran s_ir2_rst AVG i(Vddr2) FROM=50n TO=250n"
+    },
+    {
+      "name": "s_ir2_act",
+      "unit": "A",
+      "spice": ".meas tran s_ir2_act AVG i(Vddr2) FROM=20.32u TO=40.32u"
+    },
+    {
+      "name": "s_ir2_lo",
+      "unit": "A",
+      "spice": ".meas tran s_ir2_lo AVG i(Vddr2) FROM=20.32u TO=30.32u"
+    },
+    {
+      "name": "s_ir2_hi",
+      "unit": "A",
+      "spice": ".meas tran s_ir2_hi AVG i(Vddr2) FROM=30.32u TO=40.32u"
+    },
+    {
+      "name": "s_ir3_rst",
+      "unit": "A",
+      "spice": ".meas tran s_ir3_rst AVG i(Vddr3) FROM=50n TO=250n"
+    },
+    {
+      "name": "s_ir3_act",
+      "unit": "A",
+      "spice": ".meas tran s_ir3_act AVG i(Vddr3) FROM=20.32u TO=40.32u"
+    },
+    {
+      "name": "s_ir3_lo",
+      "unit": "A",
+      "spice": ".meas tran s_ir3_lo AVG i(Vddr3) FROM=20.32u TO=30.32u"
+    },
+    {
+      "name": "s_ir3_hi",
+      "unit": "A",
+      "spice": ".meas tran s_ir3_hi AVG i(Vddr3) FROM=30.32u TO=40.32u"
+    },
+    {
+      "name": "s_ir4_rst",
+      "unit": "A",
+      "spice": ".meas tran s_ir4_rst AVG i(Vddr4) FROM=50n TO=250n"
+    },
+    {
+      "name": "s_ir4_act",
+      "unit": "A",
+      "spice": ".meas tran s_ir4_act AVG i(Vddr4) FROM=20.32u TO=40.32u"
+    },
+    {
+      "name": "s_ir4_lo",
+      "unit": "A",
+      "spice": ".meas tran s_ir4_lo AVG i(Vddr4) FROM=20.32u TO=30.32u"
+    },
+    {
+      "name": "s_ir4_hi",
+      "unit": "A",
+      "spice": ".meas tran s_ir4_hi AVG i(Vddr4) FROM=30.32u TO=40.32u"
+    },
+    {
+      "name": "s_ib_rst",
+      "unit": "A",
+      "spice": ".meas tran s_ib_rst AVG i(Vdd) FROM=50n TO=250n"
+    },
+    {
+      "name": "s_ib_act",
+      "unit": "A",
+      "spice": ".meas tran s_ib_act AVG i(Vdd) FROM=20.32u TO=40.32u"
+    },
+    {
+      "name": "s_ib_lo",
+      "unit": "A",
+      "spice": ".meas tran s_ib_lo AVG i(Vdd) FROM=20.32u TO=30.32u"
+    },
+    {
+      "name": "s_ib_hi",
+      "unit": "A",
+      "spice": ".meas tran s_ib_hi AVG i(Vdd) FROM=30.32u TO=40.32u"
+    },
+    {
+      "name": "s_r1a",
+      "unit": "s",
+      "spice": ".meas tran s_r1a when v(xctl.ro1)=0.99 rise=3"
+    },
+    {
+      "name": "s_r1b",
+      "unit": "s",
+      "spice": ".meas tran s_r1b when v(xctl.ro1)=0.99 rise=13"
+    },
+    {
+      "name": "s_r2a",
+      "unit": "s",
+      "spice": ".meas tran s_r2a when v(xctl.ro2)=0.99 rise=3"
+    },
+    {
+      "name": "s_r2b",
+      "unit": "s",
+      "spice": ".meas tran s_r2b when v(xctl.ro2)=0.99 rise=13"
+    },
+    {
+      "name": "s_r3a",
+      "unit": "s",
+      "spice": ".meas tran s_r3a when v(xctl.ro3)=0.99 rise=3"
+    },
+    {
+      "name": "s_r3b",
+      "unit": "s",
+      "spice": ".meas tran s_r3b when v(xctl.ro3)=0.99 rise=13"
+    },
+    {
+      "name": "s_r4a",
+      "unit": "s",
+      "spice": ".meas tran s_r4a when v(xctl.ro4)=0.99 rise=3"
+    },
+    {
+      "name": "s_r4b",
+      "unit": "s",
+      "spice": ".meas tran s_r4b when v(xctl.ro4)=0.99 rise=13"
+    },
+    {
+      "name": "s_xo_max",
+      "unit": "V",
+      "spice": ".meas tran s_xo_max MAX v(xctl.xo) FROM=100n TO=40.4u"
+    },
+    {
+      "name": "s_xo_min",
+      "unit": "V",
+      "spice": ".meas tran s_xo_min MIN v(xctl.xo) FROM=100n TO=40.4u"
+    },
+    {
+      "name": "s_xo_avg",
+      "unit": "V",
+      "spice": ".meas tran s_xo_avg AVG v(xctl.xo) FROM=100n TO=40.4u"
+    },
+    {
+      "name": "s_snap_bit",
+      "unit": "V",
+      "spice": ".meas tran s_snap_bit FIND v(raw_bit) AT=35.3u"
+    },
+    {
+      "name": "s_snap_valid",
+      "unit": "V",
+      "spice": ".meas tran s_snap_valid FIND v(raw_valid) AT=35.3u",
+      "limits": {
+        "min": 1.93,
+        "max": 2.03
+      }
+    },
+    {
+      "name": "s_snap_bit1",
+      "unit": "V",
+      "spice": ".meas tran s_snap_bit1 FIND v(ring_bit1) AT=35.3u"
+    },
+    {
+      "name": "s_snap_bit2",
+      "unit": "V",
+      "spice": ".meas tran s_snap_bit2 FIND v(ring_bit2) AT=35.3u"
+    },
+    {
+      "name": "s_snap_bit3",
+      "unit": "V",
+      "spice": ".meas tran s_snap_bit3 FIND v(ring_bit3) AT=35.3u"
+    },
+    {
+      "name": "s_snap_bit4",
+      "unit": "V",
+      "spice": ".meas tran s_snap_bit4 FIND v(ring_bit4) AT=35.3u"
+    },
+    {
+      "name": "p_clk_r1",
+      "unit": "s",
+      "spice": ".meas tran p_clk_r1 WHEN v(pclk)=0.99 RISE=1"
+    },
+    {
+      "name": "p_clk_r2",
+      "unit": "s",
+      "spice": ".meas tran p_clk_r2 WHEN v(pclk)=0.99 RISE=2"
+    },
+    {
+      "name": "p_clk_r3",
+      "unit": "s",
+      "spice": ".meas tran p_clk_r3 WHEN v(pclk)=0.99 RISE=3"
+    },
+    {
+      "name": "p_clk_f1",
+      "unit": "s",
+      "spice": ".meas tran p_clk_f1 WHEN v(pclk)=0.99 FALL=1"
+    },
+    {
+      "name": "p_clk_f2",
+      "unit": "s",
+      "spice": ".meas tran p_clk_f2 WHEN v(pclk)=0.99 FALL=2"
+    },
+    {
+      "name": "p_rst_pin_rst",
+      "unit": "V",
+      "spice": ".meas tran p_rst_pin_rst FIND v(prst_n) AT=250n"
+    },
+    {
+      "name": "p_rst_pin_min",
+      "unit": "V",
+      "spice": ".meas tran p_rst_pin_min MIN v(prst_n) FROM=310n TO=40.4u"
+    },
+    {
+      "name": "p_rst_s0_rst",
+      "unit": "V",
+      "spice": ".meas tran p_rst_s0_rst FIND v(xarr.xpex.rst_n__t10) AT=250n"
+    },
+    {
+      "name": "p_rst_s0_rst_n_min",
+      "unit": "V",
+      "spice": ".meas tran p_rst_s0_rst_n_min MIN v(xarr.xpex.rst_n__t10) FROM=310n TO=40.4u"
+    },
+    {
+      "name": "p_rst_s0_rst_n_slave_min",
+      "unit": "V",
+      "spice": ".meas tran p_rst_s0_rst_n_slave_min MIN v(xarr.xpex.rst_n__t11) FROM=310n TO=40.4u"
+    },
+    {
+      "name": "p_rst_s1_rst",
+      "unit": "V",
+      "spice": ".meas tran p_rst_s1_rst FIND v(xarr.xpex.rst_n__t12) AT=250n"
+    },
+    {
+      "name": "p_rst_s1_rst_n_min",
+      "unit": "V",
+      "spice": ".meas tran p_rst_s1_rst_n_min MIN v(xarr.xpex.rst_n__t12) FROM=310n TO=40.4u"
+    },
+    {
+      "name": "p_rst_s1_rst_n_slave_min",
+      "unit": "V",
+      "spice": ".meas tran p_rst_s1_rst_n_slave_min MIN v(xarr.xpex.rst_n__t7) FROM=310n TO=40.4u"
+    },
+    {
+      "name": "p_s0_d_pre_e2",
+      "unit": "V",
+      "spice": ".meas tran p_s0_d_pre_e2 FIND v(xarr.xpex.xo__t3) AT=20.319u"
+    },
+    {
+      "name": "p_s0_d_at_e2",
+      "unit": "V",
+      "spice": ".meas tran p_s0_d_at_e2 FIND v(xarr.xpex.xo__t3) AT=20.32u"
+    },
+    {
+      "name": "p_s0_m_pre_e2",
+      "unit": "V",
+      "spice": ".meas tran p_s0_m_pre_e2 FIND v(xarr.xpex.m__t2) AT=20.319u"
+    },
+    {
+      "name": "p_s0_m_post_e2",
+      "unit": "V",
+      "spice": ".meas tran p_s0_m_post_e2 FIND v(xarr.xpex.m__t2) AT=20.34u"
+    },
+    {
+      "name": "p_s0_m_hi_min",
+      "unit": "V",
+      "spice": ".meas tran p_s0_m_hi_min MIN v(xarr.xpex.m__t2) FROM=20.4u TO=30.27u"
+    },
+    {
+      "name": "p_s0_m_hi_max",
+      "unit": "V",
+      "spice": ".meas tran p_s0_m_hi_max MAX v(xarr.xpex.m__t2) FROM=20.4u TO=30.27u"
+    },
+    {
+      "name": "p_s0_mb_pre_e2",
+      "unit": "V",
+      "spice": ".meas tran p_s0_mb_pre_e2 FIND v(xarr.xpex.clk__t12) AT=20.319u"
+    },
+    {
+      "name": "p_s0_mb_post_e2",
+      "unit": "V",
+      "spice": ".meas tran p_s0_mb_post_e2 FIND v(xarr.xpex.clk__t12) AT=20.34u"
+    },
+    {
+      "name": "p_s0_mc_pre_e2",
+      "unit": "V",
+      "spice": ".meas tran p_s0_mc_pre_e2 FIND v(xarr.xpex.mc__t0) AT=20.319u"
+    },
+    {
+      "name": "p_s0_mc_post_e2",
+      "unit": "V",
+      "spice": ".meas tran p_s0_mc_post_e2 FIND v(xarr.xpex.mc__t0) AT=20.34u"
+    },
+    {
+      "name": "p_s0_s_pre_e2",
+      "unit": "V",
+      "spice": ".meas tran p_s0_s_pre_e2 FIND v(xarr.xpex.s__t0) AT=20.319u"
+    },
+    {
+      "name": "p_s0_s_post_e2",
+      "unit": "V",
+      "spice": ".meas tran p_s0_s_post_e2 FIND v(xarr.xpex.s__t0) AT=20.34u"
+    },
+    {
+      "name": "p_s0_qb_pre_e2",
+      "unit": "V",
+      "spice": ".meas tran p_s0_qb_pre_e2 FIND v(xarr.xpex.qb__t4) AT=20.319u"
+    },
+    {
+      "name": "p_s0_qb_post_e2",
+      "unit": "V",
+      "spice": ".meas tran p_s0_qb_post_e2 FIND v(xarr.xpex.qb__t4) AT=20.34u"
+    },
+    {
+      "name": "p_s0_q_rst",
+      "unit": "V",
+      "spice": ".meas tran p_s0_q_rst FIND v(praw_valid) AT=250n"
+    },
+    {
+      "name": "p_s0_q_post_e1",
+      "unit": "V",
+      "spice": ".meas tran p_s0_q_post_e1 FIND v(praw_valid) AT=400n"
+    },
+    {
+      "name": "p_s0_q_pre_e2",
+      "unit": "V",
+      "spice": ".meas tran p_s0_q_pre_e2 FIND v(praw_valid) AT=20.319u"
+    },
+    {
+      "name": "p_s0_q_post_e2",
+      "unit": "V",
+      "spice": ".meas tran p_s0_q_post_e2 FIND v(praw_valid) AT=20.34u"
+    },
+    {
+      "name": "p_s0_q_pre_f2",
+      "unit": "V",
+      "spice": ".meas tran p_s0_q_pre_f2 FIND v(praw_valid) AT=30.27u"
+    },
+    {
+      "name": "p_s0_q_post_f2",
+      "unit": "V",
+      "spice": ".meas tran p_s0_q_post_f2 FIND v(praw_valid) AT=30.3u"
+    },
+    {
+      "name": "p_s0_s_hi_min",
+      "unit": "V",
+      "spice": ".meas tran p_s0_s_hi_min MIN v(xarr.xpex.s__t0) FROM=20.4u TO=30.27u"
+    },
+    {
+      "name": "p_s0_s_hi_max",
+      "unit": "V",
+      "spice": ".meas tran p_s0_s_hi_max MAX v(xarr.xpex.s__t0) FROM=20.4u TO=30.27u"
+    },
+    {
+      "name": "p_s0_s_lo_min",
+      "unit": "V",
+      "spice": ".meas tran p_s0_s_lo_min MIN v(xarr.xpex.s__t0) FROM=30.3u TO=40.3u"
+    },
+    {
+      "name": "p_s0_s_lo_max",
+      "unit": "V",
+      "spice": ".meas tran p_s0_s_lo_max MAX v(xarr.xpex.s__t0) FROM=30.3u TO=40.3u"
+    },
+    {
+      "name": "p_s0_q_hi_min",
+      "unit": "V",
+      "spice": ".meas tran p_s0_q_hi_min MIN v(praw_valid) FROM=20.4u TO=30.27u"
+    },
+    {
+      "name": "p_s0_q_hi_max",
+      "unit": "V",
+      "spice": ".meas tran p_s0_q_hi_max MAX v(praw_valid) FROM=20.4u TO=30.27u"
+    },
+    {
+      "name": "p_s0_q_lo_min",
+      "unit": "V",
+      "spice": ".meas tran p_s0_q_lo_min MIN v(praw_valid) FROM=30.3u TO=40.3u"
+    },
+    {
+      "name": "p_s0_q_lo_max",
+      "unit": "V",
+      "spice": ".meas tran p_s0_q_lo_max MAX v(praw_valid) FROM=30.3u TO=40.3u"
+    },
+    {
+      "name": "p_s1_d_pre_e2",
+      "unit": "V",
+      "spice": ".meas tran p_s1_d_pre_e2 FIND v(xarr.xpex.vdd__t27) AT=20.319u"
+    },
+    {
+      "name": "p_s1_d_at_e2",
+      "unit": "V",
+      "spice": ".meas tran p_s1_d_at_e2 FIND v(xarr.xpex.vdd__t27) AT=20.32u"
+    },
+    {
+      "name": "p_s1_m_pre_e2",
+      "unit": "V",
+      "spice": ".meas tran p_s1_m_pre_e2 FIND v(xarr.xpex.m__t12) AT=20.319u"
+    },
+    {
+      "name": "p_s1_m_post_e2",
+      "unit": "V",
+      "spice": ".meas tran p_s1_m_post_e2 FIND v(xarr.xpex.m__t12) AT=20.34u"
+    },
+    {
+      "name": "p_s1_m_hi_min",
+      "unit": "V",
+      "spice": ".meas tran p_s1_m_hi_min MIN v(xarr.xpex.m__t12) FROM=20.4u TO=30.27u"
+    },
+    {
+      "name": "p_s1_m_hi_max",
+      "unit": "V",
+      "spice": ".meas tran p_s1_m_hi_max MAX v(xarr.xpex.m__t12) FROM=20.4u TO=30.27u"
+    },
+    {
+      "name": "p_s1_mb_pre_e2",
+      "unit": "V",
+      "spice": ".meas tran p_s1_mb_pre_e2 FIND v(xarr.xpex.clk__t18) AT=20.319u"
+    },
+    {
+      "name": "p_s1_mb_post_e2",
+      "unit": "V",
+      "spice": ".meas tran p_s1_mb_post_e2 FIND v(xarr.xpex.clk__t18) AT=20.34u"
+    },
+    {
+      "name": "p_s1_mc_pre_e2",
+      "unit": "V",
+      "spice": ".meas tran p_s1_mc_pre_e2 FIND v(xarr.xpex.mc__t02) AT=20.319u"
+    },
+    {
+      "name": "p_s1_mc_post_e2",
+      "unit": "V",
+      "spice": ".meas tran p_s1_mc_post_e2 FIND v(xarr.xpex.mc__t02) AT=20.34u"
+    },
+    {
+      "name": "p_s1_s_pre_e2",
+      "unit": "V",
+      "spice": ".meas tran p_s1_s_pre_e2 FIND v(xarr.xpex.s__t02) AT=20.319u"
+    },
+    {
+      "name": "p_s1_s_post_e2",
+      "unit": "V",
+      "spice": ".meas tran p_s1_s_post_e2 FIND v(xarr.xpex.s__t02) AT=20.34u"
+    },
+    {
+      "name": "p_s1_qb_pre_e2",
+      "unit": "V",
+      "spice": ".meas tran p_s1_qb_pre_e2 FIND v(xarr.xpex.qb__t42) AT=20.319u"
+    },
+    {
+      "name": "p_s1_qb_post_e2",
+      "unit": "V",
+      "spice": ".meas tran p_s1_qb_post_e2 FIND v(xarr.xpex.qb__t42) AT=20.34u"
+    },
+    {
+      "name": "p_s1_q_rst",
+      "unit": "V",
+      "spice": ".meas tran p_s1_q_rst FIND v(pring_bit1) AT=250n"
+    },
+    {
+      "name": "p_s1_q_post_e1",
+      "unit": "V",
+      "spice": ".meas tran p_s1_q_post_e1 FIND v(pring_bit1) AT=400n"
+    },
+    {
+      "name": "p_s1_q_pre_e2",
+      "unit": "V",
+      "spice": ".meas tran p_s1_q_pre_e2 FIND v(pring_bit1) AT=20.319u"
+    },
+    {
+      "name": "p_s1_q_post_e2",
+      "unit": "V",
+      "spice": ".meas tran p_s1_q_post_e2 FIND v(pring_bit1) AT=20.34u"
+    },
+    {
+      "name": "p_s1_q_pre_f2",
+      "unit": "V",
+      "spice": ".meas tran p_s1_q_pre_f2 FIND v(pring_bit1) AT=30.27u"
+    },
+    {
+      "name": "p_s1_q_post_f2",
+      "unit": "V",
+      "spice": ".meas tran p_s1_q_post_f2 FIND v(pring_bit1) AT=30.3u"
+    },
+    {
+      "name": "p_s1_s_hi_min",
+      "unit": "V",
+      "spice": ".meas tran p_s1_s_hi_min MIN v(xarr.xpex.s__t02) FROM=20.4u TO=30.27u"
+    },
+    {
+      "name": "p_s1_s_hi_max",
+      "unit": "V",
+      "spice": ".meas tran p_s1_s_hi_max MAX v(xarr.xpex.s__t02) FROM=20.4u TO=30.27u"
+    },
+    {
+      "name": "p_s1_s_lo_min",
+      "unit": "V",
+      "spice": ".meas tran p_s1_s_lo_min MIN v(xarr.xpex.s__t02) FROM=30.3u TO=40.3u"
+    },
+    {
+      "name": "p_s1_s_lo_max",
+      "unit": "V",
+      "spice": ".meas tran p_s1_s_lo_max MAX v(xarr.xpex.s__t02) FROM=30.3u TO=40.3u"
+    },
+    {
+      "name": "p_s1_q_hi_min",
+      "unit": "V",
+      "spice": ".meas tran p_s1_q_hi_min MIN v(pring_bit1) FROM=20.4u TO=30.27u"
+    },
+    {
+      "name": "p_s1_q_hi_max",
+      "unit": "V",
+      "spice": ".meas tran p_s1_q_hi_max MAX v(pring_bit1) FROM=20.4u TO=30.27u"
+    },
+    {
+      "name": "p_s1_q_lo_min",
+      "unit": "V",
+      "spice": ".meas tran p_s1_q_lo_min MIN v(pring_bit1) FROM=30.3u TO=40.3u"
+    },
+    {
+      "name": "p_s1_q_lo_max",
+      "unit": "V",
+      "spice": ".meas tran p_s1_q_lo_max MAX v(pring_bit1) FROM=30.3u TO=40.3u"
+    },
+    {
+      "name": "p_xo_pre_e2",
+      "unit": "V",
+      "spice": ".meas tran p_xo_pre_e2 FIND v(xarr.xo) AT=20.319u"
+    },
+    {
+      "name": "p_xo_at_e2",
+      "unit": "V",
+      "spice": ".meas tran p_xo_at_e2 FIND v(xarr.xo) AT=20.32u"
+    },
+    {
+      "name": "p_xo_post_e2",
+      "unit": "V",
+      "spice": ".meas tran p_xo_post_e2 FIND v(xarr.xo) AT=20.34u"
+    },
+    {
+      "name": "p_ss_valid_rst",
+      "unit": "V",
+      "spice": ".meas tran p_ss_valid_rst FIND v(raw_valid) AT=250n"
+    },
+    {
+      "name": "p_ss_valid_post_e1",
+      "unit": "V",
+      "spice": ".meas tran p_ss_valid_post_e1 FIND v(raw_valid) AT=400n"
+    },
+    {
+      "name": "p_ss_valid_hold_min",
+      "unit": "V",
+      "spice": ".meas tran p_ss_valid_hold_min MIN v(raw_valid) FROM=400n TO=40.3u"
+    },
+    {
+      "name": "p_ss_valid_hold_max",
+      "unit": "V",
+      "spice": ".meas tran p_ss_valid_hold_max MAX v(raw_valid) FROM=400n TO=40.3u"
+    },
+    {
+      "name": "p_ss_bit_pre_e2",
+      "unit": "V",
+      "spice": ".meas tran p_ss_bit_pre_e2 FIND v(raw_bit) AT=20.319u"
+    },
+    {
+      "name": "p_ss_bit_post_e2",
+      "unit": "V",
+      "spice": ".meas tran p_ss_bit_post_e2 FIND v(raw_bit) AT=20.34u"
+    },
+    {
+      "name": "p_ss_bit_lo_min",
+      "unit": "V",
+      "spice": ".meas tran p_ss_bit_lo_min MIN v(raw_bit) FROM=30.3u TO=40.3u"
+    },
+    {
+      "name": "p_ss_bit_lo_max",
+      "unit": "V",
+      "spice": ".meas tran p_ss_bit_lo_max MAX v(raw_bit) FROM=30.3u TO=40.3u"
+    },
+    {
+      "name": "p_ss_xo_pre_e2",
+      "unit": "V",
+      "spice": ".meas tran p_ss_xo_pre_e2 FIND v(xctl.xo) AT=20.319u"
+    }
+  ],
+  "options": {
+    "timeout_s": 3480,
+    "keep_artifacts": true,
+    "save_mode": "netlist",
+    "ngspice_init": [
+      "set measureprec=12",
+      "set numdgt=12"
+    ],
+    "waveforms": true
+  }
+}

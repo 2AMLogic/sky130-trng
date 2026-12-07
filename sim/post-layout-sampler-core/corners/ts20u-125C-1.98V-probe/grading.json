@@ -1,0 +1,86 @@
+{
+  "klt_version": "0.10.1.dev915+g47bdbdd23024",
+  "evaluator": "klayout_tools.sim._evaluate_limits",
+  "limits": {
+    "x_snap_valid": {
+      "min": 1.93,
+      "max": 2.03
+    },
+    "s_snap_valid": {
+      "min": 1.93,
+      "max": 2.03
+    }
+  },
+  "readings": [
+    {
+      "run": "ts20u-125C-1.98V",
+      "kind": "archived (PR #628, no limit in the request)",
+      "measurement": "x_snap_valid",
+      "value_v": 0.0003967781204152,
+      "reported_limits": null,
+      "reported_status": "pass",
+      "reported_margin": null,
+      "graded_status": "fail",
+      "graded_margin": -1.9296032218795847
+    },
+    {
+      "run": "ts20u-125C-1.98V",
+      "kind": "archived (PR #628, no limit in the request)",
+      "measurement": "s_snap_valid",
+      "value_v": 1.979999647967,
+      "reported_limits": null,
+      "reported_status": "pass",
+      "reported_margin": null,
+      "graded_status": "pass",
+      "graded_margin": 0.04999964796699996
+    },
+    {
+      "run": "ts20u-m40C-1.98V",
+      "kind": "archived (PR #628, no limit in the request)",
+      "measurement": "x_snap_valid",
+      "value_v": 1.980000434483,
+      "reported_limits": null,
+      "reported_status": "pass",
+      "reported_margin": null,
+      "graded_status": "pass",
+      "graded_margin": 0.0499995655169998
+    },
+    {
+      "run": "ts20u-m40C-1.98V",
+      "kind": "archived (PR #628, no limit in the request)",
+      "measurement": "s_snap_valid",
+      "value_v": 1.979999991616,
+      "reported_limits": null,
+      "reported_status": "pass",
+      "reported_margin": null,
+      "graded_status": "pass",
+      "graded_margin": 0.049999991616000106
+    }
+  ],
+  "wrong_expectations": [
+    {
+      "what": "the archived LOW value against the rail band (the limit is right, the reading is wrong)",
+      "value_v": 0.0003967781204152,
+      "limits": {
+        "min": 1.93,
+        "max": 2.03
+      },
+      "graded": [
+        "fail",
+        -1.9296032218795847
+      ]
+    },
+    {
+      "what": "a rail-high value against a low band (a wrong expected value must fail)",
+      "value_v": 1.979999647967,
+      "limits": {
+        "min": 0.0,
+        "max": 0.05
+      },
+      "graded": [
+        "fail",
+        -1.9299996479669999
+      ]
+    }
+  ]
+}

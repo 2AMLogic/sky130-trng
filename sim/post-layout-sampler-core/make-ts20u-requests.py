@@ -31,7 +31,11 @@ Windows (see analysis/active-power-budget.md for the reduction):
   (tstop 60.4 us) exceeds the fleet whole-job ceiling at the cold corner.
   Halves W_LO/W_HI subdivide it as a stationarity indicator only.
 * Snapshot at 35.3 us: mid-low (opaque-slave) phase of the sampled period,
-  the analogue of the control's 50 ns-into-low-phase captures.
+  the analogue of the control's 50 ns-into-low-phase captures. The two
+  `*_snap_valid` snapshots carry the VDD +/- 50 mV rail limits (issue #865:
+  `raw_valid` is deterministic, d tied to vdd, and PR #628's hot extracted
+  leg read it LOW with no limit to fail); the ten bit snapshots are
+  characterization data.
 
 Nothing here simulates anything. Reproduce the request directories with:
 
@@ -65,6 +69,15 @@ LIB = "libs.tech/combined/sky130.lib.spice"
 VDD = 1.98
 #: the two failing temperatures of issue #604's table (ff / 1.98 V)
 POINTS = [(-40.0, "m40C"), (125.0, "125C")]
+
+#: a measured level must be this close (V) to a rail to decode: the whole-
+#: block program's own tolerance (sim/post-layout-whole-block/program.py
+#: LEVEL_TOL). `raw_valid` is deterministic -- design/sampler_core.spice ties
+#: its sampler's `d` pin to vdd -- so the two `*_snap_valid` cards are graded
+#: against the supply rail with it (issue #865); the other ten snapshots are
+#: entropy bits and stay characterization data.
+LEVEL_TOL = 0.05
+VALID_SNAP_LIMITS = {"min": round(VDD - LEVEL_TOL, 6), "max": round(VDD + LEVEL_TOL, 6)}
 
 TSTEP = "50p"
 TSTOP = "40.4u"
@@ -266,13 +279,18 @@ def measurements(short_control: bool = False) -> list[dict]:
                 "name": f"{p}_xo_{tag}", "unit": "V",
                 "spice": f".meas tran {p}_xo_{tag} {kind} v({L['dut']}.xo)"
                          f" FROM={_t(100e-9)} TO={TSTOP}"})
-        # captured-value snapshot: mid-low opaque-slave phase of the sampled period
+        # captured-value snapshot: mid-low opaque-slave phase of the sampled period.
+        # `raw_valid` alone has a deterministic expected value (d tied to vdd)
+        # and carries the rail limits; the bit snapshots are ungraded.
         for out in L["outs"]:
-            meas.append({
+            snap = {
                 "name": f"{p}_snap_{'_'.join(out.split('_')[1:]) or out}",
                 "unit": "V",
                 "spice": f".meas tran {p}_snap_{'_'.join(out.split('_')[1:]) or out}"
-                         f" FIND v({out}) AT={_t(SNAP_S)}"})
+                         f" FIND v({out}) AT={_t(SNAP_S)}"}
+            if out.endswith("valid"):
+                snap["limits"] = dict(VALID_SNAP_LIMITS)
+            meas.append(snap)
     return meas
 
 

@@ -201,7 +201,13 @@ name: CI
 #     must sit inside the .tran stop with W_ACT exactly one complete clk
 #     period, edges at both endpoints. Deterministic re-emission is pinned
 #     so a regenerated request can never silently drift from the committed
-#     plan.json hashes. No klt, no PDK, no ngspice.
+#     plan.json hashes. Since issue #865 the two deterministic `*_snap_valid`
+#     cards carry the VDD +/- 50 mV rail limits (nothing else does, and
+#     every other request field still reproduces the archived inputs), and
+#     the four archived readings grade through a mirror of klt's inclusive
+#     bound: the hot extracted 0.000397 V fails, the three near-rail values
+#     pass, where the archived reports passed with no limit checked.
+#     No klt, no PDK, no ngspice.
 #
 # sim/tests/test_active_power_budget.py (issue #604) -- stdlib-only unit
 #     test of the active-power-budget reduction: signed rail sums x 1.98 V,
@@ -576,7 +582,7 @@ jobs:
       - name: sim/post-layout-whole-block/test_make_requests.py (issue #488 driven-input PWL holds then switches; capture points at a rail; grid timeouts pinned)
         run: python3 sim/post-layout-whole-block/test_make_requests.py
 
-      - name: sim/post-layout-sampler-core/test_make_ts20u_requests.py (issue #604 Ts=20us request generator -- circuit-body shape, recorded stimulus deviations, windows inside tstop, fleet-ceiling fit, determinism)
+      - name: sim/post-layout-sampler-core/test_make_ts20u_requests.py (issue #604 Ts=20us request generator -- circuit-body shape, recorded stimulus deviations, windows inside tstop, fleet-ceiling fit, determinism; issue #865 snap_valid rail limits)
         run: python3 sim/post-layout-sampler-core/test_make_ts20u_requests.py
 
       - name: sim/tests/test_active_power_budget.py (issue #604 budget reduction -- signed rail sums, headroom, anchor delta, strict verdict boundary, refusal paths)
@@ -715,6 +721,16 @@ jobs:
 
       - name: Replay sampler_core PEX measurements and check rejection cases
         run: python3 sim/tests/test_pex_sampler_core.py
+
+      # issue #865: the two deterministic `*_snap_valid` snapshots of the
+      # Ts = 20 us sampler_core requests now carry VDD +/- 50 mV limits; the
+      # archived PR #628 reports predate them and passed with none checked.
+      # Grade the four archived readings (and the probe's) with the installed
+      # klt's own evaluator -- the hot extracted 0.000397 V must fail, the
+      # three near-rail values must pass -- and compare with the committed
+      # grading.json. The klt build is reported, not compared.
+      - name: Grade the archived snap_valid readings with klt's evaluator (issue #865)
+        run: python3 sim/post-layout-sampler-core/corners/ts20u-125C-1.98V-probe/grade-snap-valid.py --check
 
       # issue #320: the 1.digital / 2.analog / 2.digital / 10 (and 1.analog / 9,
       # which grade unmet with a stated reason) citations are artifact-anchored
