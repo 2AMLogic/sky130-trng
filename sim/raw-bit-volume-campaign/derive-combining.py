@@ -45,20 +45,18 @@ def main(reqdir, points):
                             "problems": [x["message"] for x in c.get("diagnostics", [])]})
         env = resp["environment"]
         rec = {
-            "record_id": rid, "slug": SLUG,
+            "slug": SLUG,
             "claim": "ro_array_core combining/frequency-ladder/current deck, unmodified, run as a klt sim batch request at the 125 degC hot end of the operating envelope (issue #197), to complete the hot calibration of the raw-bit volume campaign",
             "level": "transistor", "seed": "N/A (deterministic transient)",
             "pvt": {"temp_c": t, "vdd_v": v},
             "tran": {"tmax": mr.COMB_TMAX, "stop": mr.COMB_STOP},
             "testbench": TB + " (via sim/raw-bit-volume-campaign/make-requests.py --deck combining)",
-            "supersedes": "(none)",
             "klt_sim": {"job_id": env["remote"]["job_id"], "backend": "batch", "remote": env["remote"],
                         "engine_version": env["engine_version"], "models_lib_sha256": env["models_lib_sha256"],
                         "netlist_sha256": env["netlist_sha256"], "submitter_klt": resp["provenance"]["klt_version"],
                         "response": f"sim/{SLUG}/corners/{rid}/klt-sim.json"},
             "overall": "PASS" if resp["status"] == "pass" and all(c["ok"] for c in corners) else "FAIL",
             "corners": corners,
-            "timestamp_utc": now.isoformat(),
         }
         cdir = os.path.join(REPO, "sim", SLUG, "corners", rid)
         rdir = os.path.join(REPO, "sim", SLUG, "records")
