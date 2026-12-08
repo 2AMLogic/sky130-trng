@@ -11,6 +11,9 @@ Chronological record of recently merged pull requests and closed issues.
 
 ### 2026-12-06
 
+- **PR #628**: sim: measured sampler_core active-power budget at Ts=20us; DR-0021 corrected to measured values
+- **PR #923**: chore: remove the dangling worktree:return npm script
+- **Issue #604** (closed): Design iteration: sampler_core analog active power exceeds the 500 uW target at ff/high-Vdd corners (pre-layout already; post-layout adds +6-13%)
 - **Issue #719** (closed): attest-main: an uncaught git error leaves the SHA 'pending' forever instead of 'failure'
 - **Issue #718** (closed): Migrate the 6 open PRs that still carry item-9 attestation diffs (post-DR-0021)
 - **Issue #697** (closed): Committed signoff attestation artifacts serialize every concurrent sim/ PR into a merge-conflict treadmill
@@ -682,13 +685,4 @@ Chronological record of recently merged pull requests and closed issues.
 - **Issue #188** (closed): Raw-bit volume campaign: >=1e5 bits per PVT corner for statistical evidence (current record has 24)
 - **Issue #190** (closed): CI: run sim/tests unit tests (test_raw_bit_entropy, test_digital_section) in the lint job
 - **Issue #189** (closed): Add SP 800-22-style battery and non-MCV SP 800-90B estimators to the raw-bit analysis
-
-### 2026-10-07
-
-- **PR #187**: Re-extract layout/pex* on #181 geometry; re-measure assembled ring via klt sim (#184)
-- **Issue #184** (closed): Re-extract post-layout netlist libraries (layout/pex*) on the regenerated #181 geometry
-- **PR #185**: fix(layout): regenerate the analog cell chain on the klt cut-size/grid fix
-- **Issue #181** (closed): Regenerate sampler_core analog cells to clear 5664 licon1.ongrid.1 violations on the current klt sky130 deck
-- **PR #182**: docs: reconcile Challenge #4 scorecard against whole-block composition (Part of #18)
-- **Issue #175** (closed): pdk-nightly is red
 
