@@ -30,8 +30,9 @@ remains open in #174. The four-word layout measured 0.126 mm² against the
 health-test cutoffs have been replayed over simulated raw streams from a
 behavioural model ([record](sim/digital-health-test-parameters/records/20261008-150251-cd45d91.md)),
 which is not a measurement. Spec and decision-record ratification is an
-operator decision; DR-0017 and DR-0018 are Accepted and every other decision
-record is still Proposed.
+operator decision. DR-0017, DR-0018, and DR-0021 are Accepted. DR-0021 keeps the
+< 500 µW active-power target and records the decision to investigate a sampler
+redesign.
 
 **Built agent-native.** Every specification, decision record, testbench, and
 line of documentation here is produced by AI agents working from a ratified
