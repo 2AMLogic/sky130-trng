@@ -580,7 +580,12 @@ fleet reader grade is always the one derived from the tree itself, so there
 is nothing to regenerate and `--write` leaves the generated layout intact
 (no `attest/9.*.json`, no `evidence["9"]` pin, `generated_evidence` kept).
 Item 10 inventories `.github/workflows/*`, `README.md`, `LICENSE` and
-`REPRODUCE.md`, so a CI or top-level-document change needs `--write 10`.
+`REPRODUCE.md`, so a CI or top-level-document change needs `--write 10`. The
+Guide's docs PR does that itself: its post-stage hook
+`.loom/docs-post-stage.sh` (issue #947) runs `--write 10` whenever the tick
+staged one of those files and prints the three regenerated files for the tick
+to commit; a docs PR that edits only `WORK_LOG.md` / `WORK_PLAN.md` is left
+alone.
 
 **Why there is no item-9 merge conflict any more** (issues #672, #900): item
 9's `content_hash` is a digest of the *whole* inventory, so it moved
