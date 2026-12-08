@@ -8,7 +8,7 @@
   "provenance": {
     "input": {
       "path": "signoff/attest/10.inventory.json",
-      "content_hash": "sha256:7b82a4077d20cbb57f9fdc54bf2fdae013d92a298e5125fa83d6feddcc481f5c"
+      "content_hash": "sha256:0f13b1b6c2b9c4fae988db4083bf3ecf63b98f9301f38ed75cf1764e21cdcb11"
     }
   }
 }
