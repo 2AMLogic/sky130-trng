@@ -68,21 +68,13 @@ def gate_trace(cycles, workdir: Path, netlist_path: Path,
         if not f.exists():
             raise FileNotFoundError(f"expected PDK Verilog source not found: {f}")
 
-    stim = workdir / "stimulus.txt"
-    obs = workdir / "gate-observations.txt"
-    stim.write_text("".join(
-        f"{c[0]} {c[1]} {c[2]} {c[3]} {c[4]} {c[5]:08x} {c[6]}\n" for c in cycles))
-
     exe = workdir / "gate_tb.vvp"
     subprocess.run(
         ["iverilog", "-g2005", "-Wall", "-o", str(exe),
          str(defines_v), str(primitives_v), str(cells_v),
          str(netlist_path), str(TB)],
         check=True, capture_output=True, text=True)
-    run = subprocess.run(["vvp", str(exe), f"+stim={stim}", f"+obs={obs}"],
-                         check=True, capture_output=True, text=True)
-    lines = obs.read_text().splitlines()
-    return lines, run.stdout.strip()
+    return rtl_cosim.transcribe(cycles, exe, "gate-observations.txt")
 
 
 def run(netlist_path: Path, libs_ref: Path, workdir: Path, seed: int):
