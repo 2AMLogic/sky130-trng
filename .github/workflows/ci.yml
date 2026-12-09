@@ -841,8 +841,10 @@ jobs:
           echo "checkout clean: no generated signoff output in the tree"
 
   # characterization-report staleness gate (issue #291): re-render
-  # signoff/characterization-report.{md,json} from README.md's spec table and
-  # the committed sim/*/records and byte-diff against the committed copies.
+  # signoff/characterization-report.{md,json} and the item-8 envelope from
+  # README.md's spec table and the committed sim/*/records, and byte-diff all
+  # three against the committed copies. `--check` does that in one pass; the
+  # second render into a scratch copy of sim/ is gone (issue #929).
   # Pure stdlib Python, no installs.
   characterization-report-check:
     name: Characterization report staleness gate (render + byte-diff)
@@ -854,14 +856,8 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Re-render into a scratch tree and byte-diff against the committed report
-        run: |
-          python3 sim/bin/characterization_report.py --check
-          mkdir -p /tmp/cr/signoff
-          cp -r sim README.md /tmp/cr/
-          python3 sim/bin/characterization_report.py --root /tmp/cr
-          cmp signoff/characterization-report.json /tmp/cr/signoff/characterization-report.json
-          cmp signoff/characterization-report.md /tmp/cr/signoff/characterization-report.md
+      - name: sim/bin/characterization_report.py --check (report, JSON and item-8 envelope byte-match a fresh render)
+        run: python3 sim/bin/characterization_report.py --check
 
   # Milestone signoff gate (2AMLogic/2am#9146) -- dispatch-only.  The release
   # or tape-out handoff requires the item-7 record this job mints for ONE

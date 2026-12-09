@@ -9,8 +9,40 @@ Chronological record of recently merged pull requests and closed issues.
 
 ## Entries
 
+### 2026-12-08
+
+- **PR #931**: ci: update the nightly grader reference and simplify the characterization gate
+- **Issue #679** (closed): Two more stale klt-pin/verb-availability prose claims survive #674 (pdk-nightly.yml comment, signoff/README.md attest note)
+- **Issue #929** (closed): Drop the duplicate scratch render from the characterization CI gate
+
+### 2026-12-07
+
+- **PR #948**: feat(loom): Guide docs-PR hook re-pins signoff item 10
+- **PR #943**: sim: trace the hot extracted raw_valid LOW to a PEX port rename and grade snap_valid on the rail
+- **PR #940**: refactor(sim): mint_record owns the JSON provenance keys; the 23 call sites drop their hand-assembled tails
+- **PR #945**: fix(layout,sim): rebuild sampler_core PEX output aliases from lvs.json, refuse stale tables, re-read affected records
+- **PR #937**: docs(signoff): drop the grader-pin value from the layout/ and friction-ledger cross-references
+- **PR #944**: fix(sim): sizing study reads its job ids via fleet_job_ids
+- **PR #925**: docs: add sim evidence rule to omit instance IDs and client paths
+- **PR #933**: refactor(sim): consolidate the fleet job-id readers
+- **PR #926**: feat(sim): sampler-core sizing study, finalists measured at ff/1.98 V
+- **PR #932**: refactor(test): consolidate the sim-side library-seam probes into design/_test_check.py
+- **Issue #947** (closed): Add .loom/docs-post-stage.sh so a Guide docs PR that edits README.md re-pins signoff item 10 instead of landing red
+- **Issue #935** (closed): Let mint_record own the JSON provenance keys (as mint_behavioral_record does) and drop the 22 hand-assembled metadata tails -- 4 reducers already omit repo_sha from the JSON
+- **Issue #946** (closed): CI flake: workflow runs end startup_failure with zero jobs (CI + PDK nightly, head 003e74b)
+- **Issue #942** (closed): layout: sampler_core PEX descriptor misnames four sampler output ports (pex.json aliases stale against lvs.json since the #181 regeneration)
+- **Issue #936** (closed): Drop the grader-pin value from cross-references outside ci.yml and signoff/README.md: three layout/ prose copies still say 0.6.0 against the 0.8.0 ci.yml installs
+- **Issue #938** (closed): Fix main CI failure from sampler sizing-study job ID readers
+- **Issue #708** (closed): Committed sim evidence records carry AWS instance/AMI identifiers; two EE-key ratification passes paused on an unnamed 'disclosure issue' in simulation metadata
+- **Issue #930** (closed): Consolidate the fleet job-id readers: write_corner_bundle labels a 9-shard fleet run "local (single-unit reference run)", so 6 of its 7 callers discard its return and re-derive
+- **Issue #928** (closed): Consolidate the sim-side library-seam probes onto design/_test_check.py: five hand-rolled import collectors and three by-path needle lists that disagree on the same re-fork
+- **Issue #899** (closed): Remove the npm alias for the retired worktree return helper
+
 ### 2026-12-06
 
+- **PR #628**: sim: measured sampler_core active-power budget at Ts=20us; DR-0021 corrected to measured values
+- **PR #923**: chore: remove the dangling worktree:return npm script
+- **Issue #604** (closed): Design iteration: sampler_core analog active power exceeds the 500 uW target at ff/high-Vdd corners (pre-layout already; post-layout adds +6-13%)
 - **Issue #719** (closed): attest-main: an uncaught git error leaves the SHA 'pending' forever instead of 'failure'
 - **Issue #718** (closed): Migrate the 6 open PRs that still carry item-9 attestation diffs (post-DR-0021)
 - **Issue #697** (closed): Committed signoff attestation artifacts serialize every concurrent sim/ PR into a merge-conflict treadmill
@@ -661,34 +693,4 @@ Chronological record of recently merged pull requests and closed issues.
 - **Issue #211** (closed): Refresh T1 manifest with eligible delivered digital physical evidence
 - **Issue #212** (closed): Refresh current sign-off status and simulated-stream documentation
 - **Issue #200** (closed): Supply-ripple and injection-lock robustness campaign for the RO array (transistor level)
-
-### 2026-10-08
-
-- **PR #206**: chore(signoff): klayout-tools 0.7.0 grader; 11.analog met (3/22)
-- **Issue #164** (closed): Re-grade T1 item 11 (11.analog) once klayout-tools#2405 (alias-joined LVS supply pairing) lands
-- **PR #204**: Whole-block DRC, mixed-level LVS and fault controls for trng_whole (#173)
-- **PR #203**: Re-derive and empirically validate RCT/APT cutoffs against estimated H (#196)
-- **PR #202**: Add 125 C combining evidence and hot volume record (#197)
-- **PR #199**: Hot-corner (125 C) calibration plumbing for the raw-bit volume campaign (#197, partial: batch fleet refused jobs)
-- **PR #198**: Run SP 800-22 battery and 90B estimators on the #188 volume streams
-- **PR #194**: Raw-bit volume campaign: >=1e5 behavioral bits per PVT corner (#188)
-- **PR #193**: ci: run sim/tests unit tests in the lint job
-- **PR #192**: feat(sim): SP 800-22-style battery + non-MCV SP 800-90B estimators (#189)
-- **Issue #170** (closed): Whole-block integration: compose analog+digital GDS, block DRC/LVS and post-layout PVT (remaining #18 AC3)
-- **Issue #173** (closed): Whole-block physical verification: DRC/LVS and interface/supply negative controls
-- **Issue #196** (closed): Re-derive and empirically validate RCT/APT health-test cutoffs against estimated H
-- **Issue #197** (closed): Extend raw-bit volume campaign calibration to the 125 C corner of the operating envelope
-- **Issue #195** (closed): Run the SP 800-22 battery and 90B estimators on the #188 volume streams
-- **Issue #188** (closed): Raw-bit volume campaign: >=1e5 bits per PVT corner for statistical evidence (current record has 24)
-- **Issue #190** (closed): CI: run sim/tests unit tests (test_raw_bit_entropy, test_digital_section) in the lint job
-- **Issue #189** (closed): Add SP 800-22-style battery and non-MCV SP 800-90B estimators to the raw-bit analysis
-
-### 2026-10-07
-
-- **PR #187**: Re-extract layout/pex* on #181 geometry; re-measure assembled ring via klt sim (#184)
-- **Issue #184** (closed): Re-extract post-layout netlist libraries (layout/pex*) on the regenerated #181 geometry
-- **PR #185**: fix(layout): regenerate the analog cell chain on the klt cut-size/grid fix
-- **Issue #181** (closed): Regenerate sampler_core analog cells to clear 5664 licon1.ongrid.1 violations on the current klt sky130 deck
-- **PR #182**: docs: reconcile Challenge #4 scorecard against whole-block composition (Part of #18)
-- **Issue #175** (closed): pdk-nightly is red
 
