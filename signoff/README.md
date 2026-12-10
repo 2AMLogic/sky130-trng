@@ -69,7 +69,11 @@ placeholder rows for T2/T3/T4 render `unmet / tier_not_supported` after
 the 22 T1 rows (25 rows total). Read the *report*, not this summary — it
 is the mechanical ground truth.
 
-**Update 2026-11-21 (issue #597): 7.analog cited on a `fail` report.** `7.analog` now cites a native `klt pex` report (`sim/pex-sampler-core/`), so the row's reason changes from `no_evidence` to the report's own `fail` status: 130/132 delta rows pass, `active_power_uw` fails the 500 µW bound at the two ff/high-Vdd corners **on both legs** (pre-layout already fails there; design-iteration follow-up is issue #604). See the item 7 analog section below. The met total is unchanged.
+**Update 2026-11-21 (issue #597).** The original `7.analog` citation was a
+native `klt pex` report with 130/132 passing delta rows. `active_power_uw`
+exceeded the 500 µW bound at two ff/high-Vdd corners on both legs
+(design-iteration follow-up is issue #604). The 0.8.0 layout regeneration
+later retired the citation. See the item 7 analog section below.
 
 **Update 2026-10-09 (issue #227): 7.digital cited, 7/22 met** (see the digital-partition table below). The line that follows is the issue #211 state.
 
@@ -234,10 +238,9 @@ claimant-enforced item rules.
 **Item 3, `met` (analog) — `layout/sampler_core/drc.json`.**
 `klt drc` against `layout/sampler_core/sampler_core.gds`:
 `status: clean`, 0 violations, deck `sky130`
-(deck `content_hash sha256:2bcbd625…`), on klt `0.6.0+g5edb557f91d0` /
-KLayout 0.30.12 (issue #181, which regenerated the macro on the
-klayout-tools cut-size/grid fix). The manifest pins this citation to
-`provenance.input.content_hash` `sha256:e3ff54a9…`, which is the sha256 of
+(deck `content_hash sha256:ba0f9788…`), on klt `0.8.0` /
+KLayout 0.30.12 (PR #951). The manifest pins this citation to
+`provenance.input.content_hash` `sha256:76d3f856…`, which is the sha256 of
 the committed `sampler_core.gds` today, so the row is fresh against current
 sources. A DRC regenerated against a changed GDS stops matching the pin and
 renders `stale_evidence` instead of quietly passing.
@@ -252,13 +255,13 @@ current deck rather than only on the pinned old one.
 disclosure is these fields, not prose from memory):*
 
 - `deck_scope` — the deck transcribes the foundry DRM for
-  `cap2m, capm, ct, difftap, li, licon, m1, m2, m3, m4, m5, nwell, poly,
-  via, via2, via3, via4` only.
+  `cap2m, capm, ct, difftap, li, licon, m1, m2, m3, m4, m5, npc, nsdm,
+  nwell, poly, psdm, rpm, urpm, via, via2, via3, via4, x` families.
 - `layers_in_stream_without_rules` — drawn in this stream with no deck
   rule for them: `67/5`, `68/5`, `69/5` (the current deck now has rules
   for `65/44`, `tap.drawing`).
-- `rules_skipped` — 89 rules the deck carries but this run did not
-  evaluate (47 checked), because their layers are not drawn in this stream.
+- `rules_skipped` — 88 rules the deck carries with no applicable geometry
+  in this stream. The run checked 62 rules.
   They include the `capm.*`/`capm2.*` families, every met3–met5 rule,
   `via2`/`via3`/`via4`, and the implant/marker-layer `angle`/`ongrid`
   rules. The full list is in the envelope's `coverage.rules_skipped`.
@@ -277,10 +280,10 @@ the partition statement below and the manifest's `_comment` for why the
 key is `3.analog`, not `3`.
 
 **Item 4, `met` (analog) — `layout/sampler_core/lvs.json`.**
-`klt lvs` comparing the extracted netlist of that same GDS (`klt
-extract`, 264 devices / 152 nets, `provenance.input.content_hash`
-matching `sha256:e3ff54a9…`, the #181-regenerated GDS) against the compose-cell.py-generated
-reference for `.subckt sampler_core`: `status: match` — 264/264 devices,
+`klt lvs` compares the extracted netlist of that same GDS against the
+`compose-cell.py`-generated reference for `.subckt sampler_core`. Its
+`provenance.input.content_hash` is `sha256:97815c66…`, the extracted netlist
+digest. The report records `status: match` with 264/264 devices and
 152/152 nets — engine `klayout` 0.30.12.
 
 *Warnings, listed per item 4's rule:* one warnings-only mismatch,
@@ -289,9 +292,9 @@ category `topology.flattened` — `options.flatten_reference` collapsed
 comparing (topology verified after hierarchy removal on the reference
 side), `error_count: 0`.
 
-*Power/ground connectivity:* the regenerated envelope (#181,
-`0.6.0+g5edb557f91d0`) carries a `power_connectivity` block with
-`status: unchecked`. Its reason: the `subckt-call` reference form carries
+*Power/ground connectivity.* The regenerated 0.8.0 envelope carries a
+`power_connectivity` block with `status: unchecked`. The `subckt-call`
+reference form carries
 its own power/ground pins and nets, which take part in the ordinary compare,
 so the check (built for the signal-only gate-level form) does not apply.
 Item 4's own text reads that as "does not apply here", **never as
@@ -300,11 +303,10 @@ Item 4's own text reads that as "does not apply here", **never as
 the structural power question this block still owes is item 11 (see
 #154).
 
-*Freshness (pinned since #181):* the regenerated `lvs.json`
-(`0.6.0+g5edb557f91d0`) records `provenance.input.content_hash`
-`sha256:bb9c7902…`, role `netlist`. That is the sha256 of the committed
-extracted `layout/sampler_core/sampler_core.spice` it compared, and it
-equals the envelope's `environment.layout_sha256`.
+*Freshness (pinned since #181).* The regenerated 0.8.0 `lvs.json` records
+`provenance.input.content_hash` `sha256:97815c66…`, role `netlist`. That is
+the sha256 of the committed `layout/sampler_core/sampler_core.spice` it
+compared, and it equals the envelope's `environment.layout_sha256`.
 `environment.reference_sha256 18aa2d10…` still equals the committed
 `sampler_core.ref.spice`, which the regeneration left unchanged. The
 manifest now pins `4.analog` (and item 11's LVS half) to that netlist hash,
@@ -326,11 +328,8 @@ each reaching `vddr1`–`vddr4` — the ring-local rails do tie their own
 wells — and the substrate, in the native-substrate
 `well_layer: null` + `well_boxes` form, to `vss`). All six taps are
 sky130's dedicated `tap.drawing` (65/44) layer, so no tie is degenerate.
-The regenerated `erc.json` (tagged `klt` 0.6.0,
-`provenance.klt_version` reads `0.6.0`, not a `+g…` dev build; re-run
-against the #181-regenerated GDS, with the same 73 gates and the same
-clean verdict) records
-`erc_status: clean`, zero `erc.missing_tie` / `erc.unconnected_net` /
+The regenerated `erc.json` (tagged `klt` 0.8.0, run against the PR #951 GDS)
+records `erc_status: clean`, zero `erc.missing_tie` / `erc.unconnected_net` /
 `erc.supply_short`, all six ties in `erc_coverage.checked` and in
 `checked_by_well_assertion`, nothing in `skipped`. The erc citation is
 pinned to the envelope's `provenance.input.content_hash` — the committed
@@ -349,19 +348,20 @@ form does not apply that check, as item 4 states), and
 `ties_checked_by_well_assertion` names all six ties
 (`nwell_vdd`, `nwell_vddr1`–`nwell_vddr4`, `substrate_vss`).
 
-**Item 4's freshness caveat applies to this citation's lvs part
-unchanged** — it is the same file, cited unpinned for the same
-no-envelope-hash reason (a pin with no envelope hash to match renders
-`unverifiable_provenance`, per klayout-tools#2182's part-level rule).
+The LVS half cites the same file and pins the same extracted netlist
+digest (`sha256:97815c66…`) as item 4.
 
-## Item 7 analog: cited on the report's own `fail` status (issue #597)
+## Item 7 analog: citation retired pending re-simulation (issue #952)
 
-`7.analog` cites `sim/pex-sampler-core/runs/20261121-001303-7330672/pex-report.json`
-— a native `klt pex` schematic-vs-extracted delta report over the whole
-composed `sampler_core` GDS (the same `sha256:e3ff54a9…` 3/11 pin, which
-the manifest citation pins), 11 spec rows × 12 PVT corners (tt/ss/ff ×
-the post-layout four-point grid), pinned to the GDS content hash. It is
-`--measure-command` mode: the spec rows read DUT-internal nets whose
+`7.analog` has no active citation. The `_comment` block in
+[`block-manifest.json`](block-manifest.json) records why PR #951 retired the
+citation. Milestone signoff requires a fresh PEX report on the committed
+0.8.0 `sampler_core` GDS (`sha256:76d3f856…`).
+
+The historical [issue #597 PEX report](../sim/pex-sampler-core/runs/20261121-001303-7330672/pex-report.json)
+measured the pre-0.8.0 `sampler_core` GDS (`sha256:e3ff54a9…`) across 11
+spec rows × 12 PVT corners (tt/ss/ff × the post-layout four-point grid).
+It used `--measure-command` mode because the spec rows read DUT-internal nets whose
 extracted-leg names are joined multi-label spellings no `.meas` card can
 quote on both legs, so the committed harness (`sim/pex-sampler-core/`)
 measured each leg through `klt sim` batch corner requests and `klt pex`
@@ -369,21 +369,17 @@ computed every delta row itself. Both legs ran on the same batch-fleet
 model library (`models_lib_sha256 48de7c67…` in every committed
 `resp-*.json`; 8 job ids recorded in the record and responses).
 
-**The row grades `unmet` on the report's own status, not `no_evidence`**:
-`status: fail` — 130/132 delta rows pass; `active_power_uw` exceeds the
-README Power target's 500 µW active bound at `ff/-40C/1.98V`
-(519.2 → 585.3 µW) and `ff/125C/1.98V` (567.2 → 602.6 µW), and fails on
-**both** legs (`schematic_failed: 2`) — a pre-layout design condition the
-parasitics add 6–13 % to, not a parasitic-induced regression. Per #597's
-ground rules the failing rows stay failing and the spec row is untouched;
-the bounded design-iteration follow-up is **issue #604**. Every other row
-is limit-free ("measured, therefore comparable"): ring periods slow
-+116…+150 % post-layout (consistent with `sim/post-layout-sampler-core/`'s
-committed same-deck control, ~2.2× at −40 C/1.62 V), raw tap rate falls
-44–58 %, and the reset-held outputs stay rail-clean on both legs.
+**The historical report recorded `status: fail`.** Of the 132 delta rows,
+130 passed. `active_power_uw` exceeded the README Power target's 500 µW
+active bound on both legs (`schematic_failed: 2`) at `ff/-40C/1.98V`
+(519.2 → 585.3 µW) and `ff/125C/1.98V` (567.2 → 602.6 µW). The extracted
+leg drew 6–13 % more power at those corners. Issue #604 tracks the design
+follow-up. The other rows state measurements without limits. Ring periods
+increased 116–150 % post-layout (consistent with the same-deck control in
+`sim/post-layout-sampler-core/`, ~2.2× at −40 C/1.62 V). The raw tap rate
+fell 44–58 %, and the reset-held outputs stayed rail-clean on both legs.
 
-**Disclosures that travel with the citation (the grader does not grade
-them):**
+**Disclosures from the historical report**
 
 - **`extraction.model` limits** (envelope-verbatim in
   `pex-report.json`): first-order lumped-RC — one series R per net
@@ -407,9 +403,9 @@ them):**
 - **Provisional**: simulation-derived, provisional until measured on
   silicon; the entropy/health verdicts of the rows that support them
   live in `signoff/characterization-report.md` (item 8), not here.
-- **Freshness**: the signoff CI check compares the current sampler_core GDS with
-  the cited PEX input digest and manifest pin even when the report fails.
-  A GDS change in #371/#372 requires a new PEX report and citation.
+- **Freshness**. The signoff CI check compares the current `sampler_core`
+  GDS with the cited PEX input digest and manifest pin even when the report
+  fails. The milestone check requires an active citation.
 
 ## Digital-partition citations (issue #211) and what stays omitted
 
@@ -642,12 +638,11 @@ post-layout campaigns under `sim/` are real measurements, and the
 `post-layout-*` ones are minted evidence records driven from `klt
 extract --parasitics` netlists — no `klt sim`/`klt pex`/`klt yield`/`klt
 sta` envelope grades *those*, and item 7 exists precisely to refuse a
-pre-layout sim or clean DRC as post-layout evidence. (The one post-layout
-row that has since crossed that bar is 7.analog: its `klt pex` report is
-cited and grades `unmet` on the report's own `fail` status — see the
-item 7 section above.) Per-item notes on what exists and why it is not
-citable are in the manifest's `_comment` block; the machine reading of
-what that means for the tracker is the report itself. As evidence lands
+pre-layout sim or clean DRC as post-layout evidence. The historical
+`7.analog` PEX report used the required envelope. Its citation was retired
+pending re-simulation on the 0.8.0 layout (see the item 7 analog section).
+The manifest's `_comment` block explains which artifacts are available
+for each item. The report shows the resulting grades. As evidence lands
 for an item, its citation is added to the manifest and the report
 regenerated — never by citing an envelope that does not actually support
 the item to make a row go green.
