@@ -788,6 +788,28 @@ def check_dispatcher_publication() -> None:
     _check("dispatcher tests left the committed verify evidence untouched", snapshot(VERIFY) == repo_verify_before)
 
 
+def check_split_label_review() -> None:
+    """L15 (warning review) accounts for every warning, split labels included."""
+    vw = _load_verify_whole()
+    ext_path = VERIFY / "extract.json.gz"
+    if not ext_path.is_file():
+        print("skip   split-label review (extract.json.gz absent)")
+        return
+    ext = json.loads(gzip.decompress(ext_path.read_bytes()))
+    rev = vw.split_label_review(ext)
+    _check("every split-label warning is classified", rev["total"] == len(ext["split_net_labels"]) and not rev["unclassified"], rev["unclassified"])
+    _check("the one split supply label is vddr, one net per vddr1..4 port", len(rev["rails"]) == 1 and rev["rails"][0].startswith("vddr (x4"))
+    text = vw.warning_review(ext)
+    _check("L15 text says all classified and counts the split labels", "all classified" in text and "UNCLASSIFIED" not in text and f"{rev['total']} " in text)
+    bad = json.loads(json.dumps(ext))
+    bad["split_net_labels"].append({"label": "vss", "nets": [1, 2], "count": 2})
+    bad["warnings"].append("label 'vss' is drawn on 2 separate nets (net_id 1, 2) -- x")
+    _check("a split vss with no matching ports is not classified", "UNCLASSIFIED" in vw.warning_review(bad))
+    bad2 = json.loads(json.dumps(ext))
+    bad2["warnings"].append("label 'zz' is drawn on 2 separate nets (net_id 1, 2) -- x")
+    _check("an unaccounted split-label warning blocks 'all classified'", "UNCLASSIFIED" in vw.warning_review(bad2) or vw.split_label_review(bad2)["unclassified"])
+
+
 def main() -> int:
     check_flatten()
     check_parse_subckts_folds_continuations()
@@ -804,6 +826,7 @@ def main() -> int:
     check_committed_physical_estimates()
     check_physical_estimate_geometry()
     check_dispatcher_publication()
+    check_split_label_review()
     return _checker.summary("layout/test_verify_whole.py")
 
 

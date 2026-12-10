@@ -548,7 +548,7 @@ def coverage_matrix(inp: Inputs, run: dict, endpoint: dict, ref_facts: dict, drc
         {
             "id": "L15",
             "item": "extraction warnings (reviewed, none hidden)",
-            "status": "reviewed",
+            "status": "reviewed" if "UNCLASSIFIED" not in warning_review(run["extract"]) else "UNREVIEWED",
             "detail": warning_review(run["extract"]),
         },
         {
@@ -576,15 +576,78 @@ def coverage_matrix(inp: Inputs, run: dict, endpoint: dict, ref_facts: dict, drc
     }
 
 
+SUPPLY_LABEL = re.compile(r"^(vdd|vss|gnd|vpwr|vgnd|vpb|vnb|vddr\d*)$", re.IGNORECASE)
+
+
+def split_label_review(ext: dict) -> dict:
+    """Classify klt's 'label X is drawn on N separate nets' warnings.
+
+    The warning text and the structured ``split_net_labels`` array must agree.
+    A split label is *expected* when it is an instance-internal signal label
+    repeated once per instance of the analog macro's sub-cells (it names no
+    supply and no top-level pin). A split supply-named label is a possible
+    disconnected rail and is accepted only when every one of its nets is a
+    separately declared top pin (the four ``vddr`` rails: one per ring supply,
+    ports vddr1..vddr4). Anything else is left UNCLASSIFIED and blocks the
+    "reviewed" status of L15.
+    """
+    warns = [w for w in (ext.get("warnings") or []) if w.startswith("label '") and " separate nets" in w]
+    structured = ext.get("split_net_labels") or []
+    pins = set(ext.get("declared_pins") or [])
+    from_text = sorted(re.match(r"label '([^']*)' is drawn on (\d+) separate nets", w).groups() for w in warns)
+    from_json = sorted((x["label"], str(x["count"])) for x in structured)
+    rails, expected, unclassified = [], [], []
+    for x in structured:
+        lab, n = x["label"], x["count"]
+        if lab in pins:
+            unclassified.append(f"{lab} (x{n}, also a top-level pin)")
+        elif SUPPLY_LABEL.match(lab):
+            ports = sorted(q for q in pins if re.fullmatch(re.escape(lab) + r"\d+", q))
+            (rails if len(ports) == n else unclassified).append(
+                f"{lab} (x{n} -> ports {', '.join(ports)})" if len(ports) == n else f"{lab} (x{n}, {len(ports)} matching ports)"
+            )
+        else:
+            expected.append(lab)
+    if from_text != from_json:
+        unclassified.append("warning text and split_net_labels[] disagree")
+    return {"total": len(warns), "rails": rails, "expected": expected, "unclassified": unclassified}
+
+
 def warning_review(ext: dict) -> str:
     warns = ext.get("warnings") or []
     merged = sum(1 for w in warns if w.startswith("net ") and " merges " in w)
     ignored = ext.get("ignored_layers") or []
     same = [w for w in warns if "onto the same net" in w and "VPB, VPWR" in w]
     n_same = int(same[0].split()[0]) if same else 0
+    split = split_label_review(ext)
+    individual = sum(
+        1
+        for w in warns
+        if "onto the same net" in w
+        or w.startswith("promoted ")
+        or w.startswith("kept ")
+        or "routing-stack clusters" in w
+        or "outside" in w and "connectivity graph" in w
+    )
+    accounted = merged + split["total"] + individual
+    complete = accounted == len(warns) and not split["unclassified"]
+    head = (
+        f"{len(warns)} klt extract warnings, all classified"
+        if complete
+        else f"{len(warns)} klt extract warnings, {len(warns) - accounted} UNCLASSIFIED"
+        + (f" and unclassified split labels {split['unclassified']}" if split["unclassified"] else "")
+    )
     return (
-        f"{len(warns)} klt extract warnings, all classified: {merged} 'net merges N distinct labels' (the analog "
+        f"{head}: {merged} 'net merges N distinct labels' (the analog "
         "macro labels its internal nodes; harmless to connectivity, and the reason pin names need canonicalising, L8); "
+        f"{split['total']} \"label 'X' is drawn on N separate nets\" (split labels, "
+        "the opposite of a merge: the same label drawn on N nets that are NOT connected, which klt names 'X', 'X$1', ...; "
+        f"{len(split['expected'])} are signal labels repeated once per instance of the analog macro's sub-cells "
+        "(cell-internal nodes such as clkb, ctrl, mnab_y, inv_q_y or the g_vddr_m1 / sN_vddr_m1 gate nodes: none is a supply name or a "
+        "top pin, so repeated instance labels, not a disconnected rail), and "
+        f"{len(split['rails'])} is a supply-named label, {'; '.join(split['rails']) or 'none'}: the four ring supplies are four "
+        "separate top-level pins by design, each its own net, never one rail; the split_net_labels[] array in extract.json.gz "
+        "lists every label and its net ids); "
         f"one 'abstract-cells instances resolved two or more pins onto the same net' ({n_same} instance-level groupings: "
         "the VPB=VPWR well tie is the documented one, confirmed rather than hidden; every other grouping involves the "
         "substrate pin VNB, which klt 0.8.0 binds by a LEF-box access-point probe, and is removed by "

@@ -70,6 +70,20 @@ DESIGN_SOURCE = {"raw_bit": "the combining node `xo`", "raw_valid": "`vdd` (the 
                  "ring_bit1": "the `ro1` tap", "ring_bit2": "the `ro2` tap",
                  "ring_bit3": "the `ro3` tap", "ring_bit4": "the `ro4` tap"}
 
+#: SHA-256 of each live-moving input at the revision a committed #942 record
+#: was minted on (keyed by the record id's revision suffix): `git show
+#: <rev>:<path> | sha256sum`. --check compares the record's copy of each
+#: against this, so a changed record digest is refused rather than echoed back.
+HISTORICAL_INPUTS = {
+    "b3acf48b": {
+        "lvs": ("layout/sampler_core/lvs.json",
+                "67a22bba3312460ce746db2b5f47a8fb351c2746b32ac8c972868fbdcbf1dd76"),
+        "descriptor": ("layout/pex-sampler-core/pex.json",
+                       "4ea4844b22f806128c72f7f6370bf197d7fad7ee61b25563c1631d4312699dfe"),
+        "library": ("layout/pex-sampler-core/sampler_core_pex.spice",
+                    "19b865ab8d245e7e392ea12611fdfec994310dad19e620552484974ec0db93b5"),
+    },
+}
 LVS = REPO / "layout" / "sampler_core" / "lvs.json"
 DESCRIPTOR = REPO / "layout" / "pex-sampler-core" / "pex.json"
 LIBRARY = REPO / "layout" / "pex-sampler-core" / "sampler_core_pex.spice"
@@ -490,22 +504,28 @@ def check(path: Path) -> int:
     theirs = {k: v for k, v in rec.items() if k not in MINT_TIME}
     # Live layout/PEX inputs move across klt regenerations (#371/#372), while
     # build() already verified the live LVS match, descriptor correspondence,
-    # and library connectivity trace. Keep the historical record's mint-time
-    # tree digests if well-formed so append-only #942 records remain replayable.
+    # and library connectivity trace. The historical record's mint-time tree
+    # digests are kept so append-only #942 records stay replayable, but only
+    # after each is checked against HISTORICAL_INPUTS, an independent pin of
+    # the bytes at the record's mint revision (never copied from the record).
     if isinstance(theirs.get("inputs"), dict) and isinstance(mine.get("inputs"), dict):
+        pinned = HISTORICAL_INPUTS.get(str(rec.get("record_id", "")).rsplit("-", 1)[-1])
+        if pinned is None:
+            raise EvidenceError(f"{path}: record_id {rec.get('record_id')!r} names no revision with "
+                                "independently pinned input digests (HISTORICAL_INPUTS)")
         mine_inputs = dict(mine["inputs"])
-        for live_key in ("lvs", "descriptor", "library"):
+        for live_key, (want_path, want_sha) in pinned.items():
             t_entry = theirs["inputs"].get(live_key)
             m_entry = mine_inputs.get(live_key)
-            if (
-                isinstance(t_entry, dict)
-                and isinstance(m_entry, dict)
-                and t_entry.get("path") == m_entry.get("path")
-                and isinstance(t_entry.get("sha256"), str)
-                and len(t_entry["sha256"]) == 64
-                and (live_key != "lvs" or t_entry.get("status") == "match")
-            ):
-                mine_inputs[live_key] = dict(t_entry)
+            if not (isinstance(t_entry, dict) and isinstance(m_entry, dict)
+                    and t_entry.get("path") == want_path == m_entry.get("path")):
+                raise EvidenceError(f"{path}: inputs.{live_key} path is not {want_path}")
+            if t_entry.get("sha256") != want_sha:
+                raise EvidenceError(f"{path}: inputs.{live_key}.sha256 {t_entry.get('sha256')!r} is not the "
+                                    f"pinned digest {want_sha} of {want_path} at its mint revision")
+            if live_key == "lvs" and t_entry.get("status") != "match":
+                raise EvidenceError(f"{path}: inputs.lvs.status is not 'match'")
+            mine_inputs[live_key] = dict(t_entry)
         mine = {**mine, "inputs": mine_inputs}
     diffs = replay_diff(json.loads(json.dumps(theirs, default=str)),
                         json.loads(json.dumps(mine, default=str)))

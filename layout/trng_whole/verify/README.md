@@ -14,7 +14,7 @@
 | Check | Result | Evidence |
 |---|---|---|
 | `klt drc --deck sky130` (curated deck `sha256:2bcbd625…`, 91 rules on 20 layers, `licon1.ongrid.1` enforced) | **clean, 0 violations** | `drc.request.json`, `drc.json` |
-| `klt extract` with standard cells abstracted | extracted: 264 MOSFETs (132 nfet / 132 pfet), 8605 abstracted cell instances (69 cell types), 123 declared pins, 159 warnings all classified | `extract.request.json`, `extract.json.gz` |
+| `klt extract` with standard cells abstracted | extracted: 264 MOSFETs (132 nfet / 132 pfet), 8605 abstracted cell instances (69 cell types), 123 declared pins, 199 warnings all classified (91 merged labels, 103 split labels, 5 individual notices) | `extract.request.json`, `extract.json.gz` |
 | Mixed-level `klt lvs` (`options.anchor_top_level_pins`) | **match, 0 error mismatches** (one warning-severity disclosure, explained); 264/264 devices, 2511/2511 nets, 123/123 pins | `lvs.request.json`, `lvs.json` |
 | Independent per-port endpoint audit | 123/123 ports: the standard-cell pins and transistor terminals on each port's layout net equal those on its reference net | `coverage.json`, `coverage.md` |
 | Fault controls (swapped signal x3, disconnected interface, distinct-supply short) | **5/5 reach LVS and fail for the intended reason**; the untouched baseline re-run afterwards matches with identical stable fields | `controls/controls.json`, `controls/controls.md` |
