@@ -50,7 +50,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from collections import Counter
+from collections import Counter, defaultdict
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -545,12 +545,7 @@ def coverage_matrix(inp: Inputs, run: dict, endpoint: dict, ref_facts: dict, drc
             "order (" + ", ".join(endpoint["stub_pin_order_only_differences"]) + "); the pin sets are identical "
             "and each file's X cards follow its own order, so the endpoint audit (by pin name) is unaffected.",
         },
-        {
-            "id": "L15",
-            "item": "extraction warnings (reviewed, none hidden)",
-            "status": "reviewed" if "UNCLASSIFIED" not in warning_review(run["extract"]) else "UNREVIEWED",
-            "detail": warning_review(run["extract"]),
-        },
+        warning_review(run["extract"]),
         {
             "id": "L12",
             "item": "area target",
@@ -577,43 +572,51 @@ def coverage_matrix(inp: Inputs, run: dict, endpoint: dict, ref_facts: dict, drc
 
 
 SUPPLY_LABEL = re.compile(r"^(vdd|vss|gnd|vpwr|vgnd|vpb|vnb|vddr\d*)$", re.IGNORECASE)
+RING_PORTS = {"vddr1", "vddr2", "vddr3", "vddr4"}
+RING_SUPPLY_LABELS = {"vddr", "g_vddr_m1", "mnt_g", "s1_vddr_m1", "s2_vddr_m1", "s3_vddr_m1", "s4_vddr_m1"}
 
 
 def split_label_review(ext: dict) -> dict:
-    """Classify klt's 'label X is drawn on N separate nets' warnings.
-
-    The warning text and the structured ``split_net_labels`` array must agree.
-    A split label is *expected* when it is an instance-internal signal label
-    repeated once per instance of the analog macro's sub-cells (it names no
-    supply and no top-level pin). A split supply-named label is a possible
-    disconnected rail and is accepted only when every one of its nets is a
-    separately declared top pin (the four ``vddr`` rails: one per ring supply,
-    ports vddr1..vddr4). Anything else is left UNCLASSIFIED and blocks the
-    "reviewed" status of L15.
-    """
-    warns = [w for w in (ext.get("warnings") or []) if w.startswith("label '") and " separate nets" in w]
-    structured = ext.get("split_net_labels") or []
+    """Check split warnings against the labelled nets and their declared ring pins."""
+    warns = [w for w in ext.get("warnings") or [] if w.startswith("label '") and " separate nets" in w]
     pins = set(ext.get("declared_pins") or [])
-    from_text = sorted(re.match(r"label '([^']*)' is drawn on (\d+) separate nets", w).groups() for w in warns)
-    from_json = sorted((x["label"], str(x["count"])) for x in structured)
+    nets_by_label = defaultdict(set)
+    rail_ports = {}
+    for net in ext.get("nets") or []:
+        names = set(net["name"].split("|"))
+        for name in names:
+            nets_by_label[name].add(net["net_id"])
+        top_pins = names & pins
+        if net["pin"] and len(top_pins) == 1 and top_pins <= RING_PORTS:
+            rail_ports[net["net_id"]] = top_pins.pop()
+
+    four_distinct_ports = len(rail_ports) == len(RING_PORTS) and set(rail_ports.values()) == RING_PORTS
     rails, expected, unclassified = [], [], []
-    for x in structured:
-        lab, n = x["label"], x["count"]
-        if lab in pins:
-            unclassified.append(f"{lab} (x{n}, also a top-level pin)")
-        elif SUPPLY_LABEL.match(lab):
-            ports = sorted(q for q in pins if re.fullmatch(re.escape(lab) + r"\d+", q))
-            (rails if len(ports) == n else unclassified).append(
-                f"{lab} (x{n} -> ports {', '.join(ports)})" if len(ports) == n else f"{lab} (x{n}, {len(ports)} matching ports)"
-            )
+    prefixes = []
+    for split in ext.get("split_net_labels") or []:
+        label, count, ids = split["label"], split["count"], split["nets"]
+        prefixes.append(f"label '{label}' is drawn on {count} separate nets (net_id {', '.join(map(str, ids))})")
+        net_ids = set(ids)
+        if count != len(ids) or len(net_ids) != count or net_ids != nets_by_label[label]:
+            unclassified.append(f"{label} (split IDs disagree with distinct labelled nets)")
+        elif label in pins:
+            unclassified.append(f"{label} (also a top-level pin)")
+        elif label in RING_SUPPLY_LABELS:
+            if four_distinct_ports and net_ids == rail_ports.keys():
+                rails.append(label)
+            else:
+                unclassified.append(f"{label} (split nets do not map one-to-one to vddr1 through vddr4)")
+        elif SUPPLY_LABEL.fullmatch(label) or net_ids & rail_ports.keys():
+            unclassified.append(f"{label} (unrecognized split supply label)")
         else:
-            expected.append(lab)
-    if from_text != from_json:
+            expected.append(label)
+    if Counter(w.partition(" -- ")[0] for w in warns) != Counter(prefixes):
         unclassified.append("warning text and split_net_labels[] disagree")
-    return {"total": len(warns), "rails": rails, "expected": expected, "unclassified": unclassified}
+    return {"total": len(warns), "rails": sorted(rails), "expected": expected, "unclassified": unclassified}
 
 
-def warning_review(ext: dict) -> str:
+def warning_review(ext: dict) -> dict:
+    """The L15 coverage entry, including its verdict on the extraction warnings."""
     warns = ext.get("warnings") or []
     merged = sum(1 for w in warns if w.startswith("net ") and " merges " in w)
     ignored = ext.get("ignored_layers") or []
@@ -631,23 +634,21 @@ def warning_review(ext: dict) -> str:
     )
     accounted = merged + split["total"] + individual
     complete = accounted == len(warns) and not split["unclassified"]
-    head = (
-        f"{len(warns)} klt extract warnings, all classified"
-        if complete
-        else f"{len(warns)} klt extract warnings, {len(warns) - accounted} UNCLASSIFIED"
-        + (f" and unclassified split labels {split['unclassified']}" if split["unclassified"] else "")
-    )
-    return (
+    head = f"{len(warns)} klt extract warnings"
+    if complete:
+        head += ", all classified"
+    else:
+        head += f", UNCLASSIFIED ({len(warns) - accounted} unrecognized warnings)"
+        if split["unclassified"]:
+            head += ": " + ", ".join(split["unclassified"])
+    detail = (
         f"{head}: {merged} 'net merges N distinct labels' (the analog "
         "macro labels its internal nodes; harmless to connectivity, and the reason pin names need canonicalising, L8); "
         f"{split['total']} \"label 'X' is drawn on N separate nets\" (split labels, "
         "the opposite of a merge: the same label drawn on N nets that are NOT connected, which klt names 'X', 'X$1', ...; "
-        f"{len(split['expected'])} are signal labels repeated once per instance of the analog macro's sub-cells "
-        "(cell-internal nodes such as clkb, ctrl, mnab_y, inv_q_y or the g_vddr_m1 / sN_vddr_m1 gate nodes: none is a supply name or a "
-        "top pin, so repeated instance labels, not a disconnected rail), and "
-        f"{len(split['rails'])} is a supply-named label, {'; '.join(split['rails']) or 'none'}: the four ring supplies are four "
-        "separate top-level pins by design, each its own net, never one rail; the split_net_labels[] array in extract.json.gz "
-        "lists every label and its net ids); "
+        f"{len(split['expected'])} are recurring sub-cell labels such as clkb, ctrl, mnab_y and inv_q_y. "
+        f"{len(split['rails'])} labels map to the four independent ring supply pins vddr1 through vddr4 "
+        f"({', '.join(split['rails']) or 'none'}). See split_net_labels[] and nets[] in extract.json.gz); "
         f"one 'abstract-cells instances resolved two or more pins onto the same net' ({n_same} instance-level groupings: "
         "the VPB=VPWR well tie is the documented one, confirmed rather than hidden; every other grouping involves the "
         "substrate pin VNB, which klt 0.8.0 binds by a LEF-box access-point probe, and is removed by "
@@ -659,6 +660,7 @@ def warning_review(ext: dict) -> str:
         "extract.json.gz ignored_layers[]: geometry the curated deck does not treat as conductors; it is invisible to "
         "extraction and therefore NOT examined by this verification)."
     )
+    return {"id": "L15", "item": "extraction warnings", "status": "reviewed" if complete else "UNREVIEWED", "detail": detail}
 
 
 def coverage_markdown(cov: dict) -> str:

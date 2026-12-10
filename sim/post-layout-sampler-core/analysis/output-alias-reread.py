@@ -523,7 +523,7 @@ def check(path: Path) -> int:
                                     f"pinned digest {want_sha} of {want_path} at its mint revision")
             if live_key == "lvs" and t_entry.get("status") != "match":
                 raise EvidenceError(f"{path}: inputs.lvs.status is not 'match'")
-            mine_inputs[live_key] = dict(t_entry)
+            mine_inputs[live_key] = {**m_entry, "sha256": want_sha}
         mine = {**mine, "inputs": mine_inputs}
     diffs = replay_diff(json.loads(json.dumps(theirs, default=str)),
                         json.loads(json.dumps(mine, default=str)))

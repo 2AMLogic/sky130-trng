@@ -798,16 +798,45 @@ def check_split_label_review() -> None:
     ext = json.loads(gzip.decompress(ext_path.read_bytes()))
     rev = vw.split_label_review(ext)
     _check("every split-label warning is classified", rev["total"] == len(ext["split_net_labels"]) and not rev["unclassified"], rev["unclassified"])
-    _check("the one split supply label is vddr, one net per vddr1..4 port", len(rev["rails"]) == 1 and rev["rails"][0].startswith("vddr (x4"))
-    text = vw.warning_review(ext)
-    _check("L15 text says all classified and counts the split labels", "all classified" in text and "UNCLASSIFIED" not in text and f"{rev['total']} " in text)
-    bad = json.loads(json.dumps(ext))
-    bad["split_net_labels"].append({"label": "vss", "nets": [1, 2], "count": 2})
-    bad["warnings"].append("label 'vss' is drawn on 2 separate nets (net_id 1, 2) -- x")
-    _check("a split vss with no matching ports is not classified", "UNCLASSIFIED" in vw.warning_review(bad))
-    bad2 = json.loads(json.dumps(ext))
-    bad2["warnings"].append("label 'zz' is drawn on 2 separate nets (net_id 1, 2) -- x")
-    _check("an unaccounted split-label warning blocks 'all classified'", "UNCLASSIFIED" in vw.warning_review(bad2) or vw.split_label_review(bad2)["unclassified"])
+    rail_labels = {"vddr", "g_vddr_m1", "mnt_g", "s1_vddr_m1", "s2_vddr_m1", "s3_vddr_m1", "s4_vddr_m1"}
+    _check("all seven ring rail labels map one-to-one to the four ports", set(rev["rails"]) == rail_labels, rev["rails"])
+    review = vw.warning_review(ext)
+    _check("L15 marks the committed warning set reviewed", review["status"] == "reviewed" and "all classified" in review["detail"])
+    cov = json.loads((VERIFY / "coverage.json").read_text())
+    _check("published L15 reproduces from the extraction", next(row for row in cov["limitations"] if row["id"] == "L15") == review)
+    bad = dict(ext)
+    bad["split_net_labels"] = [*ext["split_net_labels"], {"label": "vss", "nets": [1, 2], "count": 2}]
+    bad["warnings"] = [*ext["warnings"], "label 'vss' is drawn on 2 separate nets (net_id 1, 2) -- x"]
+    _check("a split vss with no matching ports is unreviewed", vw.warning_review(bad)["status"] == "UNREVIEWED")
+    bad = {**ext, "warnings": [*ext["warnings"], "label 'zz' is drawn on 2 separate nets (net_id 1, 2) -- x"]}
+    _check("an unaccounted split-label warning is unreviewed", vw.warning_review(bad)["status"] == "UNREVIEWED")
+
+    # Keep the 123 declarations and split count intact. Change the ID in both
+    # representations, so only looking up the physical net can catch the error.
+    rail4 = next(n["net_id"] for n in ext["nets"] if "vddr4" in n["name"].split("|"))
+    internal = next(n["net_id"] for n in ext["nets"] if not n["pin"] and "clkb" in n["name"].split("|"))
+    for label in sorted(rail_labels):
+        bad = dict(ext)
+        bad["split_net_labels"] = [
+            {**entry, "nets": [internal if i == rail4 else i for i in entry["nets"]]}
+            if entry["label"] == label else entry for entry in ext["split_net_labels"]
+        ]
+        bad["warnings"] = [
+            w.replace(str(rail4), str(internal)) if w.startswith(f"label '{label}' ") else w
+            for w in ext["warnings"]
+        ]
+        _check(f"{label} on an internal net blocks L15 review", vw.warning_review(bad)["status"] == "UNREVIEWED")
+
+    _check("disagreement on just a warning net ID blocks L15 review",
+           vw.warning_review({**ext, "warnings": bad["warnings"]})["status"] == "UNREVIEWED")
+    rail = next(n for n in ext["nets"] if n["net_id"] == rail4)
+    for reason, changes in (
+        ("internal net carrying a port label", {"pin": False}),
+        ("two nets for the same port", {"name": rail["name"].replace("vddr4", "vddr3")}),
+        ("one net joined to two ports", {"name": rail["name"] + "|vss"}),
+    ):
+        nets = [{**n, **changes} if n["net_id"] == rail4 else n for n in ext["nets"]]
+        _check(f"{reason} blocks L15 review", vw.warning_review({**ext, "nets": nets})["status"] == "UNREVIEWED")
 
 
 def main() -> int:

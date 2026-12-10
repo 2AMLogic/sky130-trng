@@ -4,11 +4,10 @@ Physical layout evidence for the sky130-trng entropy source, verified with
 `klayout-tools` (`klt`) against the sky130 open PDK. See `layout/pdk.json`
 for the PDK/tool pin.
 
-**Status (issue #173, the current increment, written on top of the entries
-below): whole-block physical verification.** `layout/trng_whole/verify/`
+**Whole-block physical verification (issue #173, regenerated under klt 0.8.0).** `layout/trng_whole/verify/`
 runs DRC, extraction and a **mixed-level LVS** over the composed
-`trng_whole.gds` (an immutable #172 input, `sha256:af2f8dfe...`): **`klt drc`
-clean, 0 violations** (curated sky130 deck, 91 rules, `licon1.ongrid.1` still
+`trng_whole.gds` (`sha256:6738c0eb…`): **`klt drc`
+clean, 0 violations** (curated sky130 deck, 102 rules, `licon1.ongrid.1` still
 enforced), **`klt lvs` match, 0 error mismatches** with the analog macro at
 transistor level (264 MOSFETs) and the digital macro at standard-cell level
 (8605 placed cells as pin-only black boxes, fill/tap compared not pruned,
@@ -2630,8 +2629,7 @@ newer `klt` the provenance records that version instead).
 Second bottom-up step of #366, on top of the leaf (#369) and nand2/xor2
 (#370) regenerations. Built with `klayout-tools==0.8.0` in a throwaway venv and
 `PDK_ROOT=~/.volare` (pinned open_pdks `c6d73a35...`; `~/.ciel` not used). The
-pins in `pdk-nightly.yml`, `layout/pdk.json` and `REPRODUCE.md` are unchanged
-(sibling #372). No rule was waived and the spec is untouched.
+nightly workflow, `layout/pdk.json` and `REPRODUCE.md` now pin klt 0.8.0. No rule was waived and the spec is untouched.
 
 | cell | action | DRC | LVS | `--check` |
 |---|---|---|---|---|
@@ -2671,16 +2669,16 @@ hand-declared port was re-measured on the new leaf GDS with `klayout.db`:
 descriptors, `pex/pex.json`, `pex/pex-sampler.json`, `pex-ring`, `pex-array`,
 `pex-sampler-core`, `pex-sampler-dff-assembled`). No sim campaign was re-run.
 
-**`trng_whole`: composed, not re-verified.** `compose-whole.py` rebuilds
-`trng_whole.gds` (18 nets / 22 legs routed, 107 pins) and `klt drc --deck
-sky130` on it is clean, but `verify-whole.py run` fails on 0.8.0 before
-publishing anything: `klt extract --abstract-cells` now keeps `VNB` on the
-layout-side stubs (the harness assumes it is dropped), so the stub pin lists
-and the endpoint audit differ. Tying `VNB` to `vss` in the reference was tried
-and gives 652 LVS errors, so `layout/trng_whole/verify/` is still the 0.6.0
-evidence and no longer matches the composed stream's hash
-(`test_verify_whole.py` fails on the input-hash and estimates checks). That
-harness adaptation is tracked separately. `trng_digital/` is an OpenROAD
+**Whole-block verification.** The initial #371 composition routed 18 nets
+across 22 legs and promoted 107 digital pins. Whole-block verification failed because
+klt 0.8.0 retained the substrate-only `VNB` pin on the abstracted layout
+stubs. Tying `VNB` to `vss` in the reference produced 652 errors. The verifier
+now strips that pin before comparison. The committed `trng_whole/verify/verify.json`
+records a clean DRC run and an LVS match with zero errors on the regenerated
+stream (`sha256:6738c0eb…`). Substrate connectivity remains outside this check.
+See [the verification report](trng_whole/verify/README.md#vnb-under-klt-080).
+
+`trng_digital/` is an OpenROAD
 artifact, not a `compose-cell.py` cell: its GDS is unchanged and
 `klt drc --deck sky130` on it is clean on 0.8.0, so its committed evidence
 was left as is.

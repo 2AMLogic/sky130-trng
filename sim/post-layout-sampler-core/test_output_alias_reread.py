@@ -233,19 +233,22 @@ class CommittedRecords(unittest.TestCase):
             self.assertEqual(rc, 1)
             self.assertIn("check FAIL", err.getvalue())
 
-    def test_a_one_field_historical_digest_change_fails_the_replay(self) -> None:
-        for slug, paths in _reread_records().items():
-            for key in ("lvs", "descriptor", "library"):
-                rec = json.loads(paths[0].read_text())
-                rec["inputs"][key]["sha256"] = "0" * 64
-                with tempfile.TemporaryDirectory() as td:
-                    bad = Path(td) / "bad.json"
-                    bad.write_text(json.dumps(rec))
-                    err = io.StringIO()
-                    with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
-                        rc = R.main(["--check", str(bad)])
-                    self.assertEqual(rc, 1, f"{slug} inputs.{key}")
-                    self.assertIn(f"inputs.{key}.sha256", err.getvalue())
+    def test_changed_digest_or_extra_input_field_fails_historical_replay(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            bad = Path(td) / "bad.json"
+            for slug, paths in _reread_records().items():
+                for key in ("lvs", "descriptor", "library"):
+                    for field, value in (("sha256", "0" * 64), ("unexpected", True)):
+                        with self.subTest(slug=slug, key=key, field=field):
+                            rec = json.loads(paths[0].read_text())
+                            rec["inputs"][key][field] = value
+                            bad.write_text(json.dumps(rec))
+                            err = io.StringIO()
+                            with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
+                                rc = R.main(["--check", str(bad)])
+                            self.assertEqual(rc, 1)
+                            self.assertIn(f"inputs.{key}", err.getvalue())
+                            self.assertIn(field, err.getvalue())
 
     def test_pinned_historical_digests_match_git_at_the_mint_revision(self) -> None:
         for rev, entries in R.HISTORICAL_INPUTS.items():
