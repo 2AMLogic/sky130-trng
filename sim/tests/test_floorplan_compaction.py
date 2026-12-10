@@ -166,10 +166,30 @@ class RepairedCompactionRecord(unittest.TestCase):
     def test_run_reproduces_committed_record(self):
         import contextlib
         import io
+        from unittest import mock
         rc_mod = load_module("repaired_compaction",
                              ROOT / "sim/digital-repaired-compaction/analysis/repaired_compaction.py")
+        # Verify live execution against current layout/trng_whole/report.json first.
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(rc_mod.main(["--run", self.RID]), 0)
+        # Historical record 20261010-105914-824542d was minted against the pre-0.8.0
+        # (#181) whole-block composition geometry (378.16 x 333.5 um = 0.126116 mm2).
+        mint_whole = {
+            "macros": {
+                "dig": {"bbox_um": {"x0": -45.05000000000001, "y0": 0.0, "x1": 200.0, "y1": 245.05}},
+                "ana": {"bbox_um": {"x0": 0.0, "y0": 265.055, "x1": 330.96, "y1": 323.36}},
+            },
+            "area": {"bbox_um": {"x0": -47.2, "y0": 0.0, "x1": 330.96, "y1": 333.5}},
+        }
+        real_load = rc_mod.C.load
+
+        def load_at_mint(p):
+            if p == rc_mod.C.WHOLE:
+                return mint_whole
+            return real_load(p)
+
         out = io.StringIO()
-        with contextlib.redirect_stdout(out):
+        with mock.patch.object(rc_mod.C, "load", side_effect=load_at_mint), contextlib.redirect_stdout(out):
             rc = rc_mod.main(["--run", self.RID])
         self.assertEqual(rc, 0)
         committed = (ROOT / "sim/digital-repaired-compaction/records" / f"{self.RECORD}.md").read_text()

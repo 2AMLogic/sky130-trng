@@ -162,6 +162,14 @@ M$1 y x vss vss nfet L=0.15U W=0.42U
 """
 
 
+def check_substrate_strip_serialization() -> None:
+    raw = LAYOUT.replace("cellA A B VPWR VGND", "cellA A B VPWR VGND VNB")
+    raw = raw.replace("Xc1 x y vdd vss cellA", "Xc1 x y vdd vss vss cellA")
+    canonical, facts = V.strip_substrate_pins(raw, "trng_whole")
+    _check("stripping VNB reproduces the LVS netlist bytes, including its final blank line",
+           canonical == LAYOUT + "\n" and facts["same_net_as_vgnd"] == 1)
+
+
 def check_endpoints() -> None:
     ep = V.endpoints(LAYOUT, "trng_whole", set())
     _check("endpoint audit maps stub pins to nets", ep["x"]["cellA.A"] == 1 and ep["y"]["cellA.B"] == 1, dict(ep["x"]))
@@ -780,10 +788,62 @@ def check_dispatcher_publication() -> None:
     _check("dispatcher tests left the committed verify evidence untouched", snapshot(VERIFY) == repo_verify_before)
 
 
+def check_split_label_review() -> None:
+    """L15 (warning review) accounts for every warning, split labels included."""
+    vw = _load_verify_whole()
+    ext_path = VERIFY / "extract.json.gz"
+    if not ext_path.is_file():
+        print("skip   split-label review (extract.json.gz absent)")
+        return
+    ext = json.loads(gzip.decompress(ext_path.read_bytes()))
+    rev = vw.split_label_review(ext)
+    _check("every split-label warning is classified", rev["total"] == len(ext["split_net_labels"]) and not rev["unclassified"], rev["unclassified"])
+    rail_labels = {"vddr", "g_vddr_m1", "mnt_g", "s1_vddr_m1", "s2_vddr_m1", "s3_vddr_m1", "s4_vddr_m1"}
+    _check("all seven ring rail labels map one-to-one to the four ports", set(rev["rails"]) == rail_labels, rev["rails"])
+    review = vw.warning_review(ext)
+    _check("L15 marks the committed warning set reviewed", review["status"] == "reviewed" and "all classified" in review["detail"])
+    cov = json.loads((VERIFY / "coverage.json").read_text())
+    _check("published L15 reproduces from the extraction", next(row for row in cov["limitations"] if row["id"] == "L15") == review)
+    bad = dict(ext)
+    bad["split_net_labels"] = [*ext["split_net_labels"], {"label": "vss", "nets": [1, 2], "count": 2}]
+    bad["warnings"] = [*ext["warnings"], "label 'vss' is drawn on 2 separate nets (net_id 1, 2) -- x"]
+    _check("a split vss with no matching ports is unreviewed", vw.warning_review(bad)["status"] == "UNREVIEWED")
+    bad = {**ext, "warnings": [*ext["warnings"], "label 'zz' is drawn on 2 separate nets (net_id 1, 2) -- x"]}
+    _check("an unaccounted split-label warning is unreviewed", vw.warning_review(bad)["status"] == "UNREVIEWED")
+
+    # Keep the 123 declarations and split count intact. Change the ID in both
+    # representations, so only looking up the physical net can catch the error.
+    rail4 = next(n["net_id"] for n in ext["nets"] if "vddr4" in n["name"].split("|"))
+    internal = next(n["net_id"] for n in ext["nets"] if not n["pin"] and "clkb" in n["name"].split("|"))
+    for label in sorted(rail_labels):
+        bad = dict(ext)
+        bad["split_net_labels"] = [
+            {**entry, "nets": [internal if i == rail4 else i for i in entry["nets"]]}
+            if entry["label"] == label else entry for entry in ext["split_net_labels"]
+        ]
+        bad["warnings"] = [
+            w.replace(str(rail4), str(internal)) if w.startswith(f"label '{label}' ") else w
+            for w in ext["warnings"]
+        ]
+        _check(f"{label} on an internal net blocks L15 review", vw.warning_review(bad)["status"] == "UNREVIEWED")
+
+    _check("disagreement on just a warning net ID blocks L15 review",
+           vw.warning_review({**ext, "warnings": bad["warnings"]})["status"] == "UNREVIEWED")
+    rail = next(n for n in ext["nets"] if n["net_id"] == rail4)
+    for reason, changes in (
+        ("internal net carrying a port label", {"pin": False}),
+        ("two nets for the same port", {"name": rail["name"].replace("vddr4", "vddr3")}),
+        ("one net joined to two ports", {"name": rail["name"] + "|vss"}),
+    ):
+        nets = [{**n, **changes} if n["net_id"] == rail4 else n for n in ext["nets"]]
+        _check(f"{reason} blocks L15 review", vw.warning_review({**ext, "nets": nets})["status"] == "UNREVIEWED")
+
+
 def main() -> int:
     check_flatten()
     check_parse_subckts_folds_continuations()
     check_canonicalise()
+    check_substrate_strip_serialization()
     check_endpoints()
     check_build_reference()
     check_committed_evidence()
@@ -795,6 +855,7 @@ def main() -> int:
     check_committed_physical_estimates()
     check_physical_estimate_geometry()
     check_dispatcher_publication()
+    check_split_label_review()
     return _checker.summary("layout/test_verify_whole.py")
 
 

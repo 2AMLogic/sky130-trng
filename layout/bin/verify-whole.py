@@ -50,7 +50,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from collections import Counter
+from collections import Counter, defaultdict
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -225,8 +225,9 @@ def build_reference_text(inp: Inputs, pdk_root: str) -> tuple[str, dict]:
         "*   macro's documented supply aliases); cells the Verilog never instantiates (fill,",
         "*   tap) come from the routed DEF COMPONENTS and must be power-only. Internal nets",
         "*   carry a d_ prefix; unconnected output pins get unique NC_ nets.",
-        "* VNB (substrate-only pin) is omitted from every stub: klt extract drops it from the",
-        "*   layout-side stubs (the deck's global substrate net), so substrate/VNB",
+        "* VNB (substrate-only pin) is omitted from every stub: the layout side has it",
+        "*   stripped after extraction (klt 0.8.0 binds it by an access-point probe that",
+        "*   lands on unrelated nets for a minority of instances), so substrate/VNB",
         "*   connectivity of the digital cells is NOT checked by this reference.",
         "* The digital module boundary (trng_digital) is flattened away: the extraction is flat.",
         "* Port order/names: layout/trng_whole/trng_whole.ref.spice (.subckt trng_whole).",
@@ -305,6 +306,8 @@ def run_pass(
     if extract.get("status") != "extracted" or not raw.is_file():
         raise BuildError(f"{label}: klt extract did not produce a netlist (status {extract.get('status')!r})")
     canon_text, canon = V.canonicalise_pins(raw.read_text(), TOP, inp.ports)
+    canon_text, substrate = V.strip_substrate_pins(canon_text, TOP)
+    canon["substrate_pin_strip"] = substrate
     layout = workdir / "trng_whole.layout.spice"
     layout.write_text(canon_text)
     lvs_req_path = workdir / "lvs.request.json"
@@ -431,8 +434,10 @@ def coverage_matrix(inp: Inputs, run: dict, endpoint: dict, ref_facts: dict, drc
             "id": "L2",
             "item": "digital substrate / VNB and well-body ties",
             "status": "not checked",
-            "detail": "klt extract drops VNB from every abstracted stub (substrate-only; deck global net 'vsubs'), "
-            "so the reference omits it and nothing here verifies digital substrate or p-well connectivity. "
+            "detail": "VNB is substrate-only and carried by neither side: the reference omits it and the extracted layout "
+            "netlist has it stripped (klt 0.8.0 binds it by a LEF-box access-point probe that lands on unrelated nets "
+            "for a minority of instances; see README 'VNB under klt 0.8.0'), so nothing here verifies digital "
+            "substrate or p-well connectivity. "
             "VPB (n-well) IS carried as a stub pin and tied to vdd on the reference; the endpoint audit proves "
             "every VPB sits on the same net as VPWR.",
         },
@@ -540,12 +545,7 @@ def coverage_matrix(inp: Inputs, run: dict, endpoint: dict, ref_facts: dict, drc
             "order (" + ", ".join(endpoint["stub_pin_order_only_differences"]) + "); the pin sets are identical "
             "and each file's X cards follow its own order, so the endpoint audit (by pin name) is unaffected.",
         },
-        {
-            "id": "L15",
-            "item": "extraction warnings (reviewed, none hidden)",
-            "status": "reviewed",
-            "detail": warning_review(run["extract"]),
-        },
+        warning_review(run["extract"]),
         {
             "id": "L12",
             "item": "area target",
@@ -571,19 +571,88 @@ def coverage_matrix(inp: Inputs, run: dict, endpoint: dict, ref_facts: dict, drc
     }
 
 
-def warning_review(ext: dict) -> str:
+SUPPLY_LABEL = re.compile(r"^(vdd|vss|gnd|vpwr|vgnd|vpb|vnb|vddr\d*)$", re.IGNORECASE)
+RING_PORTS = {"vddr1", "vddr2", "vddr3", "vddr4"}
+RING_SUPPLY_LABELS = {"vddr", "g_vddr_m1", "mnt_g", "s1_vddr_m1", "s2_vddr_m1", "s3_vddr_m1", "s4_vddr_m1"}
+
+
+def split_label_review(ext: dict) -> dict:
+    """Check split warnings against the labelled nets and their declared ring pins."""
+    warns = [w for w in ext.get("warnings") or [] if w.startswith("label '") and " separate nets" in w]
+    pins = set(ext.get("declared_pins") or [])
+    nets_by_label = defaultdict(set)
+    rail_ports = {}
+    for net in ext.get("nets") or []:
+        names = set(net["name"].split("|"))
+        for name in names:
+            nets_by_label[name].add(net["net_id"])
+        top_pins = names & pins
+        if net["pin"] and len(top_pins) == 1 and top_pins <= RING_PORTS:
+            rail_ports[net["net_id"]] = top_pins.pop()
+
+    four_distinct_ports = len(rail_ports) == len(RING_PORTS) and set(rail_ports.values()) == RING_PORTS
+    rails, expected, unclassified = [], [], []
+    prefixes = []
+    for split in ext.get("split_net_labels") or []:
+        label, count, ids = split["label"], split["count"], split["nets"]
+        prefixes.append(f"label '{label}' is drawn on {count} separate nets (net_id {', '.join(map(str, ids))})")
+        net_ids = set(ids)
+        if count != len(ids) or len(net_ids) != count or net_ids != nets_by_label[label]:
+            unclassified.append(f"{label} (split IDs disagree with distinct labelled nets)")
+        elif label in pins:
+            unclassified.append(f"{label} (also a top-level pin)")
+        elif label in RING_SUPPLY_LABELS:
+            if four_distinct_ports and net_ids == rail_ports.keys():
+                rails.append(label)
+            else:
+                unclassified.append(f"{label} (split nets do not map one-to-one to vddr1 through vddr4)")
+        elif SUPPLY_LABEL.fullmatch(label) or net_ids & rail_ports.keys():
+            unclassified.append(f"{label} (unrecognized split supply label)")
+        else:
+            expected.append(label)
+    if Counter(w.partition(" -- ")[0] for w in warns) != Counter(prefixes):
+        unclassified.append("warning text and split_net_labels[] disagree")
+    return {"total": len(warns), "rails": sorted(rails), "expected": expected, "unclassified": unclassified}
+
+
+def warning_review(ext: dict) -> dict:
+    """The L15 coverage entry, including its verdict on the extraction warnings."""
     warns = ext.get("warnings") or []
     merged = sum(1 for w in warns if w.startswith("net ") and " merges " in w)
-    vsubs = sum(1 for w in warns if "vsubs" in w)
     ignored = ext.get("ignored_layers") or []
     same = [w for w in warns if "onto the same net" in w and "VPB, VPWR" in w]
     n_same = int(same[0].split()[0]) if same else 0
-    return (
-        f"{len(warns)} klt extract warnings, all classified: {merged} 'net merges N distinct labels' (the analog "
+    split = split_label_review(ext)
+    individual = sum(
+        1
+        for w in warns
+        if "onto the same net" in w
+        or w.startswith("promoted ")
+        or w.startswith("kept ")
+        or "routing-stack clusters" in w
+        or "outside" in w and "connectivity graph" in w
+    )
+    accounted = merged + split["total"] + individual
+    complete = accounted == len(warns) and not split["unclassified"]
+    head = f"{len(warns)} klt extract warnings"
+    if complete:
+        head += ", all classified"
+    else:
+        head += f", UNCLASSIFIED ({len(warns) - accounted} unrecognized warnings)"
+        if split["unclassified"]:
+            head += ": " + ", ".join(split["unclassified"])
+    detail = (
+        f"{head}: {merged} 'net merges N distinct labels' (the analog "
         "macro labels its internal nodes; harmless to connectivity, and the reason pin names need canonicalising, L8); "
-        f"{vsubs} '--abstract-cells ... resolve only through the deck's global net vsubs' (VNB dropped from those stubs, L2); "
-        f"one 'abstract-cells instances resolved VPB and VPWR onto the same net' ({n_same} instances: this is the documented "
-        "VPB=VPWR well tie, confirmed rather than hidden); one 'promoted nets from labels below the top cell' (three "
+        f"{split['total']} \"label 'X' is drawn on N separate nets\" (split labels, "
+        "the opposite of a merge: the same label drawn on N nets that are NOT connected, which klt names 'X', 'X$1', ...; "
+        f"{len(split['expected'])} are recurring sub-cell labels such as clkb, ctrl, mnab_y and inv_q_y. "
+        f"{len(split['rails'])} labels map to the four independent ring supply pins vddr1 through vddr4 "
+        f"({', '.join(split['rails']) or 'none'}). See split_net_labels[] and nets[] in extract.json.gz); "
+        f"one 'abstract-cells instances resolved two or more pins onto the same net' ({n_same} instance-level groupings: "
+        "the VPB=VPWR well tie is the documented one, confirmed rather than hidden; every other grouping involves the "
+        "substrate pin VNB, which klt 0.8.0 binds by a LEF-box access-point probe, and is removed by "
+        "strip_substrate_pins before comparison, L2 and README 'VNB under klt 0.8.0'); one 'promoted nets from labels below the top cell' (three "
         "analog internal nodes, demoted by the declared pin set - the extracted top has exactly 123 pins); one 'kept N nets "
         "internal: not in the declared pin set'; one dead-metal notice (see verify.json extract.dead_metal: all li1/mcon/met1 "
         "inside the digital macro's hidden cell artwork, none on met2..met5 or in the analog macro or the composition "
@@ -591,6 +660,7 @@ def warning_review(ext: dict) -> str:
         "extract.json.gz ignored_layers[]: geometry the curated deck does not treat as conductors; it is invisible to "
         "extraction and therefore NOT examined by this verification)."
     )
+    return {"id": "L15", "item": "extraction warnings", "status": "reviewed" if complete else "UNREVIEWED", "detail": detail}
 
 
 def coverage_markdown(cov: dict) -> str:
@@ -1598,9 +1668,22 @@ def check(args) -> int:
         for key in ("status", "device_count", "device_counts", "net_count", "pin_count_raw", "abstracted_cell_types", "abstracted_instances", "warning_count", "dead_metal"):
             if committed["extract"][key] != fresh["extract"][key]:
                 drifts.append(f"extract.{key}")
-        for key in ("status", "mismatch_count", "error_count", "counts", "layout_netlist_sha256", "reference_sha256", "warnings_reviewed"):
+        raw_hash_same = committed["extract"]["raw_netlist_sha256"] == fresh["extract"]["raw_netlist_sha256"]
+        for key in ("status", "mismatch_count", "error_count", "counts", "reference_sha256", "warnings_reviewed"):
             if committed["lvs"][key] != fresh["lvs"][key]:
                 drifts.append(f"lvs.{key}")
+        if raw_hash_same and committed["lvs"]["layout_netlist_sha256"] != fresh["lvs"]["layout_netlist_sha256"]:
+            drifts.append("lvs.layout_netlist_sha256")
+        if committed["endpoint_audit"] != fresh["endpoint_audit"]:
+            drifts.append("endpoint_audit")
+        for key in ("pins_before", "pins_after", "renamed", "ports_missing", "ports_duplicated", "joined_pins", "unnamed_pins"):
+            if committed["pin_canonicalisation"][key] != fresh["pin_canonicalisation"][key]:
+                drifts.append(f"pin_canonicalisation.{key}")
+        c_sub = committed["pin_canonicalisation"].get("substrate_pin_strip") or {}
+        f_sub = fresh["pin_canonicalisation"].get("substrate_pin_strip") or {}
+        for key in ("stub_types_with_substrate_pin", "instances_stripped", "same_net_as_vgnd", "other_net"):
+            if c_sub.get(key) != f_sub.get(key):
+                drifts.append(f"pin_canonicalisation.substrate_pin_strip.{key}")
         if committed["coverage"] != fresh["coverage"]:
             drifts.append("coverage")
         cov_committed = load_json(VERIFY_DIR / "coverage.json")
@@ -1608,12 +1691,14 @@ def check(args) -> int:
             drifts.append("coverage.json")
         if (VERIFY_DIR / "lvs.ref.spice").read_text() != b["ref_text"]:
             drifts.append("lvs.ref.spice")
-        # the committed canonical netlist is only reproducible where klt's anonymous
-        # $N numbering is: report, do not fail, on a raw-netlist hash difference
+        # both raw and pin-canonicalised layout netlists carry klt's internal
+        # anonymous $N net numbers (canonicalise_pins only renames top ports),
+        # so their sha256 digests are only reproducible when raw_netlist_sha256
+        # is; otherwise compare the structural, endpoint-audit and LVS fields
         note = []
-        if committed["extract"]["raw_netlist_sha256"] != fresh["extract"]["raw_netlist_sha256"]:
-            note.append("raw extracted netlist hash differs (anonymous $N numbering is not stable across hosts); "
-                        "compared the structural fields instead")
+        if not raw_hash_same:
+            note.append("extracted netlist hashes differ (anonymous $N numbering is not stable across hosts); "
+                        "compared the structural, endpoint-audit and LVS fields instead")
     if drifts:
         print("DRIFT in: " + "; ".join(drifts))
         return 1

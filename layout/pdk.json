@@ -126,12 +126,13 @@
     "                    current deck) while their own older decks still",
     "                    report clean -- which is exactly why the nightly",
     "                    must not stay on 0.5.0: its --check would go green",
-    "                    while rebuilding the defective geometry."
+    "                    while rebuilding the defective geometry.",
+    "  REGENERATION, issues #369/#370/#371/#372/#383: all nineteen layout/*/cell.json cells, trng_whole, verify-whole and pex* are regenerated and verified on released PyPI klayout-tools==0.8.0 (PDK_ROOT=~/.volare, open_pdks c6d73a35f524...); klt_version_pin and ci_klt_install move from 0.6.0+g5edb557f91d0 to 0.8.0."
   ],
   "variant": "sky130A",
   "open_pdks_commit": "c6d73a35f524070e85faff4a6a9eef49553ebc2b",
   "install_command": "volare enable --pdk sky130 c6d73a35f524070e85faff4a6a9eef49553ebc2b",
   "klt_deck": "sky130",
-  "klt_version_pin": "0.6.0+g5edb557f91d0",
-  "ci_klt_install": "pip install \"klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@5edb557f91d0116368c386617802ec727b4bdc90\""
+  "klt_version_pin": "0.8.0",
+  "ci_klt_install": "pip install \"klayout-tools==0.8.0\""
 }

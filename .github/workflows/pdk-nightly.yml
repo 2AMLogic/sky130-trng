@@ -348,7 +348,13 @@ jobs:
       - name: Install klt (klayout-tools, the layout composition/verification CLI)
         run: |
           set -euo pipefail
-          pip install --user "klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@5edb557f91d0116368c386617802ec727b4bdc90"
+          # klayout is pinned to the engine the committed whole-block evidence
+          # was minted on (layout/trng_whole/verify/verify.json
+          # tool_pins.python_klayout; lvs.json environment.engine_version).
+          # Unpinned, pip floats to the newest KLayout (0.30.14 observed) and
+          # the canonical layout-netlist hash drifts (lvs.layout_netlist_sha256).
+          # Bumping it means re-minting that evidence on the new engine.
+          pip install --user "klayout-tools==0.8.0" "klayout==0.30.12"
 
       - name: Install volare (the sky130 PDK version manager)
         run: pip install --user volare
