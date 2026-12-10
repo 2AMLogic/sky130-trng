@@ -1603,9 +1603,22 @@ def check(args) -> int:
         for key in ("status", "device_count", "device_counts", "net_count", "pin_count_raw", "abstracted_cell_types", "abstracted_instances", "warning_count", "dead_metal"):
             if committed["extract"][key] != fresh["extract"][key]:
                 drifts.append(f"extract.{key}")
-        for key in ("status", "mismatch_count", "error_count", "counts", "layout_netlist_sha256", "reference_sha256", "warnings_reviewed"):
+        raw_hash_same = committed["extract"]["raw_netlist_sha256"] == fresh["extract"]["raw_netlist_sha256"]
+        for key in ("status", "mismatch_count", "error_count", "counts", "reference_sha256", "warnings_reviewed"):
             if committed["lvs"][key] != fresh["lvs"][key]:
                 drifts.append(f"lvs.{key}")
+        if raw_hash_same and committed["lvs"]["layout_netlist_sha256"] != fresh["lvs"]["layout_netlist_sha256"]:
+            drifts.append("lvs.layout_netlist_sha256")
+        if committed["endpoint_audit"] != fresh["endpoint_audit"]:
+            drifts.append("endpoint_audit")
+        for key in ("pins_before", "pins_after", "renamed", "ports_missing", "ports_duplicated", "joined_pins", "unnamed_pins"):
+            if committed["pin_canonicalisation"][key] != fresh["pin_canonicalisation"][key]:
+                drifts.append(f"pin_canonicalisation.{key}")
+        c_sub = committed["pin_canonicalisation"].get("substrate_pin_strip") or {}
+        f_sub = fresh["pin_canonicalisation"].get("substrate_pin_strip") or {}
+        for key in ("stub_types_with_substrate_pin", "instances_stripped", "same_net_as_vgnd", "other_net"):
+            if c_sub.get(key) != f_sub.get(key):
+                drifts.append(f"pin_canonicalisation.substrate_pin_strip.{key}")
         if committed["coverage"] != fresh["coverage"]:
             drifts.append("coverage")
         cov_committed = load_json(VERIFY_DIR / "coverage.json")
@@ -1613,12 +1626,14 @@ def check(args) -> int:
             drifts.append("coverage.json")
         if (VERIFY_DIR / "lvs.ref.spice").read_text() != b["ref_text"]:
             drifts.append("lvs.ref.spice")
-        # the committed canonical netlist is only reproducible where klt's anonymous
-        # $N numbering is: report, do not fail, on a raw-netlist hash difference
+        # both raw and pin-canonicalised layout netlists carry klt's internal
+        # anonymous $N net numbers (canonicalise_pins only renames top ports),
+        # so their sha256 digests are only reproducible when raw_netlist_sha256
+        # is; otherwise compare the structural, endpoint-audit and LVS fields
         note = []
-        if committed["extract"]["raw_netlist_sha256"] != fresh["extract"]["raw_netlist_sha256"]:
-            note.append("raw extracted netlist hash differs (anonymous $N numbering is not stable across hosts); "
-                        "compared the structural fields instead")
+        if not raw_hash_same:
+            note.append("extracted netlist hashes differ (anonymous $N numbering is not stable across hosts); "
+                        "compared the structural, endpoint-audit and LVS fields instead")
     if drifts:
         print("DRIFT in: " + "; ".join(drifts))
         return 1
