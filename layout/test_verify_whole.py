@@ -162,6 +162,14 @@ M$1 y x vss vss nfet L=0.15U W=0.42U
 """
 
 
+def check_substrate_strip_serialization() -> None:
+    raw = LAYOUT.replace("cellA A B VPWR VGND", "cellA A B VPWR VGND VNB")
+    raw = raw.replace("Xc1 x y vdd vss cellA", "Xc1 x y vdd vss vss cellA")
+    canonical, facts = V.strip_substrate_pins(raw, "trng_whole")
+    _check("stripping VNB reproduces the LVS netlist bytes, including its final blank line",
+           canonical == LAYOUT + "\n" and facts["same_net_as_vgnd"] == 1)
+
+
 def check_endpoints() -> None:
     ep = V.endpoints(LAYOUT, "trng_whole", set())
     _check("endpoint audit maps stub pins to nets", ep["x"]["cellA.A"] == 1 and ep["y"]["cellA.B"] == 1, dict(ep["x"]))
@@ -784,6 +792,7 @@ def main() -> int:
     check_flatten()
     check_parse_subckts_folds_continuations()
     check_canonicalise()
+    check_substrate_strip_serialization()
     check_endpoints()
     check_build_reference()
     check_committed_evidence()

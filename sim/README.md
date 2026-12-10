@@ -1467,7 +1467,10 @@ never depended on the port names. The #597 `klt pex` run carries the same
 table in `pex-sampler-core/net-aliases.json`; its one row that reads the six
 outputs is a maximum over all of them, so no reported value moves.
 `python3 sim/post-layout-sampler-core/analysis/output-alias-reread.py --check
-<record>` replays either record (no simulator, no PDK).
+<record>` replays either record (no simulator, no PDK). Replay checks the
+current LVS match, descriptor aliases and library connectivity. It preserves
+the three SHA-256 digests recorded when the re-read was published. Verifying
+those digests requires the files from that revision.
 
 ## Sampler-core sizing study: where the ff / 1.98 V power goes and what sizing saves (issue #921)
 

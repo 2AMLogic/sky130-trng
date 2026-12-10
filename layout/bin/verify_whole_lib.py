@@ -311,7 +311,9 @@ def strip_substrate_pins(text: str, top: str) -> tuple[str, dict]:
         else:
             out.append(line)
     facts["other_net_examples"] = dict(sorted(facts["other_net_examples"].items(), key=lambda kv: -kv[1])[:6])
-    return "\n".join(out) + "\n", facts
+    # The committed LVS input ends with a blank line after the final .ENDS.
+    # Spell that terminator explicitly, independent of continuation folding.
+    return "\n".join(out).rstrip("\n") + "\n\n", facts
 
 
 def top_pins(text: str, top: str) -> list[str]:
