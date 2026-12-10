@@ -677,9 +677,11 @@ tape-out candidate ref. Its dispatch-only `signoff-milestone` job:
    with all entries.
    The analog check verifies the `design/sampler_core.spice` reference,
    matches each measurement side to its digest-checked netlist, and
-   reconciles the PEX totals and verdict with the measurement rows. The
-   current report passes this freshness check with 130 passes and two
-   disclosed power failures. For the historical harness exemption, the replay
+   reconciles the PEX totals and verdict with the measurement rows. At this
+   revision there is no active `7.analog` citation, so the analog half of the
+   gate has nothing to check and `--require` fails until a fresh record is
+   minted and cited. The historical report passed this replay with 130 passes
+   and two disclosed power failures. For the historical harness exemption, the replay
    verifies each request and response against the testbench for that side,
    temperature and voltage. It rehashes the testbench and its included DUT
    before comparing the measurements with every reported delta. A failed
