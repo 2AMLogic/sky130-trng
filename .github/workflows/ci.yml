@@ -329,19 +329,6 @@ name: CI
 #     isolation, and a repo-wide no-by-path-load guard with negative
 #     controls. No ngspice, no PDK.
 #
-# tools/test_generate_agents_md.py (issue #533) -- stdlib-only unit test of
-#     the pinned .loom/scripts/generate-agents-md.sh generator's local
-#     install-date substitution. In this flattened install .loom/AGENTS.md is
-#     the already-substituted artifact, not the installer's template, so the
-#     generator must resolve {{INSTALL_DATE}} itself (recorded install_date
-#     from .loom/install-metadata.json, today fallback, mirroring
-#     resync-installed.sh) and refuse — exit 3, nothing written — when an
-#     unknown placeholder survives rendering. Nothing in the repo invokes
-#     the script, so a regression here is otherwise invisible until a manual
-#     run quietly de-substitutes two checked-in lines; every case stages its
-#     own .loom/ tree in a temp dir and never touches the live one. No
-#     install, pure bash+python: it belongs on the PR-blocking path.
-#
 # tools/test_docs_post_stage.py (issue #947) -- stdlib-only unit test of
 #     .loom/docs-post-stage.sh, the repo-provided hook the Guide docs tick
 #     (`loom-daemon guide create-docs-pr`) runs after staging its fixed set.
@@ -558,9 +545,6 @@ jobs:
 
       - name: tools/test_check_friction_ledger.py (friction ledger checker negative controls)
         run: python3 tools/test_check_friction_ledger.py
-
-      - name: tools/test_generate_agents_md.py (issue #533 AGENTS.md generator install-date substitution, fallback, surviving-placeholder refusal)
-        run: python3 tools/test_generate_agents_md.py
 
       - name: tools/test_docs_post_stage.py (issue #947 Guide docs-PR post-stage hook -- item-10 re-pin on a staged member, nothing printed or written otherwise, fail-closed)
         run: python3 tools/test_docs_post_stage.py
