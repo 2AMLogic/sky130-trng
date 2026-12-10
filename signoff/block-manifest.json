@@ -150,7 +150,7 @@
     "                     >= 0.8.0 `not_applicable` entry is written down ready",
     "                     in issue #598's PR description and deliberately NOT",
     "                     applied while the spec records are Proposed.",
-    "  7.analog           (issue #597) CITED: a native `klt pex` report",
+    "  7.analog           (issue #597) RETIRED on #371/#372/#383 (citation removed; the record below is kept as append-only history and was measured on the pre-0.8.0 e3ff54a9... sampler_core.gds). Was CITED: a native `klt pex` report",
     "                    (sim/pex-sampler-core/runs/20261121-001303-7330672/",
     "                    pex-report.json), --measure-command mode: 11 spec",
     "                    rows x 12 PVT corners (tt/ss/ff x the post-layout",
@@ -284,20 +284,20 @@
   "evidence": {
     "3.analog": {
       "file": "layout/sampler_core/drc.json",
-      "content_hash": "sha256:e3ff54a9bb15122298f0d5df817612ed1caacb3b045533f9ba86d009036c2004"
+      "content_hash": "sha256:76d3f856930a1350efcd1357dc2d70191f6779f51f7a96121ec79aef676c347e"
     },
     "4.analog": {
       "file": "layout/sampler_core/lvs.json",
-      "content_hash": "sha256:bb9c7902922861cf8a246b12a37aef63f6c0ca33ff3cdb063eddac081e57999c"
+      "content_hash": "sha256:97815c6681244b7dd63a353a2fca139b69b562b68ba5e4661027f73b9435e426"
     },
     "11.analog": [
       {
         "file": "layout/sampler_core/erc.json",
-        "content_hash": "sha256:e3ff54a9bb15122298f0d5df817612ed1caacb3b045533f9ba86d009036c2004"
+        "content_hash": "sha256:76d3f856930a1350efcd1357dc2d70191f6779f51f7a96121ec79aef676c347e"
       },
       {
         "file": "layout/sampler_core/lvs.json",
-        "content_hash": "sha256:bb9c7902922861cf8a246b12a37aef63f6c0ca33ff3cdb063eddac081e57999c"
+        "content_hash": "sha256:97815c6681244b7dd63a353a2fca139b69b562b68ba5e4661027f73b9435e426"
       }
     ],
     "1.analog": {
@@ -310,7 +310,7 @@
     },
     "2.analog": {
       "file": "signoff/attest/2.analog.json",
-      "content_hash": "sha256:55345ba6fe5f46a9fa836b3b5f31fc7da167dd8e6c7f841d0060077723db8a58"
+      "content_hash": "sha256:d3323c4231ff496a79a28847090acc3a4fdaf2e2dde4c4c4ac201df6c69c9bb7"
     },
     "2.digital": {
       "file": "signoff/attest/2.digital.json",
@@ -318,7 +318,7 @@
     },
     "10": {
       "file": "signoff/attest/10.json",
-      "content_hash": "sha256:e2902c1442fe9f9791902945bc6d080c559fa98c63f23a101053ace39aaddb9a"
+      "content_hash": "sha256:8691ec74462eb2adda1de4cd94ea3e05237ece30c07b9353b821b321804b9814"
     },
     "8.analog": {
       "file": "signoff/characterization-envelope.json"
@@ -348,11 +348,7 @@
         ],
         "content_hash": "sha256:e0e57a2bea8e140e0b866ca6e38b4c95a5c4683be74b0601ac7bfc45f0d76846"
       }
-    ],
-    "7.analog": {
-      "file": "sim/pex-sampler-core/runs/20261121-001303-7330672/pex-report.json",
-      "content_hash": "sha256:e3ff54a9bb15122298f0d5df817612ed1caacb3b045533f9ba86d009036c2004"
-    }
+    ]
   },
   "spec_rows": {
     "6.analog": [

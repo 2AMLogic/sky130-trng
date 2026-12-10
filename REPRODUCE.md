@@ -23,7 +23,7 @@ minted records is not named here, or if the PDK pins in `design/pdk.json`,
 | PDK | sky130A, open_pdks `c6d73a35f524070e85faff4a6a9eef49553ebc2b` | `design/pdk.json`, `sim/pdk.json`, `layout/pdk.json` |
 | PDK install | `volare enable --pdk sky130 c6d73a35f524070e85faff4a6a9eef49553ebc2b` | same files, `install_command` |
 | xschem | >= 3.4.7 (hard gate) | `design/pdk.json` `xschem_version_min` |
-| klt (klayout-tools), layout flow | `0.6.0+g5edb557f91d0` | `layout/pdk.json` `klt_version_pin`, `ci_klt_install` |
+| klt (klayout-tools), layout flow | `0.8.0` | `layout/pdk.json` `klt_version_pin`, `ci_klt_install` |
 | klt (klayout-tools), netlist path | >= 0.9.1 (hard gate) | `design/pdk.json` `klt_version_min`, `ci_klt_install` |
 | KLayout / python klayout | 0.30.12 | `layout/trng_whole/README.md` ("Reproducing") |
 | ngspice | machine-level install; each record stamps the version it ran on | `sim/README.md` ("Quick start") |

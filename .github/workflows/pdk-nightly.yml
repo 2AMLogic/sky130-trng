@@ -348,7 +348,7 @@ jobs:
       - name: Install klt (klayout-tools, the layout composition/verification CLI)
         run: |
           set -euo pipefail
-          pip install --user "klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@5edb557f91d0116368c386617802ec727b4bdc90"
+          pip install --user "klayout-tools==0.8.0"
 
       - name: Install volare (the sky130 PDK version manager)
         run: pip install --user volare
