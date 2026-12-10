@@ -663,15 +663,14 @@ tape-out candidate ref. Its dispatch-only `signoff-milestone` job:
 
 1. checks out the run's immutable `github.sha` — the commit the dispatch
    named, never a branch tip that may have moved since;
-2. runs `sim/bin/check_signoff_sim_freshness.py --require` on both required
-   item-7 rows, `7.digital` and `7.analog`. The rows are declared in
-   `signoff/milestone.py` (`MILESTONE_ITEMS`), not read from the manifest,
-   and `--require` turns a missing citation into a failure that names the
-   row. The routine freshness step in `signoff-check` still passes an
-   uncited row as "nothing to revalidate"; that recovery path is unchanged
-   between milestones;
-3. mints the **item-7 signoff record** (`signoff/milestone.py`) only after
-   both strict checks pass. The script confirms the candidate SHA and runs
+2. mints the **item-7 signoff record** (`signoff/milestone.py`), which is the
+   single place the strict checks run. The rows, `7.digital` and `7.analog`,
+   are declared in `signoff/milestone.py` (`MILESTONE_ITEMS`), not read from
+   the manifest, and `--require` turns a missing citation into a failure that
+   names the row. The routine freshness step in `signoff-check` still passes
+   an uncited row as "nothing to revalidate"; that recovery path is unchanged
+   between milestones. The record is written only after both strict checks
+   pass. The script confirms the candidate SHA and runs
    both checks on a private checkout of that commit. It reads the committed
    manifest and accepts a `--manifest` override only if its bytes match.
    The digital check verifies that the citation, results and annotated SDF
