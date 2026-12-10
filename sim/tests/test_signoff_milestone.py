@@ -803,12 +803,13 @@ class WorkflowWiring(unittest.TestCase):
         self.assertIn("if: github.event_name == 'workflow_dispatch'", self.job)
         self.assertIn("ref: ${{ github.sha }}", self.job)
 
-    def test_strict_checks_precede_the_record_and_the_record_precedes_the_upload(self):
-        i_require_d = self.job.index(f"--item {DIGITAL} --require")
-        i_require_a = self.job.index(f"--item {ANALOG} --require")
-        i_mint = self.job.index("signoff/milestone.py")
+    def test_the_producer_is_the_only_strict_check_and_precedes_the_upload(self):
+        # Issue #939: no duplicate shell list of the required rows; the
+        # producer runs both strict checks and writes only if they pass.
+        self.assertNotIn("check_signoff_sim_freshness.py", self.job)
+        self.assertNotIn("--require", self.job)
+        i_mint = self.job.index("python3 signoff/milestone.py")
         i_upload = self.job.index("actions/upload-artifact")
-        self.assertLess(max(i_require_d, i_require_a), i_mint)
         self.assertLess(i_mint, i_upload)
         self.assertNotIn("continue-on-error", self.job)
         self.assertNotIn("if: always()", self.job)

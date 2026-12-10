@@ -883,9 +883,9 @@ jobs:
   # rows are declared in signoff/milestone.py, never read from the manifest,
   # so a deleted citation fails the gate instead of passing as "nothing to
   # revalidate" -- the routine freshness step's documented recovery path,
-  # which signoff-check keeps.  signoff/milestone.py re-runs both strict
-  # checks itself and writes nothing unless they pass, so the record cannot
-  # be produced by step order alone.  An absent record, a skipped job, or a
+  # which signoff-check keeps.  signoff/milestone.py is the single place the
+  # strict checks run: it runs both on a private checkout of the candidate,
+  # names any failing row, and writes nothing unless both pass (issue #939).  An absent record, a skipped job, or a
   # record naming another commit leaves both item-7 claims unsigned -- see
   # signoff/README.md "Milestone signoff record".  Deliberately NOT in
   # ci-result's `needs`: that aggregate is the push/PR verdict, this job is
@@ -907,12 +907,7 @@ jobs:
       - name: sim/tests/test_signoff_milestone.py (milestone gate tests)
         run: python3 sim/tests/test_signoff_milestone.py
 
-      - name: Strict freshness (both required item-7 rows must be cited and match this tree)
-        run: |
-          python3 sim/bin/check_signoff_sim_freshness.py --item 7.digital --require
-          python3 sim/bin/check_signoff_sim_freshness.py --item 7.analog --require
-
-      - name: Mint the item-7 milestone signoff record (only after both strict checks succeed)
+      - name: Verify both required item-7 rows (strict) and mint the milestone signoff record
         run: |
           python3 signoff/milestone.py \
             --sha "$GITHUB_SHA" \
