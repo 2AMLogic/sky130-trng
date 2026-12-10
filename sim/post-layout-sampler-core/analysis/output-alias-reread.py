@@ -508,11 +508,9 @@ def check(path: Path) -> int:
     # digests are kept so append-only #942 records stay replayable, but only
     # after each is checked against HISTORICAL_INPUTS, an independent pin of
     # the bytes at the record's mint revision (never copied from the record).
-    if isinstance(theirs.get("inputs"), dict) and isinstance(mine.get("inputs"), dict):
-        pinned = HISTORICAL_INPUTS.get(str(rec.get("record_id", "")).rsplit("-", 1)[-1])
-        if pinned is None:
-            raise EvidenceError(f"{path}: record_id {rec.get('record_id')!r} names no revision with "
-                                "independently pinned input digests (HISTORICAL_INPUTS)")
+    # A record minted at any other revision replays strictly against the live inputs.
+    pinned = HISTORICAL_INPUTS.get(str(rec.get("record_id", "")).rsplit("-", 1)[-1])
+    if pinned and isinstance(theirs.get("inputs"), dict) and isinstance(mine.get("inputs"), dict):
         mine_inputs = dict(mine["inputs"])
         for live_key, (want_path, want_sha) in pinned.items():
             t_entry = theirs["inputs"].get(live_key)
