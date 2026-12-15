@@ -54,11 +54,18 @@ diverged in the failure direction:
   script -- #638's own guard names only the three scripts it consolidated,
   so ``verify_whole_lib.py``'s copy outlived it -- and the consumer whose
   fork #881 retired must import the shared one (#881's guard).
-- the non-FV ``sim/`` harnesses must reach klt through the shared readers:
+- the non-test ``sim/`` harnesses must reach klt through the shared readers:
   no raw ``klt --version`` argv, no direct ``["pdk", "find", ...]`` call,
   no ``startswith(str(REPO_ROOT))`` ``rel()`` fork, anywhere under
-  ``layout/`` or ``sim/`` outside the named #502 carve-outs (#653's guard,
-  after #597 regrew the banner read in sim/pex-sampler-core unnoticed).
+  ``layout/`` or ``sim/`` but the shared home itself (#653's guard, after
+  #597 regrew the banner read in sim/pex-sampler-core unnoticed; #502
+  retired the two functional-verification carve-outs it used to name).
+- the two functional-verification harnesses (#502) gate on the BARE simulator
+  pin through ``klt_version`` and resolve their PDK through ``pdk_find``,
+  and the SDF record names each of its two klt executables by its own
+  version: ``pins.artifact_writer`` is the ``klt`` on PATH, while
+  ``pins.klt_version_reported`` and ``tools.klt`` are the simulator
+  ``--klt`` selected.
 - the standalone ``test_*.py`` scripts must share one test harness: no
   per-script ``def _check`` / ``def _raises`` fork (two had regrown after
   #55, one ``_raises`` with its parameters swapped), and every PR-blocking
@@ -71,7 +78,9 @@ diverged in the failure direction:
 from __future__ import annotations
 
 import ast
+import contextlib
 import functools
+import io
 import json
 import os
 import re
@@ -79,6 +88,7 @@ import stat
 import sys
 import tempfile
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "bin"))
 from _klt_common import (  # noqa: E402
@@ -105,6 +115,7 @@ from _test_check import (  # noqa: E402
     Checker,
     import_with_file_access_poisoned,
     imports_of,
+    load_entry_point,
     sim_campaign_sources,
 )
 
@@ -162,6 +173,49 @@ if "--format" not in argv or argv[argv.index("--format") + 1] != "json":
     sys.exit(0)
 print(json.dumps(%s))
 """ % json.dumps(_PDK_RESPONSE)
+
+#: The two functional-verification harnesses issue #502 moved onto the shared
+#: readers: the last hand-rolled version / PDK pair, and the pair the harness
+#: checks below drive.
+_FV_RUNNER = "sim/digital-functional-verification/harness/fv-cosim.py"
+_FV_SDF_RUNNER = "sim/digital-sdf-timed-verification/harness/fv-sdf-cosim.py"
+
+
+def _fake_klt_logging(directory: Path, version: str, libs_ref: Path, log: Path) -> str:
+    """A fake ``klt`` for the harness checks: answers ``version --format
+    json`` with *version* and ``pdk find`` with a JSON response whose
+    ``assets.libs_ref`` is *libs_ref*, refuses every other subcommand, and
+    appends the argv of each invocation to *log* -- so a check can tell how
+    far a harness got and what it asked for."""
+    response = {"root": "/fake/.ciel", "assets": {"libs_ref": str(libs_ref)},
+                "variant": "sky130A", "version": "open_pdks fake",
+                "compatibility": "match", "ambiguous_roots": [],
+                "broken_symlinks": []}
+    body = (
+        f"with open({str(log)!r}, 'a') as fh:\n"
+        "    fh.write(json.dumps(argv) + '\\n')\n"
+        "if argv[:1] == ['version']:\n"
+        f"    print(json.dumps({{'version': {version!r}}}))\n"
+        "elif argv[:2] == ['pdk', 'find']:\n"
+        f"    print(json.dumps({response!r}))\n"
+        "else:\n"
+        "    sys.exit(2)\n"
+    )
+    directory.mkdir(parents=True, exist_ok=True)
+    return _fake_klt(directory, body)
+
+
+def _fake_iverilog(directory: Path) -> None:
+    """A stand-in ``iverilog``: it only has to exist for a harness's
+    missing-tool gate and to answer ``-V``."""
+    directory.mkdir(parents=True, exist_ok=True)
+    exe = directory / "iverilog"
+    exe.write_text('#!/bin/sh\necho "Icarus Verilog version 13.0 (fake)"\n')
+    exe.chmod(exe.stat().st_mode | stat.S_IEXEC)
+
+
+def _calls(log: Path) -> list[list[str]]:
+    return [json.loads(ln) for ln in log.read_text().splitlines()] if log.exists() else []
 
 
 def check_klt_version_is_bare() -> None:
@@ -468,19 +522,16 @@ def check_sim_harnesses_share_the_klt_readers() -> None:
     - a ``startswith(str(REPO_ROOT))`` ``rel()`` fork (crashes with a
       ValueError on a sibling directory sharing the repo's name prefix).
 
-    Sole carve-outs: ``_klt_common.py`` itself (the shared home) and
-    #502's two functional-verification harnesses, which stay hand-rolled
-    until the freshness-pinned 7.digital SDF record is re-minted under
-    #372. ``design/netlist.py``'s minimum-floor ``--version`` probe is
-    outside the scan roots (and returns ``str | None`` by design, #316);
-    ngspice's own ``--version`` reads do not match the klt-shaped regex.
+    Sole carve-out: ``_klt_common.py`` itself (the shared home). The two
+    functional-verification harnesses were the other carve-out until issue
+    #502 moved them onto the shared readers, so they are scanned like every
+    other harness now. ``design/netlist.py``'s minimum-floor ``--version``
+    probe is outside the scan roots (and returns ``str | None`` by design,
+    #316); ngspice's own ``--version`` reads do not match the klt-shaped
+    regex.
     """
     repo = Path(__file__).resolve().parent.parent
-    exempt = {
-        "layout/bin/_klt_common.py",
-        "sim/digital-functional-verification/harness/fv-cosim.py",
-        "sim/digital-sdf-timed-verification/harness/fv-sdf-cosim.py",
-    }
+    exempt = {"layout/bin/_klt_common.py"}
     version_fork = re.compile(r'\[\s*(?:args\.)?klt\s*,\s*"--version"\s*\]')
     pdk_find_fork = re.compile(r'\[\s*"pdk"\s*,\s*"find"\s*,')
     rel_fork = re.compile(r"startswith\(str\(REPO_ROOT\)\)")
@@ -502,26 +553,22 @@ def check_sim_harnesses_share_the_klt_readers() -> None:
     targets = ("sim/pex-sampler-core/harness/pex-measure.py",
                "sim/digital-pnr/harness/pnr-and-verify.py",
                "sim/digital-synthesis/harness/synthesize-and-verify.py",
-               "sim/digital-synthesis/harness/synthesize-lagcount-prototype.py")
-    _check("the scan covers the four harnesses #653 migrated",
+               "sim/digital-synthesis/harness/synthesize-lagcount-prototype.py",
+               _FV_RUNNER, _FV_SDF_RUNNER)
+    _check("the scan covers the four harnesses #653 migrated and the two FV harnesses #502 did",
            all(t in seen for t in targets),
            sorted(t for t in targets if t not in seen))
-    # The carve-outs must stay honest: an exempt file that no longer
-    # carries its fork makes the exemption list stale (#372's landing
-    # must shrink it, not leave a hole the next fork can hide in).
-    for relpath in ("sim/digital-functional-verification/harness/fv-cosim.py",
-                    "sim/digital-sdf-timed-verification/harness/fv-sdf-cosim.py"):
-        text = (repo / relpath).read_text()
-        _check(f"{relpath} still carries the fork its exemption names "
-               "(else shrink the exemption)",
-               version_fork.search(text) is not None)
+    for relpath in (_FV_RUNNER, _FV_SDF_RUNNER):
+        roots, _ = imports_of(repo / relpath)
+        _check(f"{relpath} takes the shared readers from _klt_common",
+               "_klt_common" in roots, sorted(roots))
     # Negative controls (#617's convention): each regex must be shown able
     # to fail, and stay silent on the legitimate near-misses that share a
     # token but not a shape.
     _check("the version regex catches the #597 regrowth shape",
            version_fork.search('subprocess.run([klt, "--version"], '
                                'capture_output=True, text=True)') is not None)
-    _check("the version regex catches the args.klt spelling the FV pair uses",
+    _check("the version regex catches the args.klt spelling the FV pair used before #502",
            version_fork.search('subprocess.run([args.klt, "--version"])')
            is not None)
     _check("the version regex stays silent on ngspice --version",
@@ -539,6 +586,195 @@ def check_sim_harnesses_share_the_klt_readers() -> None:
     _check("the rel-fork regex catches the retired lambda's guard",
            rel_fork.search("if str(Path(p).resolve()).startswith(str(REPO_ROOT))"
                            " else str(p)") is not None)
+
+
+def check_fv_harnesses_gate_on_the_shared_version_reader() -> None:
+    """Issue #502: both functional-verification harnesses read the simulator
+    version through the shared JSON reader and compare it, bare, against the
+    bare pin ``"0.8.0"``. The retired read took ``klt --version``'s banner
+    and compared it with a banner-spelled pin, so bumping one without the
+    other armed a failure on a correctly pinned host. Each harness is run
+    as it would be on a cold start, against a stub: one answering ``0.8.0``
+    must get as far as ``pdk find``, asked as JSON; one answering ``0.7.0``
+    must exit 2 before any PDK lookup, naming both versions. The PDK answer
+    names an install with no Verilog models, so a harness that passes the
+    version gate stops at its own model check instead of simulating."""
+    import subprocess as sp
+    repo = Path(__file__).resolve().parent.parent
+    version_ask = ["version", "--format", "json"]
+    pdk_ask = ["pdk", "find", "--pdk", "sky130A", "--format", "json"]
+    with tempfile.TemporaryDirectory() as t:
+        tmp = Path(t)
+        _fake_iverilog(tmp / "path")
+        env = {**os.environ,
+               "PATH": f"{tmp / 'path'}{os.pathsep}{os.environ.get('PATH', '')}"}
+        for n, harness in enumerate((_FV_RUNNER, _FV_SDF_RUNNER)):
+            for version in ("0.8.0", "0.7.0"):
+                case = tmp / f"case{n}-{version}"
+                libs_ref = case / "libs.ref"
+                klt = _fake_klt_logging(case, version, libs_ref, case / "calls.log")
+                r = sp.run([sys.executable, str(repo / harness), "--klt", klt],
+                           capture_output=True, text=True, env=env, cwd=repo,
+                           check=False)
+                calls = _calls(case / "calls.log")
+                tag = f"{Path(harness).name} with a klt reporting {version}"
+                _check(f"{tag}: exits 2", r.returncode == 2,
+                       (r.returncode, r.stderr[-300:]))
+                _check(f"{tag}: reads the version as JSON",
+                       calls[:1] == [version_ask], calls)
+                _check(f"{tag}: fails without a traceback",
+                       "Traceback" not in r.stderr, r.stderr[-300:])
+                if version == "0.8.0":
+                    _check(f"{tag}: proceeds to the PDK lookup, asked as JSON",
+                           calls == [version_ask, pdk_ask], calls)
+                    missing = libs_ref / "sky130_fd_sc_hd" / "verilog" / "primitives.v"
+                    _check(f"{tag}: resolves the models from the PDK JSON response",
+                           f"PDK Verilog source missing: {missing}" in r.stderr,
+                           r.stderr[-300:])
+                else:
+                    _check(f"{tag}: exits before the PDK lookup",
+                           calls == [version_ask], calls)
+                    _check(f"{tag}: names the reported version and the enforced pin",
+                           "'0.7.0'" in r.stderr and "'0.8.0'" in r.stderr,
+                           r.stderr[-300:])
+
+
+def check_sdf_record_names_each_klt_by_its_own_version() -> None:
+    """Issue #502: the SDF record attributes each version to the executable
+    that produced it. The simulator ``--klt`` selected runs every request and
+    supplies ``pins.klt_version_reported`` and ``tools.klt``; the
+    artifact-capable ``klt`` on PATH -- the default executable and
+    environment ``artifact_store.preflight()`` and publication use --
+    supplies ``pins.artifact_writer``. The two are driven by stubs reporting
+    DIFFERENT versions, with the campaign's native runs and the publication
+    stubbed, so a record that takes the simulator's version for both, or the
+    writer's for both, cannot pass -- and neither can a writer read routed
+    through the simulator, which the simulator stub's call log would show.
+    The harness runs its real assembly path over the committed inputs, so
+    its own request-digest gate (``DECLARED_REQUEST``) is live here as well."""
+    repo = Path(__file__).resolve().parent.parent
+    sdf = load_entry_point(repo / _FV_SDF_RUNNER, "fv_sdf_cosim_502")
+    cycles, phases = sdf.rtl_cosim.build_program(sdf.DEFAULT_SEED)
+    n_cycles, n_tests = len(cycles), len(phases) + 2
+    latencies = {"bus_rdata": [310.0, 310.0], "out_data": [280.0, 280.0],
+                 "startup_done": [412.0, 412.0]}
+
+    def fake_run_fv(klt, request, rdir, *, env_extra=None, mutations=None):
+        """One native run, answered the way the controls need: an annotated
+        request passes with SDF-shaped latencies (the +137 ps variant moves
+        exactly ``SHIFT_SIGNAL``), the mistargeted SDF is refused on stderr,
+        the +15000 ns arc and the 5 ns clock fail the oracle, and an
+        unannotated request passes with every latency 0."""
+        rdir.mkdir(parents=True, exist_ok=True)
+        (rdir / "request.json").write_text(json.dumps(request, indent=2) + "\n")
+        sdf_opt = request["options"].get("sdf")
+        variant = Path(sdf_opt["file"]).name.split(".")[1] if sdf_opt else None
+        run = {"request_path": rdir / "request.json", "cmd": [klt], "dir": rdir}
+        if variant == "mistargeted":
+            run.update(rc=1, report=None, stderr=json.dumps(
+                {"error": {"message": "SDF did not fully apply"}}))
+            (rdir / "report.json").write_text("")
+            return run
+        annotated = sdf_opt is not None
+        failing = variant == "delay-fail" or (
+            variant == "baseline" and env_extra["TRNG_FV_CLK_NS"] == str(sdf.CLK_FAIL_NS))
+        status = "failed" if failing else "passed"
+        report = {"status": "fail" if failing else "pass", "test_count": n_tests,
+                  "passed_count": 0 if failing else n_tests,
+                  "failed_count": 1 if failing else 0, "skipped_count": 0,
+                  "tests": [{"name": f"test_{i:02d}", "status": status}
+                            for i in range(n_tests)],
+                  "environment": {
+                      "sdf": {"annotated": True, "corner": sdf.SDF_CORNER,
+                              "partial": True} if annotated else None,
+                      "cocotb_version": sdf.PINS["cocotb"],
+                      "engine_version": sdf.PINS["icarus"]}}
+        (rdir / "report.json").write_text(json.dumps(report, indent=2) + "\n")
+        obs = Path(env_extra["TRNG_FV_OBS_OUT"])
+        obs.mkdir(parents=True, exist_ok=True)
+        for nm in ("stimulus", "observations", "model-observations"):
+            (obs / f"{nm}.txt").write_text(
+                "".join(f"{i:08x} 00000000 00000000 0 0\n" for i in range(n_cycles)))
+        shift = sdf.SHIFT_PS if variant == "delay-shift" else 0
+        probe = {sig: ([x + shift if sig == sdf.SHIFT_SIGNAL else x for x in xs]
+                       if annotated else [0.0] * len(xs))
+                 for sig, xs in latencies.items()}
+        Path(env_extra["TRNG_FV_TIMING_OUT"]).write_text(
+            json.dumps({"probe": {sig: {"clk_to_out_ps": xs}
+                                  for sig, xs in probe.items()}}))
+        run.update(rc=3 if failing else 0, report=report, stderr="")
+        return run
+
+    with tempfile.TemporaryDirectory() as t:
+        tmp = Path(t)
+        verilog = tmp / "libs.ref" / "sky130_fd_sc_hd" / "verilog"
+        verilog.mkdir(parents=True)
+        for name in ("primitives.v", "sky130_fd_sc_hd.v"):
+            (verilog / name).write_text("// fake cell model\n")
+        sim_klt = _fake_klt_logging(tmp / "sim", "0.8.0", tmp / "libs.ref",
+                                    tmp / "sim-calls.log")
+        _fake_klt_logging(tmp / "writer", "0.9.0", tmp / "libs.ref",
+                          tmp / "writer-calls.log")
+        _fake_iverilog(tmp / "writer")
+        minted: dict = {}
+
+        def fake_mint(**kwargs):
+            minted.update(kwargs)
+            return "20260101-000000-fake0000"
+
+        path = f"{tmp / 'writer'}{os.pathsep}{os.environ.get('PATH', '')}"
+        try:
+            with (mock.patch.dict(os.environ, {"PATH": path}),
+                  mock.patch.object(tempfile, "tempdir", str(tmp)),
+                  mock.patch.object(sdf, "run_fv", fake_run_fv),
+                  mock.patch.object(sdf, "mint_behavioral_record", fake_mint),
+                  contextlib.redirect_stdout(io.StringIO()),
+                  contextlib.redirect_stderr(io.StringIO())):
+                rc = sdf.main(["--klt", sim_klt, "--emit-record"])
+        except Exception as exc:
+            rc = exc
+        _check("the SDF harness assembles a record from a clean stubbed campaign",
+               rc == 0, repr(rc)[:400])
+        if rc != 0:
+            return
+        _check("the simulator stub was asked for its version once, as JSON, and the PDK once",
+               _calls(tmp / "sim-calls.log")
+               == [["version", "--format", "json"],
+                   ["pdk", "find", "--pdk", "sky130A", "--format", "json"]],
+               _calls(tmp / "sim-calls.log"))
+        _check("the PATH writer stub was asked for its version, as JSON",
+               _calls(tmp / "writer-calls.log") == [["version", "--format", "json"]],
+               _calls(tmp / "writer-calls.log"))
+        pins, tools = minted["summary"]["pins"], minted["tools"]
+        _check("pins.artifact_writer is the PATH writer's version",
+               pins.get("artifact_writer") == "0.9.0", pins)
+        _check("pins.klt_version_reported is the simulator's version",
+               pins.get("klt_version_reported") == "0.8.0", pins)
+        _check("tools.klt is the simulator's version",
+               tools.get("klt") == "0.8.0", tools)
+        _check("the writer's version is nowhere recorded as the simulator's",
+               "0.9.0" not in json.dumps(tools)
+               and "0.9.0" not in minted["body_md"], tools)
+        _check("the simulator pin and the recorded versions are bare",
+               pins.get("klt") == "0.8.0"
+               and "klt 0.8.0" not in json.dumps(minted, default=str),
+               pins.get("klt"))
+        _check("pins.pdk keeps the variant and version of the simulator's PDK lookup",
+               pins.get("pdk") == {"variant": "sky130A", "version": "open_pdks fake"},
+               pins.get("pdk"))
+        repro = minted["summary"]["reproduction"]
+        _check("the generated reproduction command installs the enforced pin",
+               "klayout-tools==0.8.0" in repro and "0.7.0" not in repro, repro)
+        _check("the generated reproduction command passes an absolute --klt",
+               '--klt "$PWD/.venv/bin/klt"' in repro, repro)
+        _check("the report body names the simulator's bare version",
+               "(0.8.0)" in minted["body_md"])
+        _check("publication was handed the staged private archive and public run files",
+               [p.name for p in minted["artifacts"]] == ["private-evidence.tar.gz"]
+               and [p.name for p in minted["public_artifacts"]]
+               == list(sdf.PUBLIC_RUN_FILES),
+               ([p.name for p in minted["artifacts"]],
+                [p.name for p in minted["public_artifacts"]]))
 
 
 def check_rel_spells_repo_relative_posix() -> None:
@@ -1012,6 +1248,8 @@ def main() -> int:
     check_the_bare_spelling_is_the_repo_convention()
     check_the_migrated_sites_no_longer_scrape_text()
     check_sim_harnesses_share_the_klt_readers()
+    check_fv_harnesses_gate_on_the_shared_version_reader()
+    check_sdf_record_names_each_klt_by_its_own_version()
     check_rel_spells_repo_relative_posix()
     check_load_json_fails_closed()
     check_klt_env_sets_the_pdk_and_optional_root()

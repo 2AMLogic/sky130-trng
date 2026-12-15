@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """SDF-annotated routed-netlist verification of `trng_digital` through the
-pinned native `klt functional-verification` interface (klayout-tools 0.7.0,
+pinned native `klt functional-verification` interface (klayout-tools 0.8.0,
 cocotb 2.0.1, Icarus 13.0) -- issue #227.
 
 This is a SEPARATE campaign from `sim/digital-functional-verification` (#222),
@@ -37,8 +37,13 @@ Fail-closed: a pin mismatch, missing tool, unclean baseline or an undetected
 control refuses to mint a record. Nothing here changes the ratified spec;
 timing evidence is simulation-derived and provisional.
 
+Two klt executables take part, and the record names each by its own version:
+the simulator `--klt` selects (pinned) runs every request, while publishing
+goes through the artifact-capable `klt` the ambient PATH resolves -- the
+default `artifact_store.preflight()` and `store_run()` use.
+
     uv venv .venv && uv pip install --python .venv/bin/python \
-        "klayout-tools==0.7.0" "cocotb==2.0.1"
+        "klayout-tools==0.8.0" "cocotb==2.0.1"
     python3 sim/digital-sdf-timed-verification/harness/fv-sdf-cosim.py \
         --klt "$PWD/.venv/bin/klt" --emit-record
 """
@@ -54,7 +59,6 @@ import json
 import os
 import re
 import shutil
-import subprocess
 import sys
 import tarfile
 import tempfile
@@ -63,7 +67,9 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO_ROOT / "digital"))
 sys.path.insert(0, str(REPO_ROOT / "sim" / "bin"))
+sys.path.insert(0, str(REPO_ROOT / "layout" / "bin"))
 
+import _klt_common  # noqa: E402
 from check_signoff_sim_freshness import DECLARED_REQUEST, FV_RUNNER, STUDY_ONLY_MODELS  # noqa: E402
 from evidence_record import mint_behavioral_record  # noqa: E402
 
@@ -235,21 +241,23 @@ def main(argv=None) -> int:
             print(f"error: {tool!r} not found -- a missing tool is not evidence",
                   file=sys.stderr)
             return 2
-    ver = subprocess.run([args.klt, "--version"], capture_output=True, text=True)
-    klt_version = ver.stdout.strip() or ver.stderr.strip()
-    if klt_version != PINS["klt"]:
-        print(f"error: klt {klt_version!r} != pinned {PINS['klt']!r}; use a venv "
-              "with klayout-tools==0.7.0, never change the host tool.",
+    env = {**os.environ, "PDK": args.pdk}
+    try:
+        sim_version = _klt_common.klt_version(env=env, klt=args.klt)
+    except _klt_common.BuildError as exc:
+        print(f"error: klt version read failed: {exc}", file=sys.stderr)
+        return 2
+    if sim_version != PINS["klt"]:
+        print(f"error: klt {sim_version!r} != pinned {PINS['klt']!r}; use a venv "
+              f"with klayout-tools=={PINS['klt']}, never change the host tool.",
               file=sys.stderr)
         return 2
-    env = {**os.environ, "PDK": args.pdk}
-    pk = subprocess.run([args.klt, "pdk", "find", "--pdk", args.pdk, "--format",
-                         "json"], capture_output=True, text=True, env=env)
-    if pk.returncode != 0:
-        print(f"error: klt pdk find failed: {pk.stderr.strip()}", file=sys.stderr)
+    try:
+        pdk_info = _klt_common.pdk_find(args.pdk, env=env, klt=args.klt)
+        libs_ref = _klt_common.libs_ref_of(pdk_info)
+    except _klt_common.BuildError as exc:
+        print(f"error: klt pdk find failed: {exc}", file=sys.stderr)
         return 2
-    pdk_info = json.loads(pk.stdout)
-    libs_ref = Path(pdk_info["assets"]["libs_ref"])
     prim = libs_ref / "sky130_fd_sc_hd" / "verilog" / "primitives.v"
     cells = libs_ref / "sky130_fd_sc_hd" / "verilog" / "sky130_fd_sc_hd.v"
     for f in (prim, cells):
@@ -477,7 +485,7 @@ def main(argv=None) -> int:
     iverilog_v = rtl_cosim.iverilog_version()
     repro = ('test -n "$KLT_ARTIFACT_BROKER" && klt artifact put --help >/dev/null && '
              "uv venv .venv && uv pip install --python .venv/bin/python "
-             "\"klayout-tools==0.7.0\" \"cocotb==2.0.1\" && "
+             "\"klayout-tools==0.8.0\" \"cocotb==2.0.1\" && "
              "stdbuf -oL -eL python3 sim/digital-sdf-timed-verification/harness/fv-sdf-cosim.py "
              '--klt "$PWD/.venv/bin/klt" --emit-record')
     all_ok = not problems
@@ -491,7 +499,7 @@ def main(argv=None) -> int:
     a = L.append
     a("## Configuration")
     a("")
-    a(f"- native interface: `klt functional-verification` ({klt_version}), engine `icarus` "
+    a(f"- native interface: `klt functional-verification` ({sim_version}), engine `icarus` "
       f"{PINS['icarus']}, cocotb {PINS['cocotb']}, simulator transcript tool `{iverilog_v}`; "
       "all numbers are read from the tool's own JSON reports (preserved per run).")
     a("- DUT: `layout/trng_digital/trng_digital.routed.v` (sha256 "
@@ -636,7 +644,7 @@ def main(argv=None) -> int:
     stage_text("input-hashes.json", json.dumps(input_hashes, indent=2) + "\n")
 
     archive, public = partition_artifacts(stage)
-    writer_version = subprocess.check_output(["klt", "--version"], text=True).strip()
+    writer_version = _klt_common.klt_version()
     summary = {
         "verdict": verdict,
         "native_report": "klt functional-verification --format json; reports and the mistargeted control stderr preserved (paths sanitised)",
@@ -652,7 +660,7 @@ def main(argv=None) -> int:
         "item7_review": item7,
         "input_hashes": input_hashes,
         "public_run_files": list(PUBLIC_RUN_FILES),
-        "pins": {**PINS, "klt_version_reported": klt_version, "artifact_writer": writer_version,
+        "pins": {**PINS, "klt_version_reported": sim_version, "artifact_writer": writer_version,
                  "pdk": {"variant": pdk_info.get("variant"), "version": pdk_info.get("version")}},
         "program": {"seed": args.seed, "cycles": n_cycles,
                     "phases": [{"name": n_, "start": s_, "end": e_} for n_, s_, e_ in phases]},
@@ -671,7 +679,7 @@ def main(argv=None) -> int:
         body_md=body, summary=summary,
         level="gate-simulation", supersedes=args.supersedes,
         seeds={"cosim_stimulus_seed": args.seed, "cocotb_random_seed": 1},
-        tools={"klt": klt_version, "cocotb": PINS["cocotb"], "iverilog": iverilog_v},
+        tools={"klt": sim_version, "cocotb": PINS["cocotb"], "iverilog": iverilog_v},
         artifacts=[archive], public_artifacts=public)
     print(f"\nrecord id: {rid}", file=sys.stderr)
     return 0
