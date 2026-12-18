@@ -3,7 +3,7 @@
 This backlog snapshot is generated from GitHub labels.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-12T23:02:21Z (snapshot; compare against live labels)_
+_Generated: 2026-12-18T20:14:12Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -39,7 +39,7 @@ _None._
 
 `loom:issue` issues an open linked PR already holds — native admission would refuse them (`OPEN_PR`); listed with the PR and its stage, not counted above.
 
-_None._
+- **#862**: Re-realise the gate model so a d_genlut cannot lose a transition under the coupled solver (follow-up of #853) — open PR #878 (held)
 
 ## In Progress
 
@@ -56,7 +56,6 @@ Issues currently being built (`loom:building`).
 - **#749**: ro_array_core recipe no longer rebuilds: 0.8.0 leaf regens moved the taps its declared ports name (compose-cell --check red)
 - **#767**: Remove the unconditional equivalence claim from RTL-cosim reports
 - **#796**: Remove the Vth-drift replay fallback that masks a mismatched response digest
-- **#862**: Re-realise the gate model so a d_genlut cannot lose a transition under the coupled solver (follow-up of #853)
 - **#909**: Always-ready streaming receiver loses words when the selected FIFO starts empty
 - **#939**: Run the strict item-7 milestone checks once in the record producer
 
@@ -119,8 +118,8 @@ Issues carrying `loom:curated`.
 | Very important | 1 |
 | Important | 8 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 14 |
-| Held, no other bucket | 14 |
+| In Progress (`loom:building`) | 13 |
+| Held, no other bucket | 12 |
 | PRs awaiting review | 1 |
 | Approved PRs awaiting merge | 1 |
 | Curated | 24 |
