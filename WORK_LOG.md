@@ -9,6 +9,15 @@ Chronological record of recently merged pull requests and closed issues.
 
 ## Entries
 
+### 2026-12-17
+
+- **PR #956**: Bump Repo Skills 0.27.8 -> 0.29.20
+
+### 2026-12-16
+
+- **PR #955**: fix: pin both FV harnesses to klt 0.8.0 via the shared readers
+- **Issue #502** (closed): Migrate both FV harnesses to shared klt readers and pin the simulator to 0.8.0
+
 ### 2026-12-12
 
 - **Issue #372** (closed): Move the layout klt pin (pdk-nightly.yml, pdk.json, REPRODUCE.md) to klayout-tools 0.8.0
@@ -590,26 +599,4 @@ Chronological record of recently merged pull requests and closed issues.
 
 - **PR #336**: refactor: remove unused tautological family_false_alarm_bound
 - **Issue #335** (closed): Remove family_false_alarm_bound: unused tautology (always returns 2**-alpha)
-
-### 2026-10-18
-
-- **PR #329**: sim(whole-block): record fleet startup probe that failed at ngspice parse
-- **PR #328**: fix(sim): correct whole-block stimulus levels, probe measurements and reducer omission handling
-
-### 2026-10-17
-
-- **PR #323**: feat(signoff): cite artifact-anchored generic evidence for T1 items 1, 2, 9, 10
-- **Issue #320** (closed): T1 items 1, 2, 9, 10: cite artifact-anchored inventory envelopes for both partitions
-- **PR #322**: feat: map remaining spec rows to evidence and cite item 8 via generic envelope
-- **Issue #321** (closed): T1 item 8: map the four unmapped characterization rows to their committed records, then cite the report
-
-### 2026-10-15
-
-- **PR #318**: feat(sim): lag-count monitor study — DR-0015 Proposed, additive model, coverage and area evidence
-- **Issue #301** (closed): DR request: on-chip coverage of correlated/periodic raw streams (RCT/APT miss balanced periodic sources)
-- **PR #286**: Guard active SDF signoff evidence against changed simulation inputs
-- **Issue #285** (closed): Guard active SDF signoff evidence against changed simulation inputs
-- **PR #218**: ci: run volume-model and ripple-reduction tests in PR-blocking job
-- **Issue #217** (closed): CI: run test_raw_bit_volume_model and test_ripple_reduction in the PR-blocking lint job
-- **Issue #162** (closed): README: embed the fleet burndown chart (one line)
 
