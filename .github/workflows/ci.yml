@@ -102,12 +102,32 @@ name: CI
 #     swap) could silently produce a plausible-but-wrong netlist that
 #     simulates cleanly and reports wrong numbers. Same PR-blocking path as
 #     the two checks above, for the same reason: it needs nothing installed.
-#     Since issue #942 it also runs layout/bin/_pex_aliases.py over the five
+#     Since issue #942 it also runs layout/bin/_pex_aliases.py over the six
 #     committed layout/**/pex.json descriptors: every port alias must agree
 #     with the LVS record beside the cell's GDS (a stale sampler-output table
 #     once reproduced itself through `--check` and wired four outputs of the
 #     extracted sampler_core to the wrong samplers), and pex-netlist.py must
 #     refuse such a descriptor before klt is ever invoked.
+#
+# design/candidates/xor2-min/make.py --check, layout/bin/variant-cells.py --check
+# and layout/test_variant_cells.py (issue #921 G+X candidate cells)
+#     -- stdlib-only over the committed descriptors, candidate libraries and
+#     evidence of the cells the sizing study's measured G+X candidate is built
+#     from, BESIDE the committed ones so nothing committed moves:
+#     layout/xor2_min (the half-width XOR gate), ro_array_core_min,
+#     sampler_core_min and pex-sampler-core-min. The two `--check` lines
+#     re-derive each candidate file from its base and fail on drift; the test
+#     diffs the JSON trees path by path (so a counted substitution that stopped
+#     matching, or matched once too often, fails instead of producing a
+#     candidate that merely looks derived), checks from the committed `klt gen`
+#     responses that every source/drain pad kept the coordinate its parents
+#     route to, pins that the candidate's extraction is the committed one with
+#     exactly 24 device cards halved and every wire kept in count, and pins the
+#     committed DRC/LVS evidence the record cites. The real composition, DRC,
+#     extraction and LVS stay in the PDK nightly's compose-cell.py --check,
+#     which globs every layout/*/cell.json and so covers the three candidate
+#     directories without a new step. No klt, no PDK, no GDS read (the one
+#     klayout-dependent extent check skips itself where klayout is absent).
 #
 # sim/tests/test_raw_bit_entropy.py, test_raw_bit_battery.py, test_digital_section.py
 #     (issue #190) -- stdlib-only unit tests over the raw-bit entropy
@@ -518,6 +538,15 @@ jobs:
 
       - name: layout/test_pex_netlist.py (post-layout netlist rewrite unit test)
         run: python3 layout/test_pex_netlist.py
+
+      - name: design/candidates/xor2-min/make.py --check (issue #921 candidate libraries reproduce from design/*.spice)
+        run: python3 design/candidates/xor2-min/make.py --check
+
+      - name: layout/bin/variant-cells.py --check (issue #921 candidate descriptors reproduce from their base descriptors)
+        run: python3 layout/bin/variant-cells.py --check
+
+      - name: layout/test_variant_cells.py (issue #921 G+X candidate cells -- counted-substitution derivations, pad-invariant resize, LVS-agreeing port aliases, 24-device extraction diff against the gatex projection)
+        run: python3 layout/test_variant_cells.py
 
       - name: layout/test_compose_cell.py (LVS reference rewrite unit test)
         run: python3 layout/test_compose_cell.py

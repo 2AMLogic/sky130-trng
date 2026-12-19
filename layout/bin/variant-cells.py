@@ -23,13 +23,18 @@ Each candidate's LVS reference is the matching library under
 ``design/candidates/xor2-min/`` (the committed netlist with the same eight
 devices halved -- ``make.py`` there derives it).
 
+``layout/pex-sampler-core-min/pex.json``
+    ``layout/pex-sampler-core/pex.json`` re-pointed at ``sampler_core_min.gds``
+    (the ``layout/bin/pex-netlist.py`` descriptor whose library is the
+    candidate's own extracted netlist).
+
 The derivation is a list of exact-text substitutions on the base descriptor,
 each required to match a stated number of times, plus a note prepended to the
 ``_comment`` block. That keeps each candidate file a reviewable diff of its
 base (a re-serialized copy would reflow every line) and makes any drift in a
 base descriptor a hard error here instead of a silent divergence.
 
-    python3 layout/bin/variant-cells.py          # (re)write the three descriptors
+    python3 layout/bin/variant-cells.py          # (re)write the four descriptors
     python3 layout/bin/variant-cells.py --check  # exit 1 on drift, write nothing
 """
 from __future__ import annotations
@@ -145,17 +150,43 @@ def sampler_core_min(base: str) -> str:
     ])
 
 
-#: candidate directory name -> (base descriptor, derivation)
-VARIANTS: dict[str, tuple[Path, Callable[[str], str]]] = {
-    "xor2_min": (_XOR2, xor2_min),
-    "ro_array_core_min": (_RO_ARRAY_CORE, ro_array_core_min),
-    "sampler_core_min": (_SAMPLER_CORE, sampler_core_min),
+_PEX = Path("layout/pex-sampler-core/pex.json")
+
+
+def pex_sampler_core_min(base: str) -> str:
+    """``layout/pex-sampler-core/pex.json`` -> ``layout/pex-sampler-core-min/pex.json``."""
+    return _apply(base, [
+        _note(_PEX, [
+            "the committed descriptor with its cell re-pointed at",
+            "layout/sampler_core_min/sampler_core_min.gds, the sampler_core whose",
+            "three xor2 instances are layout/xor2_min (issue #921, G+X candidate),",
+            "and the library renamed. The net_aliases table is the committed one",
+            "verbatim: layout/sampler_core_min/lvs.json's net_correspondence",
+            "assigns every one of those 42 extractor-joined nets to the same design",
+            "net, and layout/bin/_pex_aliases.py checks the port aliases against",
+            "that record before every extraction. The base descriptor's own comment",
+            "follows, unchanged.",
+        ]),
+        ('"library": "sampler_core_pex.spice",',
+         '"library": "sampler_core_min_pex.spice",', 1),
+        ('"name": "sampler_core_pex",', '"name": "sampler_core_min_pex",', 1),
+        ('"gds": "../sampler_core/sampler_core.gds",',
+         '"gds": "../sampler_core_min/sampler_core_min.gds",', 1),
+    ])
+
+
+#: candidate descriptor -> (base descriptor, derivation)
+DERIVED: dict[Path, tuple[Path, Callable[[str], str]]] = {
+    Path("layout/xor2_min/cell.json"): (_XOR2, xor2_min),
+    Path("layout/ro_array_core_min/cell.json"): (_RO_ARRAY_CORE, ro_array_core_min),
+    Path("layout/sampler_core_min/cell.json"): (_SAMPLER_CORE, sampler_core_min),
+    Path("layout/pex-sampler-core-min/pex.json"): (_PEX, pex_sampler_core_min),
 }
 
 
-def derive(name: str) -> str:
-    """The candidate descriptor *name*, derived from its base descriptor on disk."""
-    base, fn = VARIANTS[name]
+def derive(candidate: Path) -> str:
+    """The candidate descriptor at *candidate*, derived from its base on disk."""
+    base, fn = DERIVED[candidate]
     return fn((REPO / base).read_text())
 
 
@@ -166,9 +197,9 @@ def main(argv: list[str] | None = None) -> int:
                          "derivation instead of overwriting them")
     args = ap.parse_args(argv)
     drift = []
-    for name in VARIANTS:
-        want = derive(name)
-        path = REPO / "layout" / name / "cell.json"
+    for candidate in DERIVED:
+        want = derive(candidate)
+        path = REPO / candidate
         if args.check:
             have = path.read_text() if path.is_file() else None
             if have != want:
