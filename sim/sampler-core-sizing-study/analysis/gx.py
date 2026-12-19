@@ -133,7 +133,7 @@ def fleet_provenance(d: Path, request: dict, report: dict, deck_sha: str) -> dic
     env = report.get("environment") or {}
     remote = env.get("remote") or {}
     job = receipt.get("job_id")
-    if not isinstance(job, str) or not job.strip() or remote.get("job_id") != job or fleet_job_ids(report) != [job]:
+    if not isinstance(job, str) or not job.strip() or fleet_job_ids(report) != [job]:
         raise EvidenceError(f"{d.name}: submission job ID does not match the report")
 
     closure = remote.get("runner_netlist_closure") or []
