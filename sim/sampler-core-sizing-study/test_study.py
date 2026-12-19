@@ -1033,7 +1033,7 @@ def _gx_synth(request: dict, plan: dict, *, i_rings=-1e-5, i_block=-2e-4, vdd=1.
 
 
 def _gx_report(request: dict, vals: dict, deck_sha: str, *, job="klt-sim-0", runner="0.9.0",
-               engine="47", models="m" * 64) -> dict:
+               engine="47", models="a" * 64) -> dict:
     corner = request["corners"]
     measurements = []
     for card in request["measurements"]:
@@ -1042,11 +1042,19 @@ def _gx_report(request: dict, vals: dict, deck_sha: str, *, job="klt-sim-0", run
         ok = not (("min" in lim and v < lim["min"]) or ("max" in lim and v > lim["max"]))
         measurements.append({"name": card["name"], "value": v, "unit": card["unit"], "status": "pass" if ok else "fail"})
     failed = any(m["status"] == "fail" for m in measurements)
+    stamp = "open_pdks x"
+    worker = {"capture": "ok", "pdk_stamp_comparison": {"status": "match"},
+              "pdk": {"variant": "sky130A", "stamp_text": stamp, "stamp_scope": "executed",
+                      "stamp_sha256": hashlib.sha256(stamp.encode()).hexdigest()}}
+    remote = {"state": "failed" if failed else "done", "exit_code": "3" if failed else "0",
+              "job_id": job, "runner_klt_version": runner, "elapsed_seconds": 1,
+              "runner_netlist_closure": [{"sha256": deck_sha}], "netlist_closure_verified_by": "worker",
+              "runner_models_lib_sha256": models, "models_lib_comparison": {"status": "match"},
+              "worker_environment": worker}
     return {"status": "fail" if failed else "pass",
             "environment": {"netlist_sha256": deck_sha, "engine_version": engine, "models_lib_sha256": models,
-                            "remote": {"state": "failed" if failed else "done", "exit_code": "3" if failed else "0",
-                                       "job_id": job, "runner_klt_version": runner, "elapsed_seconds": 1}},
-            "provenance": {"pdk": {"version": "open_pdks x"}},
+                            "remote": remote},
+            "provenance": {"pdk": {"name": "sky130A", "version": stamp}},
             "corners": [{"process": corner["process"][0], "temperature_c": corner["temperature_c"][0],
                          "supply_v": {k: v[0] for k, v in corner["supply_v"].items()},
                          "engine_exit_code": 0, "engine_killed_by_signal": None, "measurements": measurements}]}
@@ -1074,8 +1082,12 @@ def _gx_tree(root: Path, **plant) -> dict:
         if d.name in plant:
             kwargs.update(plant[d.name])
         vals = _gx_synth(request, plan, **kwargs)
+        job = f"klt-sim-{d.name}"
+        digest = hashlib.sha256(json.dumps(request, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+        (d / "submit.json").write_text(json.dumps({"status": "submitted", "job_id": job,
+                                                    "request_sha256": digest}) + "\n")
         (d / "report.json").write_text(json.dumps(_gx_report(
-            request, vals, plan["netlist_sha256"], runner=plant.get("runner", "0.9.0"),
+            request, vals, plan["netlist_sha256"], job=job, runner=plant.get("runner", "0.9.0"),
             engine=probe_env["engine_version"], models=probe_env["models_lib_sha256"])) + "\n")
     return {"corners": corners}
 
@@ -1180,6 +1192,80 @@ def test_gx_reducer() -> None:
           "999 samples are still INSUFFICIENT for every estimator")
 
 
+def test_gx_worker_provenance() -> None:
+    print("gx worker provenance")
+    with tempfile.TemporaryDirectory() as tmp:
+        tree = _gx_tree(Path(tmp))
+        with patch.object(A, "CORNERS", tree["corners"]):
+            # Both power and entropy loaders must refuse each independent corruption.
+            for name, control, load in (
+                ("gx-ts20u-125C-1.98V", "gxbase-ts20u-125C-1.98V", lambda: A.load_power("gx", "125C")),
+                ("gx-entropycorner-m40C-1.62V", "gxbase-entropycorner-m40C-1.62V", lambda: A.load_entropy("gx")),
+            ):
+                d = tree["corners"] / name
+                report_path, receipt_path = d / "report.json", d / "submit.json"
+                original_report, original_receipt = report_path.read_text(), receipt_path.read_text()
+                control_dir = tree["corners"] / control
+                control_report = json.loads((control_dir / "report.json").read_text())
+                control_receipt = json.loads((control_dir / "submit.json").read_text())
+                check(load()["job_id"] == json.loads(original_receipt)["job_id"],
+                      f"{name}: matching worker and receipt accepted")
+
+                for field, value, needle in (
+                    ("runner_netlist_closure", control_report["environment"]["remote"]["runner_netlist_closure"], "worker netlist"),
+                    ("runner_netlist_closure", None, "worker netlist"),
+                    ("netlist_closure_verified_by", "client", "worker netlist"),
+                    ("runner_models_lib_sha256", "0" * 64, "worker model library"),
+                    ("runner_models_lib_sha256", None, "worker model library"),
+                ):
+                    rep = json.loads(original_report)
+                    rep["environment"]["remote"][field] = value
+                    report_path.write_text(json.dumps(rep))
+                    check(_raises_msg(load, needle), f"{name}: rejects mismatched or missing {field}")
+                for field, value in (("stamp_text", "open_pdks other"), ("stamp_sha256", "0" * 64),
+                                     ("variant", "other"), ("stamp_scope", "client")):
+                    rep = json.loads(original_report)
+                    rep["environment"]["remote"]["worker_environment"]["pdk"][field] = value
+                    report_path.write_text(json.dumps(rep))
+                    check(_raises_msg(load, "worker PDK"), f"{name}: rejects worker PDK {field} mismatch")
+                report_path.write_text(original_report)
+
+                receipt_path.write_text(json.dumps(control_receipt))
+                check(_raises_msg(load, "request digest"), f"{name}: rejects the control's receipt")
+                receipt = json.loads(original_receipt)
+                receipt["job_id"] = control_receipt["job_id"]
+                receipt_path.write_text(json.dumps(receipt))
+                check(_raises_msg(load, "job ID"), f"{name}: rejects a mismatched receipt job ID")
+                receipt_path.unlink()
+                check(_raises_msg(load, "missing input"), f"{name}: rejects a missing receipt")
+                receipt_path.write_text(original_receipt)
+
+
+def test_gx_budget() -> None:
+    print("gx strict whole-block budget")
+    S, _ = A.build()
+    digital = S["digital_leakage_125c_uw"]
+    lo, hi = digital["liberty_100c_view_uw"], digital["extrapolated_125c_uw"]
+    for headroom, expected in ((lo - 1, "strict whole-block target is **not met**"),
+                               (lo, "strict whole-block target is **not met**"),
+                               (lo + 1, "missing the strict target"),
+                               (hi, "missing the strict target"),
+                               (80, f"extrapolated figure leaves {80 - hi:.4f} uW")):
+        S["power"]["125C"]["x"]["headroom_uw"] = headroom
+        text = A.budget_text(headroom, digital)
+        rendered = A.render_markdown(S)
+        budget = rendered.split("## 2. What is left of the whole-block budget", 1)[1].split("## 3.", 1)[0]
+        result = rendered.split("## 6. Result", 1)[1]
+        check(expected in text and text in budget and text in result,
+              f"headroom {headroom:.4f} uW: both sections apply the same strict bound")
+        if headroom > lo:
+            check("remains open" in text, f"headroom {headroom:.4f} uW: remaining loads still need evidence")
+        if headroom > hi:
+            check("missing the strict target" not in text and "inside" not in result,
+                  "headroom above the extrapolation leaves a positive budget for other loads")
+    check(rendered.count("shared VDD (uW)") == 2, "both gated window columns identify the shared VDD rail")
+
+
 def _raises_msg(fn, needle: str) -> bool:
     try:
         fn()
@@ -1219,10 +1305,7 @@ def test_submit_gx() -> None:
 
 def test_committed_gx() -> None:
     print("committed G+X reports")
-    analysis = "sim/sampler-core-sizing-study/analysis/gx.py"
-    recs = sorted(q for q in (HERE / "records").glob("*.json")
-                  if json.loads(q.read_text()).get("analysis") == analysis)
-    check(len(recs) == 1, f"exactly one measured G+X record is committed ({[q.name for q in recs]})")
+    historical = A.RECORDS / f"{A.ORIGINAL_RECORD}.json"
     S, body = A.build()
     for tag in ("m40C", "125C"):
         e = S["power"][tag]["x"]
@@ -1241,10 +1324,10 @@ def test_committed_gx() -> None:
           "the candidate cells' committed evidence is DRC-clean and LVS-matching")
     check("## 6. Result" in body and "What goes back to the operator" in body,
           "the rendered record carries its result and the operator's options")
-    check(A.main(["--check", str(recs[0])]) == 0, "the committed G+X record replays")
+    check(A.main(["--check", str(historical)]) == 0, "the historical G+X record replays by ID")
     with tempfile.TemporaryDirectory() as tmp:
         bad = Path(tmp) / "bad.json"
-        rec = json.loads(recs[0].read_text())
+        rec = json.loads(historical.read_text())
         rec["power"]["m40C"]["x"]["gx_uw"] += 1.0
         bad.write_text(json.dumps(rec))
         check(A.main(["--check", str(bad)]) == 1, "a changed measurement fails the replay")
@@ -1270,6 +1353,8 @@ def main() -> int:
     test_gx_deck_builder()
     test_gx_requests()
     test_gx_reducer()
+    test_gx_worker_provenance()
+    test_gx_budget()
     test_submit_gx()
     test_committed_gx()
     if FAILURES:

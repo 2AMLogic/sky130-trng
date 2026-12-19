@@ -26,7 +26,8 @@ regenerated from this tree (make-gx-requests.py) before they are read:
 Arithmetic that would silently lie if it rotted:
 
 * a request directory must be exactly what this tree generates -- plan,
-  request and deck -- and the report must have run that deck;
+  request and deck -- and the fleet submission receipt and worker evidence
+  must identify that request, deck, model library and PDK;
 * a leg's whole-core power is the signed sum of its five rail currents times
   the supply over W_ACT, never the in-report helper alone; where the helper
   exists it must agree; the verdict grades the unrounded total, strict;
@@ -80,6 +81,8 @@ RECORDS = SLUG_DIR / "records"
 OPERATING_POINT_RECORD = study.OPERATING_POINT_RECORD
 #: the study record whose `gatex` projection this increment measures
 STUDY_RECORD = RECORDS / "20261207-021900-1e19af50.json"
+#: the original measured record, whose numbers still replay after the provenance correction
+ORIGINAL_RECORD = "20261219-222748-51c7e8ca"
 #: the candidate cells whose committed verification evidence the record cites
 CANDIDATE_CELLS = ("xor2_min", "ro_array_core_min", "sampler_core_min")
 LAYOUT_DIR = REPO / "layout"
@@ -120,6 +123,46 @@ def render(name: str) -> tuple[dict[str, str], dict]:
     raise EvidenceError(f"{name}: not a request directory of the G+X measurement")
 
 
+def fleet_provenance(d: Path, request: dict, report: dict, deck_sha: str) -> dict:
+    """Bind one batch report to its submission and the inputs verified on the worker."""
+    receipt = read_json(d / "submit.json")
+    # klt hashes the canonical request object, including the measurements and PVT.
+    request_sha = sha256_text(json.dumps(request, sort_keys=True, separators=(",", ":")))
+    if receipt.get("status") != "submitted" or receipt.get("request_sha256") != request_sha:
+        raise EvidenceError(f"{d.name}: submission receipt does not match the request digest")
+    env = report.get("environment") or {}
+    remote = env.get("remote") or {}
+    job = receipt.get("job_id")
+    if not isinstance(job, str) or not job.strip() or remote.get("job_id") != job or fleet_job_ids(report) != [job]:
+        raise EvidenceError(f"{d.name}: submission job ID does not match the report")
+
+    closure = remote.get("runner_netlist_closure") or []
+    if (remote.get("netlist_closure_verified_by") != "worker" or not isinstance(closure, list)
+            or len(closure) != 1 or not isinstance(closure[0], dict) or closure[0].get("sha256") != deck_sha):
+        raise EvidenceError(f"{d.name}: worker netlist closure does not match the planned deck")
+    models = remote.get("runner_models_lib_sha256")
+    if (not isinstance(models, str) or not re.fullmatch(r"[0-9a-f]{64}", models)
+            or models != env.get("models_lib_sha256")
+            or (remote.get("models_lib_comparison") or {}).get("status") != "match"):
+        raise EvidenceError(f"{d.name}: worker model library digest does not match the client")
+
+    worker = remote.get("worker_environment") or {}
+    pdk = worker.get("pdk") or {}
+    client_pdk = (report.get("provenance") or {}).get("pdk") or {}
+    stamp = pdk.get("stamp_text")
+    if (worker.get("capture") != "ok" or pdk.get("variant") != request["models"]["pdk"]
+            or pdk.get("variant") != client_pdk.get("name") or pdk.get("stamp_scope") != "executed"
+            or not isinstance(stamp, str) or not stamp or stamp != client_pdk.get("version")
+            or pdk.get("stamp_sha256") != sha256_text(stamp)
+            or (worker.get("pdk_stamp_comparison") or {}).get("status") != "match"):
+        raise EvidenceError(f"{d.name}: worker PDK stamp does not match the client and request")
+
+    return {"job_id": job, "runner_klt_version": remote.get("runner_klt_version"),
+            "engine_version": env.get("engine_version"), "models_lib_sha256": models,
+            "netlist_sha256": closure[0]["sha256"], "pdk_version": stamp,
+            "elapsed_s": remote.get("elapsed_seconds")}
+
+
 def load(name: str, process: str, temp_c: float, vdd: float) -> dict:
     """One request directory: regenerated, compared with what is committed, and reduced."""
     d = CORNERS / name
@@ -136,7 +179,10 @@ def load(name: str, process: str, temp_c: float, vdd: float) -> dict:
         raise EvidenceError(f"{name}: reported deck {env.get('netlist_sha256')} != planned "
                             f"deck {plan['netlist_sha256']}")
     m = study.corner_measurements(report, name, process, temp_c, dict.fromkeys(gen.SUPPLY_RAILS, vdd))
-    return {"name": name, "plan": plan, "report": report, "m": m, "env": env, "deck": files["netlist.cir"]}
+    request = json.loads(files["request.json"])
+    fleet = fleet_provenance(d, request, report, plan["netlist_sha256"]) if request["backend"] == "batch" else {}
+    return {"name": name, "plan": plan, "report": report, "m": m, "env": env, "deck": files["netlist.cir"],
+            "fleet": fleet}
 
 
 def rail_uw(m: dict[str, float], p: str, window: str, vdd: float) -> float:
@@ -184,18 +230,11 @@ def load_power(variant: str, tag: str) -> dict:
     """One power-point request directory (ff / 1.98 V, Ts = 20 us), both legs."""
     name = f"{variant}-ts20u-{tag}-1.98V"
     r = load(name, "ff", TEMPS[tag], VDD)
-    report, remote = r["report"], r["env"].get("remote") or {}
-    ids = fleet_job_ids(report)
+    report = r["report"]
     return {
         "name": name, "variant": variant, "tag": tag, "plan": r["plan"], "m": r["m"], "deck": r["deck"],
         "legs": power_legs(r["m"], gated=variant == "gx"),
-        "job_id": ids[0] if len(ids) == 1 else ids,
-        "runner_klt_version": remote.get("runner_klt_version"),
-        "engine_version": r["env"].get("engine_version"),
-        "models_lib_sha256": r["env"].get("models_lib_sha256"),
-        "netlist_sha256": r["env"].get("netlist_sha256"),
-        "pdk_version": (report.get("provenance", {}).get("pdk") or {}).get("version"),
-        "elapsed_s": remote.get("elapsed_seconds"),
+        **r["fleet"],
         "report_status": report.get("status"), "job_outcome": study.job_outcome(report, name),
         "failed_limits": study.failed_limits(report),
         "snap_valid_status": {mm["name"]: mm["status"] for mm in report["corners"][0]["measurements"]
@@ -223,7 +262,6 @@ def load_entropy(variant: str) -> dict:
     r = load(name, EP[0], EP[1], EP[2])
     report, m, plan = r["report"], r["m"], r["plan"]
     outcome = study.job_outcome(report, name)
-    remote = r["env"].get("remote") or {}
     probe = load(gx.probe_dir(CORNERS, variant).name, EP[0], EP[1], EP[2])
     if probe["env"].get("netlist_sha256") != plan["late_crossings"]["probe_netlist_sha256"]:
         raise EvidenceError(f"{name}: its probe's deck is not the one plan.json names")
@@ -237,16 +275,9 @@ def load_entropy(variant: str) -> dict:
         }
     for p, rings in plan["late_crossings"]["rises"].items():
         legs[p]["late"] = {ring: late_period(m, p, int(ring), tuple(rises)) for ring, rises in rings.items()}
-    ids = fleet_job_ids(report)
     return {
         "name": name, "variant": variant, "plan": plan, "legs": legs,
-        "job_id": ids[0] if len(ids) == 1 else ids,
-        "runner_klt_version": remote.get("runner_klt_version"),
-        "engine_version": r["env"].get("engine_version"),
-        "models_lib_sha256": r["env"].get("models_lib_sha256"),
-        "netlist_sha256": r["env"].get("netlist_sha256"),
-        "pdk_version": (report.get("provenance", {}).get("pdk") or {}).get("version"),
-        "elapsed_s": remote.get("elapsed_seconds"),
+        **r["fleet"],
         "report_status": report.get("status"), "job_outcome": outcome,
         "failed_limits": study.failed_limits(report),
         "snap_valid_status": {mm["name"]: mm["status"] for mm in report["corners"][0]["measurements"]
@@ -485,7 +516,7 @@ def build() -> tuple[dict, str]:
         "level": "transistor (derived: extracted Ts = 20 us fleet reports of the candidate's own "
                  "extraction and a matched control, plus two local single-corner probes)",
         "analysis": "sim/sampler-core-sizing-study/analysis/gx.py",
-        "supersedes": "(none) -- measures the gatex projection of 20261207-021900-1e19af50",
+        "supersedes": ORIGINAL_RECORD,
         "target_uw": TARGET_UW, "vdd_v": VDD,
         "layout_evidence": layout,
         "libraries": {
@@ -529,16 +560,21 @@ def build() -> tuple[dict, str]:
 def budget_text(left_125c_uw: float, digital: dict) -> str:
     """What the +125 C headroom means against DR-0018's standby bracket for the digital section."""
     lo, hi = digital["liberty_100c_view_uw"], digital["extrapolated_125c_uw"]
-    if left_125c_uw < lo:
-        return (f"At +125 C the {left_125c_uw:.1f} uW left is below that lower bound alone, before any "
-                f"switching: on the evidence already committed, the whole-block target is **not met** at "
-                f"+125 C by G+X.")
+    if left_125c_uw <= lo:
+        return (f"At +125 C the {left_125c_uw:.1f} uW left is at or below the {lo:.2f} uW Liberty lower "
+                f"bound alone. Before any switching, the total reaches or exceeds 500 uW, so the "
+                f"strict whole-block target is **not met** at +125 C on the evidence committed.")
+    if left_125c_uw <= hi:
+        extrapolated = ("the block reaches or exceeds 500 uW on the extrapolated figure, missing the strict "
+                        "target")
+    else:
+        extrapolated = (f"the extrapolated figure leaves {left_125c_uw - hi:.4f} uW for digital switching "
+                        f"and every other load")
     return (f"At +125 C the {left_125c_uw:.1f} uW left has to cover the digital section and every other "
             f"load. DR-0018's survey brackets the digital section's standby alone at {lo:.2f}-{hi:.2f} uW "
-            f"there: on the extrapolated figure the block misses the target; on the Liberty lower bound "
-            f"{left_125c_uw - lo:.1f} uW would remain for digital switching and every other load. No "
-            f"measurement decides between the two (#308), so the whole-block verdict at +125 C is open "
-            f"on this evidence -- not demonstrated, and not a measured miss.")
+            f"there. On the Liberty lower bound {left_125c_uw - lo:.4f} uW would remain for digital switching "
+            f"and every other load, and {extrapolated}. The whole-block verdict at +125 C remains open "
+            f"until the remaining loads are measured or conservatively bounded (#308).")
 
 
 def render_markdown(S: dict) -> str:
@@ -604,7 +640,8 @@ def render_markdown(S: dict) -> str:
             a(f"| {TEMP_LABEL[tag]} | {LEG_LABEL[p]} | {e['base_uw']:.1f} | {e['gx_uw']:.1f} | "
               f"{e['saving_uw']:+.1f} ({e['saving_pct']:.1f} %) | {e['headroom_uw']:+.1f} | {e['gx_verdict']} |")
     a("")
-    a("| T | deck | W_ACT first half | W_ACT second half | 200 ns before the window | the 200 ns window |")
+    a("| T | deck | W_ACT first half (uW) | W_ACT second half (uW) | "
+      "200 ns before the window, shared VDD (uW) | 200 ns window, shared VDD (uW) |")
     a("|---|---|---:|---:|---:|---:|")
     for tag in TEMPS:
         for v in POWER_VARIANTS:
@@ -748,6 +785,9 @@ def render_markdown(S: dict) -> str:
       f"sha256 `{ref['models_lib_sha256'][:16]}...`, {ref['pdk_version']}. The two probes that chose the "
       f"late rise counts ran locally, one corner each (ngspice {probe['engine_version']}, the same model "
       f"library).")
+    a("Each fleet row is checked using the canonical request digest and job ID in `submit.json`, the worker's "
+      "netlist closure confirming the generated deck, and the executed model library and PDK stamp "
+      "matching the client evidence.")
     a("")
     # 6
     a("## 6. Result")
@@ -760,19 +800,12 @@ def render_markdown(S: dict) -> str:
       f"/ {xm['125C']['base_uw']:.1f} uW: a measured saving of {xm['m40C']['saving_uw']:.1f} / "
       f"{xm['125C']['saving_uw']:.1f} uW. The extracted core alone is "
       + ("under 500 uW at both temperatures." if not failing else
-         "over 500 uW at " + " and ".join(TEMP_LABEL[t] for t in failing)
+         "at or above 500 uW at " + " and ".join(TEMP_LABEL[t] for t in failing)
          + (" and under it at " + " and ".join(TEMP_LABEL[t] for t in passing) if passing else "") + "."))
     left125 = xm["125C"]["headroom_uw"]
     a(f"2. **The whole-block target is not demonstrated.** The core leaves {xm['m40C']['headroom_uw']:.1f} / "
       f"{left125:.1f} uW at -40 / +125 C for the digital section and every other load, and no digital "
-      f"switching power is measured (#308). "
-      + (f"At +125 C that is below the digital section's standby leakage alone on DR-0018's survey: on the "
-         f"evidence committed the block misses the target there."
-         if left125 < d["liberty_100c_view_uw"] else
-         f"At +125 C it sits inside DR-0018's standby bracket for the digital section alone "
-         f"({d['liberty_100c_view_uw']:.2f}-{d['extrapolated_125c_uw']:.2f} uW): the block passes only if "
-         f"the digital section's standby and switching together stay under {left125:.1f} uW, which no "
-         f"committed measurement establishes or excludes."))
+      f"switching power is measured (#308). " + budget_text(left125, d))
     a(f"3. **The loaded-ring period at the entropy corner is the control's to "
       f"{abs(ml['t0_shift_pct']):.4f} %** (ring 1, operating interval): on DR-0003's scaling the candidate "
       f"leaves Q_array at {ml['q_ratio']:.3f}x the requirement against the control's "
@@ -823,6 +856,8 @@ def main(argv: list[str] | None = None) -> int:
         mine = {k: v for k, v in summary.items() if k != "record_id"}
         theirs = {k: v for k, v in rec.items() if k not in (
             "record_id", "author", "timestamp_utc", "repo_sha", "repo_dirty", "repo_dirty_paths")}
+        if rec.get("record_id") == ORIGINAL_RECORD:
+            mine["supersedes"] = "(none) -- measures the gatex projection of 20261207-021900-1e19af50"
         diffs = replay_diff(json.loads(json.dumps(theirs, default=str)),
                             json.loads(json.dumps(mine, default=str)))
         if diffs:
@@ -832,7 +867,8 @@ def main(argv: list[str] | None = None) -> int:
         if not replay_equal(theirs, mine):
             print("check FAIL: record differs", file=sys.stderr)
             return 1
-        print(f"check ok: {args.check}")
+        qualifier = " (historical numbers; reporting superseded)" if rec.get("record_id") == ORIGINAL_RECORD else ""
+        print(f"check ok: {args.check}{qualifier}")
         return 0
     if not args.emit_record:
         print(body)
