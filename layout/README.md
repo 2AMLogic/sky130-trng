@@ -4,6 +4,36 @@ Physical layout evidence for the sky130-trng entropy source, verified with
 `klayout-tools` (`klt`) against the sky130 open PDK. See `layout/pdk.json`
 for the PDK/tool pin.
 
+**Status (issue #921, G+X candidate): the half-width XOR tree is laid out,
+DRC-clean and LVS-clean, beside the committed cells.** The sampler-core
+sizing study's power candidate X is three cells under `layout/*_min/`,
+built beside the committed ones so that nothing committed moves:
+[`layout/xor2_min/`](xor2_min/README.md) is `xor2` with its four
+main-structure arrays at half width (pfet 1.68 -> 0.84 um, nfet 0.84 ->
+0.42 um), each row origin shifted so every source/drain pad keeps the
+coordinate its parents route to and the footprint is `xor2`'s database
+unit for database unit; [`layout/ro_array_core_min/`](ro_array_core_min/README.md)
+and [`layout/sampler_core_min/`](sampler_core_min/README.md) are the
+committed descriptors with their `xor2` / `ro_array_core` instance
+re-pointed at the candidate cell above them -- every placement and route
+is the committed text. All three are **DRC-clean (0 violations)** and
+**LVS-match** the candidate libraries under
+`design/candidates/xor2-min/` (12/12, 132/132 and 264/264 devices, 0
+errors), and `layout/xor2_min/lvs-negative-control.py` shows the leaf
+match is width-sensitive (the same layout mismatches the committed
+unhalved library on all 12 devices). [`layout/pex-sampler-core-min/`](pex-sampler-core-min/README.md)
+extracts `sampler_core_min`: 264 devices, 152 nets and the same parasitic
+element counts as the committed library, with exactly 24 device cards
+changed. The four candidate descriptors are generated and drift-checked
+by `layout/bin/variant-cells.py`, and `layout/test_variant_cells.py`
+pins their derivations on the PR path. **This is a candidate laid out to
+be measured, not a design change**: the committed `xor2`, `ro_array_core`
+and `sampler_core` remain the ratified baseline, `design/*.spice` is
+untouched, and adopting the candidate is an operator decision that
+awaits the measured result (`sim/sampler-core-sizing-study/records/`).
+Whole-block verification (`layout/trng_whole/`) still composes the
+committed `sampler_core`.
+
 **Whole-block physical verification (issue #173, regenerated under klt 0.8.0).** `layout/trng_whole/verify/`
 runs DRC, extraction and a **mixed-level LVS** over the composed
 `trng_whole.gds` (`sha256:6738c0eb…`): **`klt drc`

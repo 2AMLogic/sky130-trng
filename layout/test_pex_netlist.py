@@ -744,9 +744,13 @@ def check_port_aliases_agree_with_the_lvs_record() -> None:
     LVS record beside its GDS assigns to that port -- in both directions."""
     descriptors = sorted((_REPO_ROOT / "layout").rglob("pex.json"),
                          key=lambda d: d.relative_to(_REPO_ROOT).as_posix())
-    _check("port aliases: the descriptor set this check covers is the five committed ones",
+    # five committed descriptors, plus the issue #921 G+X candidate's (derived
+    # from pex-sampler-core's by layout/bin/variant-cells.py; its LVS record is
+    # layout/sampler_core_min/lvs.json, so the same both-directions check applies)
+    _check("port aliases: the descriptor set this check covers is the six committed ones",
            [d.relative_to(_REPO_ROOT).as_posix() for d in descriptors] == [
                "layout/pex-array/pex.json", "layout/pex-ring/pex.json",
+               "layout/pex-sampler-core-min/pex.json",
                "layout/pex-sampler-core/pex.json",
                "layout/pex-sampler-dff-assembled/pex.json", "layout/pex/pex.json"],
            str(descriptors))

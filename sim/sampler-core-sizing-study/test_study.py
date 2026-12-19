@@ -37,7 +37,22 @@ rotted:
   pending, and reproduces the committed 121.99 ps w_90 control;
 * the full reduction over the COMMITTED fleet reports pins the baseline to
   PR #628's figures, pins both finalists, grades the core-only bound, and
-  replays the committed record.
+  replays the committed record;
+* the measured G+X increment (make-gx-requests.py, submit-gx.py,
+  analysis/gx.py): the deck builder reproduces the committed `base` and
+  `gate` decks byte for byte and the measured deck is the `gatex` projection
+  with the two libraries swapped; the late rise counts are the whole cycles
+  that fit before each aim time and refuse to leave W_ACT; the reducer, on
+  synthetic reports over the real requests, computes power, headroom and
+  verdicts from the rail cards, reads the late period only from crossings
+  inside W_ACT, rescales DR-0003 by the measured period ratio, runs the
+  committed estimators on the valid samples alone (INSUFFICIENT is reported,
+  never graded), replays its own record, and refuses a drifted directory, a
+  report of another deck, a mismatched runner, an errored job and a crossing
+  outside the window; submit-gx.py lists the six batch directories and never
+  the probes;
+* the full reduction over the COMMITTED G+X reports runs and replays the
+  committed measured record.
 
 No klt, no PDK, no ngspice: synthetic reports exercise the fleet paths; the
 committed reports and probes are read as files.
@@ -51,8 +66,11 @@ import importlib.util
 import io
 import json
 import math
+import os
+import random
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -78,6 +96,9 @@ G = _load("make_ts20u_requests", HERE / "make-ts20u-requests.py")
 P = _load("make_probe_requests", HERE / "make-probe-requests.py")
 RP = _load("run_probes", HERE / "run-probes.py")
 SB = _load("submit_ts20u", HERE / "submit-ts20u.py")
+X = _load("make_gx_requests", HERE / "make-gx-requests.py")
+A = _load("gx_analysis", HERE / "analysis" / "gx.py")
+SG = _load("submit_gx", HERE / "submit-gx.py")
 
 FAILURES: list[str] = []
 
@@ -607,7 +628,11 @@ def test_rerun_preserves_evidence() -> None:
             # deck to its library is the committed text.
             fresh_fleet = Path(tmp) / "fleet_fresh"
             fresh_fleet.mkdir()
-            for d in sorted(R.CORNERS.glob("*-ts20u-*")):
+            # the study's own three variants only: the gx*/gxbase* Ts = 20 us
+            # directories belong to make-gx-requests.py (test_gx_* below)
+            study_ts20u = [d for d in sorted(R.CORNERS.glob("*-ts20u-*"))
+                           if d.name.split("-ts20u-")[0] in G.VARIANTS]
+            for d in study_ts20u:
                 (fresh_fleet / d.name).mkdir()
                 for name in ("plan.json", "request.json"):
                     shutil.copyfile(d / name, fresh_fleet / d.name / name)
@@ -828,6 +853,486 @@ def test_record_replay() -> None:
                 check(status == 1 and "check FAIL" in error.getvalue(), f"{path.name}: detects changed {field}")
 
 
+# ------------------------------------------------- measured G+X increment
+def test_gx_deck_builder() -> None:
+    print("gx deck builder")
+    kw = dict(design=G.DESIGN_LIB.read_text(), pex=G.PEX_LIB.read_text(), pex_subckt="sampler_core_pex",
+              design_banner="* ---- committed pre-layout library (design/sampler_core.spice) ----",
+              pex_banner="* ---- committed post-layout library (sampler_core_pex) ----")
+    for variant, high, helper in (("base", G.BASE_HIGH_S, False), ("gate", G.GATE_HIGH_S, True)):
+        want = G.deck_body(variant)
+        header = want.split(".option scale=1u", 1)[0].splitlines()
+        got = X.deck_body(vdd=1.98, clock_high_s=high, header=header, helper=helper, **kw)
+        check(got == want, f"deck_body reproduces the committed {variant} deck byte for byte")
+        check(json.dumps(X.measurements(vdd=1.98, gated=helper)) == json.dumps(G.measurements(variant)),
+              f"measurements reproduces the committed {variant} cards exactly")
+    # the measured deck is the projection with the two libraries swapped
+    proj = G.deck_body("gatex")
+    body = proj.split(".option scale=1u\n", 1)[1]
+    swapped = (body.replace(G.design_resize(G.DESIGN_LIB.read_text()).rstrip("\n"),
+                            X.CANDIDATE_DESIGN.read_text().rstrip("\n"), 1)
+                    .replace(G.pex_resize(G.PEX_LIB.read_text())[0].rstrip("\n"),
+                             X.CANDIDATE_PEX.read_text().rstrip("\n"), 1)
+                    .replace("+ sampler_core_pex", "+ " + X.CANDIDATE_PEX_SUBCKT, 1)
+                    .replace(kw["design_banner"], "* ---- candidate pre-layout library ("
+                              f"{X.CANDIDATE_DESIGN.relative_to(X.REPO).as_posix()}) ----", 1)
+                    .replace(kw["pex_banner"], f"* ---- candidate post-layout library "
+                              f"({X.CANDIDATE_PEX_SUBCKT}) ----", 1))
+    got = X.deck_body(vdd=1.98, clock_high_s=G.GATE_HIGH_S, design=X.CANDIDATE_DESIGN.read_text(),
+                      pex=X.CANDIDATE_PEX.read_text(), pex_subckt=X.CANDIDATE_PEX_SUBCKT,
+                      header=X._GX_HEADER, design_banner="* ---- candidate pre-layout library "
+                      f"({X.CANDIDATE_DESIGN.relative_to(X.REPO).as_posix()}) ----",
+                      pex_banner=f"* ---- candidate post-layout library ({X.CANDIDATE_PEX_SUBCKT}) ----",
+                      helper=True).split(".option scale=1u\n", 1)[1]
+    check(swapped != body and got == swapped,
+          "the measured deck is the gatex projection with both libraries swapped and the subckt renamed")
+    check(got.count("+ " + X.CANDIDATE_PEX_SUBCKT + "\n") == 1 and "+ sampler_core\n" in got,
+          "the extracted leg instantiates the candidate extraction, the schematic leg sampler_core")
+    at162 = X.deck_body(vdd=1.62, clock_high_s=G.GATE_HIGH_S, design=X.CANDIDATE_DESIGN.read_text(),
+                        pex=X.CANDIDATE_PEX.read_text(), pex_subckt=X.CANDIDATE_PEX_SUBCKT,
+                        header=X._GX_HEADER, design_banner="d", pex_banner="p", helper=True)
+    check(at162.count("dc 1.62") == 10 and at162.count("PULSE(0 1.62 ") == 12
+          and at162.count(") * 1.62\n") == 2,
+          "at 1.62 V every rail, every PULSE and both power helpers follow the supply")
+    m62 = X.measurements(vdd=1.62, gated=True)
+    valid = [c for c in m62 if c["name"].endswith("_snap_valid")]
+    check(len(valid) == 2 and all(c["limits"] == {"min": 0.9 * 1.62} for c in valid)
+          and all("=0.81 rise=" in c["spice"] for c in m62 if re.search(r"_r[1-4][ab]$", c["name"])),
+          "at 1.62 V the valid limit is 90 % of 1.62 V and the crossings sit at half the supply")
+    check(len(X.measurements(vdd=1.62, gated=False)) == 74 and len(X.measurements(vdd=1.62, gated=True)) == 80
+          and len(X.measurements(vdd=1.62, gated=True, late={"x": {"1": [1800, 3200]}})) == 82,
+          "the candidates carry six cards more than the control; each late ring adds two")
+    check([c["name"] for c in X.measurements(vdd=1.62, gated=False, probe=True)] ==
+          [f"{p}_r{i}{t}" for p in "xs" for i in (1, 2, 3, 4) for t in "ab"],
+          "a probe keeps only the sixteen early crossing cards")
+
+
+def test_gx_requests() -> None:
+    print("gx requests")
+    with tempfile.TemporaryDirectory() as tmp:
+        out = Path(tmp)
+        # the matched control is the study generator's own `base`, byte for byte
+        for temp, tag in G.POINTS:
+            d = out / f"gxbase-ts20u-{tag}-1.98V"
+            mine = X.render_power(d, "gxbase", temp)
+            theirs = G.render_request(out / f"base-ts20u-{tag}-1.98V", temp, "base")
+            check(mine[0]["netlist.cir"] == theirs[0]["netlist.cir"]
+                  and mine[0]["request.json"] == theirs[0]["request.json"],
+                  f"gxbase {tag}: the control is make-ts20u-requests.py's `base`, byte for byte")
+            check(mine[1]["variant"] == "base" and G.baseline_problem(mine[0]["netlist.cir"]) is None,
+                  f"gxbase {tag}: PR #628's deck outside the library block")
+            c = out / f"gx-ts20u-{tag}-1.98V"
+            files, plan = X.render_power(c, "gx", temp)
+            req = json.loads(files["request.json"])
+            check(plan["level"] == "measured (extracted circuit)" and plan["kind"] == "power",
+                  f"gx {tag}: labelled a measurement of the extracted circuit")
+            check(plan["pex_lib"]["sha256"] == hashlib.sha256(X.CANDIDATE_PEX.read_bytes()).hexdigest()
+                  and plan["pex_lib"]["subckt"] == X.CANDIDATE_PEX_SUBCKT
+                  and plan["design_lib"]["sha256"] == hashlib.sha256(X.CANDIDATE_DESIGN.read_bytes()).hexdigest(),
+                  f"gx {tag}: bound to the candidate's two libraries")
+            check(req["backend"] == "batch" and req["corners"]["process"] == ["ff"]
+                  and req["corners"]["temperature_c"] == [temp]
+                  and set(map(tuple, req["corners"]["supply_v"].values())) == {(1.98,)}
+                  and req["analysis"]["args"] == "50p 40.4u uic" and plan["measurement_count"] == 80,
+                  f"gx {tag}: one ff / {temp:+g} C / 1.98 V batch unit with the candidates' 80 cards")
+            check(plan["timing"]["clk_high_s"] == G.GATE_HIGH_S and plan["timing"]["ring_oscillation_interval_s"] == 20e-6,
+                  f"gx {tag}: the gated clock, rings oscillating through the whole period")
+            check(X.render_power(c, "gx", temp) == (files, plan), f"gx {tag}: deterministic")
+        # probes, then the entropy-corner pair from the probes' real reports
+        written = X.emit(out / "corners", "probes")
+        check([d.name for d in written] == [X.probe_dir(out / "corners", v).name for v in X.VARIANTS],
+              "--points probes writes exactly the two probe requests")
+        for d in written:
+            req = json.loads((d / "request.json").read_text())
+            plan = json.loads((d / "plan.json").read_text())
+            check(req["backend"] == "local" and "batch" not in req and req["analysis"]["args"] == f"50p {X.PROBE_TSTOP} uic"
+                  and req["corners"]["process"] == ["ss"] and req["corners"]["temperature_c"] == [-40.0]
+                  and set(map(tuple, req["corners"]["supply_v"].values())) == {(1.62,)} and plan["measurement_count"] == 16,
+                  f"{d.name}: a single ss / -40 C / 1.62 V local corner with sixteen cards")
+        # without the probes' reports the entropy pair refuses and writes nothing
+        check(raises(X.emit, ValueError, out / "corners", "entropy"),
+              "the entropy pair refuses before its probes have reported")
+        for v in X.VARIANTS:                       # the probes' committed reports join their requests
+            shutil.copyfile(R.CORNERS / X.probe_dir(Path("c"), v).name / "report.json",
+                            X.probe_dir(out / "corners", v) / "report.json")
+        written = X.emit(out / "corners", "both")
+        names = sorted(d.name for d in written)
+        check(names == sorted([f"{v}-ts20u-{tag}-1.98V" for v in X.VARIANTS for _, tag in G.POINTS]
+                              + [f"{v}-entropycorner-{X.ENTROPY[3]}-{X.ENTROPY[2]:g}V" for v in X.VARIANTS]),
+              "--points both writes the four power and the two entropy-corner requests")
+        committed = X.render_set(R.CORNERS, "both")
+        same = all((R.CORNERS / d.name / f).read_text() == text
+                   for d, files in committed for f, text in files.items()
+                   if (R.CORNERS / d.name / f).is_file())
+        check(same, "the committed request directories are what this tree generates")
+        for v in X.VARIANTS:
+            d = out / "corners" / f"{v}-entropycorner-{X.ENTROPY[3]}-{X.ENTROPY[2]:g}V"
+            plan = json.loads((d / "plan.json").read_text())
+            probe = json.loads((X.probe_dir(out / "corners", v) / "report.json").read_text())
+            check(plan["late_crossings"]["rises"] == json.loads(json.dumps(X.late_rises(probe)))
+                  and plan["measurement_count"] == 82 + 6 * (v == "gx")
+                  and close(plan["timing"]["duty"], 0.99 if v == "gx" else 0.498),
+                  f"{d.name}: late crossings from its own probe, the candidate's clock by variant")
+            m = {mm["name"]: mm["value"] for mm in probe["corners"][0]["measurements"]}
+            for i, (n_c, n_d) in plan["late_crossings"]["rises"]["x"].items():
+                period = (m[f"x_r{i}b"] - m[f"x_r{i}a"]) / 10
+                check(G.W_ACT[0] + X.LATE_MARGIN_S <= n_c * period and n_d * period <= G.W_ACT[1] - X.LATE_MARGIN_S
+                      and n_d > n_c, f"{d.name}: ring {i} crossings at {n_c * period * 1e6:.2f} and {n_d * period * 1e6:.2f} us")
+            (d / "report.json").write_text("{}\n")
+        check(X.emit(out / "corners", "both") == written,
+              "a directory holding a report is re-written only with the identical inputs")
+        probe_plan = X.probe_dir(out / "corners", "gx") / "plan.json"
+        probe_plan.write_text(probe_plan.read_text().replace('"kind": "probe"', '"kind": "x"'))
+        check(raises(X.emit, X._publish.EvidenceConflict, out / "corners", "probes"),
+              "a directory holding a report refuses to be rewritten with different inputs")
+    # late_rises on a synthetic probe
+    rep = synth_report({}, status="pass", temp_c=-40.0)
+    vals = {}
+    for i in (1, 2, 3, 4):
+        period = 10e-9 + i * 0.5e-9
+        vals[f"x_r{i}a"], vals[f"x_r{i}b"] = 3 * period, 13 * period
+    rep["corners"][0]["measurements"] = [{"name": k, "value": v, "status": "pass"} for k, v in vals.items()]
+    got = X.late_rises(rep)
+    check(all(got["x"][str(i)] == [math.floor(aim / (10e-9 + i * 0.5e-9)) for aim in X.LATE_AIM_S] for i in (1, 2, 3, 4))
+          and set(got) == {"x"}, "late_rises: the whole cycles that fit before each aim, per ring")
+    slow = dict(rep)
+    vals = {k: v * 150 for k, v in vals.items()}       # 1.5 us periods: the late crossings leave W_ACT
+    slow["corners"] = [dict(rep["corners"][0], measurements=[{"name": k, "value": v, "status": "pass"}
+                                                          for k, v in vals.items()])]
+    check(raises(X.late_rises, ValueError, slow), "late_rises refuses a crossing outside W_ACT")
+
+
+def _gx_synth(request: dict, plan: dict, *, i_rings=-1e-5, i_block=-2e-4, vdd=1.98,
+              periods_ns=(12.0, 11.6, 11.2, 10.9), period_scale=1.0, snap_valid=None, snap_bit=0.0) -> dict:
+    """Values for every card of *request*, consistent with its own windows and rise counts."""
+    snap_valid = vdd if snap_valid is None else snap_valid
+    vals: dict[str, float] = {}
+    late = plan.get("late_crossings", {}).get("rises", {}).get("x", {})
+    for card in request["measurements"]:
+        name = card["name"]
+        mt = re.fullmatch(r"([xs])_(?:ir([1-4])|ib)_(rst|act|lo|hi|gate|pregate)", name)
+        mr = re.fullmatch(r"([xs])_r([1-4])([abcd])", name)
+        if mt:
+            leg, window = mt[1], mt[3]
+            rail = i_rings if mt[2] else i_block
+            vals[name] = 0.0 if window == "rst" else rail / 2 if window == "pregate" else rail
+        elif mr:
+            period = periods_ns[int(mr[2]) - 1] * 1e-9 * (period_scale if mr[1] == "x" else 1.0)
+            rise = {"a": 3, "b": 13}.get(mr[3]) or late[mr[2]]["cd".index(mr[3])]
+            vals[name] = rise * period
+        elif name.endswith("_pwr_act"):
+            vals[name] = -(4 * i_rings + i_block) * vdd          # the helper must agree with the rails
+        elif re.fullmatch(r"[xs]_xo_(max|min|avg)", name):
+            vals[name] = {"max": vdd, "min": 0.0, "avg": vdd / 2}[name[-3:]]
+        elif "_snap_" in name:
+            out = name.split("_snap_")[1]
+            vals[name] = snap_valid if out == "valid" else snap_bit if out == "bit" else float(len(out) % 2)
+        else:
+            raise AssertionError(f"no synthetic value for {name}")
+    return vals
+
+
+def _gx_report(request: dict, vals: dict, deck_sha: str, *, job="klt-sim-0", runner="0.9.0",
+               engine="47", models="a" * 64) -> dict:
+    corner = request["corners"]
+    measurements = []
+    for card in request["measurements"]:
+        v = vals[card["name"]]
+        lim = card.get("limits") or {}
+        ok = not (("min" in lim and v < lim["min"]) or ("max" in lim and v > lim["max"]))
+        measurements.append({"name": card["name"], "value": v, "unit": card["unit"], "status": "pass" if ok else "fail"})
+    failed = any(m["status"] == "fail" for m in measurements)
+    stamp = "open_pdks x"
+    worker = {"capture": "ok", "pdk_stamp_comparison": {"status": "match"},
+              "pdk": {"variant": "sky130A", "stamp_text": stamp, "stamp_scope": "executed",
+                      "stamp_sha256": hashlib.sha256(stamp.encode()).hexdigest()}}
+    remote = {"state": "failed" if failed else "done", "exit_code": "3" if failed else "0",
+              "job_id": job, "runner_klt_version": runner, "elapsed_seconds": 1,
+              "runner_netlist_closure": [{"sha256": deck_sha}], "netlist_closure_verified_by": "worker",
+              "runner_models_lib_sha256": models, "models_lib_comparison": {"status": "match"},
+              "worker_environment": worker}
+    return {"status": "fail" if failed else "pass",
+            "environment": {"netlist_sha256": deck_sha, "engine_version": engine, "models_lib_sha256": models,
+                            "remote": remote},
+            "provenance": {"pdk": {"name": "sky130A", "version": stamp}},
+            "corners": [{"process": corner["process"][0], "temperature_c": corner["temperature_c"][0],
+                         "supply_v": {k: v[0] for k, v in corner["supply_v"].items()},
+                         "engine_exit_code": 0, "engine_killed_by_signal": None, "measurements": measurements}]}
+
+
+def _gx_tree(root: Path, **plant) -> dict:
+    """A corners tree holding the probes, the study's base reports and six synthetic reports."""
+    corners = root / "corners"
+    X.emit(corners, "probes")                  # the probe requests, from the tree ...
+    for v in X.VARIANTS:                       # ... with their committed reports
+        shutil.copyfile(R.CORNERS / X.probe_dir(Path("c"), v).name / "report.json",
+                        X.probe_dir(corners, v) / "report.json")
+    for _, tag in G.POINTS:
+        (corners / f"base-ts20u-{tag}-1.98V").mkdir()
+        for f in ("plan.json", "report.json"):
+            shutil.copyfile(R.CORNERS / f"base-ts20u-{tag}-1.98V" / f, corners / f"base-ts20u-{tag}-1.98V" / f)
+    # the fleet jobs are planted on the probes' own engine and model library
+    probe_env = json.loads((X.probe_dir(corners, "gx") / "report.json").read_text())["environment"]
+    for d in X.emit(corners, "both"):
+        request = json.loads((d / "request.json").read_text())
+        plan = json.loads((d / "plan.json").read_text())
+        kwargs = dict(i_rings=-1e-5, i_block=-2.2e-4 if d.name.startswith("gxbase") else -1.72e-4,
+                      vdd=1.62 if "entropycorner" in d.name else 1.98,
+                      period_scale=plant.get("scale", 1.0005) if d.name.startswith("gx-") else 1.0)
+        if d.name in plant:
+            kwargs.update(plant[d.name])
+        vals = _gx_synth(request, plan, **kwargs)
+        job = f"klt-sim-{d.name}"
+        digest = hashlib.sha256(json.dumps(request, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+        (d / "submit.json").write_text(json.dumps({"status": "submitted", "job_id": job,
+                                                    "request_sha256": digest}) + "\n")
+        (d / "report.json").write_text(json.dumps(_gx_report(
+            request, vals, plan["netlist_sha256"], job=job, runner=plant.get("runner", "0.9.0"),
+            engine=probe_env["engine_version"], models=probe_env["models_lib_sha256"])) + "\n")
+    return {"corners": corners}
+
+
+def test_gx_reducer() -> None:
+    print("gx reducer")
+    with tempfile.TemporaryDirectory() as tmp:
+        tree = _gx_tree(Path(tmp))
+        with patch.object(A, "CORNERS", tree["corners"]), patch.object(A.study, "CORNERS", tree["corners"]):
+            S, body = A.build()
+            want_base = (4 * 1e-5 + 2.2e-4) * 1.98 * 1e6
+            want_gx = (4 * 1e-5 + 1.72e-4) * 1.98 * 1e6
+            for tag in ("m40C", "125C"):
+                e = S["power"][tag]["x"]
+                check(close(e["base_uw"], want_base) and close(e["gx_uw"], want_gx)
+                      and close(e["saving_uw"], want_base - want_gx) and e["gx_verdict"] == "PASS"
+                      and e["base_verdict"] == "FAIL" and close(e["headroom_uw"], 500 - want_gx),
+                      f"{tag}: power is the signed rail sum x VDD; strict verdict; headroom to 500 uW")
+            check(close(S["power"]["m40C"]["x"]["saving_pct"], (want_base - want_gx) / want_base * 100),
+                  "saving percentage is against the matched control")
+            ec = S["entropy_corner"]
+            check(close(ec["late"]["t0_shift_pct"], 0.05)
+                  and close(ec["late"]["q_array"], ec["dr0003_inputs"]["q_array_chosen"] / 1.0005 ** 3)
+                  and close(ec["late"]["q_ratio"], ec["late"]["q_array"] / ec["dr0003_inputs"]["q_required"])
+                  and close(ec["early"]["t0_shift_pct"], 0.05),
+                  "the margin rescales DR-0003 by the cube of the measured ring-1 ratio, in both windows")
+            check(all(G.W_ACT[0] <= t <= G.W_ACT[1] for v in X.VARIANTS for t in
+                      [t for ring in ec["late_crossing_times_s"][v].values() for t in ring]),
+                  "every late crossing time recorded lies inside W_ACT")
+            rb = S["raw_bit_check"]
+            check(rb["valid_samples"] == 3 and rb["estimator_verdict"] == "INSUFFICIENT"
+                  and rb["result"] == "inconclusive" and rb["h_min_bits"] is None,
+                  "three valid samples: the committed estimators say INSUFFICIENT, reported as inconclusive")
+            check(all(s["process"] in ("ff", "ss") for s in rb["samples"]) and len(rb["samples"]) == 3,
+                  "the raw-bit samples are the candidate's three extracted-leg decks")
+            check("G+X is now a measurement" in body and "INSUFFICIENT" in body and "not demonstrated" in body,
+                  "the rendered record carries the measurement, the open entropy result and the budget limit")
+            rec = Path(tmp) / "rec.json"
+            payload = {k: v for k, v in S.items() if k != "record_id"}
+            rec.write_text(json.dumps(payload, default=str))
+            check(A.main(["--check", str(rec)]) == 0, "the reducer replays its own summary")
+            payload["power"]["m40C"]["x"]["gx_uw"] += 0.01
+            rec.write_text(json.dumps(payload, default=str))
+            check(A.main(["--check", str(rec)]) == 1, "a changed number fails the replay")
+
+            # refusal paths, each on the synthetic tree
+            def deck(name: str) -> Path:
+                return tree["corners"] / name
+
+            saved = {n: (deck(n) / "report.json").read_text() for n in
+                     [f"{v}-ts20u-{tag}-1.98V" for v in X.VARIANTS for tag in ("m40C", "125C")]}
+
+            def restore() -> None:
+                for n, text in saved.items():
+                    deck(n).joinpath("report.json").write_text(text)
+
+            d = deck("gx-ts20u-m40C-1.98V")
+            plan_text = (d / "plan.json").read_text()
+            (d / "plan.json").write_text(plan_text.replace('"kind": "power"', '"kind": "x"'))
+            check(_raises_msg(A.build, "not what this tree generates"),
+                  "a directory whose plan is not what this tree generates refuses")
+            (d / "plan.json").write_text(plan_text)
+            rep = json.loads(saved["gx-ts20u-m40C-1.98V"])
+            rep["environment"]["netlist_sha256"] = "0" * 64
+            (d / "report.json").write_text(json.dumps(rep))
+            check(_raises_msg(A.build, "reported deck"), "a report of another deck refuses")
+            rep = json.loads(saved["gx-ts20u-m40C-1.98V"])
+            rep["environment"]["remote"]["runner_klt_version"] = "0.10.0"
+            (d / "report.json").write_text(json.dumps(rep))
+            check(_raises_msg(A.build, "runner_klt_version"), "a candidate on another runner than the control refuses")
+            rep = json.loads(saved["gx-ts20u-m40C-1.98V"])
+            rep["environment"]["remote"].update(state="error", exit_code="1")
+            rep["corners"][0]["engine_exit_code"] = 1
+            (d / "report.json").write_text(json.dumps(rep))
+            check(_raises_msg(A.build, "state error"), "an errored job refuses")
+            restore()
+            e = deck(f"gx-entropycorner-{X.ENTROPY[3]}-{X.ENTROPY[2]:g}V")
+            rep = json.loads((e / "report.json").read_text())
+            next(m for m in rep["corners"][0]["measurements"] if m["name"] == "x_r1d")["value"] = 41e-6
+            (e / "report.json").write_text(json.dumps(rep))
+            check(_raises_msg(A.build, "outside W_ACT"), "a late crossing outside W_ACT refuses")
+            # a failing candidate is a result: raw_valid LOW on one candidate deck
+            tree2 = _gx_tree(Path(tmp) / "low", **{"gx-ts20u-m40C-1.98V": {"snap_valid": 0.0}})
+            with patch.object(A, "CORNERS", tree2["corners"]), patch.object(A.study, "CORNERS", tree2["corners"]):
+                S2, body2 = A.build()
+                check(S2["raw_bit_check"]["valid_samples"] == 2
+                      and S2["provenance"]["power"]["gx"]["m40C"]["job_outcome"] == "completed; verdict fail (klt exit 3)"
+                      and "reads LOW" in body2 and "**not** established" in body2,
+                      "a LOW raw_valid is reported as a failed sample, not dropped and not an error")
+    # the raw-bit check never grades fewer samples than an estimator needs
+    rng = random.Random(20261219)
+    stream = [rng.getrandbits(1) for _ in range(20000)]
+    est = A.raw_bit_check([{"bit": b, "valid": True} for b in stream])
+    check(est["valid_samples"] == 20000 and est["estimator_verdict"] == "ESTIMATE"
+          and est["result"] in ("meets target", "below target")
+          and (est["result"] == "meets target") == (est["h_min_bits"] >= 0.5),
+          "a long stream is estimated and graded against the 0.5 bit/sample target")
+    none = A.raw_bit_check([{"bit": 1, "valid": False}] * 5)
+    check(none["valid_samples"] == 0 and none["result"] == "inconclusive", "no valid sample is inconclusive")
+    hundred = A.raw_bit_check([{"bit": 1, "valid": True}] * 999)
+    check(hundred["result"] == "inconclusive" and len(hundred["insufficient_estimators"]) == 6,
+          "999 samples are still INSUFFICIENT for every estimator")
+
+
+def test_gx_worker_provenance() -> None:
+    print("gx worker provenance")
+    with tempfile.TemporaryDirectory() as tmp:
+        tree = _gx_tree(Path(tmp))
+        with patch.object(A, "CORNERS", tree["corners"]):
+            # Both power and entropy loaders must refuse each independent corruption.
+            for name, control, load in (
+                ("gx-ts20u-125C-1.98V", "gxbase-ts20u-125C-1.98V", lambda: A.load_power("gx", "125C")),
+                ("gx-entropycorner-m40C-1.62V", "gxbase-entropycorner-m40C-1.62V", lambda: A.load_entropy("gx")),
+            ):
+                d = tree["corners"] / name
+                report_path, receipt_path = d / "report.json", d / "submit.json"
+                original_report, original_receipt = report_path.read_text(), receipt_path.read_text()
+                control_dir = tree["corners"] / control
+                control_report = json.loads((control_dir / "report.json").read_text())
+                control_receipt = json.loads((control_dir / "submit.json").read_text())
+                check(load()["job_id"] == json.loads(original_receipt)["job_id"],
+                      f"{name}: matching worker and receipt accepted")
+
+                for field, value, needle in (
+                    ("runner_netlist_closure", control_report["environment"]["remote"]["runner_netlist_closure"], "worker netlist"),
+                    ("runner_netlist_closure", None, "worker netlist"),
+                    ("netlist_closure_verified_by", "client", "worker netlist"),
+                    ("runner_models_lib_sha256", "0" * 64, "worker model library"),
+                    ("runner_models_lib_sha256", None, "worker model library"),
+                ):
+                    rep = json.loads(original_report)
+                    rep["environment"]["remote"][field] = value
+                    report_path.write_text(json.dumps(rep))
+                    check(_raises_msg(load, needle), f"{name}: rejects mismatched or missing {field}")
+                for field, value in (("stamp_text", "open_pdks other"), ("stamp_sha256", "0" * 64),
+                                     ("variant", "other"), ("stamp_scope", "client")):
+                    rep = json.loads(original_report)
+                    rep["environment"]["remote"]["worker_environment"]["pdk"][field] = value
+                    report_path.write_text(json.dumps(rep))
+                    check(_raises_msg(load, "worker PDK"), f"{name}: rejects worker PDK {field} mismatch")
+                report_path.write_text(original_report)
+
+                receipt_path.write_text(json.dumps(control_receipt))
+                check(_raises_msg(load, "request digest"), f"{name}: rejects the control's receipt")
+                receipt = json.loads(original_receipt)
+                receipt["job_id"] = control_receipt["job_id"]
+                receipt_path.write_text(json.dumps(receipt))
+                check(_raises_msg(load, "job ID"), f"{name}: rejects a mismatched receipt job ID")
+                receipt_path.unlink()
+                check(_raises_msg(load, "missing input"), f"{name}: rejects a missing receipt")
+                receipt_path.write_text(original_receipt)
+
+
+def test_gx_budget() -> None:
+    print("gx strict whole-block budget")
+    S, _ = A.build()
+    digital = S["digital_leakage_125c_uw"]
+    lo, hi = digital["liberty_100c_view_uw"], digital["extrapolated_125c_uw"]
+    for headroom, expected in ((lo - 1, "strict whole-block target is **not met**"),
+                               (lo, "strict whole-block target is **not met**"),
+                               (lo + 1, "missing the strict target"),
+                               (hi, "missing the strict target"),
+                               (80, f"extrapolated figure leaves {80 - hi:.4f} uW")):
+        S["power"]["125C"]["x"]["headroom_uw"] = headroom
+        text = A.budget_text(headroom, digital)
+        rendered = A.render_markdown(S)
+        budget = rendered.split("## 2. What is left of the whole-block budget", 1)[1].split("## 3.", 1)[0]
+        result = rendered.split("## 6. Result", 1)[1]
+        check(expected in text and text in budget and text in result,
+              f"headroom {headroom:.4f} uW: both sections apply the same strict bound")
+        if headroom > lo:
+            check("remains open" in text, f"headroom {headroom:.4f} uW: remaining loads still need evidence")
+        if headroom > hi:
+            check("missing the strict target" not in text and "inside" not in result,
+                  "headroom above the extrapolation leaves a positive budget for other loads")
+    check(rendered.count("shared VDD (uW)") == 2, "both gated window columns identify the shared VDD rail")
+
+
+def _raises_msg(fn, needle: str) -> bool:
+    try:
+        fn()
+    except A.EvidenceError as e:
+        return needle in str(e)
+    except Exception as e:  # noqa: BLE001
+        print(f"      (wrong exception {type(e).__name__}: {e})")
+        return False
+    return False
+
+
+def test_submit_gx() -> None:
+    print("submit-gx")
+    corners = Path("c")
+    both = [d.name for d in SG.request_dirs(corners, ("gxbase", "gx"), "both")]
+    check(both == [f"{v}-ts20u-{tag}-1.98V" for v in X.VARIANTS for _, tag in G.POINTS]
+          + [f"{v}-entropycorner-{X.ENTROPY[3]}-{X.ENTROPY[2]:g}V" for v in X.VARIANTS],
+          "request_dirs lists the six batch directories, power first")
+    check(not any("probe" in n for n in both)
+          and len(SG.request_dirs(corners, ("gxbase", "gx"), "power")) == 4
+          and len(SG.request_dirs(corners, ("gxbase", "gx"), "entropy")) == 2,
+          "never the local probes; --points selects power or entropy")
+    env = dict(os.environ, GX_CAPACITY_WAIT_S="599")
+    proc = subprocess.run([sys.executable, str(HERE / "submit-gx.py"), "status"], env=env,
+                          capture_output=True, text=True)
+    check(proc.returncode != 0 and "below the 600 s floor" in proc.stderr,
+          "a capacity wait below the host rule's 600 s floor refuses at import")
+    env["GX_CAPACITY_WAIT_S"] = "1500"
+    with tempfile.TemporaryDirectory() as tmp:
+        proc = subprocess.run([sys.executable, str(HERE / "submit-gx.py"), "status", "--variants", "gx",
+                               "--points", "entropy", "--corners", tmp],
+                              env=env, capture_output=True, text=True)
+    check(proc.returncode == 2 and proc.stdout.count("not submitted") == 1
+          and "gx-entropycorner-m40C-1.62V" in proc.stdout and "klt" not in proc.stdout,
+          "status reads one unsubmitted entropy directory, calls no fleet, and exits 2")
+
+
+def test_committed_gx() -> None:
+    print("committed G+X reports")
+    historical = A.RECORDS / f"{A.ORIGINAL_RECORD}.json"
+    S, body = A.build()
+    for tag in ("m40C", "125C"):
+        e = S["power"][tag]["x"]
+        check(e["gx_verdict"] in ("PASS", "FAIL") and (e["gx_verdict"] == "PASS") == (e["gx_uw"] < 500)
+              and close(e["saving_uw"], e["base_uw"] - e["gx_uw"]),
+              f"{tag}: the committed measurement's verdict is the strict bound on its own rail sum")
+        check(all(S["provenance"]["power"][v][tag]["job_outcome"] == "completed (klt exit 0)" for v in X.VARIANTS),
+              f"{tag}: both committed jobs completed")
+    check(S["raw_bit_check"]["valid_samples"] == 3 and S["raw_bit_check"]["estimator_verdict"] == "INSUFFICIENT",
+          "three valid transistor-level samples, INSUFFICIENT for every estimator")
+    check(all(G.W_ACT[0] <= t <= G.W_ACT[1] for v in X.VARIANTS
+              for ring in S["entropy_corner"]["late_crossing_times_s"][v].values() for t in ring),
+          "every committed late crossing lies inside W_ACT")
+    check(all(c["drc"].startswith("clean") and c["lvs"] == "match"
+              for c in S["layout_evidence"]["cells"].values()),
+          "the candidate cells' committed evidence is DRC-clean and LVS-matching")
+    check("## 6. Result" in body and "What goes back to the operator" in body,
+          "the rendered record carries its result and the operator's options")
+    check(A.main(["--check", str(historical)]) == 0, "the historical G+X record replays by ID")
+    with tempfile.TemporaryDirectory() as tmp:
+        bad = Path(tmp) / "bad.json"
+        rec = json.loads(historical.read_text())
+        rec["power"]["m40C"]["x"]["gx_uw"] += 1.0
+        bad.write_text(json.dumps(rec))
+        check(A.main(["--check", str(bad)]) == 1, "a changed measurement fails the replay")
+
+
 def main() -> int:
     test_pex_resize()
     test_xor2_min_subckt()
@@ -845,6 +1350,13 @@ def main() -> int:
     test_record_replay()
     test_rerun_preserves_evidence()
     test_collect()
+    test_gx_deck_builder()
+    test_gx_requests()
+    test_gx_reducer()
+    test_gx_worker_provenance()
+    test_gx_budget()
+    test_submit_gx()
+    test_committed_gx()
     if FAILURES:
         print(f"\n{len(FAILURES)} FAILED:")
         for f in FAILURES:

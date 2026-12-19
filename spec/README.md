@@ -208,7 +208,11 @@
   operator, who selected P-C on 2026-12-06: keep the `< 500 uW` target and
   investigate a redesign (sizing study [#921](https://github.com/2AMLogic/sky130-trng/issues/921)).
   P-A is not adopted. Amends nothing by itself; every historical verdict stays
-  recorded against the bound in force when it was measured.
+  recorded against the bound in force when it was measured. The study's G+X
+  candidate was measured on its own extraction on 2026-12-19 (448.3 uW at
+  -40 C, 475.2 uW at +125 C, core only); the whole-block verdict waits on
+  the digital section's switching power, and the measured limit returns to
+  the operator.
 
 ### Open requests for an operator decision record (no record yet)
 

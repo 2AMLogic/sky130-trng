@@ -1,0 +1,104 @@
+{
+  "layout_netlist": "xor2_min.spice",
+  "candidate_reference": "design/candidates/xor2-min/ro_array_core.spice",
+  "committed_reference": "design/ro_array_core.spice",
+  "baseline_status": "match",
+  "baseline_counts": {
+    "nets": {
+      "layout": 10,
+      "reference": 10,
+      "matched": 10
+    },
+    "devices": {
+      "layout": 12,
+      "reference": 12,
+      "matched": 12
+    },
+    "pins": {
+      "layout": 8,
+      "reference": 5,
+      "matched": 8
+    }
+  },
+  "positive_control_status": "match",
+  "positive_control_reproduces_baseline": true,
+  "all_controls_detected": true,
+  "controls": {
+    "width": {
+      "description": "the committed, unhalved design/ro_array_core.spice .subckt xor2",
+      "status": "mismatch",
+      "detected": true,
+      "counts": {
+        "nets": {
+          "layout": 10,
+          "reference": 10,
+          "matched": 0
+        },
+        "devices": {
+          "layout": 12,
+          "reference": 12,
+          "matched": 0
+        },
+        "pins": {
+          "layout": 8,
+          "reference": 5,
+          "matched": 13
+        }
+      },
+      "mismatch_categories": [
+        "device.unmatched",
+        "net.unmatched"
+      ]
+    },
+    "topology": {
+      "description": "the candidate .subckt xor2 with Mp1/Mp3's gates exchanged (a <-> an)",
+      "status": "mismatch",
+      "detected": true,
+      "counts": {
+        "nets": {
+          "layout": 10,
+          "reference": 10,
+          "matched": 7
+        },
+        "devices": {
+          "layout": 12,
+          "reference": 12,
+          "matched": 10
+        },
+        "pins": {
+          "layout": 8,
+          "reference": 5,
+          "matched": 8
+        }
+      },
+      "mismatch_categories": [
+        "device.unmatched",
+        "topology"
+      ]
+    }
+  },
+  "provenance": {
+    "width": {
+      "klt_version": "0.8.0",
+      "klayout_version": "0.30.12",
+      "pdk": null,
+      "deck": null,
+      "input": {
+        "content_hash": "sha256:a31fe9e6dc14950f890d5cc4e16d7fc8d9a94e98051cd7dc56c22d645b879a3f",
+        "role": "netlist"
+      },
+      "klayout_version_mismatch": false
+    },
+    "topology": {
+      "klt_version": "0.8.0",
+      "klayout_version": "0.30.12",
+      "pdk": null,
+      "deck": null,
+      "input": {
+        "content_hash": "sha256:a31fe9e6dc14950f890d5cc4e16d7fc8d9a94e98051cd7dc56c22d645b879a3f",
+        "role": "netlist"
+      },
+      "klayout_version_mismatch": false
+    }
+  }
+}
