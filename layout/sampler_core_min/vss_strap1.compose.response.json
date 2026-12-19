@@ -1,0 +1,106 @@
+{
+  "schema_version": 1,
+  "generator": "gen-compose",
+  "cell_name": "vss_strap1",
+  "gds_path": "vss_strap1.gds",
+  "pdk": {
+    "name": "sky130A",
+    "variant": "sky130A",
+    "version": "open_pdks c6d73a35f524070e85faff4a6a9eef49553ebc2b"
+  },
+  "dbu_um": 0.001,
+  "bbox_um": {
+    "x0": -2.265,
+    "y0": -3.585,
+    "x1": 328.77,
+    "y1": 54.72
+  },
+  "ports": [],
+  "blocks": [
+    {
+      "id": "core",
+      "source": "cell",
+      "generator": null,
+      "cell_name": "route_data2",
+      "source_path": "route_data2.gds",
+      "source_digest": "sha256:ec52b956c600d3dccc99221daa0729a0b1b78a2182d14cff8041affc41684045",
+      "offset_um": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bbox_um": {
+        "x0": -2.265,
+        "y0": -3.585,
+        "x1": 328.77,
+        "y1": 54.72
+      },
+      "orientation": "none",
+      "abuts": []
+    }
+  ],
+  "nets": [
+    {
+      "net": "vss_link_dip",
+      "pins": [
+        {
+          "block": "core",
+          "port": "vss_tap"
+        },
+        {
+          "block": "core",
+          "port": "vss_dip"
+        }
+      ],
+      "routed": true,
+      "route_length_um": 8.600000000000001,
+      "status": "routed",
+      "landed_on_block": false,
+      "legs": [
+        {
+          "pins": [
+            {
+              "block": "core",
+              "port": "vss_tap"
+            },
+            {
+              "block": "core",
+              "port": "vss_dip"
+            }
+          ],
+          "routed": true,
+          "route_length_um": 8.600000000000001,
+          "reason": null,
+          "channel_track": 0,
+          "landed_on_block": false
+        }
+      ]
+    }
+  ],
+  "pins": [],
+  "unrouted_nets": [],
+  "drc_hints": {
+    "min_spacing_um": null,
+    "matched_groups": [],
+    "notes": []
+  },
+  "warnings": [],
+  "provenance": {
+    "klt_version": "0.8.0",
+    "klayout_version": "0.30.12",
+    "pdk": {
+      "name": "sky130A",
+      "source": "PDK_ROOT environment variable",
+      "version": "open_pdks c6d73a35f524070e85faff4a6a9eef49553ebc2b",
+      "ambiguous_sources": [
+        "search root: ~/.ciel"
+      ],
+      "compatibility": {
+        "status": "mismatch",
+        "package": "open_pdks-sky130",
+        "expected": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
+      }
+    },
+    "deck": null,
+    "input": null
+  }
+}
