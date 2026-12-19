@@ -50,7 +50,9 @@ rotted:
   never graded), replays its own record, and refuses a drifted directory, a
   report of another deck, a mismatched runner, an errored job and a crossing
   outside the window; submit-gx.py lists the six batch directories and never
-  the probes.
+  the probes;
+* the full reduction over the COMMITTED G+X reports runs and replays the
+  committed measured record.
 
 No klt, no PDK, no ngspice: synthetic reports exercise the fleet paths; the
 committed reports and probes are read as files.
@@ -950,10 +952,7 @@ def test_gx_requests() -> None:
         # without the probes' reports the entropy pair refuses and writes nothing
         check(raises(X.emit, ValueError, out / "corners", "entropy"),
               "the entropy pair refuses before its probes have reported")
-        for v in X.VARIANTS:
-            for name in ("request.json", "plan.json", "netlist.cir"):
-                shutil.copyfile(Path(R.CORNERS) / X.probe_dir(Path("c"), v).name / name,
-                                X.probe_dir(out / "corners", v) / name)
+        for v in X.VARIANTS:                       # the probes' committed reports join their requests
             shutil.copyfile(R.CORNERS / X.probe_dir(Path("c"), v).name / "report.json",
                             X.probe_dir(out / "corners", v) / "report.json")
         written = X.emit(out / "corners", "both")
@@ -1056,12 +1055,10 @@ def _gx_report(request: dict, vals: dict, deck_sha: str, *, job="klt-sim-0", run
 def _gx_tree(root: Path, **plant) -> dict:
     """A corners tree holding the probes, the study's base reports and six synthetic reports."""
     corners = root / "corners"
-    corners.mkdir(parents=True)
-    for v in X.VARIANTS:
-        src = R.CORNERS / X.probe_dir(Path("c"), v).name
-        (corners / src.name).mkdir()
-        for f in src.iterdir():
-            shutil.copyfile(f, corners / src.name / f.name)
+    X.emit(corners, "probes")                  # the probe requests, from the tree ...
+    for v in X.VARIANTS:                       # ... with their committed reports
+        shutil.copyfile(R.CORNERS / X.probe_dir(Path("c"), v).name / "report.json",
+                        X.probe_dir(corners, v) / "report.json")
     for _, tag in G.POINTS:
         (corners / f"base-ts20u-{tag}-1.98V").mkdir()
         for f in ("plan.json", "report.json"):
@@ -1220,6 +1217,39 @@ def test_submit_gx() -> None:
           "status reads one unsubmitted entropy directory, calls no fleet, and exits 2")
 
 
+def test_committed_gx() -> None:
+    print("committed G+X reports")
+    analysis = "sim/sampler-core-sizing-study/analysis/gx.py"
+    recs = sorted(q for q in (HERE / "records").glob("*.json")
+                  if json.loads(q.read_text()).get("analysis") == analysis)
+    check(len(recs) == 1, f"exactly one measured G+X record is committed ({[q.name for q in recs]})")
+    S, body = A.build()
+    for tag in ("m40C", "125C"):
+        e = S["power"][tag]["x"]
+        check(e["gx_verdict"] in ("PASS", "FAIL") and (e["gx_verdict"] == "PASS") == (e["gx_uw"] < 500)
+              and close(e["saving_uw"], e["base_uw"] - e["gx_uw"]),
+              f"{tag}: the committed measurement's verdict is the strict bound on its own rail sum")
+        check(all(S["provenance"]["power"][v][tag]["job_outcome"] == "completed (klt exit 0)" for v in X.VARIANTS),
+              f"{tag}: both committed jobs completed")
+    check(S["raw_bit_check"]["valid_samples"] == 3 and S["raw_bit_check"]["estimator_verdict"] == "INSUFFICIENT",
+          "three valid transistor-level samples, INSUFFICIENT for every estimator")
+    check(all(G.W_ACT[0] <= t <= G.W_ACT[1] for v in X.VARIANTS
+              for ring in S["entropy_corner"]["late_crossing_times_s"][v].values() for t in ring),
+          "every committed late crossing lies inside W_ACT")
+    check(all(c["drc"].startswith("clean") and c["lvs"] == "match"
+              for c in S["layout_evidence"]["cells"].values()),
+          "the candidate cells' committed evidence is DRC-clean and LVS-matching")
+    check("## 6. Result" in body and "What goes back to the operator" in body,
+          "the rendered record carries its result and the operator's options")
+    check(A.main(["--check", str(recs[0])]) == 0, "the committed G+X record replays")
+    with tempfile.TemporaryDirectory() as tmp:
+        bad = Path(tmp) / "bad.json"
+        rec = json.loads(recs[0].read_text())
+        rec["power"]["m40C"]["x"]["gx_uw"] += 1.0
+        bad.write_text(json.dumps(rec))
+        check(A.main(["--check", str(bad)]) == 1, "a changed measurement fails the replay")
+
+
 def main() -> int:
     test_pex_resize()
     test_xor2_min_subckt()
@@ -1241,6 +1271,7 @@ def main() -> int:
     test_gx_requests()
     test_gx_reducer()
     test_submit_gx()
+    test_committed_gx()
     if FAILURES:
         print(f"\n{len(FAILURES)} FAILED:")
         for f in FAILURES:

@@ -472,7 +472,18 @@ name: CI
 #     signed rail-sum power and strict < 500 uW verdict, the matched-fleet and
 #     done-job refusal paths, the DR-0003 entropy-margin arithmetic, the
 #     committed w_90 interpolation, and the full reduction over the committed
-#     pre-layout probes. No klt, no PDK, no ngspice.
+#     pre-layout probes. Since the 2026-12-19 G+X increment it also covers
+#     make-gx-requests.py, submit-gx.py and analysis/gx.py: the deck builder
+#     is byte-identical to the committed `base` and `gate` decks and the
+#     measured deck is the `gatex` projection with both libraries swapped,
+#     the late rise counts refuse to leave W_ACT, the reducer over synthetic
+#     reports on the real requests computes power and DR-0003's rescaling
+#     from the rail cards and the late crossings, reports INSUFFICIENT from
+#     the committed estimators and never grades it, refuses a drifted
+#     directory, a report of another deck, a mismatched runner, an errored
+#     job and a crossing outside the window, and replays its own record; and
+#     the full reduction over the COMMITTED G+X reports replays the committed
+#     measured record. No klt, no PDK, no ngspice.
 #
 # sim/bin/check_records_append_only.py (sim/ + measurements/ append-only record rule, issues #232/#269)
 #     Pure Python + git. `sim/` results and `measurements/` silicon evidence are
@@ -712,7 +723,7 @@ jobs:
       - name: sim/tests/test_xor_alternatives.py (issue #282 XOR-combining alternatives study unit test)
         run: python3 sim/tests/test_xor_alternatives.py
 
-      - name: sim/sampler-core-sizing-study/test_study.py (issue #921 sampler_core sizing-study generators and reducer: PEX/XOR rewrites, PR #628 byte-identical control deck, strict power verdict, matched-fleet refusals, DR-0003 margin arithmetic)
+      - name: sim/sampler-core-sizing-study/test_study.py (issue #921 sampler_core sizing-study generators and reducers: PEX/XOR rewrites, PR #628 byte-identical control deck, strict power verdict, matched-fleet refusals, DR-0003 margin arithmetic; the measured G+X increment and its record replay)
         run: python3 sim/sampler-core-sizing-study/test_study.py
 
   sim-records-append-only:

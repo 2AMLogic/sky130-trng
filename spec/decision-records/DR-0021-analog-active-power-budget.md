@@ -31,6 +31,24 @@ related: "#604 (this study), #921 (the P-C redesign sizing study), #597 (formal 
   the committed PEX library, not a sampler failure. 599.6 uW is a
   measurement of a functioning hot-corner extracted circuit and stays a
   recorded failure against `< 500 uW`. No option changes.
+- 2026-12-19: **Accepted**, unchanged; the G+X candidate is measured.
+  Operator ruling (attended `/fleet:decide` round `decide-20261219T142700Z`,
+  `d19-w7-f5`): keep the `< 500 uW` target and fund the G+X layout,
+  extraction and measurement. The
+  [measured record](../../sim/sampler-core-sizing-study/records/20261219-222748-51c7e8ca.md)
+  lays X out beside the committed cells (DRC-clean, LVS-matching) and
+  measures the candidate on its own extraction: 448.3 uW at -40 C and
+  475.2 uW at +125 C, against a control re-run the same day at 566.5 /
+  590.7 uW. The extracted core alone is under 500 uW at both temperatures
+  and leaves 51.7 / 24.8 uW for the digital section and every other load;
+  at +125 C that sits inside DR-0018's standby bracket for the digital
+  section alone, and no digital switching power is measured (#308), so a
+  whole-block pass is neither demonstrated nor excluded. The candidate's
+  loaded-ring period at the entropy corner is the control's to 0.013 %;
+  raw-bit entropy remains open. The README row and every spec value are
+  unchanged: the committed design is untouched, adopting the candidate is a
+  new operator decision, and the four 20 us results of 2026-12-07 stay
+  recorded failures against `< 500 uW`.
 
 ## Context
 
@@ -199,6 +217,10 @@ requires the whole-block evidence from #174 and a separate decision.
 
 1. Run the P-C sizing study against the strict `< 500 uW` whole-block
    target in [#921](https://github.com/2AMLogic/sky130-trng/issues/921).
+   The study reported on 2026-12-07 and its G+X candidate was measured on
+   the candidate's own extraction on 2026-12-19; the whole-block verdict
+   waits on the digital section's switching power (#308) and the
+   disposition of the measured limit returns to the operator.
 2. Collect the two matched 100 ns controls at ff / 1.98 V, −40 C and
    +125 C, and regenerate the clock-rate deltas for
    [#604](https://github.com/2AMLogic/sky130-trng/issues/604).
