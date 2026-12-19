@@ -116,8 +116,7 @@ def render(name: str) -> tuple[dict[str, str], dict]:
     if m := _PROBE.match(name):
         return gx.render_probe(d, m["v"])
     if m := _ENTROPY.match(name):
-        report = read_json(gx.probe_dir(CORNERS, m["v"]) / "report.json")
-        return gx.render_entropy(d, m["v"], report)
+        return gx.render_entropy(d, m["v"], gx.probe_report(CORNERS, m["v"]))
     raise EvidenceError(f"{name}: not a request directory of the G+X measurement")
 
 
@@ -138,6 +137,21 @@ def load(name: str, process: str, temp_c: float, vdd: float) -> dict:
                             f"deck {plan['netlist_sha256']}")
     m = study.corner_measurements(report, name, process, temp_c, dict.fromkeys(gen.SUPPLY_RAILS, vdd))
     return {"name": name, "plan": plan, "report": report, "m": m, "env": env, "deck": files["netlist.cir"]}
+
+
+def rail_uw(m: dict[str, float], p: str, window: str, vdd: float) -> float:
+    """A leg's whole-core power from its five `.meas AVG` rail cards over window `*_rst/act/lo/hi`."""
+    return -(sum(m[f"{p}_ir{i}_{window}"] for i in (1, 2, 3, 4)) + m[f"{p}_ib_{window}"]) * vdd * 1e6
+
+
+def snaps(m: dict[str, float], vdd: float) -> dict:
+    """Both legs' six sampler outputs at the snapshot, with the valid-output logic level."""
+    out = {}
+    for p in ("x", "s"):
+        v = {out_name: m[f"{p}_snap_{out_name}"] for out_name in SNAP_OUTS}
+        out[p] = {"v": v, "raw_valid_high": v["valid"] >= 0.9 * vdd,
+                  "raw_bit": 1 if v["bit"] >= 0.5 * vdd else 0}
+    return out
 
 
 def power_legs(m: dict[str, float], gated: bool) -> dict:
@@ -187,21 +201,6 @@ def load_power(variant: str, tag: str) -> dict:
         "snap_valid_status": {mm["name"]: mm["status"] for mm in report["corners"][0]["measurements"]
                               if mm["name"].endswith("_snap_valid")},
     }
-
-
-def rail_uw(m: dict[str, float], p: str, window: str, vdd: float) -> float:
-    """A leg's whole-core power from its five `.meas AVG` rail cards over window `*_rst/act/lo/hi`."""
-    return -(sum(m[f"{p}_ir{i}_{window}"] for i in (1, 2, 3, 4)) + m[f"{p}_ib_{window}"]) * vdd * 1e6
-
-
-def snaps(m: dict[str, float], vdd: float) -> dict:
-    """Both legs' six sampler outputs at the snapshot, with the valid-output logic level."""
-    out = {}
-    for p in ("x", "s"):
-        v = {out_name: m[f"{p}_snap_{out_name}"] for out_name in SNAP_OUTS}
-        out[p] = {"v": v, "raw_valid_high": v["valid"] >= 0.9 * vdd,
-                  "raw_bit": 1 if v["bit"] >= 0.5 * vdd else 0}
-    return out
 
 
 def late_period(m: dict[str, float], p: str, ring: int, rises: tuple[int, int]) -> dict:
@@ -256,7 +255,8 @@ def load_entropy(variant: str) -> dict:
                   "engine_version": probe["env"].get("engine_version"),
                   "models_lib_sha256": probe["env"].get("models_lib_sha256"),
                   "status": probe["report"].get("status"),
-                  "early_ns": {p: legs[p]["early_ns"] for p in legs}},
+                  "early_ns": {p: [(probe["m"][f"{p}_r{i}b"] - probe["m"][f"{p}_r{i}a"]) * 1e9 / 10
+                                   for i in (1, 2, 3, 4)] for p in ("x", "s")}},
     }
 
 
@@ -508,6 +508,8 @@ def build() -> tuple[dict, str]:
         "baseline_raw_bits": baseline_bits,
         "digital_leakage_125c_uw": digital,
         "entropy_corner": {"point": {"process": EP[0], "temp_c": EP[1], "vdd_v": EP[2]},
+                           "study_schematic_ring1_ns": {k: study_rec["entropy_corner"][k]["t0_ns"]
+                                                        for k in ("base-std", "gate-min")},
                            "late_crossings": {v: ent[v]["plan"]["late_crossings"]["rises"]
                                               for v in POWER_VARIANTS},
                            "late_crossing_times_s": {v: {ring: [ent[v]["legs"]["x"]["late"][ring]["t_c_s"],
@@ -675,6 +677,16 @@ def render_markdown(S: dict) -> str:
           f"{me['cand_t0_all_rings_ns'][i]:.4f} |")
     a("")
     di = S["entropy_corner"]["dr0003_inputs"]
+    sp = S["entropy_corner"]["study_schematic_ring1_ns"]
+    sb, sc = ml["schematic_base_t0_all_rings_ns"][0], ml["schematic_cand_t0_all_rings_ns"][0]
+    a("| schematic legs (rise 3 to 13) | ring 1 (ns) | the study's pre-layout probe (ns) | difference |")
+    a("|---|---:|---:|---:|")
+    a(f"| `gxbase` | {sb:.4f} | {sp['base-std']:.4f} | {(sb / sp['base-std'] - 1) * 100:+.3f} % |")
+    a(f"| `gx` | {sc:.4f} | {sp['gate-min']:.4f} | {(sc / sp['gate-min'] - 1) * 100:+.3f} % |")
+    a("")
+    a("The schematic legs are the committed and the candidate netlists, so they meet the study's pre-layout "
+      "probes at this corner; the extracted legs above are what the layout makes of them.")
+    a("")
     a("DR-0003 sizes on the wstv = 0.42 ring (ring 1), with Q_array proportional to 1/T_0^3 and sigma_1 a "
       "property of the starved stages no candidate touches. Each row rescales DR-0003's Q_array by the "
       f"cube of the ring-1 period ratio; DR-0003: Q_array = {di['q_array_chosen']:.6f} against the "
