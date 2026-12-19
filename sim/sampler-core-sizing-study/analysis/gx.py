@@ -805,6 +805,7 @@ def render_markdown(S: dict) -> str:
       "candidate set), with the matched control re-measured here as the baseline.")
     a("")
     a("Simulation-derived; provisional until silicon.")
+    a("")
     return "\n".join(L)
 
 
@@ -841,7 +842,7 @@ def main(argv: list[str] | None = None) -> int:
     summary.pop("record_id")
     header = [f"# {rid} -- sampler-core-sizing-study (issue #921 G+X measured on its own extraction)", "",
               f"**Claim**: {CLAIM}", "",
-              f"**Level**: {summary['level']}",
+              f"**Level**: {summary['level']}", "",
               "**Seed**: N/A (deterministic reduction over the cited klt sim reports)", "",
               "**Analysis**: `sim/sampler-core-sizing-study/analysis/gx.py`", "",
               "## Replay", "",
