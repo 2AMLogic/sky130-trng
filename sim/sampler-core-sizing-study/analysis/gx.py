@@ -526,6 +526,21 @@ def build() -> tuple[dict, str]:
 
 
 # ------------------------------------------------------------------ render
+def budget_text(left_125c_uw: float, digital: dict) -> str:
+    """What the +125 C headroom means against DR-0018's standby bracket for the digital section."""
+    lo, hi = digital["liberty_100c_view_uw"], digital["extrapolated_125c_uw"]
+    if left_125c_uw < lo:
+        return (f"At +125 C the {left_125c_uw:.1f} uW left is below that lower bound alone, before any "
+                f"switching: on the evidence already committed, the whole-block target is **not met** at "
+                f"+125 C by G+X.")
+    return (f"At +125 C the {left_125c_uw:.1f} uW left has to cover the digital section and every other "
+            f"load. DR-0018's survey brackets the digital section's standby alone at {lo:.2f}-{hi:.2f} uW "
+            f"there: on the extrapolated figure the block misses the target; on the Liberty lower bound "
+            f"{left_125c_uw - lo:.1f} uW would remain for digital switching and every other load. No "
+            f"measurement decides between the two (#308), so the whole-block verdict at +125 C is open "
+            f"on this evidence -- not demonstrated, and not a measured miss.")
+
+
 def render_markdown(S: dict) -> str:
     L: list[str] = []
     a = L.append
@@ -576,6 +591,10 @@ def render_markdown(S: dict) -> str:
       "both inside it. The rings are enabled throughout the run, so there is no ring restart to average. "
       "uW = current x 1.98 V. Verdict: strict < 500 uW on the unrounded core-only total; a core-only PASS "
       "is necessary, not sufficient, because the target is whole-block.")
+    a("")
+    a("G is a stimulus in these decks: the clock waveform itself. The one-shot that would generate its "
+      "200 ns window in hardware is neither designed nor sized and draws nothing here; a built G adds "
+      "its own power to these totals.")
     a("")
     a("| T | leg | `gxbase` (control) | `gx` (G+X) | saving | headroom to 500 uW | core-only verdict |")
     a("|---|---|---:|---:|---:|---:|---|")
@@ -629,10 +648,8 @@ def render_markdown(S: dict) -> str:
       f"{d['liberty_100c_view_uw']:.2f} uW on the hottest available Liberty view (a lower bound) and "
       f"{d['extrapolated_125c_uw']:.2f} uW extrapolated to 125 C.")
     left = S["power"]["125C"]["x"]["headroom_uw"]
-    if left < d["liberty_100c_view_uw"]:
-        a("")
-        a(f"At +125 C the {left:.1f} uW left is below that lower bound alone, before any switching: on the "
-          f"evidence already committed, the whole-block target is **not met** at +125 C by G+X.")
+    a("")
+    a(budget_text(left, d))
     a("")
     # 3
     a("## 3. Sample validity and the raw-bit check")
@@ -644,7 +661,7 @@ def render_markdown(S: dict) -> str:
     a("|---|---|---:|---:|---:|---:|---:|---:|---|")
     for name, legs in S["sampler_outputs"].items():
         for p in ("x", "s"):
-            v = legs[p]["v"]
+            v = {k: x + 0.0 for k, x in legs[p]["v"].items()}
             a(f"| `{name}` | {LEG_LABEL[p]} | {v['bit']:.4f} | {v['valid']:.4f} | {v['bit1']:.4f} | "
               f"{v['bit2']:.4f} | {v['bit3']:.4f} | {v['bit4']:.4f} | "
               f"{'high' if legs[p]['raw_valid_high'] else 'LOW'} |")
@@ -749,9 +766,13 @@ def render_markdown(S: dict) -> str:
     a(f"2. **The whole-block target is not demonstrated.** The core leaves {xm['m40C']['headroom_uw']:.1f} / "
       f"{left125:.1f} uW at -40 / +125 C for the digital section and every other load, and no digital "
       f"switching power is measured (#308). "
-      + (f"At +125 C that is below the digital section's standby leakage alone on DR-0018's survey, so on "
-         f"the evidence committed the block misses the target there." if left125 < d["liberty_100c_view_uw"]
-         else "A whole-block pass still needs the digital contribution measured or conservatively bounded."))
+      + (f"At +125 C that is below the digital section's standby leakage alone on DR-0018's survey: on the "
+         f"evidence committed the block misses the target there."
+         if left125 < d["liberty_100c_view_uw"] else
+         f"At +125 C it sits inside DR-0018's standby bracket for the digital section alone "
+         f"({d['liberty_100c_view_uw']:.2f}-{d['extrapolated_125c_uw']:.2f} uW): the block passes only if "
+         f"the digital section's standby and switching together stay under {left125:.1f} uW, which no "
+         f"committed measurement establishes or excludes."))
     a(f"3. **The loaded-ring period at the entropy corner is the control's to "
       f"{abs(ml['t0_shift_pct']):.4f} %** (ring 1, operating interval): on DR-0003's scaling the candidate "
       f"leaves Q_array at {ml['q_ratio']:.3f}x the requirement against the control's "
@@ -767,6 +788,21 @@ def render_markdown(S: dict) -> str:
       f"check is **{rb['result']}** against the {rb['target_bits_per_sample']} bit/sample design target. "
       f"The baseline's behavioural battery ({bb['min_entropy_bits']:.4f} bit/sample minimum over "
       f"{len(bb['corners'])} corners) models the unconditioned baseline, not this gate.")
+    a("")
+    a("### What goes back to the operator")
+    a("")
+    a("Neither outcome the issue names as done is reached by this record alone. The options as the "
+      "measurement sees them:")
+    a("")
+    a("1. **Adopt G+X and finish the power disposition on it.** The core is measured; what is missing "
+      "for a whole-block verdict is the digital section's switching power (#308), measured or bounded "
+      "conservatively. Adopting the candidate is a design change (`design/xschem/xor2.sch` and the "
+      "committed cells) and needs its own decision record.")
+    a("2. **Adopt G+X and revisit the target with the measured limit in hand** -- the disposition "
+      "DR-0021 kept open: an analog allocation or a corner exception sized from these measurements "
+      "instead of from the projection.")
+    a("3. **Decline G+X** and look for the remaining power elsewhere (a periphery redesign outside this "
+      "candidate set), with the matched control re-measured here as the baseline.")
     a("")
     a("Simulation-derived; provisional until silicon.")
     return "\n".join(L)

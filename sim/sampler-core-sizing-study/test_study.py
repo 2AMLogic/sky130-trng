@@ -1211,10 +1211,13 @@ def test_submit_gx() -> None:
     check(proc.returncode != 0 and "below the 600 s floor" in proc.stderr,
           "a capacity wait below the host rule's 600 s floor refuses at import")
     env["GX_CAPACITY_WAIT_S"] = "1500"
-    proc = subprocess.run([sys.executable, str(HERE / "submit-gx.py"), "status", "--variants", "gx",
-                           "--points", "entropy"], env=env, capture_output=True, text=True)
-    check(proc.returncode == 2 and proc.stdout.count("not submitted") == 1 and "gx-entropycorner-m40C-1.62V" in proc.stdout,
-          "status reads one unsubmitted entropy directory and exits 2")
+    with tempfile.TemporaryDirectory() as tmp:
+        proc = subprocess.run([sys.executable, str(HERE / "submit-gx.py"), "status", "--variants", "gx",
+                               "--points", "entropy", "--corners", tmp],
+                              env=env, capture_output=True, text=True)
+    check(proc.returncode == 2 and proc.stdout.count("not submitted") == 1
+          and "gx-entropycorner-m40C-1.62V" in proc.stdout and "klt" not in proc.stdout,
+          "status reads one unsubmitted entropy directory, calls no fleet, and exits 2")
 
 
 def main() -> int:
