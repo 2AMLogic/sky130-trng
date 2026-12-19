@@ -20,7 +20,7 @@ reports, every recorded `x_snap_valid` failure graded the `xo` sampler's
 stand as recorded.
 
 **Measured G+X (2026-12-19 increment, operator ruling `d19-w7-f5`).** The
-[measured record](records/20261219-222748-51c7e8ca.md) replaces the `gatex`
+[measured record](records/20261219-225248-7bc37a8a.md) replaces the `gatex`
 projection with the candidate's own extracted circuit. X is laid out beside
 the committed cells (`layout/xor2_min/`, `layout/ro_array_core_min/`,
 `layout/sampler_core_min/`: DRC-clean, LVS-matching the candidate libraries
@@ -38,6 +38,11 @@ demonstrated nor excluded: the measured limit goes back to the operator.
 Raw-bit entropy stays open (3 valid transistor-level samples at Ts = 20 us
 are INSUFFICIENT); `raw_valid` reads high in all three candidate decks on
 the corrected libraries.
+
+The corrected reduction supersedes the [original measured record](records/20261219-222748-51c7e8ca.md)
+using the same six fleet reports, with worker and submission provenance verified,
+strict budget comparisons in both summaries, and the gated-window columns
+identified as shared-VDD power. Both records replay.
 
 ## Result in one table
 
@@ -141,7 +146,7 @@ python3 sim/sampler-core-sizing-study/submit-gx.py status         # reads the co
 # reduce what is committed and replay the measured record
 python3 sim/sampler-core-sizing-study/analysis/gx.py
 python3 sim/sampler-core-sizing-study/analysis/gx.py --check \
-    sim/sampler-core-sizing-study/records/20261219-222748-51c7e8ca.json
+    sim/sampler-core-sizing-study/records/20261219-225248-7bc37a8a.json
 ```
 
 `_publish.py` renders every request in memory and writes only after the whole
@@ -172,7 +177,9 @@ runner is klt 0.9.x: `submit-ts20u.py`'s docstring gives the pinned client
   unverified on both legs.
 - **The measured increment re-derives its own inputs.** `analysis/gx.py`
   regenerates every request directory from the tree and refuses a committed
-  plan, request or report that is not what the tree generates or ran; a late
-  ring crossing outside W_ACT refuses; and the raw-bit check is the committed
+  plan, request or report that disagrees with the generated inputs. Each fleet
+  row also requires a matching submission request digest and job ID, a worker-
+  verified netlist closure, and the executed model library and PDK stamp.
+  A late ring crossing outside W_ACT refuses, and the raw-bit check uses the committed
   estimators over the valid samples alone -- INSUFFICIENT is reported as an
   open result, never graded.

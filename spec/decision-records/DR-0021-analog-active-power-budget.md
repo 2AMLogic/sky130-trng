@@ -35,7 +35,7 @@ related: "#604 (this study), #921 (the P-C redesign sizing study), #597 (formal 
   Operator ruling (attended `/fleet:decide` round `decide-20261219T142700Z`,
   `d19-w7-f5`): keep the `< 500 uW` target and fund the G+X layout,
   extraction and measurement. The
-  [measured record](../../sim/sampler-core-sizing-study/records/20261219-222748-51c7e8ca.md)
+  [measured record](../../sim/sampler-core-sizing-study/records/20261219-225248-7bc37a8a.md)
   lays X out beside the committed cells (DRC-clean, LVS-matching) and
   measures the candidate on its own extraction: 448.3 uW at -40 C and
   475.2 uW at +125 C, against a control re-run the same day at 566.5 /
