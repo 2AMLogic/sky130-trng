@@ -6,7 +6,7 @@ date: 2026-11-21
 deciders: operator (rjwalters), 2026-12-06, attended /fleet:decide round 20261206-r27 Q3 — option P-C. Study proposed by the Builder on #604.
 supersedes: n/a (the operator retained the existing whole-block target)
 superseded_by: n/a
-related: "#604 (this study), #921 (the P-C redesign sizing study), #597 (formal 12-corner PEX evidence), #174 (whole-block power), #201 (idle/leakage), DR-0003 (the N = 4 / Ts = 20 us operating point that fixes the continuous-current term), DR-0010 row 8 and R3 (the target row and the array-only near-bound already recorded), DR-0018 (the idle half of the Power row, Accepted), sim/post-layout-sampler-core/analysis/active-power-budget.md (this record's evidence base)"
+related: "#604 (this study), #921 (the P-C redesign sizing study), #597 (formal 12-corner PEX evidence), #174 (whole-block power), #201 (idle/leakage), DR-0003 (the N = 4 / Ts = 20 us operating point that fixes the continuous-current term), DR-0010 row 8 and R3 (the target row and the array-only near-bound already recorded), DR-0018 (the idle half of the Power row, Accepted), sim/post-layout-sampler-core/analysis/active-power-budget.md (this record's evidence base), #865 (the low raw_valid reading in the hot extracted 20 us run, resolved as a PEX port rename), #942 (the descriptor correction)"
 ---
 
 # DR-0021: analog active power at ff / 1.98 V
@@ -25,6 +25,30 @@ related: "#604 (this study), #921 (the P-C redesign sizing study), #597 (formal 
   open as the tracker until it reports. The README row and every spec value
   are unchanged; the four 20 us results remain recorded failures against
   `< 500 uW`.
+- 2026-12-07: **Accepted**, unchanged. Evidence note for
+  [#865](https://github.com/2AMLogic/sky130-trng/issues/865): the low
+  `raw_valid` reading in the hot extracted 20 us run is a port rename in
+  the committed PEX library, not a sampler failure. 599.6 uW is a
+  measurement of a functioning hot-corner extracted circuit and stays a
+  recorded failure against `< 500 uW`. No option changes.
+- 2026-12-19: **Accepted**, unchanged; the G+X candidate is measured.
+  Operator ruling (attended `/fleet:decide` round `decide-20261219T142700Z`,
+  `d19-w7-f5`): keep the `< 500 uW` target and fund the G+X layout,
+  extraction and measurement. The
+  [measured record](../../sim/sampler-core-sizing-study/records/20261219-225248-7bc37a8a.md)
+  lays X out beside the committed cells (DRC-clean, LVS-matching) and
+  measures the candidate on its own extraction: 448.3 uW at -40 C and
+  475.2 uW at +125 C, against a control re-run the same day at 566.5 /
+  590.7 uW. The extracted core alone is under 500 uW at both temperatures
+  and leaves 51.7 / 24.8 uW for the digital section and every other load;
+  at +125 C that sits inside DR-0018's standby bracket for the digital
+  section alone, and no digital switching power is measured (#308), so a
+  whole-block pass is neither demonstrated nor excluded. The candidate's
+  loaded-ring period at the entropy corner is the control's to 0.013 %;
+  raw-bit entropy remains open. The README row and every spec value are
+  unchanged: the committed design is untouched, adopting the candidate is a
+  new operator decision, and the four 20 us results of 2026-12-07 stay
+  recorded failures against `< 500 uW`.
 
 ## Context
 
@@ -68,7 +92,7 @@ settings. Both 20 us reports omit the effective ngspice initialization
 lines and digest. Any future delta using these reports therefore assumes
 the runners applied the requested initialization.
 
-**Low `raw_valid` reading in the hot extracted 20 us run.**
+**Low `raw_valid` reading in the hot extracted 20 us run (resolved, #865).**
 With `d` tied to `vdd` and reset released, three legs read VDD at the
 35.3 us snapshot, 15 us after the capture edge. At ff / +125 C / 1.98 V
 the extracted leg reads 0.000397 V (logic LOW) for `x_snap_valid`.
@@ -76,11 +100,34 @@ This deck drew 599.616 uW, 50.384 uW below the proposed 650 uW allocation.
 P-A's 47.4 uW figure comes from the separate 602.6 uW maximum in #597's
 100 ns extracted grid.
 
-The snapshot has no voltage limit, so the runner reported `pass` even
-at logic LOW. Issue #865 tracks the waveform and a limit on the
-deterministic output. Whether the hot extracted circuit captured and
-held the expected value remains open. Its power reading alone cannot
-establish a functioning worst case.
+The LOW is a sample of the combining node `xo`, not of the `vdd`-tied
+sampler. `layout/pex-sampler-core/pex.json` names six extractor nets by
+explicit, order-sensitive `$N` aliases; four of them have disagreed with
+`layout/sampler_core/lvs.json`, the match record they were built from, since
+the cell chain was regenerated (`3588d770`), and the re-extraction of #184
+carried the stale table into `sampler_core_pex.spice` (`2aad0267...`). By
+connectivity of that library the sampler whose input is `xo` drives the port
+named `raw_valid`, and the `vdd`-tied sampler drives the port named
+`ring_bit1`, which read 1.98 V in both extracted reports. A single-corner
+probe of PR #628's own hot deck, run locally on the same open_pdks revision
+and reproducing all 74 archived cards to the last digit, traced both
+samplers' master and slave nodes
+([probe](../../sim/post-layout-sampler-core/corners/ts20u-125C-1.98V-probe/README.md)).
+Reset never re-asserted at either latch. The `vdd`-tied sampler captured VDD
+at the 320 ns edge and held it to the snapshot. The `xo` sampler captured a
+LOW at the 20.32 us edge and held it unchanged to the snapshot. Nothing is
+lost across the hold at the maximum-leakage corner.
+
+599.616 uW therefore characterizes a functioning hot-corner extracted
+circuit on open_pdks `f6eeac7d`: port names do not change the circuit or its
+rail currents. It remains a recorded failure against `< 500 uW`. The two
+`*_snap_valid` snapshots carry VDD +/- 50 mV limits in the 20 us request
+generator, and the archived LOW fails them under `klt sim`'s evaluator; the
+archived reports passed only because no card carried a limit. Extracted-leg
+readings of `raw_bit`, `raw_valid`, `ring_bit1` and `ring_bit2` from that
+library stay misnamed until the descriptor is corrected
+([#942](https://github.com/2AMLogic/sky130-trng/issues/942)); the tool-side
+need is klayout-tools#9334.
 
 All four totals exceed 500 uW at the proposed cadence. The six DFFs share
 VDD with the buffers and the XOR tree (`design/sampler_core.spice`), and
@@ -170,9 +217,15 @@ requires the whole-block evidence from #174 and a separate decision.
 
 1. Run the P-C sizing study against the strict `< 500 uW` whole-block
    target in [#921](https://github.com/2AMLogic/sky130-trng/issues/921).
+   The study reported on 2026-12-07 and its G+X candidate was measured on
+   the candidate's own extraction on 2026-12-19; the whole-block verdict
+   waits on the digital section's switching power (#308) and the
+   disposition of the measured limit returns to the operator.
 2. Collect the two matched 100 ns controls at ff / 1.98 V, −40 C and
    +125 C, and regenerate the clock-rate deltas for
    [#604](https://github.com/2AMLogic/sky130-trng/issues/604).
 3. Resolve the `x_snap_valid` anomaly (#865) before relying on 599.6 uW.
+   Done 2026-12-07: the LOW is a PEX port rename, the circuit functioned,
+   and 599.6 uW stands. The descriptor correction is tracked in #942.
 4. #597 keeps ownership of the formal 12-corner PEX table this study's
    ff / 1.98 V rows slot into.

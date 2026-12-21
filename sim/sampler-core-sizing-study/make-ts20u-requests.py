@@ -12,6 +12,12 @@ pre-layout `.subckt sampler_core`):
     continuously enabled rings -- so the baseline is measured on the same
     fleet, the same runner and the same day as the candidates. Its
     netlist.cir sha256 must equal PR #628's recorded one (checked below).
+    Since issue #942 renamed four sampler-output ports in the committed PEX
+    library, "PR #628's" from the live tree means PR #628's deck outside the
+    inlined library block; the library is pinned separately (see
+    PR628_SANS_PEX_SHA256 and baseline_problem()). The committed evidence
+    under corners/ stays bound to PR #628's library, and analysis/study.py
+    still refuses a `base` report whose deck is not PR #628's byte for byte.
 ``gate``
     Candidate G, sampler clock gating. Identical circuit, identical rising
     clk edges; the clk LOW phase -- the sampler masters' transparent window,
@@ -117,6 +123,16 @@ VARIANTS = ("base", "gate", "gatex")
 #: 19107f5cc7e742d40295cb53a6ce775869a598cc): the pinned baseline evidence
 #: issue #921 names. `base` must reproduce that deck byte for byte.
 PR628_NETLIST_SHA256 = "36342ad55f4ec1c3a290aa455275e2fb03f791011833a66a0d412faf3b5100b9"
+#: The PEX library that deck inlined (the same plan.json's `pex_lib.sha256`).
+#: Issue #942 renamed four sampler-output ports in
+#: layout/pex-sampler-core/sampler_core_pex.spice, so from the live tree `base`
+#: can no longer hash to PR628_NETLIST_SHA256. What it must still reproduce is
+#: PR #628's deck everywhere OUTSIDE the inlined library block, pinned as the
+#: deck's sha256 with that block removed (derived once, before #942, from the
+#: deck that hashed to PR628_NETLIST_SHA256). With PR #628's own library the
+#: byte-for-byte rule still holds; see baseline_problem().
+PR628_PEX_LIB_SHA256 = "2aad0267cba9c927a33ab2adfc9f869f962137ac089393a3a79b59d950f05521"
+PR628_SANS_PEX_SHA256 = "860215b25aee92feb4740bcc14e246b597ccfa60c49e96b3bd73839cebf5bf7c"
 
 _PEX_MAIN = re.compile(
     r"^(?P<inst>Xn\d+) (?P<nodes>\S+ \S+ \S+ \S+) sky130_fd_pr__(?P<dev>[pn])fet_01v8"
@@ -363,17 +379,41 @@ def measurements(variant: str) -> list[dict]:
 
 
 class BaselineMismatch(Exception):
-    """The `base` deck does not reproduce PR #628's recorded hash."""
+    """The `base` deck is not PR #628's (byte for byte, or outside the PEX library)."""
+
+
+def baseline_problem(body: str) -> str | None:
+    """Why a `base` deck *body* is not PR #628's, or None when it is.
+
+    PR #628's deck byte for byte when the live PEX library is PR #628's own;
+    otherwise PR #628's deck with the inlined PEX library block removed. The
+    library is the one input issue #942 deliberately changed, and everything
+    around it -- header, design library, stimulus, every card -- must still
+    be exactly what PR #628 ran. Any other drift (design library, template,
+    this generator) is refused as before.
+    """
+    if sha256_text(body) == PR628_NETLIST_SHA256:
+        return None
+    pex = PEX_LIB.read_text()
+    if body.count(pex) != 1:
+        return "the live PEX library is not inlined verbatim exactly once"
+    if sha256_text(pex) == PR628_PEX_LIB_SHA256:
+        return (f"the deck is not PR #628's byte for byte although the PEX library is "
+                f"PR #628's own ({sha256_text(body)} != {PR628_NETLIST_SHA256})")
+    i = body.index(pex)
+    sans = body[:i] + body[i + len(pex):]
+    if sha256_text(sans) != PR628_SANS_PEX_SHA256:
+        return (f"the deck differs from PR #628's outside the inlined PEX library "
+                f"({sha256_text(sans)} != {PR628_SANS_PEX_SHA256})")
+    return None
 
 
 def render_request(outdir: Path, temp_c: float, variant: str) -> tuple[dict[str, str], dict]:
     """The files of one request directory, in memory: (files, plan). Writes nothing."""
     body = deck_body(variant)
     meas = measurements(variant)
-    if variant == "base" and sha256_text(body) != PR628_NETLIST_SHA256:
-        raise BaselineMismatch(
-            f"{outdir}: the base deck is not PR #628's byte for byte "
-            f"({sha256_text(body)} != {PR628_NETLIST_SHA256})")
+    if variant == "base" and (problem := baseline_problem(body)) is not None:
+        raise BaselineMismatch(f"{outdir}: the base deck is not PR #628's: {problem}")
     request = {
         "netlist": "netlist.cir",
         "engine": "ngspice",

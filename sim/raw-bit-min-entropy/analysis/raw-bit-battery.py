@@ -466,11 +466,10 @@ def main(argv: list[str] | None = None) -> int:
         "---",
         "",
     ]
-    out = {"record_id": rid, "slug": "raw-bit-min-entropy",
+    out = {"slug": "raw-bit-min-entropy",
            "level": "transistor (derived)",
            "analysis": "sim/raw-bit-min-entropy/analysis/raw-bit-battery.py",
-           "source_record": rec["record_id"], "author": args.author,
-           "timestamp_utc": now.isoformat(), "repo_sha": sha,
+           "source_record": rec["record_id"],
            "caveat": SOURCE_NOTE, **summary}
     result = mint_record(RECORDS_DIR, REPO_ROOT, rid, header, body, out,
                          author=args.author, now=now, sha=sha)
@@ -493,12 +492,11 @@ def main_volume(args) -> int:
         return 0
     now, sha, rid = new_record_id(REPO_ROOT)
     rel = src.relative_to(REPO_ROOT).as_posix()
-    out = {"record_id": rid, "slug": "raw-bit-min-entropy",
+    out = {"slug": "raw-bit-min-entropy",
            "level": "behavioral (derived)",
            "analysis": "sim/raw-bit-min-entropy/analysis/raw-bit-battery.py",
            "source_record": payload["source_record"], "source_json": rel,
-           "author": args.author, "timestamp_utc": now.isoformat(),
-           "repo_sha": sha, "caveat": SOURCE_NOTE,
+           "caveat": SOURCE_NOTE,
            "compare_records": rels,
            "ts20us_min_entropy": [
                {"corner": r["corner"], "temp_c": r["temp_c"],

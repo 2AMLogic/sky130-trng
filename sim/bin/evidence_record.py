@@ -21,7 +21,13 @@ Each reduction script still owns its own markdown header (claim text, source
 record listing) and JSON summary content -- those differ genuinely between
 reductions -- so this module's contract is deliberately narrow: give it a
 record id, an already-assembled header/body/summary, and it handles the
-common tail.
+common tail. That tail covers both halves of a record: the markdown footer
+and the JSON provenance keys (issue #935). Before that each caller
+hand-copied ``record_id``/``author``/``timestamp_utc``/``repo_sha``/
+``supersedes`` into its own summary for the JSON half while passing the same
+values to the writer for the footer, and the copies had drifted -- four
+reducers never wrote ``repo_sha`` or ``author`` to the JSON at all. Records
+minted before that change keep the key order they were minted with.
 
 :func:`mint_behavioral_record` is the second flavour of this scaffolding.
 ``sim/bin/corner-run.py`` mints records for ngspice runs; everything
@@ -420,6 +426,17 @@ def _publish_bundle(
     return md_path, json_path
 
 
+# JSON fields the writer itself owns in mint_record(): appended after the
+# caller's keys, from the same arguments that feed the markdown footer (issue
+# #935 for the provenance keys, #676 for the working-tree disclosure). A caller
+# summary may not use any of these names; a summary cloned from an earlier
+# record drops them first, so the new record states this mint's provenance.
+RESERVED_RECORD_KEYS = (
+    "record_id", "author", "timestamp_utc", "repo_sha", "supersedes",
+    "repo_dirty", "repo_dirty_paths",
+)
+
+
 def mint_record(
     out_records: Path,
     repo_root: Path,
@@ -437,35 +454,46 @@ def mint_record(
 
     Owns: `out_records.mkdir`, the `md_path`/`json_path` collision guard
     (refusing to overwrite an existing `rid`), the shared markdown footer,
-    and the final `json.dumps(..., indent=2, default=str)` write plus the
-    "record written" stderr print.
+    the JSON provenance keys, and the final `json.dumps(..., indent=2,
+    default=str)` write plus the "record written" stderr print.
 
     `header` and `body` are the caller's already-assembled markdown content
     (the footer is appended by this function); `summary` is the caller's
     already-assembled JSON summary dict, in whatever key order the caller
-    wants (this function writes it as-is -- it does not inject `record_id`/
-    `author`/`timestamp_utc`/`repo_sha`, since those are typically
-    interleaved with reduction-specific fields at call-site-chosen
-    positions; see each analysis script's `main()`). `supersedes` names the
-    record id this one corrects; the default footer line is unchanged.
-
-    Discloses working-tree state (issue #676): a `- Working tree:` footer line
-    and `repo_dirty` / `repo_dirty_paths` keys appended to a copy of `summary`
-    (a caller summary already holding either key raises `SystemExit`).
+    wants. The writer-owned keys come after the caller's, in
+    `RESERVED_RECORD_KEYS` order: `record_id`, `author`, `timestamp_utc`,
+    `repo_sha` and `supersedes` (issue #935) are written from the same
+    arguments that feed the footer, so the markdown and JSON halves of a
+    record cannot state different provenance; then the working-tree
+    disclosure (issue #676): a `- Working tree:` footer line and
+    `repo_dirty` / `repo_dirty_paths`. A caller summary holding any of these
+    names raises `SystemExit` and writes nothing; a summary cloned from an
+    earlier record drops them first. `supersedes` names the record id this
+    one corrects; the default footer line is unchanged.
 
     Returns `(md_path, json_path)` on success, or `None` (after printing an
     error to stderr) if a record with this `rid` already exists.
     """
-    clash = sorted(set(summary or {}) & {"repo_dirty", "repo_dirty_paths"})
+    # Checked first, before anything is sampled or created.
+    clash = sorted(set(summary or {}) & set(RESERVED_RECORD_KEYS))
     if clash:
-        raise SystemExit(f"error: summary keys {clash} collide with writer-owned working-tree "
-                         "disclosure fields; mint_record writes them itself")
+        raise SystemExit(f"error: summary keys {clash} collide with writer-owned record "
+                         f"metadata {list(RESERVED_RECORD_KEYS)}; mint_record writes them itself "
+                         "from its arguments -- pass the value through the matching argument")
     # Sample once at entry. The record's own outputs (out_records and the
     # sibling runs/ dir) are excluded so a multi-record loop does not mark
     # record n+1 dirty because of record n (issue #676).
     dirty_fields, worktree_line = worktree_disclosure(
         repo_root, exclude=(out_records, out_records.parent / "runs"))
-    summary = {**summary, **dirty_fields}
+    summary = {
+        **summary,
+        "record_id": rid,
+        "author": author,
+        "timestamp_utc": now.isoformat(),
+        "repo_sha": sha,
+        "supersedes": supersedes,
+        **dirty_fields,
+    }
 
     md_path = out_records / f"{rid}.md"
     json_path = out_records / f"{rid}.json"

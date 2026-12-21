@@ -276,6 +276,33 @@ Two rules from the root `CLAUDE.md` govern everything under this directory:
   `digital-repaired-compaction/runs/20261010-092825-main`.
   The allowlist honours artifact paths too.
 
+  Public evidence content (issue #708): a record minted from here on omits
+  the instance-identifying fields of a `klt` response's `environment.remote`
+  block (`instance_id`, `ami_id`, `availability_zone`) and client absolute
+  paths (e.g. `environment.client_ngspice_binary`, and the `log` / `deck`
+  and other artifact paths that point into a client worktree), and keeps
+  `instance_type`, `job_id` and every other key. `instance_type` is what a
+  reader needs to interpret a runtime figure; the identifiers add no
+  reproducibility value that it, `job_id` and the provenance hashes do not
+  already carry. This is an operator decision (2026-12-06), so their
+  absence from a new record is deliberate, not missing provenance. It
+  covers new records only: records already committed keep those fields and
+  are not rewritten or redacted, this directory being append-only. The `klt`
+  emitters are being fixed upstream
+  ([klayout-tools#9187](https://github.com/2AMLogic/klayout-tools/issues/9187));
+  until that fix ships in the `klt` release a run uses, redact by hand
+  before committing: the `instance_id`, `ami_id` and `availability_zone`
+  keys, `client_ngspice_binary`, and every absolute client path wherever it
+  appears (artifact `log` / `deck` paths, `.loom/worktrees/...` locations,
+  home directories), whether in the saved response (`report.json`,
+  `*.klt-sim.json`, `klt pex --measure-command` responses) or in a record or
+  summary derived from it. Where a reference is still needed, use a
+  repo-relative path; otherwise omit the client-local location. Keep
+  `job_id`, `instance_type` and the provenance hashes. Redact the response
+  before running a reducer that hashes it into the record (`report_sha256`,
+  `response_sha256`), so the cited hash is the hash of the file as
+  committed.
+
 ## Quick start
 
 ```bash
@@ -1418,6 +1445,34 @@ issue-#96 analysis found (and klayout-tools#1065 / #1559 already track), not
 the value-moving class `layout/pex-array/` hit. Nothing here is superseded;
 the numbers stand against the committed library.
 
+## Re-read of the extracted-leg sampler outputs under the design's port names (issue #942)
+
+Issue #942 found that `layout/pex-sampler-core/pex.json`'s six sampler-output
+aliases had gone stale when the #181 regeneration renumbered the extractor's
+`…|q|y` nets, so the library re-extracted in #184 (`2aad0267…`) wired
+`raw_bit`, `raw_valid`, `ring_bit1` and `ring_bit2` to the wrong samplers
+while `pex-netlist.py --check` reproduced the stale table green. The aliases
+are rebuilt from `layout/sampler_core/lvs.json` and the library regenerated
+(`19b865ab…`); `pex-netlist.py` now refuses a descriptor whose port aliases
+disagree with the LVS record beside its GDS. Readings taken from the old
+library are re-labelled, never re-measured, in
+`post-layout-sampler-core/records/20261207-181950-b3acf48b.md` (PR #628's
+`corners/ts20u-*`, the readings behind #865) and
+`sampler-core-sizing-study/records/20261207-181950-b3acf48b.md` (the three
+fleet variants): under the corrected names `raw_valid` reads VDD in all
+eight Ts = 20 us reports, and every recorded `x_snap_valid` failure graded
+the `xo` sampler's `raw_bit`. The thirteen 2026-09-08 records above were
+measured on the pre-#184 library and are unaffected; rail currents and power
+never depended on the port names. The #597 `klt pex` run carries the same
+table in `pex-sampler-core/net-aliases.json`; its one row that reads the six
+outputs is a maximum over all of them, so no reported value moves.
+`python3 sim/post-layout-sampler-core/analysis/output-alias-reread.py --check
+<record>` replays either record (no simulator, no PDK). Replay checks the
+current LVS match, descriptor aliases and library connectivity. For both
+records it checks the historical LVS, descriptor and library digests against
+SHA-256 values pinned from Git revision `b3acf48b`. The regression test also
+hashes those files directly when the revision is available locally.
+
 ## Sampler-core sizing study: where the ff / 1.98 V power goes and what sizing saves (issue #921)
 
 DR-0021 kept the README's `< 500 uW` whole-block active-power target and sent
@@ -1438,6 +1493,18 @@ All six schematic `raw_valid` snapshots are high at 35.3 us. Which clock edge
 set the output is unverified. The reducer binds the six fleet reports to
 their PVT and to the original PEX wiring evidence. Four output aliases in
 that library disagree with the contemporaneous LVS correspondence (#865).
+
+Issue #865 traced the low `raw_valid` snapshot in PR #628's hot extracted
+20 us run. A single-corner probe of that deck, run locally on the same
+open_pdks revision, reproduced all 74 archived cards to the last digit and
+showed both instrumented samplers capturing and holding correctly: the LOW
+is a sample of the combining node, because the committed PEX library names
+the `xo` sampler's output `raw_valid` and the `vdd`-tied sampler's output
+`ring_bit1` (four stale aliases in `layout/pex-sampler-core/pex.json`, #942).
+599.6 uW stands as a functioning hot-corner measurement and a recorded
+failure against `< 500 uW`. The two deterministic `*_snap_valid` snapshots
+now carry VDD +/- 50 mV limits. The evidence is in
+`post-layout-sampler-core/corners/ts20u-125C-1.98V-probe/`.
 
 ## Threshold-shift (BTI/HCI-like) sensitivity of the RO array (issue #254)
 
@@ -1487,7 +1554,9 @@ ids and the submitting client version are in the records. See the open `2AMLogic
    `manifests/artifacts/<slug>-<record-id>.manifest.json` and the summary
    `sim/<slug>/artifacts/<record-id>.md`. The raw logs are not committed: they
    are in the artifact store, and the manifest's sha256s are what make the
-   record auditable (see "Artifact store" below).
+   record auditable (see "Artifact store" below). Nothing committed may
+   carry the instance identifiers or client paths the public-evidence rule
+   excludes ("Public evidence content", under the append-only rule above).
 
 A record id is never reused: the runner refuses to start if
 `sim/<slug>/records/<record-id>.md` (or its `.json` twin, or the matching

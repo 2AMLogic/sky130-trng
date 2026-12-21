@@ -102,6 +102,32 @@ name: CI
 #     swap) could silently produce a plausible-but-wrong netlist that
 #     simulates cleanly and reports wrong numbers. Same PR-blocking path as
 #     the two checks above, for the same reason: it needs nothing installed.
+#     Since issue #942 it also runs layout/bin/_pex_aliases.py over the six
+#     committed layout/**/pex.json descriptors: every port alias must agree
+#     with the LVS record beside the cell's GDS (a stale sampler-output table
+#     once reproduced itself through `--check` and wired four outputs of the
+#     extracted sampler_core to the wrong samplers), and pex-netlist.py must
+#     refuse such a descriptor before klt is ever invoked.
+#
+# design/candidates/xor2-min/make.py --check, layout/bin/variant-cells.py --check
+# and layout/test_variant_cells.py (issue #921 G+X candidate cells)
+#     -- stdlib-only over the committed descriptors, candidate libraries and
+#     evidence of the cells the sizing study's measured G+X candidate is built
+#     from, BESIDE the committed ones so nothing committed moves:
+#     layout/xor2_min (the half-width XOR gate), ro_array_core_min,
+#     sampler_core_min and pex-sampler-core-min. The two `--check` lines
+#     re-derive each candidate file from its base and fail on drift; the test
+#     diffs the JSON trees path by path (so a counted substitution that stopped
+#     matching, or matched once too often, fails instead of producing a
+#     candidate that merely looks derived), checks from the committed `klt gen`
+#     responses that every source/drain pad kept the coordinate its parents
+#     route to, pins that the candidate's extraction is the committed one with
+#     exactly 24 device cards halved and every wire kept in count, and pins the
+#     committed DRC/LVS evidence the record cites. The real composition, DRC,
+#     extraction and LVS stay in the PDK nightly's compose-cell.py --check,
+#     which globs every layout/*/cell.json and so covers the three candidate
+#     directories without a new step. No klt, no PDK, no GDS read (the one
+#     klayout-dependent extent check skips itself where klayout is absent).
 #
 # sim/tests/test_raw_bit_entropy.py, test_raw_bit_battery.py, test_digital_section.py
 #     (issue #190) -- stdlib-only unit tests over the raw-bit entropy
@@ -201,7 +227,36 @@ name: CI
 #     must sit inside the .tran stop with W_ACT exactly one complete clk
 #     period, edges at both endpoints. Deterministic re-emission is pinned
 #     so a regenerated request can never silently drift from the committed
-#     plan.json hashes. No klt, no PDK, no ngspice.
+#     plan.json hashes (outside the inlined PEX library block since issue
+#     #942 renamed four sampler-output ports in that library). Since issue
+#     #865 the two deterministic `*_snap_valid` cards carry the VDD +/- 50 mV rail limits (nothing else does, and
+#     every other request field still reproduces the archived inputs), and
+#     the four archived readings grade through a mirror of klt's inclusive
+#     bound: the hot extracted 0.000397 V fails, the three near-rail values
+#     pass, where the archived reports passed with no limit checked. The
+#     same step covers #865's probe generator (make-snap-valid-probe.py):
+#     its deck is PR #628's hot deck plus .save lines, its connectivity map
+#     of the committed PEX library pins the root cause (the raw_valid port
+#     samples xo; four aliases disagree with lvs.json), and the committed
+#     probe report carries the readings the disposition cites. klt's own
+#     evaluator runs over the archived readings in the signoff-check job.
+#     No klt, no PDK, no ngspice.
+#
+# sim/post-layout-sampler-core/test_output_alias_reread.py (issue #942) --
+#     stdlib-only unit test of the re-read that re-labels the extracted-leg
+#     sampler-output snapshots of the committed Ts = 20 us reports under the
+#     design's port names (analysis/output-alias-reread.py). The mapping is
+#     derived from layout/sampler_core/lvs.json's net correspondence, the
+#     sizing study's hashed snapshot of the stale alias table and the
+#     corrected descriptor, and the corrected library is traced by its own
+#     connectivity; the test pins that mapping, every refusal path (a report
+#     measured on another library, a deck the report was not run on, a missing
+#     snapshot, a descriptor or LVS record that disagrees, a library that
+#     traces wrong), the re-read facts (raw_valid high in all eight reports;
+#     every recorded x_snap_valid failure graded the xo sampler's raw_bit;
+#     the thirteen 2026-09-08 records and the #597 rows unaffected), and that
+#     both committed re-read records replay through --check. No klt, no PDK,
+#     no ngspice.
 #
 # sim/tests/test_active_power_budget.py (issue #604) -- stdlib-only unit
 #     test of the active-power-budget reduction: signed rail sums x 1.98 V,
@@ -294,18 +349,24 @@ name: CI
 #     isolation, and a repo-wide no-by-path-load guard with negative
 #     controls. No ngspice, no PDK.
 #
-# tools/test_generate_agents_md.py (issue #533) -- stdlib-only unit test of
-#     the pinned .loom/scripts/generate-agents-md.sh generator's local
-#     install-date substitution. In this flattened install .loom/AGENTS.md is
-#     the already-substituted artifact, not the installer's template, so the
-#     generator must resolve {{INSTALL_DATE}} itself (recorded install_date
-#     from .loom/install-metadata.json, today fallback, mirroring
-#     resync-installed.sh) and refuse — exit 3, nothing written — when an
-#     unknown placeholder survives rendering. Nothing in the repo invokes
-#     the script, so a regression here is otherwise invisible until a manual
-#     run quietly de-substitutes two checked-in lines; every case stages its
-#     own .loom/ tree in a temp dir and never touches the live one. No
-#     install, pure bash+python: it belongs on the PR-blocking path.
+# tools/test_docs_post_stage.py (issue #947) -- stdlib-only unit test of
+#     .loom/docs-post-stage.sh, the repo-provided hook the Guide docs tick
+#     (`loom-daemon guide create-docs-pr`) runs after staging its fixed set.
+#     Item 10 pins README.md, which the tick stages, while none of the
+#     attestation is in that set, so a Guide PR that edited README.md landed
+#     red on its first head (PR #934) until a Doctor lap re-pinned it; the
+#     hook re-pins item 10 inside the tick. Every case stages a throwaway git
+#     worktree with the item-10 inputs and the committed attestation and
+#     drives the hook under the verb's contract (cwd = the worktree, $DOCS_WT
+#     exported, each stdout line staged by exact path): a staged member re-pins
+#     exactly the files `attest.py --write 10` regenerates and the committed
+#     result passes `--check 10`; a new workflow file and a staged deletion
+#     are member changes too; no member staged prints nothing and writes
+#     nothing (read-only outputs prove no write was attempted); a member whose
+#     worktree state is beyond the index is refused instead of pinned for
+#     content the commit would not carry; an attest.py failure propagates;
+#     and the hook is tracked as an executable regular file. No loom-daemon,
+#     no klt, no PDK.
 #
 # sim/post-layout-whole-block/test_first_x_census.py (issue #836) -- stdlib-only
 #     unit test of analysis/first-x.py's census reduction, the reduction the
@@ -411,7 +472,18 @@ name: CI
 #     signed rail-sum power and strict < 500 uW verdict, the matched-fleet and
 #     done-job refusal paths, the DR-0003 entropy-margin arithmetic, the
 #     committed w_90 interpolation, and the full reduction over the committed
-#     pre-layout probes. No klt, no PDK, no ngspice.
+#     pre-layout probes. Since the 2026-12-19 G+X increment it also covers
+#     make-gx-requests.py, submit-gx.py and analysis/gx.py: the deck builder
+#     is byte-identical to the committed `base` and `gate` decks and the
+#     measured deck is the `gatex` projection with both libraries swapped,
+#     the late rise counts refuse to leave W_ACT, the reducer over synthetic
+#     reports on the real requests computes power and DR-0003's rescaling
+#     from the rail cards and the late crossings, reports INSUFFICIENT from
+#     the committed estimators and never grades it, refuses a drifted
+#     directory, a report of another deck, a mismatched runner, an errored
+#     job and a crossing outside the window, and replays its own record; and
+#     the full reduction over the COMMITTED G+X reports replays the committed
+#     measured record. No klt, no PDK, no ngspice.
 #
 # sim/bin/check_records_append_only.py (sim/ + measurements/ append-only record rule, issues #232/#269)
 #     Pure Python + git. `sim/` results and `measurements/` silicon evidence are
@@ -478,6 +550,15 @@ jobs:
       - name: layout/test_pex_netlist.py (post-layout netlist rewrite unit test)
         run: python3 layout/test_pex_netlist.py
 
+      - name: design/candidates/xor2-min/make.py --check (issue #921 candidate libraries reproduce from design/*.spice)
+        run: python3 design/candidates/xor2-min/make.py --check
+
+      - name: layout/bin/variant-cells.py --check (issue #921 candidate descriptors reproduce from their base descriptors)
+        run: python3 layout/bin/variant-cells.py --check
+
+      - name: layout/test_variant_cells.py (issue #921 G+X candidate cells -- counted-substitution derivations, pad-invariant resize, LVS-agreeing port aliases, 24-device extraction diff against the gatex projection)
+        run: python3 layout/test_variant_cells.py
+
       - name: layout/test_compose_cell.py (LVS reference rewrite unit test)
         run: python3 layout/test_compose_cell.py
 
@@ -505,8 +586,8 @@ jobs:
       - name: tools/test_check_friction_ledger.py (friction ledger checker negative controls)
         run: python3 tools/test_check_friction_ledger.py
 
-      - name: tools/test_generate_agents_md.py (issue #533 AGENTS.md generator install-date substitution, fallback, surviving-placeholder refusal)
-        run: python3 tools/test_generate_agents_md.py
+      - name: tools/test_docs_post_stage.py (issue #947 Guide docs-PR post-stage hook -- item-10 re-pin on a staged member, nothing printed or written otherwise, fail-closed)
+        run: python3 tools/test_docs_post_stage.py
 
       - name: sim/tests/test_raw_bit_entropy.py (raw-bit entropy estimator unit test)
         run: python3 sim/tests/test_raw_bit_entropy.py
@@ -576,8 +657,11 @@ jobs:
       - name: sim/post-layout-whole-block/test_make_requests.py (issue #488 driven-input PWL holds then switches; capture points at a rail; grid timeouts pinned)
         run: python3 sim/post-layout-whole-block/test_make_requests.py
 
-      - name: sim/post-layout-sampler-core/test_make_ts20u_requests.py (issue #604 Ts=20us request generator -- circuit-body shape, recorded stimulus deviations, windows inside tstop, fleet-ceiling fit, determinism)
+      - name: sim/post-layout-sampler-core/test_make_ts20u_requests.py (issue #604 Ts=20us request generator -- circuit-body shape, recorded stimulus deviations, windows inside tstop, fleet-ceiling fit, determinism; issue #865 snap_valid rail limits and the snap_valid probe: archived deck + .save, sampler map against lvs.json, committed report's readings)
         run: python3 sim/post-layout-sampler-core/test_make_ts20u_requests.py
+
+      - name: sim/post-layout-sampler-core/test_output_alias_reread.py (issue #942 re-read of the extracted-leg sampler outputs under the design's port names -- LVS-derived mapping, refusal paths, both committed records replay)
+        run: python3 sim/post-layout-sampler-core/test_output_alias_reread.py
 
       - name: sim/tests/test_active_power_budget.py (issue #604 budget reduction -- signed rail sums, headroom, anchor delta, strict verdict boundary, refusal paths)
         run: python3 sim/tests/test_active_power_budget.py
@@ -639,7 +723,7 @@ jobs:
       - name: sim/tests/test_xor_alternatives.py (issue #282 XOR-combining alternatives study unit test)
         run: python3 sim/tests/test_xor_alternatives.py
 
-      - name: sim/sampler-core-sizing-study/test_study.py (issue #921 sampler_core sizing-study generators and reducer: PEX/XOR rewrites, PR #628 byte-identical control deck, strict power verdict, matched-fleet refusals, DR-0003 margin arithmetic)
+      - name: sim/sampler-core-sizing-study/test_study.py (issue #921 sampler_core sizing-study generators and reducers: PEX/XOR rewrites, PR #628 byte-identical control deck, strict power verdict, matched-fleet refusals, DR-0003 margin arithmetic; the measured G+X increment and its record replay)
         run: python3 sim/sampler-core-sizing-study/test_study.py
 
   sim-records-append-only:
@@ -716,6 +800,16 @@ jobs:
       - name: Replay sampler_core PEX measurements and check rejection cases
         run: python3 sim/tests/test_pex_sampler_core.py
 
+      # issue #865: the two deterministic `*_snap_valid` snapshots of the
+      # Ts = 20 us sampler_core requests now carry VDD +/- 50 mV limits; the
+      # archived PR #628 reports predate them and passed with none checked.
+      # Grade the four archived readings (and the probe's) with the installed
+      # klt's own evaluator -- the hot extracted 0.000397 V must fail, the
+      # three near-rail values must pass -- and compare with the committed
+      # grading.json. The klt build is reported, not compared.
+      - name: Grade the archived snap_valid readings with klt's evaluator (issue #865)
+        run: python3 sim/post-layout-sampler-core/corners/ts20u-125C-1.98V-probe/grade-snap-valid.py --check
+
       # issue #320: the 1.digital / 2.analog / 2.digital / 10 (and 1.analog / 9,
       # which grade unmet with a stated reason) citations are artifact-anchored
       # generic envelopes minted by signoff/attest.py from committed inventories.
@@ -787,8 +881,10 @@ jobs:
           echo "checkout clean: no generated signoff output in the tree"
 
   # characterization-report staleness gate (issue #291): re-render
-  # signoff/characterization-report.{md,json} from README.md's spec table and
-  # the committed sim/*/records and byte-diff against the committed copies.
+  # signoff/characterization-report.{md,json} and the item-8 envelope from
+  # README.md's spec table and the committed sim/*/records, and byte-diff all
+  # three against the committed copies. `--check` does that in one pass; the
+  # second render into a scratch copy of sim/ is gone (issue #929).
   # Pure stdlib Python, no installs.
   characterization-report-check:
     name: Characterization report staleness gate (render + byte-diff)
@@ -800,14 +896,8 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Re-render into a scratch tree and byte-diff against the committed report
-        run: |
-          python3 sim/bin/characterization_report.py --check
-          mkdir -p /tmp/cr/signoff
-          cp -r sim README.md /tmp/cr/
-          python3 sim/bin/characterization_report.py --root /tmp/cr
-          cmp signoff/characterization-report.json /tmp/cr/signoff/characterization-report.json
-          cmp signoff/characterization-report.md /tmp/cr/signoff/characterization-report.md
+      - name: sim/bin/characterization_report.py --check (report, JSON and item-8 envelope byte-match a fresh render)
+        run: python3 sim/bin/characterization_report.py --check
 
   # Milestone signoff gate (2AMLogic/2am#9146) -- dispatch-only.  The release
   # or tape-out handoff requires the item-7 record this job mints for ONE

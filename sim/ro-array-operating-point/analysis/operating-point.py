@@ -294,7 +294,6 @@ def main(argv: list[str] | None = None) -> int:
     header += ["", "---", ""]
 
     summary_out = {
-        "record_id": rid,
         "slug": "ro-array-operating-point",
         "level": "transistor (derived)",
         "analysis": "sim/ro-array-operating-point/analysis/operating-point.py",
@@ -303,9 +302,6 @@ def main(argv: list[str] | None = None) -> int:
             "ro_ring5_swing_and_current": sorted({d['record_id'] for d in ring5_pts.values()}),
             "ro_array_sizing": [sizing['record_id']] if sizing else [],
         },
-        "author": args.author,
-        "timestamp_utc": now.isoformat(),
-        "repo_sha": sha,
         **summary,
     }
     result = mint_record(OUT_RECORDS, REPO_ROOT, rid, header, body, summary_out,

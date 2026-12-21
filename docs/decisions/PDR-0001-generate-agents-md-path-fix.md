@@ -5,7 +5,7 @@ status: Accepted
 date: 2026-09-14
 deciders: Champion direction on issue #523 (2026-11-15) carried the recommendation out; acceptance is recorded through that PR's normal review lifecycle with operator ratification of the docs/decisions ratification hold — not the spec two-key mechanism — see "Does the two-key mechanism apply?" below
 supersedes: n/a
-superseded_by: n/a
+superseded_by: "no successor record — superseded 2026-12-07 by the operator's option-a ruling on issue #927, which removed the generator this record governs (see \"Supersession (2026-12-07)\" at the end of this record)"
 related: "#75 (the issue this record resolves the option-selection for); .loom/scripts/generate-agents-md.sh (the broken script); .loom/install-metadata.json (its manifest entry); ratification/ee-key/SKILL.md, ratification/market-key/SKILL.md, and their rubric.md files (read and found inapplicable to this record's subject matter — see below); spec/README.md and spec/decision-records/DR-0001 (the frontmatter/status convention this record reuses)"
 ---
 
@@ -13,6 +13,16 @@ related: "#75 (the issue this record resolves the option-selection for); .loom/s
 
 ## Status
 
+- 2026-12-07: **Superseded — see "Supersession (2026-12-07)" at the end of
+  this record.** By the operator's option-`a` ruling on issue #927
+  (2026-12-06) the repo-owned generator this record governs is removed,
+  together with everything that existed only to keep it installed: the
+  script, `tools/test_generate_agents_md.py`, its `lint` step in
+  `.github/workflows/ci.yml`, and the `.loom/resync-ignore` pin with its
+  `.loom/resync-pin-base` row. `.loom/AGENTS.md` stays, delivered by
+  resync. The acceptance below is not withdrawn; nothing in this record is
+  to be carried out again. This entry rides the `docs/decisions/**`
+  ratification hold, which the operator's ruling covers.
 - 2026-11-28: **Updated — see "Update (2026-11-28)" at the end of this
   record.** Upstream retired the installed generator (moved out of
   `defaults/`, declared in `defaults/.loom-retired.list`), so the premise of
@@ -372,3 +382,109 @@ Unchanged from the 2026-11-15 entry: this section is not self-declared. It
 rides the PR's normal review lifecycle and, because it touches
 `docs/decisions/**`, Champion's ratification hold — the operator signs off on
 it. No spec row is touched and nothing ratified is relaxed.
+
+## Supersession (2026-12-07): the generator is removed
+
+Appended, not retro-edited: every section above stands as written. This
+section records the decision that removed the script this record governs,
+and it supersedes the Decision and the 2026-11-28 update: the local-fix
+recommendation has nothing left to apply to, and the pin that update
+describes no longer exists. `status: Accepted` is left as ratified — the
+acceptance was the operator's and is not withdrawn here — and
+`superseded_by` names this supersession. Tracked as issue #927.
+
+### Decision
+
+On 2026-12-06 the operator chose option `a` of issue #927 (attended
+`/fleet:decide` round `20261206-r27`, recorded on that issue): remove the
+repo-owned generator and everything that exists only to keep it installed.
+The two alternatives were to re-sync the fork to Loom's current render
+(every line of the cost remains, for a script nothing invokes) and to keep
+it as it was (a manual run dirties `.loom/AGENTS.md` until the next resync
+reverts it).
+
+### Evidence the decision rested on
+
+Re-verified 2026-12-07 on `main` at `86ad13d8` (installed Loom `0.20.103`,
+recorded `loom_commit` `93013fd8792`), before the removal:
+
+- **Nothing ran the generator.** Its only in-tree reader was its own test
+  (`tools/test_generate_agents_md.py`, `SCRIPT` at line 31); the `ci.yml`
+  paragraph that justified the test said so itself. The header still
+  claimed that `scripts/check-agents-md-sync.sh` "fails CI" on stale output
+  (line 18); no such gate exists in this repo, as this record's Context
+  already found.
+- **Resync delivers the artifact it was kept to render.** `.loom/AGENTS.md`
+  is listed in `installed_files` in `.loom/install-metadata.json`, was not
+  pinned, and seven resync commits had rewritten it since the 2026-08-20
+  install (`git log -- .loom/AGENTS.md`). Against the Loom source at the
+  recorded `loom_commit`, both `.loom/AGENTS.md` and `.loom/CLAUDE.md` are
+  byte-identical to `defaults/.loom/AGENTS.md` and `defaults/.loom/CLAUDE.md`,
+  and all three `agents-md:include` ranges of `.loom/CLAUDE.md` appear
+  verbatim in `.loom/AGENTS.md`. `resync-installed.sh` records that the
+  shipped template "carries no placeholder"
+  (`create_loom_agents_md_if_missing()`, lines 3822-3825 at that commit).
+- **The fork's render had diverged from the installed file.** Loom's
+  `0.20.84` resync (`10b20e5f`, 2026-12-03) dropped the two install-date
+  lines from `.loom/AGENTS.md`; the fork still emitted them (lines 148 and
+  187) and an older header. At `86ad13d8`:
+
+  ```
+  $ ./.loom/scripts/generate-agents-md.sh --stdout | diff .loom/AGENTS.md -
+  2c2
+  <      Produced by scripts/generate-agents-md.sh from the
+  ---
+  >      Produced by defaults/scripts/generate-agents-md.sh from the
+  12a13,14
+  > **Installation Date**: 2026-08-20
+  >
+  161a164
+  > Last updated: 2026-08-20
+  ```
+
+  The test pinned that divergence as correct
+  (`tools/test_generate_agents_md.py:107-108`).
+
+Two statements of the 2026-11-28 update no longer held as written. The pin
+was "load-bearing against deletion" only because the CI step existed. And
+the generator's render no longer matched the file it targets.
+
+### What was removed
+
+- `.loom/scripts/generate-agents-md.sh`
+- `tools/test_generate_agents_md.py`
+- The `tools/test_generate_agents_md.py` step in the `lint` job, and the
+  header paragraph that justified it, in `.github/workflows/ci.yml`
+- The `.loom/resync-ignore` entry with its comment, and the
+  `.loom/resync-pin-base` row
+
+### What follows
+
+1. **The pin ended the only way it could.** The `.loom/resync-ignore`
+   comment set one exit condition — "The pin ends only if this repo itself
+   deletes or relocates the script, never by a resync" — and this repo
+   deleted it.
+2. **`.loom/AGENTS.md` is unchanged and stays resync-managed.** The root
+   `AGENTS.md` managed block points at it and is unaffected.
+3. **A local edit to `.loom/CLAUDE.md`'s marker ranges has no supported
+   path into `.loom/AGENTS.md`.** It had none before either:
+   `.loom/CLAUDE.md` is unpinned and identical to Loom's source, so resync
+   overwrites a local edit.
+4. **The item-10 signoff envelope was regenerated**, because `ci.yml` is an
+   item-10 member.
+5. **The `installed_files` entry for the script stays in
+   `.loom/install-metadata.json` for the next resync to prune.** That file
+   is the installer's; `prune_stale_manifest_entries()` in
+   `resync-installed.sh` drops an entry whose file is absent here and
+   retired upstream (#14012). If that prune does not happen, remove the
+   entry by hand.
+6. **If Loom stops shipping the template**, a generator can be re-forked
+   from Loom's source tree, where `scripts/generate-agents-md.sh` remains
+   source-tree-only.
+
+### Review path
+
+As for every section of this record: the PR's normal review lifecycle and,
+because it touches `docs/decisions/**`, the `docs/decisions` ratification
+hold. The operator's ruling on issue #927 is the sign-off. No spec row is
+touched and nothing ratified is relaxed.

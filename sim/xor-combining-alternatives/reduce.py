@@ -499,7 +499,7 @@ def emit_record(reqdir, author="loom-builder@sky130-trng"):
     write_corner_bundle(cdir, reqdir, chunks, records_dir=REPO / "sim" / SLUG / "records", rid=rid)
     try:
         summary = {
-            "record_id": rid, "slug": SLUG, "claim": CLAIM, "level": "transistor",
+            "slug": SLUG, "claim": CLAIM, "level": "transistor",
             "status": "simulation-derived; provisional until silicon",
             "seed": "N/A (deterministic transient, no injected noise)",
             "testbench": f"sim/{SLUG}/testbench/tb_xor_alternatives.spice (via sim/{SLUG}/make-requests.py)",
@@ -510,7 +510,6 @@ def emit_record(reqdir, author="loom-builder@sky130-trng"):
             "tolerances": {"w90": TOL_W90, "t0": TOL_T0},
             "points": {v: [dict(temp_c=k[0], vdd_v=k[1], corner=k[2], **p) for k, p in pts[v].items()] for v in VARIANTS},
             "reduction": json.loads(json.dumps(red, default=str)),
-            "supersedes": "(none)", "author": author, "timestamp_utc": now.isoformat(), "repo_sha": sha,
         }
         out = mint_record(REPO / "sim" / SLUG / "records", REPO, rid, header, body, summary,
                           author=author, now=now, sha=sha)
