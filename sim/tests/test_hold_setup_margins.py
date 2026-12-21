@@ -32,17 +32,24 @@ hand and whose margins are worked out in this file:
 """
 from __future__ import annotations
 
+import io
 import json
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stderr
 from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
 
 REPO = Path(__file__).resolve().parents[2]
+BLOCK = REPO / "sim" / "post-layout-whole-block"
 sys.path.insert(0, str(REPO / "sim" / "bin"))
+sys.path.insert(0, str(BLOCK))
 from loadmod import load_module  # noqa: E402
+import pvt_deck_map as PVT  # noqa: E402
 
-SCRIPT = REPO / "sim" / "post-layout-whole-block" / "analysis" / "hold-setup-margins.py"
+SCRIPT = BLOCK / "analysis" / "hold-setup-margins.py"
 HSM = load_module("hold_setup_margins", SCRIPT)
 
 #: the synthetic model's delays (ps), named so the expected margins below
@@ -264,6 +271,73 @@ class TestRegToReg(unittest.TestCase):
         self.assertEqual([p["capture"] for p in res["fifo_registers"]["raw_level"]["from_sampler"]], ["F3"])
         self.assertEqual(res["fifo_registers"]["raw_mem"]["reg_to_reg"]["paths"], 0)
 
+    def test_a_flop_driving_both_q_and_qn_launches_on_either(self):
+        # Q and QN are both the d_dff's outputs (driver registers both, so
+        # fanin_delays stops at either): a cone that reads QN is a
+        # register-to-register path from that flop, not a testbench input
+        extra = ("Ainvq [qn1] [nqn1] minvq\n"
+                 ".model minvq d_genlut(table_values=\"10\" rise_delay=[4e-11] fall_delay=[3e-11] input_load=[0])\n"
+                 "AF5 nqn1 dn_leaf_B null dn_pol0_rst_n q5 null mF5\n"
+                 ".model mF5 d_dff(rise_delay=2e-10 fall_delay=2.2e-10 clk_delay=1e-12 set_delay=1e-12 reset_delay=1e-12 ic=0)")
+        text = _model(extra).replace("dn_pol0_rst_n q1 null mF1", "dn_pol0_rst_n q1 qn1 mF1")
+        g = HSM.parse_model(text)
+        self.assertEqual((g.driver["q1"], g.driver["qn1"]), ("F1", "F1"))
+        self.assertEqual((g.flop_of("q1"), g.flop_of("qn1")), ("F1", "F1"))
+        res = _time(text)
+        paths = {(p["launch"], p["launch_q"], p["capture"]): p for p in res["reg_to_reg"]["paths"]}
+        self.assertEqual(set(paths), {("F1", "q1", "F2"), ("F1", "qn1", "F5")})
+        # F1 on leaf A, F5 on leaf B through minvq: the F1 -> F2 numbers by hand
+        p = paths[("F1", "qn1", "F5")]
+        # the physical net is kept; the register is the flop's, not the net's
+        self.assertEqual((p["launch_q"], p["launch_register"]), ("qn1", "q1"))
+        self.assertEqual((p["a_launch_ps"], p["a_capture_ps"]), (151.0, 251.0))
+        self.assertEqual((p["clk_to_q_min_ps"], p["clk_to_q_max_ps"]), (200.0, 220.0))
+        self.assertEqual((p["logic_min_ps"], p["logic_max_ps"]), (30.0, 40.0))
+        self.assertEqual(p["hold_margin_ps"], 130.0)
+        self.assertEqual(p["setup_margin_ps"], 251.0 + TS_PS - (151.0 + 220.0 + 40.0))
+        self.assertEqual(res["reg_to_reg"]["summary"]["paths"], 2)
+        # QN never falls into the testbench-input branch
+        self.assertEqual(res["boundary"]["inputs"], ["dn_bus_we"])
+        self.assertEqual([p["source"] for p in res["boundary"]["sampler_paths"]], ["dn_raw_bit"])
+
+    def _fifo_dual_output_report(self, q_name, qn_name):
+        # F1 drives Q and QN; F2 captures Q, F5 captures QN (through minvq).
+        # Whichever output carries the FIFO name, both paths launch from the
+        # raw_count register, so its table must count both and show the worst.
+        extra = ("Ainvq [qn1] [nqn1] minvq\n"
+                 ".model minvq d_genlut(table_values=\"10\" rise_delay=[1.5e-10] fall_delay=[1.5e-10] input_load=[0])\n"
+                 "AF5 nqn1 dn_leaf_A null dn_pol0_rst_n q5 null mF5\n"
+                 ".model mF5 d_dff(rise_delay=2e-10 fall_delay=2.2e-10 clk_delay=1e-12 set_delay=1e-12 reset_delay=1e-12 ic=0)")
+        text = (_model(extra).replace("dn_pol0_rst_n q1 null mF1", f"dn_pol0_rst_n {q_name} {qn_name} mF1")
+                .replace("[q1]", f"[{q_name}]").replace("[qn1]", f"[{qn_name}]"))
+        return _time(text)
+
+    def test_dual_output_flop_counts_under_its_fifo_register_either_name(self):
+        for q_name, qn_name in (("dn_raw_count_0_", "qn1"), ("q1", "dn_raw_count_0_")):
+            res = self._fifo_dual_output_report(q_name, qn_name)
+            by_launch = {p["launch_q"]: p for p in res["reg_to_reg"]["paths"] if p["launch"] == "F1"}
+            self.assertEqual(set(by_launch), {q_name, qn_name}, (q_name, qn_name))
+            for p in by_launch.values():          # physical net kept, register from the flop
+                self.assertEqual(p["launch_register"], "raw_count")
+            row = res["fifo_registers"]["raw_count"]["reg_to_reg"]
+            self.assertEqual(row["paths"], 2, (q_name, qn_name))
+            self.assertEqual(row["min_hold_margin_ps"],
+                             min(p["hold_margin_ps"] for p in by_launch.values()))
+
+    def test_dual_output_capture_flop_counts_under_its_fifo_register_either_name(self):
+        # The capture side of the flop above: F2 captures F1's Q through inv1,
+        # driving Q and QN. Whichever output carries the FIFO name, the path's
+        # capture_register -- what fifo_registers.<r>.reg_to_reg also selects
+        # on -- is the flop's register, never the first output's net name
+        for q_name, qn_name in (("dn_raw_sr_0_", "qn2"), ("q2", "dn_raw_sr_0_")):
+            res = _time(_model().replace("dn_pol0_rst_n q2 null mF2",
+                                         f"dn_pol0_rst_n {q_name} {qn_name} mF2"))
+            p = {(x["launch"], x["capture"]): x for x in res["reg_to_reg"]["paths"]}[("F1", "F2")]
+            self.assertEqual(p["capture_register"], "raw_sr", (q_name, qn_name))
+            row = res["fifo_registers"]["raw_sr"]["reg_to_reg"]
+            self.assertEqual(row["paths"], 1, (q_name, qn_name))
+            self.assertEqual(row["min_hold_margin_ps"], p["hold_margin_ps"])
+
 
 class TestBoundary(unittest.TestCase):
     def test_sampler_capture_is_racy_by_lot_at_the_default_range(self):
@@ -300,6 +374,23 @@ class TestBoundary(unittest.TestCase):
         self.assertEqual(p["slack_max_ps"], 151.0 - (50.0 + 300.0))     # -199 < 0
         self.assertEqual(res["boundary"]["sampler_summary"]["safe"], 1)
 
+    def test_sampler_capturing_flop_counts_under_its_fifo_register_either_name(self):
+        # F3 captures the sampler pin; give it Q and QN with the FIFO name on
+        # one of them alone. capture_register -- what fifo_registers.<r>.from_sampler
+        # and the sampler_summary labels are built from -- is the flop's
+        # register either way, never the first output's net name
+        for q_name, qn_name in (("q3", "dn_raw_count_0_"), ("dn_raw_count_0_", "qn3")):
+            res = _time(_model().replace("dn_pol0_rst_n q3 null mF3",
+                                         f"dn_pol0_rst_n {q_name} {qn_name} mF3"))
+            p = res["boundary"]["sampler_paths"][0]
+            self.assertEqual((p["source"], p["capture"]), ("dn_raw_bit", "F3"))
+            self.assertEqual(p["capture_register"], "raw_count", (q_name, qn_name))
+            self.assertEqual([x["capture"] for x in res["fifo_registers"]["raw_count"]["from_sampler"]],
+                             ["F3"], (q_name, qn_name))
+            # the label is built from the same field: the register, not the net
+            self.assertEqual(res["boundary"]["sampler_summary"]["same_edge_by_lot"],
+                             ["raw_count:F3"], (q_name, qn_name))
+
     def test_testbench_input_setup_against_the_skew(self):
         res = _time(_model())
         self.assertEqual(res["boundary"]["inputs"], ["dn_bus_we"])
@@ -313,6 +404,17 @@ class TestBoundary(unittest.TestCase):
         p = res["boundary"]["sampler_paths"][0]
         self.assertEqual(p["slack_min_ps"], 151.0 - (100.0 + RB_BUF))
         self.assertEqual(p["slack_max_ps"], 151.0 - (100.0 + RB_BUF))
+
+    def test_sampler_setup_margin_takes_the_late_launch(self):
+        # setup against the next edge is worst-case: the LATEST launch through
+        # the LONGEST cone, as the register-to-register setup takes max(clk->Q)
+        # + max(logic); a testbench input switches at one instant (early ==
+        # late), so its margin (test_testbench_input_setup_against_the_skew)
+        # is the same number either way
+        res = _time(_model())
+        p = res["boundary"]["sampler_paths"][0]
+        self.assertEqual(p["setup_margin_ps"], p["a_capture_ps"] + TS_PS - (157.0 + RB_BUF))
+        self.assertEqual(p["setup_margin_ps"], 151.0 + TS_PS - (157.0 + RB_BUF))
 
 
 class TestSectionAndCli(unittest.TestCase):
@@ -352,9 +454,61 @@ class TestSectionAndCli(unittest.TestCase):
             self.assertFalse(out.exists())
 
     def test_point_argument_shape(self):
-        self.assertEqual(HSM._parse_point("ff:-40:1.98"), ("ff", -40.0, 1.98))
+        self.assertEqual(HSM.parse_point("ff:-40:1.98"), ("ff", -40.0, 1.98))
+        self.assertEqual(HSM.parse_point("tt:27:1.8"), ("tt", 27.0, 1.8))
         with self.assertRaises(ValueError):
-            HSM._parse_point("ff:-40")
+            HSM.parse_point("ff:-40")
+        with self.assertRaises(PVT.DeckMapError):
+            HSM.parse_point("tt:25:1.8")
+
+    def test_cli_unmapped_point_refuses_before_pdk(self):
+        with tempfile.TemporaryDirectory() as td:
+            out = Path(td) / "t.json"
+            for extra in ([], ["--libs-ref", td]):
+                err = io.StringIO()
+                with mock.patch.object(HSM, "load_module",
+                                       side_effect=AssertionError("should not load make-requests")):
+                    with redirect_stderr(err), self.assertRaises(SystemExit) as cm:
+                        HSM.main(["--point", "tt:25:1.8", *extra, "--out", str(out)])
+                self.assertEqual(cm.exception.code, 2, extra)
+                self.assertIn("no Liberty deck mapping", err.getvalue())
+                self.assertFalse(out.exists())
+
+    def test_parse_point_single_definition(self):
+        G = load_module("test_hsm_make_gate_model", BLOCK / "make-gate-model.py")
+        mr = load_module("test_hsm_make_requests", BLOCK / "make-requests.py")
+        self.assertIs(G.parse_point, PVT.parse_point)
+        self.assertIs(mr.parse_point, PVT.parse_point)
+        self.assertIs(HSM.parse_point, PVT.parse_point)
+
+    def test_point_without_libs_ref_loads_make_requests_once(self):
+        calls = []
+        fake_deck = SimpleNamespace(
+            text=_model(),
+            fields={
+                "liberty_deck": "/x/sky130_fd_sc_hd__ff_n40C_1v95.lib",
+                "liberty_sha256": "abc123",
+                "gate_model_sha256": "def456",
+                "routed_netlist_sha256": "789abc",
+            },
+        )
+        fake_mr = SimpleNamespace(
+            resolve_libs_ref=lambda arg: Path("/fake/libs.ref"),
+            point_gate_model=lambda libs_ref, proc, temp, supply: fake_deck,
+        )
+
+        def fake_load(name, path, register=False):
+            calls.append((name, Path(path)))
+            return fake_mr
+
+        with tempfile.TemporaryDirectory() as td:
+            out = Path(td) / "t.json"
+            with mock.patch.object(HSM, "load_module", side_effect=fake_load):
+                rc = HSM.main(["--point", "ff:-40:1.98", "--out", str(out)])
+            self.assertEqual(rc, 0)
+            self.assertEqual(len(calls), 1)
+            self.assertEqual(calls[0][0], "make_requests")
+            self.assertTrue(out.exists())
 
 
 if __name__ == "__main__":

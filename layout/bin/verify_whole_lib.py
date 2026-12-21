@@ -7,6 +7,13 @@ or reads a GDS, so ``layout/test_verify_whole.py`` can exercise it without the
 PDK on the PR-blocking CI path (the klt library import is the one soft
 dependency; the tests skip the groups that need it when it is absent).
 
+The ngspice ``+``-line folder is ``_pex_rewrite.join_continuations`` (issue
+#638's shared home; imported since #881 rather than forked -- this module's
+own copy silently swallowed a deck that opened with an orphan ``+`` line,
+where the shared one refuses with a ``BuildError``). So importing this module
+by name needs ``layout/bin`` on ``sys.path``; every importer
+(``verify-whole.py``, ``test_verify_whole.py``) puts it there first.
+
 Mixed-level comparison boundary (what the generated reference declares)
 ----------------------------------------------------------------------
 
@@ -32,10 +39,14 @@ import re
 from collections import Counter, defaultdict
 from pathlib import Path
 
+from _pex_rewrite import join_continuations
+
 POWER_PINS = {"VPWR": "vdd", "VPB": "vdd", "VGND": "vss"}
-#: Pins a layout-side abstracted stub never carries (the deck's global
-#: substrate net; see the extract report warnings) and the reference
-#: therefore does not carry either.
+#: Pins neither side of the comparison carries. klt 0.6.0 dropped ``VNB`` from
+#: the layout-side stubs; klt 0.8.0 keeps it (merged from the LEF ``pwell`` pin
+#: and bound by probing the LEF box centre, so a measured minority of instances
+#: land on unrelated signal/supply nets). ``strip_substrate_pins`` removes it
+#: from the extracted netlist so both sides stay VNB-free (limitation L2).
 DROPPED_STUB_PINS = {"VNB"}
 POWER_ONLY = {"VPWR", "VGND", "VPB", "VNB"}
 
@@ -51,16 +62,6 @@ class VerifyError(RuntimeError):
 
 #: whitespace-split that keeps single-quoted xschem expressions whole
 _TOKEN = re.compile(r"(?:[^\s']|'[^']*')+")
-
-
-def join_continuations(text: str) -> list[str]:
-    out: list[str] = []
-    for line in text.split("\n"):
-        if line.startswith("+") and out:
-            out[-1] += " " + line[1:].strip()
-        else:
-            out.append(line)
-    return out
 
 
 def parse_subckts(text: str) -> dict[str, dict]:
@@ -267,6 +268,52 @@ def build_reference(
 # --------------------------------------------------------------------------
 # layout netlist pin canonicalisation
 # --------------------------------------------------------------------------
+
+
+def strip_substrate_pins(text: str, top: str) -> tuple[str, dict]:
+    """Remove ``DROPPED_STUB_PINS`` from every pin-only stub ``.SUBCKT`` and
+    from every instance of such a stub in *text* (klt >= 0.8.0 layout side).
+
+    Only pins of device-free stubs are touched; the top circuit's own pins and
+    every MOSFET are left alone. Returns the rewritten text and facts
+    recording what was removed and where each removed pin had landed
+    (``same_net_as_vgnd`` vs ``other_net``), so the disclosure is measured,
+    not asserted.
+    """
+    stubs = {k: v["ports"] for k, v in parse_subckts(text).items() if k != top and not v["cards"]}
+    drop_idx = {k: [i for i, p in enumerate(v) if p in DROPPED_STUB_PINS] for k, v in stubs.items()}
+    drop_idx = {k: v for k, v in drop_idx.items() if v}
+    facts = {"stub_types_with_substrate_pin": len(drop_idx), "instances_stripped": 0,
+             "same_net_as_vgnd": 0, "other_net": 0, "other_net_examples": {}}
+    out: list[str] = []
+    for line in join_continuations(text):
+        tok = _TOKEN.findall(line.strip())
+        if tok and tok[0].upper() == ".SUBCKT" and len(tok) > 1 and tok[1] in drop_idx:
+            keep = [t for i, t in enumerate(tok[2:]) if i not in drop_idx[tok[1]]]
+            out.append(" ".join(tok[:2] + keep))
+        elif tok and tok[0][0] in "Xx" and not line.startswith("*") and len(tok) > 2 and tok[-1] in drop_idx:
+            cell, conns = tok[-1], tok[1:-1]
+            ports = stubs[cell]
+            if len(conns) != len(ports):
+                raise VerifyError(f"{tok[0]}: {len(conns)} nets for stub {cell} ({len(ports)} pins)")
+            vgnd = conns[ports.index("VGND")] if "VGND" in ports else None
+            for i in drop_idx[cell]:
+                facts["instances_stripped"] += 1
+                if conns[i] == vgnd:
+                    facts["same_net_as_vgnd"] += 1
+                else:
+                    facts["other_net"] += 1
+                    ex = facts["other_net_examples"]
+                    key = conns[i][:40]
+                    ex[key] = ex.get(key, 0) + 1
+            keep = [t for i, t in enumerate(conns) if i not in drop_idx[cell]]
+            out.append(" ".join([tok[0], *keep, cell]))
+        else:
+            out.append(line)
+    facts["other_net_examples"] = dict(sorted(facts["other_net_examples"].items(), key=lambda kv: -kv[1])[:6])
+    # The committed LVS input ends with a blank line after the final .ENDS.
+    # Spell that terminator explicitly, independent of continuation folding.
+    return "\n".join(out).rstrip("\n") + "\n\n", facts
 
 
 def top_pins(text: str, top: str) -> list[str]:

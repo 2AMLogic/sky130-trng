@@ -7,11 +7,14 @@ Standard library only. Everything runs in temporary directories; nothing is writ
 """
 from __future__ import annotations
 
+import ast
+import hashlib
 import json
 import os
 import re
 import subprocess
 import sys
+import tarfile
 import tempfile
 import unittest
 from pathlib import Path
@@ -22,6 +25,7 @@ sys.path.insert(0, str(REPO / "sim" / "bin"))
 sys.path.insert(0, str(REPO / "sim" / "tests"))
 import evidence_record as er  # noqa: E402
 import fake_klt  # noqa: E402
+from loadmod import load_module  # noqa: E402
 
 
 def use_fake_klt(case, tmp, mode="ok"):
@@ -226,6 +230,87 @@ class ArtifactCollision(unittest.TestCase):
                          [f"sim/slug/runs/{rid}/one.txt", f"sim/slug/runs/{rid}/two.txt"])
 
 
+class SdfEvidence(unittest.TestCase):
+    slug = "digital-sdf-timed-verification"
+    public_names = frozenset({
+        "timed-declared.report.json", "input-hashes.json", "trng_digital.baseline.sdf.gz",
+        "timed-declared.model-observations.txt",
+    })
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.work = Path(self.tmp.name)
+        self.stage = self.work / "stage"
+        self.stage.mkdir()
+        self.sdf = load_module("sdf", REPO / "sim" / self.slug / "harness/fv-sdf-cosim.py")
+
+    def test_only_detected_mistarget_may_lack_a_report(self):
+        control = "ctl-sdf-mistargeted"
+        report = self.work / "report.json"
+        report.write_text("")
+        stderr = '{"error":{"message":"SDF did not fully apply"}}'
+        run = {"dir": self.work, "rc": 1, "report": None, "stderr": stderr}
+        self.assertEqual(self.sdf.report_evidence(control, run, True),
+                         {"ctl-sdf-mistargeted.stderr.json": stderr + "\n"})
+        for label, detected, changes in [
+                (control, False, {}), (control, True, {"stderr": "  "}),
+                (control, True, {"rc": 0}), ("timed-declared", True, {})]:
+            with self.subTest(label=label, changes=changes), self.assertRaises(ValueError):
+                self.sdf.report_evidence(label, run | changes, detected)
+        for contents in ["unexpected stdout", "{}", '{"status":"pass"}']:
+            report.write_text(contents)
+            with self.assertRaises(ValueError):
+                self.sdf.report_evidence("timed-declared", run, False)
+
+    def test_private_archive_and_public_run_share_the_record_id(self):
+        root = self.work / "repo"
+        history = Path("sim") / self.slug / "runs/20261009-172301-8cbd26a"
+        trace = "ctl-delay-shift.observations.txt"
+        (root / history).mkdir(parents=True)
+        historical = (REPO / history / trace).read_bytes()
+        (root / history / trace).write_bytes(historical)
+        (self.stage / trace).write_bytes(historical)
+        for name in self.public_names:
+            (self.stage / name).write_text(name)
+        archive, public = self.sdf.partition_artifacts(self.stage)
+
+        def mint():
+            return er.mint_behavioral_record(root, self.slug, "c", "body", {},
+                                             artifacts=[archive], public_artifacts=public)
+
+        use_fake_klt(self, self.work, mode="partial")
+        with self.assertRaisesRegex(SystemExit, "artifact put failed"):
+            mint()
+        self.assertEqual(set(snapshot(root / "sim")), {str(history.relative_to("sim") / trace)})
+        self.assertFalse((root / "manifests").exists())
+        staged, = (root / ".artifact-staging").glob(f"*/{archive.name}")
+        with tarfile.open(staged) as tar:
+            self.assertEqual(tar.getnames(), [trace])
+            self.assertEqual(tar.extractfile(trace).read(), historical)
+
+        # Retry with a fresh id, as a campaign rerun would. The old staging
+        # directory must neither be published nor attached to the new record.
+        (self.work / "bin/mode").write_text("ok")
+        with mock.patch.object(er, "git_short_sha", return_value="123abcd"):
+            rid = mint()
+        base = root / "sim" / self.slug
+        self.assertEqual({p.name for p in (base / "runs" / rid).iterdir()}, self.public_names)
+        record = json.loads((base / "records" / f"{rid}.json").read_text())
+        self.assertEqual(record["record_id"], rid)
+        manifest = root / record["artifact_manifest"]
+        entry, = json.loads(manifest.read_text())["entries"]
+        self.assertEqual(entry["name"], f"sim/{self.slug}/runs/{rid}/{archive.name}")
+        self.assertEqual(entry["sha256"], hashlib.sha256(staged.read_bytes()).hexdigest())
+        self.assertEqual(set(record["artifacts"]),
+                         {f"sim/{self.slug}/runs/{rid}/{n}" for n in self.public_names | {archive.name}})
+        self.assertIn(manifest.name, (base / "artifacts" / f"{rid}.md").read_text())
+
+    def test_missing_public_artifact_prevents_packaging(self):
+        with self.assertRaisesRegex(ValueError, "missing"):
+            self.sdf.partition_artifacts(self.stage)
+
+
 def snapshot(root: Path):
     return {str(p.relative_to(root)): p.read_bytes() for p in root.rglob("*") if p.is_file()}
 
@@ -380,6 +465,12 @@ class PublicationIntegrity(unittest.TestCase):
     def test_artifact_copy_failure_behavioral(self):
         self._inject("_link_noreplace", lambda: self.behav(artifacts=[self.art]))
 
+    def test_late_publication_failure_rolls_back_public_and_private_metadata(self):
+        public = self.tmp / "public.json"
+        public.write_text("{}")
+        self._inject("_link_noreplace", lambda: er.mint_behavioral_record(
+            self.root, "slug", "c", "b", {}, artifacts=[self.art], public_artifacts=[public]))
+
     def test_publication_failure_mint_record(self):
         self._inject("_link_noreplace", lambda: self.mint_rec({"x": 1}, rid="20260101-000009-abc1234"))
 
@@ -511,6 +602,78 @@ class ReservedSummaryKeys(unittest.TestCase):
         self.assertIn(f"`{rec['repo_sha']}`", md)
 
 
+class ReservedRecordKeys(unittest.TestCase):
+    """Issue #935: mint_record owns the JSON provenance keys the way
+    mint_behavioral_record does (issue #276) -- written from the same
+    arguments as the markdown footer and appended after the caller's keys, so
+    the two halves of a record cannot state different provenance."""
+
+    RID = "20260101-000000-abc1234"
+    WRITER_KEYS = [k for k in er.RESERVED_RECORD_KEYS if k != "repo_dirty_paths"]
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.root = Path(self._tmp.name) / "repo"
+        self.root.mkdir()
+        self.recs = self.root / "sim" / "slug" / "records"
+
+    def mint(self, summary, rid=RID, **kw):
+        import datetime as dt
+        args = {"author": "t", "now": dt.datetime(2026, 1, 1, tzinfo=dt.timezone.utc), "sha": "abc1234"}
+        return er.mint_record(self.recs, self.root, rid, [f"# {rid}", ""], "body\n", summary, **{**args, **kw})
+
+    def test_every_reserved_key_rejected_without_output(self):
+        # The case that matters is a summary cloned from an earlier record: it
+        # arrives carrying the parent's whole writer-owned tail.
+        for key in er.RESERVED_RECORD_KEYS:
+            with self.subTest(key=key):
+                with self.assertRaises(SystemExit) as cm:
+                    self.mint({key: "inherited", "ok": 1})
+                self.assertIn(f"'{key}'", str(cm.exception))
+                self.assertEqual(list(self.root.rglob("*")), [])
+
+    def test_all_conflicting_keys_named(self):
+        with self.assertRaises(SystemExit) as cm:
+            self.mint({"repo_sha": "x", "supersedes": "x", "fine": 1})
+        msg = str(cm.exception)
+        self.assertIn("'repo_sha'", msg)
+        self.assertIn("'supersedes'", msg)
+        self.assertNotIn("'fine'", msg)
+
+    def test_reserved_set_covers_writer_json_fields(self):
+        _, js = self.mint({})
+        rec = json.loads(js.read_text())
+        # repo_dirty_paths is conditional (issue #666): a mint whose tree is
+        # clean -- or unknown, like this non-repo fixture -- omits it.
+        self.assertEqual(list(rec), self.WRITER_KEYS)
+
+    def test_ordinary_summary_shape_and_provenance_agree(self):
+        import datetime as dt
+        md, js = self.mint({"verdict": "PASS", "n": 3}, supersedes="20251231-235959-0000000")
+        rec = json.loads(js.read_text())
+        self.assertEqual(rec["verdict"], "PASS")
+        self.assertEqual(rec["n"], 3)
+        self.assertEqual(list(rec)[:2], ["verdict", "n"])  # caller keys first, writer keys appended
+        self.assertEqual(list(rec)[2:], self.WRITER_KEYS)
+        self.assertEqual(rec["record_id"], self.RID)
+        self.assertEqual((rec["author"], rec["repo_sha"]), ("t", "abc1234"))
+        self.assertEqual(rec["timestamp_utc"], dt.datetime(2026, 1, 1, tzinfo=dt.timezone.utc).isoformat())
+        self.assertEqual(rec["supersedes"], "20251231-235959-0000000")
+        md_text = md.read_text()
+        # one source for both halves: every JSON value is what the markdown states
+        self.assertTrue(md_text.startswith(f"# {self.RID}\n"), md_text)
+        self.assertIn(f"- Author: {rec['author']}", md_text)
+        self.assertIn(f"- Timestamp (UTC): {rec['timestamp_utc']}", md_text)
+        self.assertIn(f"- Repo commit: `{rec['repo_sha']}`", md_text)
+        self.assertIn(f"- Supersedes: {rec['supersedes']}", md_text)
+
+    def test_default_supersedes_is_the_footers_no_correction_marker(self):
+        md, js = self.mint({})
+        self.assertEqual(json.loads(js.read_text())["supersedes"], "(none)")
+        self.assertEqual(md.read_text().splitlines()[-1], "- Supersedes: (none)")
+
+
 class MintRecordDirtyDisclosure(unittest.TestCase):
     """Issue #676: mint_record discloses working-tree state like
     mint_behavioral_record, and the default record_footer stays unchanged."""
@@ -541,6 +704,7 @@ class MintRecordDirtyDisclosure(unittest.TestCase):
         self.assertIs(rec["repo_dirty"], False)
         self.assertNotIn("repo_dirty_paths", rec)
         self.assertEqual(list(rec)[0], "k")  # caller keys first, writer keys appended
+        self.assertEqual(list(rec), ["k", *er.RESERVED_RECORD_KEYS[:5], "repo_dirty"])
         self.assertIn("- Working tree: clean (matches the cited commit)", md.read_text())
 
     def test_dirty_tracked_file(self):
@@ -570,8 +734,8 @@ class MintRecordDirtyDisclosure(unittest.TestCase):
         self.assertIn(f"({n} paths differ", md.read_text())
 
     def test_summary_key_clash_raises_and_writes_nothing(self):
-        for key in ("repo_dirty", "repo_dirty_paths"):
-            with self.assertRaises(SystemExit):
+        for key in er.RESERVED_RECORD_KEYS:
+            with self.subTest(key=key), self.assertRaises(SystemExit):
                 self.mint(summary={key: 1})
         self.assertFalse(self.recs.exists())
 
@@ -730,6 +894,45 @@ class DirtyTreeDisclosure(unittest.TestCase):
         self.assertEqual(set(rec), set(er.RESERVED_BEHAVIORAL_KEYS))
 
 
+def _sharded(*ids):
+    return {"environment": {"remote": {"fleet": [{"job_id": j, "state": "done"} for j in ids]}}}
+
+
+class FleetJobIds(unittest.TestCase):
+    """er.fleet_job_ids: the one reader of "which fleet jobs produced this response" (issue #930)."""
+
+    def test_sharded_run_lists_every_shard(self):
+        self.assertEqual(er.fleet_job_ids(_sharded("j1", "j2")), ["j1", "j2"])
+
+    def test_single_job_run_lists_its_job(self):
+        self.assertEqual(er.fleet_job_ids({"environment": {"remote": {"job_id": "klt-sim-1"}}}), ["klt-sim-1"])
+
+    def test_local_run_is_empty_never_a_placeholder(self):
+        for resp in ({"environment": {"remote": None}}, {"environment": {}}, {"environment": None}, {}, None):
+            with self.subTest(resp=resp):
+                self.assertEqual(er.fleet_job_ids(resp), [])
+
+    def test_a_fleet_without_job_ids_falls_back_to_the_top_level_job(self):
+        resp = {"environment": {"remote": {"fleet": [{"job_id": None}, {}], "job_id": "j9"}}}
+        self.assertEqual(er.fleet_job_ids(resp), ["j9"])
+
+    def test_a_null_fleet_is_not_a_sharded_run(self):
+        resp = {"environment": {"remote": {"fleet": None, "job_id": "j3"}}}
+        self.assertEqual(er.fleet_job_ids(resp), ["j3"])
+
+    def test_committed_sharded_response_yields_its_nine_shards(self):
+        """The real shape, not a guess: a wake-up-transient response that ran as 9 shards
+        reports them under `remote.fleet[]` and carries no top-level `remote.job_id`."""
+        f = REPO / "sim/wake-up-transient/corners/20261105-101845-49aec1a/det-en-ff.klt-sim.json.gz"
+        import gzip
+        with gzip.open(f, "rt") as fh:
+            resp = json.load(fh)
+        remote = resp["environment"]["remote"]
+        self.assertIsNone(remote.get("job_id"))
+        self.assertEqual(len(remote["fleet"]), 9)
+        self.assertEqual(er.fleet_job_ids(resp), [s["job_id"] for s in remote["fleet"]])
+
+
 class WriteCornerBundle(unittest.TestCase):
     """er.write_corner_bundle: shared corner-bundle writer + collision guard (issue #392)."""
 
@@ -760,6 +963,20 @@ class WriteCornerBundle(unittest.TestCase):
     def test_local_job_label(self):
         self.chunks[0] = ("a", {}, {"environment": {}})
         self.assertEqual(self.write(), ["local (single-unit reference run)"])
+
+    def test_sharded_run_lists_every_shard(self):
+        """A 9-shard fleet run is not "local": the return carries each shard id (issue #930)."""
+        self.chunks[0] = ("a", self.chunks[0][1], _sharded("j1", "j2"))
+        self.assertEqual(self.write(), ["j1", "j2"])
+
+    def test_mixed_chunks_list_their_shards_then_one_entry_per_chunk(self):
+        self.chunks = [("a", {}, _sharded("s1", "s2")), ("b", {}, {"environment": {"remote": {"job_id": "j-1"}}}),
+                       ("c", {}, {"environment": {}})]
+        for n in ("b", "c"):
+            (self.reqdir / n).mkdir()
+            (self.reqdir / n / "request.json").write_text("{}")
+            (self.reqdir / n / "netlist.cir").write_text("* deck\n")
+        self.assertEqual(self.write(), ["s1", "s2", "j-1", "local (single-unit reference run)"])
 
     def test_refuses_existing_record_json(self):
         self.rdir.mkdir()
@@ -1084,6 +1301,267 @@ class NoHandRolledCornerBundleIO(unittest.TestCase):
             "sim/slug/test_local.py": 'gzip.open(cdir / "a.klt-sim.json.gz", "rt")\n',
         }
         self.assertEqual(self._scan(clean), set())
+
+
+# --- static guard: one fleet job-id reader (issue #930) ---
+
+_JOB_KEY, _REMOTE_KEY = "job_id", "remote"
+
+
+def _str(node):
+    return node.value if isinstance(node, ast.Constant) and isinstance(node.value, str) else None
+
+
+def _key_read(node, key: str):
+    """The receiver when `node` is the read `x[key]` or `x.get(key, ...)`, else None."""
+    if isinstance(node, ast.Subscript):
+        return node.value if _str(node.slice) == key else None
+    if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "get"
+            and node.args and _str(node.args[0]) == key):
+        return node.func.value
+    return None
+
+
+def _reads_key(node, key: str) -> bool:
+    return any(_key_read(sub, key) is not None for sub in ast.walk(node))
+
+
+def remote_job_id_reads(root: Path = REPO) -> dict[str, list[tuple[int, str]]]:
+    """Sim-relative paths under `sim/` that read a job id off a response's
+    `environment.remote` themselves, each with the offending `(line, expression)`
+    (issue #930).
+
+    The receiver of a `job_id` read is *remote* when the expression itself
+    indexes with the key "remote" (`x["remote"]["job_id"]`,
+    `x.get("remote", {}).get("job_id")`, inside an f-string too) or is a name
+    assigned from such an expression, directly or through another such name
+    (`rem = x.get("remote")` ... `rem.get("job_id")`). Docstrings, comments and
+    a dict *key* (`{"job_id": ids[0]}`) are not reads, and neither is a job id
+    read off anything else -- a minted record's `klt_sim`, a reduction row.
+    `sim/bin/evidence_record.py` is the reader; test modules build and inspect
+    fixtures by design.
+    """
+    hits: dict[str, list[tuple[int, str]]] = {}
+    for path in sorted((root / "sim").rglob("*.py")):
+        rel = path.relative_to(root).as_posix()
+        if rel == "sim/bin/evidence_record.py" or rel.startswith("sim/tests/") or path.name.startswith("test_"):
+            continue
+        try:
+            tree = ast.parse(path.read_text())
+        except (SyntaxError, ValueError, UnicodeDecodeError):
+            continue
+        nodes = list(ast.walk(tree))
+        sources = {}
+        for n in nodes:
+            if isinstance(n, ast.Assign):
+                sources.update({t.id: n.value for t in n.targets if isinstance(t, ast.Name)})
+            elif isinstance(n, (ast.AnnAssign, ast.NamedExpr)) and isinstance(n.target, ast.Name) and n.value is not None:
+                sources[n.target.id] = n.value
+        remote = set()
+        while True:
+            new = {nm for nm, v in sources.items() if nm not in remote
+                   and (_reads_key(v, _REMOTE_KEY)
+                        or any(isinstance(x, ast.Name) and x.id in remote for x in ast.walk(v)))}
+            if not new:
+                break
+            remote |= new
+        found = []
+        for n in nodes:
+            recv = _key_read(n, _JOB_KEY)
+            if recv is not None and (_reads_key(recv, _REMOTE_KEY)
+                                     or (isinstance(recv, ast.Name) and recv.id in remote)):
+                found.append((getattr(n, "lineno", 0), ast.unparse(n)))
+        if found:
+            hits[rel] = found
+    return hits
+
+
+class NoRemoteJobIdReads(unittest.TestCase):
+    """Static guard (issue #930): no non-test `sim/**/*.py` outside
+    `sim/bin/evidence_record.py` reads a job id off a response's
+    `environment.remote` itself -- `evidence_record.fleet_job_ids` is the one
+    reader, and the only one that knows a sharded run reports `remote.fleet[]`."""
+
+    #: The readers #930 did not enumerate: two one-shot derive scripts and two
+    #: validators that gate on the whole `remote` mapping. The assertion is
+    #: equality, so a converted file must be dropped from here.
+    LEGACY = {
+        "sim/post-layout-ro-ring5-assembled-181/derive.py",
+        "sim/raw-bit-volume-campaign/derive-combining.py",
+        "sim/raw-bit-volume-campaign/transistor_pvt_crosscheck.py",
+        "sim/post-layout-sampler-core/analysis/reduce-active-power-budget.py",
+    }
+
+    def test_no_file_outside_evidence_record_reads_remote_for_a_job_id(self):
+        found = remote_job_id_reads()
+        self.assertEqual(set(found), self.LEGACY,
+                         "a reduction reads environment.remote for a job id itself (extra key), or a "
+                         "converted legacy reader is still allowlisted (missing key) -- call "
+                         f"evidence_record.fleet_job_ids(resp) instead (issue #930): {found}")
+
+    def _scan(self, files: dict[str, str]) -> set[str]:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            for rel, text in files.items():
+                p = root / rel
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_text(text)
+            return set(remote_job_id_reads(root))
+
+    def _flagged(self, src: str) -> bool:
+        """Whether `src`, written as the one file under `sim/`, is flagged.
+
+        It must parse: the detector skips a file it cannot parse, so a typo'd
+        spelling would otherwise pass as "not flagged".
+        """
+        ast.parse(src)
+        return self._scan({"sim/slug/v.py": src + "\n"}) == {"sim/slug/v.py"}
+
+    def test_detector_flags_the_reader_spellings(self):
+        spellings = [
+            'job = (resp.get("environment", {}).get("remote") or {}).get("job_id")',
+            'jobs = [(rs.get("environment", {}).get("remote") or {}).get("job_id") for _, _, rs in mine]',
+            'job = resp["environment"].get("remote", {}).get("job_id")',
+            'rem = (resp.get("environment") or {}).get("remote")\nif not rem or not rem.get("job_id"):\n    pass',
+            'rec = {"klt_sim": {"job_id": env["remote"]["job_id"]}}',
+            'L.append(f"**Batch job**: `{env[\'remote\'][\'job_id\']}`")',
+            'remote = report.get("environment", {}).get("remote") or {}\njobs.append({"job_id": remote.get("job_id")})',
+            'job = env["remote"]\njob_id = job.get("job_id")',
+            'a = env["remote"]\nb = a\nc = b["job_id"]',
+        ]
+        for src in spellings:
+            with self.subTest(src):
+                self.assertTrue(self._flagged(src), "not flagged")
+
+    def test_detector_passes_record_fields_prose_and_exclusions(self):
+        clean = {
+            "sim/slug/reduce.py": 'jobs = [j for _, _, rs in chunks for j in fleet_job_ids(rs)]\n'
+                                 'ids = fleet_job_ids(resp)\nrow = {"job_id": ids[0] if len(ids) == 1 else ids}\n',
+            "sim/slug/record.py": 'combining = (comb.get("klt_sim") or {}).get("job_id")\n'
+                                 'first = rows[0]\nattempt = {"key": k, "job_id": first["job_id"]}\n'
+                                 'L.append(f"original `{a_[\'request\']}` (job `{a_[\'job_id\']}`)")\n',
+            "sim/slug/remote_only.py": 'remotes.append((resp.get("environment") or {}).get("remote"))\n'
+                                      'src["remote"] = doc.get("environment", {}).get("remote")\n',
+            "sim/slug/prose.py": '"""Reads env[\'remote\'][\'job_id\'] in prose only."""\n'
+                                'note = "# env[\'remote\'][\'job_id\']"\n',
+            "sim/bin/evidence_record.py": 'remote = ((resp or {}).get("environment") or {}).get("remote") or {}\n'
+                                         'return remote.get("job_id")\n',
+            "sim/tests/test_helper.py": 'job = resp["environment"]["remote"]["job_id"]\n',
+            "sim/slug/test_local.py": 'job = resp["environment"]["remote"]["job_id"]\n',
+            "sim/slug/broken.py": "def (:\n",
+        }
+        self.assertEqual(self._scan(clean), set())
+
+
+# --- static guard: no reserved record key in a mint_record summary (issue #935) ---
+
+
+def _reserved_summary_keys(root: Path = REPO) -> dict[str, list[tuple[int, str]]]:
+    """Sim-relative paths whose `mint_record(...)` summary carries a writer-owned
+    name (`er.RESERVED_RECORD_KEYS`) the caller assembled itself, each with the
+    `(line, key)` pairs (issue #935).
+
+    The summary is the sixth positional argument or `summary=`. It is checked
+    when it is a dict literal, or a name the same file builds from one: a
+    literal key, or a `name["key"] = ...` store, minus any `name.pop("key")` /
+    `del name["key"]` of that key (a record cloned from an earlier one drops
+    them first). Dicts nested inside the summary are its own data, not record
+    metadata. A summary built in another function is out of reach; the call
+    sites' own tests cover those.
+    """
+    reserved = set(er.RESERVED_RECORD_KEYS)
+    hits: dict[str, list[tuple[int, str]]] = {}
+    for path in sorted((root / "sim").rglob("*.py")):
+        rel = path.relative_to(root).as_posix()
+        if rel == "sim/bin/evidence_record.py" or rel.startswith("sim/tests/") or path.name.startswith("test_"):
+            continue
+        try:
+            tree = ast.parse(path.read_text())
+        except (SyntaxError, ValueError, UnicodeDecodeError):
+            continue
+        nodes = list(ast.walk(tree))
+
+        def literal_keys(d):
+            return [(k.lineno, k.value) for k in d.keys if _str(k) in reserved]
+
+        added: dict[str, list[tuple[int, str]]] = {}
+        dropped: dict[str, set[str]] = {}
+        for n in nodes:
+            targets = []
+            if isinstance(n, ast.Assign):
+                targets = [(t, n.value) for t in n.targets]
+            elif isinstance(n, ast.AnnAssign) and n.value is not None:
+                targets = [(n.target, n.value)]
+            for t, v in targets:
+                if isinstance(t, ast.Name) and isinstance(v, ast.Dict):
+                    added.setdefault(t.id, []).extend(literal_keys(v))
+                elif (isinstance(t, ast.Subscript) and isinstance(t.value, ast.Name)
+                      and _str(t.slice) in reserved):
+                    added.setdefault(t.value.id, []).append((n.lineno, _str(t.slice)))
+            if isinstance(n, ast.Delete):
+                for t in n.targets:
+                    if isinstance(t, ast.Subscript) and isinstance(t.value, ast.Name) and _str(t.slice):
+                        dropped.setdefault(t.value.id, set()).add(_str(t.slice))
+            if (isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "pop"
+                    and isinstance(n.func.value, ast.Name) and n.args and _str(n.args[0])):
+                dropped.setdefault(n.func.value.id, set()).add(_str(n.args[0]))
+        found = []
+        for n in nodes:
+            if not (isinstance(n, ast.Call) and getattr(n.func, "id", getattr(n.func, "attr", None)) == "mint_record"):
+                continue
+            arg = n.args[5] if len(n.args) > 5 else next((k.value for k in n.keywords if k.arg == "summary"), None)
+            if isinstance(arg, ast.Dict):
+                found += literal_keys(arg)
+            elif isinstance(arg, ast.Name):
+                found += [(ln, k) for ln, k in added.get(arg.id, []) if k not in dropped.get(arg.id, set())]
+        if found:
+            hits[rel] = sorted(set(found))
+    return hits
+
+
+class NoReservedKeysInMintSummary(unittest.TestCase):
+    """Static guard (issue #935): `mint_record` writes `RESERVED_RECORD_KEYS`
+    itself, so no call site may put one into the summary it passes -- the
+    writer refuses the clash, and a reducer nothing else exercises would raise
+    on every `--emit` (`output-alias-reread.py` did, green CI notwithstanding)."""
+
+    def test_no_call_site_assembles_a_writer_owned_key(self):
+        self.assertEqual(_reserved_summary_keys(), {},
+                         "a mint_record summary carries a writer-owned key -- drop it and pass the "
+                         "value through the matching mint_record argument (issue #935)")
+
+    def _scan(self, files: dict[str, str]) -> dict:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            for rel, text in files.items():
+                ast.parse(text)
+                p = root / rel
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_text(text)
+            return _reserved_summary_keys(root)
+
+    def test_detector_flags_the_hand_assembled_tails(self):
+        bad = {
+            "sim/a/literal.py": 'mint_record(d, r, rid, h, b, {"x": 1, "author": a}, author=a, now=n, sha=s)\n',
+            "sim/a/spread.py": 'summary = {**S, "record_id": rid, "repo_sha": sha}\n'
+                               'if not mint_record(d, r, rid, h, b, summary, author=a, now=n, sha=s):\n    pass\n',
+            "sim/a/store.py": 'rec = build()\nrec["timestamp_utc"] = now\nout = mint_record(d, r, rid, h, b, rec, author=a, now=n, sha=s)\n',
+            "sim/a/kw.py": 'out = mint_record(d, r, rid, h, b, summary={"supersedes": x}, author=a, now=n, sha=s)\n',
+        }
+        self.assertEqual(set(self._scan(bad)), set(bad))
+
+    def test_detector_passes_nested_ids_pops_and_other_callees(self):
+        clean = {
+            "sim/a/nested.py": 'out = {"points": [{"record_id": 1}]}\nmint_record(d, r, rid, h, b, out, author=a, now=n, sha=s)\n',
+            "sim/a/popped.py": 'rec = dict(old)\nrec["supersedes"] = 1\nrec.pop("supersedes")\n'
+                               'del rec["record_id"]\nrec = {**rec}\nmint_record(d, r, rid, h, b, rec, author=a, now=n, sha=s)\n',
+            "sim/a/other.py": 'x = {"author": 1}\nother(d, r, rid, h, b, x)\n',
+            "sim/bin/evidence_record.py": 'mint_record(d, r, rid, h, b, {"author": 1})\n',
+            "sim/tests/test_x.py": 'mint_record(d, r, rid, h, b, {"author": 1})\n',
+            "sim/a/broken.py": "def (:\n",
+        }
+        clean.pop("sim/a/broken.py")  # ast.parse in _scan would reject it; the detector skips it
+        self.assertEqual(self._scan(clean), {})
 
 
 if __name__ == "__main__":

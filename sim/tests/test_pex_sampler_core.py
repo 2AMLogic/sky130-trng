@@ -6,10 +6,14 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 SIM = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SIM / "bin"))
 from loadmod import load_module
+
+sys.path.insert(0, str(SIM.parent / "layout/bin"))
+from _hashing import sha256_file
 
 SLUG = SIM / "pex-sampler-core"
 RUN = SLUG / "runs/20261121-001303-7330672"
@@ -54,6 +58,23 @@ class SamplerCorePEX(unittest.TestCase):
         self.request = json.loads((point / "req-27c-1.8v.json").read_text())
         self.corners = self.report["corners"]
 
+    def assert_native_netlist(self, tb, request, report):
+        """Bind this point's native response to the deck and included DUT it used."""
+        self.assertEqual(request["netlist"], tb.name)
+        reference = {"scope": "repo", "path": tb.relative_to(SIM.parent).as_posix()}
+        self.assertEqual(report["netlist"], reference)
+        digest = sha256_file(tb)
+        provenance = report["provenance"]["input"]
+        self.assertEqual(provenance["role"], "netlist")
+        self.assertEqual(provenance["content_hash"], f"sha256:{digest}")
+        environment = report["environment"]
+        self.assertEqual(environment["netlist_sha256"], digest)
+        dut = tb.with_name("dut.spice")
+        self.assertCountEqual(environment["netlist_closure"], [
+            dict(reference, sha256=digest),
+            {"scope": "repo", "path": dut.relative_to(SIM.parent).as_posix(), "sha256": sha256_file(dut)},
+        ])
+
     def test_recorded_legs_match_every_delta(self):
         delta = json.loads((RUN / "pex-report.json").read_text())["delta"]
         for side in ("schematic", "extracted"):
@@ -62,9 +83,11 @@ class SamplerCorePEX(unittest.TestCase):
             actual = {}
             point = RUN / "pex/measure" / side
             for temp, vdd in harness.DEFAULT_POINTS:
-                stem = f"{temp:g}c-{vdd:g}v.json"
-                request = json.loads((point / f"req-{stem}").read_text())
-                report = json.loads((point / f"resp-{stem}").read_text())
+                stem = f"{temp:g}c-{vdd:g}v"
+                request = json.loads((point / f"req-{stem}.json").read_text())
+                report = json.loads((point / f"resp-{stem}.json").read_text())
+                with self.subTest(side=side, point=stem):
+                    self.assert_native_netlist(point / f"tb-{stem}.spice", request, report)
                 for corner in harness.response_corners(report, request, vdd):
                     for m in corner["measurements"]:
                         key = (corner["corner_id"], m["name"])
@@ -163,16 +186,74 @@ class RenameExtractedNetlist(unittest.TestCase):
         self._rejects(raw.replace(self.ANCHOR, self.ANCHOR + "\n" + mcard, 1),
                       "is not a subcircuit call")
 
+    #: the sampler outputs whose aliases issue #942 rebuilt in the descriptor
+    OUTPUTS = {"raw_bit", "raw_valid", "ring_bit1", "ring_bit2", "ring_bit3", "ring_bit4"}
+
     def test_net_aliases_match_the_layout_descriptor(self):
         """net-aliases.json must stay the verbatim copy of the layout
         descriptor's cells[0].net_aliases it documents itself as (its
         retirement waits for the #371/#372 PEX re-mint, so drift is
-        guarded here instead)."""
+        guarded here instead).
+
+        Issue #942 is the one sanctioned divergence. The descriptor's six
+        sampler-output aliases were rebuilt from layout/sampler_core/lvs.json;
+        the harness copy could not follow, because it is a pinned input of the
+        signoff-cited run (RUN/input-hashes.json; check_signoff_sim_freshness.py
+        --item 7.analog re-hashes it) and may change only when that run is
+        re-minted from the corrected descriptor. Until then the copy is frozen
+        to the cited run's digest, its stale six are re-labelled -- not
+        re-measured -- by sim/post-layout-sampler-core/analysis/
+        output-alias-reread.py, and any drift beyond those six fails here."""
         layout_aliases = json.loads(
             (SIM.parent / "layout" / "pex-sampler-core" / "pex.json").read_text()
         )["cells"][0]["net_aliases"]
         committed = json.loads((SLUG / "net-aliases.json").read_text())["aliases"]
-        self.assertEqual(committed, layout_aliases)
+        if committed == layout_aliases:
+            return  # re-minted from the corrected descriptor: the verbatim rule holds
+        self.assertEqual(set(committed), set(layout_aliases), "the two tables alias the same nets")
+        moved = {k for k in committed if committed[k] != layout_aliases[k]}
+        for key in moved:
+            self.assertIn(committed[key], self.OUTPUTS, f"{key}: only a sampler output may differ")
+            self.assertIn(layout_aliases[key], self.OUTPUTS, f"{key}: only a sampler output may differ")
+        self.assertEqual({committed[k] for k in moved}, {layout_aliases[k] for k in moved},
+                         "the divergence re-labels the same six ports; it adds and drops none")
+        self.assertGreaterEqual(len(moved), 4, "the #942 re-labelling moves at least four outputs")
+        # frozen to the cited run's pin: it may move only with a re-minted run
+        pinned = json.loads((RUN / "input-hashes.json").read_text())["sim/pex-sampler-core/net-aliases.json"]
+        self.assertEqual(sha256_file(SLUG / "net-aliases.json", prefix=True), pinned,
+                         "net-aliases.json drifted from the signoff-cited run's pin: re-mint that "
+                         "run from the corrected descriptor and update the citation, do not edit it")
+        # the stale six do not move a reported row of that run (re-read record)
+        reread = [json.loads(p.read_text()) for p in
+                  (SIM / "post-layout-sampler-core" / "records").glob("*.json")]
+        reread = [r for r in reread if r.get("issue") == 942]
+        self.assertEqual(len(reread), 1, "exactly one #942 re-read record under post-layout-sampler-core")
+        formal = reread[0]["formal_pex_597"]
+        self.assertTrue(formal["carries_the_stale_table"])
+        self.assertEqual(formal["rows_affected"], [])
+
+
+class RereadMint(unittest.TestCase):
+    """issue #935 follow-up: `output-alias-reread.py --emit` goes through the real
+    `mint_record` (which owns the provenance keys) and what it writes replays
+    under `--check`. Nothing else reached `mint()`, so a writer-contract change
+    could leave `--emit` raising while CI stayed green."""
+
+    def test_emit_mints_records_that_replay_under_check(self):
+        reread = load_module("output_alias_reread", SIM / "post-layout-sampler-core/analysis/output-alias-reread.py")
+        # under the repo root: mint_record reports the written path relative to it
+        with tempfile.TemporaryDirectory(dir=reread.REPO, prefix=".tmp-reread-mint-") as td:
+            recs = {slug: Path(td) / slug for slug in reread.RECORDS}
+            with mock.patch.dict(reread.RECORDS, recs):
+                self.assertEqual(reread.mint("tester@example.invalid"), 0)
+                minted = sorted(p for d in recs.values() for p in d.glob("*.json"))
+                self.assertEqual(len(minted), len(recs))
+                for path in minted:
+                    rec = json.loads(path.read_text())
+                    self.assertEqual(rec["supersedes"], "(none) -- re-reads")
+                    self.assertEqual(rec["author"], "tester@example.invalid")
+                    self.assertIn("Supersedes: (none) -- re-reads", path.with_suffix(".md").read_text())
+                    self.assertEqual(reread.check(path), 0, path)
 
 
 if __name__ == "__main__":

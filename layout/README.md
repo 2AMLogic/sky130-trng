@@ -4,11 +4,40 @@ Physical layout evidence for the sky130-trng entropy source, verified with
 `klayout-tools` (`klt`) against the sky130 open PDK. See `layout/pdk.json`
 for the PDK/tool pin.
 
-**Status (issue #173, the current increment, written on top of the entries
-below): whole-block physical verification.** `layout/trng_whole/verify/`
+**Status (issue #921, G+X candidate): the half-width XOR tree is laid out,
+DRC-clean and LVS-clean, beside the committed cells.** The sampler-core
+sizing study's power candidate X is three cells under `layout/*_min/`,
+built beside the committed ones so that nothing committed moves:
+[`layout/xor2_min/`](xor2_min/README.md) is `xor2` with its four
+main-structure arrays at half width (pfet 1.68 -> 0.84 um, nfet 0.84 ->
+0.42 um), each row origin shifted so every source/drain pad keeps the
+coordinate its parents route to and the footprint is `xor2`'s database
+unit for database unit; [`layout/ro_array_core_min/`](ro_array_core_min/README.md)
+and [`layout/sampler_core_min/`](sampler_core_min/README.md) are the
+committed descriptors with their `xor2` / `ro_array_core` instance
+re-pointed at the candidate cell above them -- every placement and route
+is the committed text. All three are **DRC-clean (0 violations)** and
+**LVS-match** the candidate libraries under
+`design/candidates/xor2-min/` (12/12, 132/132 and 264/264 devices, 0
+errors), and `layout/xor2_min/lvs-negative-control.py` shows the leaf
+match is width-sensitive (the same layout mismatches the committed
+unhalved library on all 12 devices). [`layout/pex-sampler-core-min/`](pex-sampler-core-min/README.md)
+extracts `sampler_core_min`: 264 devices, 152 nets and the same parasitic
+element counts as the committed library, with exactly 24 device cards
+changed. The four candidate descriptors are generated and drift-checked
+by `layout/bin/variant-cells.py`, and `layout/test_variant_cells.py`
+pins their derivations on the PR path. **This is a candidate laid out to
+be measured, not a design change**: the committed `xor2`, `ro_array_core`
+and `sampler_core` remain the ratified baseline, `design/*.spice` is
+untouched, and adopting the candidate is an operator decision that
+awaits the measured result (`sim/sampler-core-sizing-study/records/`).
+Whole-block verification (`layout/trng_whole/`) still composes the
+committed `sampler_core`.
+
+**Whole-block physical verification (issue #173, regenerated under klt 0.8.0).** `layout/trng_whole/verify/`
 runs DRC, extraction and a **mixed-level LVS** over the composed
-`trng_whole.gds` (an immutable #172 input, `sha256:af2f8dfe...`): **`klt drc`
-clean, 0 violations** (curated sky130 deck, 91 rules, `licon1.ongrid.1` still
+`trng_whole.gds` (`sha256:6738c0eb…`): **`klt drc`
+clean, 0 violations** (curated sky130 deck, 102 rules, `licon1.ongrid.1` still
 enforced), **`klt lvs` match, 0 error mismatches** with the analog macro at
 transistor level (264 MOSFETs) and the digital macro at standard-cell level
 (8605 placed cells as pin-only black boxes, fill/tap compared not pruned,
@@ -1450,8 +1479,9 @@ regenerated all nineteen cells. See "Regeneration on the cut-size/grid fix
 against it, and none drifted. The 0.5.0 pin could not stay: `--check` diffs
 verdict fields only, and on 2026-10-07 0.5.0 rebuilt the old off-grid,
 0.22 um-cut geometry and graded it clean on its own older deck. That would
-have been a silent pass, not drift. The grader pin is unchanged
-(`klayout-tools==0.6.0`), and the two pins still differ on purpose.
+have been a silent pass, not drift. The `signoff-check` grader pin in
+`.github/workflows/ci.yml` is unchanged, and the two pins still differ on
+purpose.
 
 The three constraints that decide a cell's floorplan, all learned building
 `ro_buf` (see [`layout/ro_buf/README.md`](ro_buf/README.md) for each one's
@@ -2364,7 +2394,6 @@ build the reporter used.
 - curated `sky130` deck `content_hash sha256:2bcbd625a0e36a4d1f9893b3c5d9b94963179c962b10ba01ffc4f378938c8197`
   (`licon1.ongrid.1` and `via.width.1` are both in `rules_checked`)
 
-No tagged release contains the fix: `v0.6.0` is 490 commits behind it.
 `layout/pdk.json`'s `klt_version_pin`/`ci_klt_install` and
 `.github/workflows/pdk-nightly.yml` now all name this commit.
 
@@ -2624,3 +2653,64 @@ moved from y=6.81 to y=6.29. Netlist, spec, waivers and pins are untouched.
 Reproduce: `PATH=<0.8.0 venv>/bin:$PATH PDK_ROOT=~/.volare python3 layout/bin/compose-cell.py layout/xor2/cell.json --check`
 (`compose-cell.py` calls whichever `klt` is first on `PATH`; with the host's
 newer `klt` the provenance records that version instead).
+
+### Regeneration of the composites under 0.8.0 (issue #371)
+
+Second bottom-up step of #366, on top of the leaf (#369) and nand2/xor2
+(#370) regenerations. Built with `klayout-tools==0.8.0` in a throwaway venv and
+`PDK_ROOT=~/.volare` (pinned open_pdks `c6d73a35...`; `~/.ciel` not used). The
+nightly workflow, `layout/pdk.json` and `REPRODUCE.md` now pin klt 0.8.0. No rule was waived and the spec is untouched.
+
+| cell | action | DRC | LVS | `--check` |
+|---|---|---|---|---|
+| `ro_ring5`, `ro_ring5_wstv0p44/46/48` | regenerated; hand-declared ports/waypoints moved (below) | clean | match, 22/22 devices, 19/19 nets | matches |
+| `ro_array_core` | regenerated; ports/waypoints moved (below) | clean | match, 132/132 devices, 96/96 nets | matches |
+| `sampler_dff` | regenerated; ports/waypoints moved (below) | clean | match, 22/22 devices, 14/14 nets | matches |
+| `sampler_core` | regenerated, `cell.json` unchanged | clean | match, 264/264 devices, 152/152 nets | matches |
+
+All nineteen `layout/*/cell.json` cells now pass `compose-cell.py --check` on
+0.8.0. The A-class `poly.endcap.diff.1` violations cleared with the leaf
+regeneration alone (committed `sampler_dff.gds` is 0 violations, the rule is in
+its rules checked). The C-class part was real: the leaf ports these recipes
+declare by hand (block-local coordinates) moved when the leaves grew, so every
+hand-declared port was re-measured on the new leaf GDS with `klayout.db`:
+
+- `ro_nand2`/`sampler_nand2`: `a` (4.98, 2.75 -> 3.05), `en` (3.685, 1.975 ->
+  3.55, 2.2), `y` x 4.79 -> 5.04, `vddr_m1` y 4.4 -> 4.85, nand `vdd` tap port
+  y 4.45 -> 4.9 (the tap ring's hole now sits where the old port was).
+- `ro_stage`: `a` x 3.685 -> 3.55 (the old x put the 0.42 um landing pad 0.045 um
+  from the gate strap's own leg).
+- `ro_buf`: `a` y 1.7 -> 2.35 (`ro_array_core`; the `rn` lanes still run at
+  y=1.7 and jog up at the pin, so `vdd_strap1` in `sampler_core` is not
+  crossed) / 1.18 (`sampler_dff`); `xor2`: `a`/`b` y 6.81 -> 6.29 (centre of a
+  gate pad, since a 0.42 um pad plus two spacings no longer fits between them).
+- `sampler_tg`: `ctrl` y 2.5 -> 2.35, `ctrlb` y 1.03 -> 1.18.
+- `sampler_dff` met1/met2 lanes re-derived for the grown outlines: `hop1e`/
+  `hop2e` x 14.0/44.9 -> 14.2/45.1 (the nand output blob now reaches
+  0.14 um closer, and the old pad shorted `clkb` to `mb`/`q` until LVS caught
+  it), `qb` climbs straight up at x=44.43 and runs at y=1.76, `s` runs at
+  y=1.64 / 3.5, `rst_n` at y=2.2, `q`'s last waypoint y 2.71 -> 3.01.
+- Pin labels `en1-4`/`vddr1-4` in `ro_array_core` follow the ring ports
+  (`en` at ring-local (3.55, 2.2), `vddr` at (0.0, 4.85)); the
+  `layout/trng_whole/floorplan.json` `en1-4` ports follow them
+  (x 5.74/61.04/116.34/171.64, y 25.835).
+
+`pex*/` libraries were regenerated with `pex-netlist.py` (all six
+descriptors, `pex/pex.json`, `pex/pex-sampler.json`, `pex-ring`, `pex-array`,
+`pex-sampler-core`, `pex-sampler-dff-assembled`). No sim campaign was re-run.
+
+**Whole-block verification.** The initial #371 composition routed 18 nets
+across 22 legs and promoted 107 digital pins. Whole-block verification failed because
+klt 0.8.0 retained the substrate-only `VNB` pin on the abstracted layout
+stubs. Tying `VNB` to `vss` in the reference produced 652 errors. The verifier
+now strips that pin before comparison. The committed `trng_whole/verify/verify.json`
+records a clean DRC run and an LVS match with zero errors on the regenerated
+stream (`sha256:6738c0eb…`). Substrate connectivity remains outside this check.
+See [the verification report](trng_whole/verify/README.md#vnb-under-klt-080).
+
+`trng_digital/` is an OpenROAD
+artifact, not a `compose-cell.py` cell: its GDS is unchanged and
+`klt drc --deck sky130` on it is clean on 0.8.0, so its committed evidence
+was left as is.
+
+Reproduce: `PATH=<0.8.0 venv>/bin:$PATH PDK_ROOT=~/.volare python3 layout/bin/compose-cell.py layout/<cell>/cell.json --check`.

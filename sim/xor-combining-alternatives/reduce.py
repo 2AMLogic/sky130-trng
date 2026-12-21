@@ -57,7 +57,7 @@ from ro_array_math import (  # noqa: E402  (issue #849: the w_90 rule, the commi
 )
 
 MR = load_module("xor_alt_make_requests", HERE / "make-requests.py")
-from evidence_record import mint_record, new_record_id, read_corner_bundle, write_corner_bundle  # noqa: E402
+from evidence_record import fleet_job_ids, mint_record, new_record_id, read_corner_bundle, write_corner_bundle  # noqa: E402
 from request_dir import load_request_dir  # noqa: E402
 
 TOL_W90 = 0.05            # baseline control vs committed w_90
@@ -282,9 +282,10 @@ def jobs_from_responses(chunks):
                 raise ReductionError(f"{name}: klt sim status {resp.get('status')!r}, "
                                      f"{len(bad)} unit(s) not passing")
         rem = (resp.get("environment") or {}).get("remote")
-        if not rem or not rem.get("job_id"):
+        ids = fleet_job_ids(resp)
+        if not ids:
             raise ReductionError(f"{name}: response has no environment.remote.job_id (not a batch run)")
-        jobs.append(rem["job_id"])
+        jobs += ids
         remotes.append(rem)
         for c in resp["corners"]:
             if c.get("status") not in ("pass", "ok"):
@@ -498,7 +499,7 @@ def emit_record(reqdir, author="loom-builder@sky130-trng"):
     write_corner_bundle(cdir, reqdir, chunks, records_dir=REPO / "sim" / SLUG / "records", rid=rid)
     try:
         summary = {
-            "record_id": rid, "slug": SLUG, "claim": CLAIM, "level": "transistor",
+            "slug": SLUG, "claim": CLAIM, "level": "transistor",
             "status": "simulation-derived; provisional until silicon",
             "seed": "N/A (deterministic transient, no injected noise)",
             "testbench": f"sim/{SLUG}/testbench/tb_xor_alternatives.spice (via sim/{SLUG}/make-requests.py)",
@@ -509,7 +510,6 @@ def emit_record(reqdir, author="loom-builder@sky130-trng"):
             "tolerances": {"w90": TOL_W90, "t0": TOL_T0},
             "points": {v: [dict(temp_c=k[0], vdd_v=k[1], corner=k[2], **p) for k, p in pts[v].items()] for v in VARIANTS},
             "reduction": json.loads(json.dumps(red, default=str)),
-            "supersedes": "(none)", "author": author, "timestamp_utc": now.isoformat(), "repo_sha": sha,
         }
         out = mint_record(REPO / "sim" / SLUG / "records", REPO, rid, header, body, summary,
                           author=author, now=now, sha=sha)

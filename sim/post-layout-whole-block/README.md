@@ -8,12 +8,12 @@ Provisional, simulation-derived, not foundry sign-off, **not silicon**.
 **Status of this slug: the 12-point coupled matrix is COMPLETE -- 12 of 12
 points MET -- and #18 AC3 is NOT claimed** (O5d, O7 and O8 stay UNMET by
 construction under DR-0017; `ac3_claimable` is `false`). The dated record
-under `records/` (`20261201-034131-ca14b027`) states, per point, the result
-and supersedes `20261130-195809-ba5306bb` for all twelve rows.
+under `records/` (`20261201-034131-ca14b027`) covers the four-word routed
+design and supersedes `20261130-195809-ba5306bb` for all twelve rows.
 `records/20261130-223000-697d5750` established why the point that record
 left UNMET failed: a lost `d_genlut` transition in the gate model's
-timed-delay realisation under the coupled solver, on delays the hold / setup
-table shows race-free. The realisation has changed (DR-0021, #862): every
+timed-delay realisation under the coupled solver. The timer found positive
+register-to-register hold margins in that deck. Under DR-0022 (#862), every
 primitive now carries **one delay**, the Liberty rise/fall pair's maximum in
 both directions, so the XSPICE event kernel can never remove and revive a
 primitive's pending transition. In one line: every point of the DR-0017
@@ -27,7 +27,7 @@ points were first attempted with remains infeasible
 (`records/20261106b-rate-probe-repinned-timeout.md`).
 Nothing in this slug was computed by a hand-launched ngspice grid.
 
-How the whole-block work is to be reduced (analog at transistor level, digital at gate level; digital-current, IR and `Ts` rows stay UNMET): `spec/decision-records/DR-0017-whole-block-reduced-work-pvt.md` (Accepted 2026-11-05, #404). How the digital half of that option is timed -- one delay per primitive, the Liberty rise/fall pair's maximum in both directions, and why an asymmetric pair could lose a transition under the coupled solver: `spec/decision-records/DR-0021-gate-model-one-delay-per-primitive.md` (Proposed 2026-12-01, #862).
+How the whole-block work is to be reduced (analog at transistor level, digital at gate level; digital-current, IR and `Ts` rows stay UNMET): `spec/decision-records/DR-0017-whole-block-reduced-work-pvt.md` (Accepted 2026-11-05, #404). How the digital half of that option is timed -- one delay per primitive, the Liberty rise/fall pair's maximum in both directions, and why an asymmetric pair could lose a transition under the coupled solver: `spec/decision-records/DR-0022-gate-model-one-delay-per-primitive.md` (Proposed 2026-12-01, #862).
 
 ## What is in the slug
 
@@ -44,7 +44,7 @@ How the whole-block work is to be reduced (analog at transistor level, digital a
 | `corners/<req>/` | request, plan (input hashes), report, stderr and `submit-attempts.log` for every submission, **including the failed ones** (they are the evidence). `netlist.cir` per request is gitignored (regenerated; sha256 in `plan.json` and the report). |
 | `ir/run-ir.py`, `ir/*.json*` | `klt power` extraction + static IR (see below). |
 | `analysis/reduce-whole-block.py` | the reduction: enumerates the 12 points itself, marks a point MET only on a clean corner + oracle match, everything else UNMET with a reason; mints the record. Since #815 each `grid-*` report is first matched against its own `plan.json` / `request.json` (the deck it ran is the deck the plan hashed; each corner is one of the plan's points on all five rails) -- a mismatch is UNMET on the point it reports *and* on the point its plan asked for, unscored, and a second report claiming a point is UNMET rather than picked between -- and a coupled plan (`raw_source == "analog_sampler"`) is scored through the sampler's oracle (`program.sampler_valid` + `coupled_capture_decode`, every level against the point's own rail) over the coupled matrix set; any other plan, or none, keeps the flat-deck contract, so the archived flat `corners/grid-*` stay readable. Tested by `sim/tests/test_whole_block_reduction.py` (complete matrix MET; an omitted point, oracle mismatch, absent measurement, errored corner and klt error envelope are each UNMET; the committed nominal coupled capture replays to 75 strobes and 311 responses, and a corrupted capture, omitted current, wrong-point report, other deck, rail mismatch, duplicate point and failed unit are each UNMET). |
-| `make-gate-model.py` | the **gate-level model of the digital half** (DR-0017 option (b), issue #486): every `sky130_fd_sc_hd` instance of `layout/trng_digital/trng_digital.routed.v` becomes one XSPICE event-driven primitive (`d_genlut` / `d_dff`) carrying one delay, reduced from one Liberty deck (the rise/fall pair's maximum in both directions since #862, DR-0021: an asymmetric pair let the XSPICE event kernel remove and revive a primitive's pending transition under the coupled solver), with `adc_bridge`/`dac_bridge` at the boundary; emits the model, a manifest, and a runnable `klt sim` request. **Fails closed** on an unknown cell, an output pin with no Liberty `function` and no `ff` group, a multiply-driven or undriven net, or a flop with no `d_dff` mapping -- and writes nothing. Record: `records/20261114-gate-model-realisation.md`. Since #595: `--point PROC:TEMP_C:VDD` takes the Liberty deck from `pvt_deck_map.py` (sha256-pinned, unmapped points refused) and derives the bridge supply, temperature and process corner from the point; every plan carries the boundary-load option (2). Since #815 the XSPICE emitter (`build_gate_model`) and the deck-to-cells loader live in `gate_model_lib.py`, re-exported here, so `make-requests.py --set grid` builds one model per matrix point by import instead of running this CLI twelve times. |
+| `make-gate-model.py` | the **gate-level model of the digital half** (DR-0017 option (b), issue #486): every `sky130_fd_sc_hd` instance of `layout/trng_digital/trng_digital.routed.v` becomes one XSPICE event-driven primitive (`d_genlut` / `d_dff`) carrying one delay, reduced from one Liberty deck (the rise/fall pair's maximum in both directions since #862, DR-0022: an asymmetric pair let the XSPICE event kernel remove and revive a primitive's pending transition under the coupled solver), with `adc_bridge`/`dac_bridge` at the boundary; emits the model, a manifest, and a runnable `klt sim` request. **Fails closed** on an unknown cell, an output pin with no Liberty `function` and no `ff` group, a multiply-driven or undriven net, or a flop with no `d_dff` mapping -- and writes nothing. Record: `records/20261114-gate-model-realisation.md`. Since #595: `--point PROC:TEMP_C:VDD` takes the Liberty deck from `pvt_deck_map.py` (sha256-pinned, unmapped points refused) and derives the bridge supply, temperature and process corner from the point; every plan carries the boundary-load option (2). Since #815 the XSPICE emitter (`build_gate_model`) and the deck-to-cells loader live in `gate_model_lib.py`, re-exported here, so `make-requests.py --set grid` builds one model per matrix point by import instead of running this CLI twelve times. |
 | `analysis/compare-gate-model.py` | the oracle comparison and rate reduction for a gate-model run: decodes each measured level (refusing anything that is not a resolved rail, so an UNKNOWN net can never round to 0), compares every digital response with `program.model_replay()`, and scores the measured s-per-simulated-ns against the pass criterion computed from the same constants. For a coupled deck (`plan.raw_source == "analog_sampler"`) the model is replayed with the captured sampler input and the strobes are checked against the sampler's documented `raw_valid`, not the standalone testbench's per-cycle strobe; since #815 that reference (`program.sampler_valid`) and the every-cycle strobe/bit decode (`program.coupled_capture_decode`) are `program.py`'s, shared with the 12-point reducer. |
 | `pvt_deck_map.py` | the single source of truth for #595's two choices: the boundary-load option (2, Liberty input-pin capacitance of the receiving cells at the mapped deck) and the 12-row matrix-to-deck mapping -- each row a named deck, its pinned sha256, dT/dV, and the delay/power error directions under the declared nearest-deck rule (min \|dV\| first, tie-break \|dT\|). `deck_row`/`plan_entry` fail closed on unmapped points and on a PDK whose decks hash differently. Record: `records/20261121-pvt-deck-and-boundary-load.md`. |
 | `analysis/first-x.py` | reduces one `--set x-probe` directory (plan, report, waveform JSON when captured) to the first cycle any flop output reads UNKNOWN and the flop outputs X at it, every probe net's first UNKNOWN in time order when the waveform came home, and per edge: the clock's threshold crossing, the leaf-clock window, each sampler pin's threshold crossing and each raw pin's X (#823; `records/20261130-141500-823-x-probe.md`). `--set x-probe` is `make-requests.py`'s localisation deck: one matrix point's own coupled deck truncated to `--cycles` (42), probe `dac_bridge`es with `out_undef` outside the 0/1 swing (at most 64 nodes per card: ngspice-47's dac_bridge corrupts its heap above ~144), waveforms of the boundary's data and reset nets and the sampler-pin cone (the clock tree is not bridged: its breakpoints restarted the solver into a non-converging 2 ps step in the ring-enable-low window, #843), a census of every flop output per cycle with its nodes saved, the `t_x_*` cards declaring a miss as `not_reached`; no credit. Pure reading, no simulator. |
@@ -356,7 +356,7 @@ Record: `records/20261130-223000-697d5750` (bytes in the artifact store,
 `sim/post-layout-whole-block/artifacts/20261130-223000-697d5750.md`).
 
 **Measured: the realisation changed, and the matrix is 12 of 12 (issue #862,
-2026-12-01).** The ngspice-47 source gives the mechanism (DR-0021 §Context):
+2026-12-01).** The ngspice-47 source gives the mechanism (DR-0022 §Context):
 `EVTqueue_output` marks a primitive's pending output event `removed` when a
 later-posted event of the same output is scheduled before it -- only
 possible when the pending transition is the **slower** one, i.e. an
@@ -375,8 +375,8 @@ the model, pushed at cycle 36, **0 of 75 cycles with a gate of the cone
 contradicting its inputs** (3 before), and the word equal to the deck's own
 replay; the twelve-point re-run is **12 of 12 MET**, 311 of 311 responses at
 every point, the eleven earlier MET points' ring-rail currents within
-0.006 % and `vdd` W2 within 0.029 %. The hold / setup table under the rule
-rises at every point (ff / -40 C / 1.98 V: minimum hold slack 287 -> 362 ps;
+0.006 % and `vdd` W2 within 0.029 %. The modelled minimum register-to-register
+hold slack rises at every point (ff / -40 C / 1.98 V: 287 -> 362 ps;
 the three "by lot" sampler captures there -> none). The cost: the faster
 direction of each asymmetric pair waits for the slower one, at most
 326.4 ps at the fault's deck. `matrix.complete` true; O5d / O7 / O8 and
@@ -387,7 +387,7 @@ direction of each asymmetric pair waits for the slower one, at most
 **Open**
 
 * The 12-point matrix (#307): **complete, 12 of 12 MET** on one delay per
-  primitive (`records/20261201-034131-ca14b027`, DR-0021, #862), after
+  primitive (`records/20261201-034131-ca14b027`, DR-0022, #862), after
   `records/20261130-195809-ba5306bb` and `records/20261130-223000-697d5750`
   established the lost `d_genlut` transition in the asymmetric realisation
   (mechanism #853, engine klayout-tools#8340 -- still open upstream, with

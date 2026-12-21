@@ -55,7 +55,7 @@ Word-addressed; software byte offset is `4 × word`.
 | Word | Byte | Name | Access | Contents |
 |---|---|---|---|---|
 | 0x0 | 0x00 | `CTRL` | RW | `[0]` EN, `[1]` OUT_MODE (0 = raw, 1 = conditioned), `[2]` SOFT_RST (self-clearing) |
-| 0x1 | 0x04 | `STATUS` | RO | `[0]` STARTUP_DONE, `[1]` GATED, `[2]` RAW_TAP_VALID, `[3]` RAW_FIFO_VALID, `[4]` COND_FIFO_VALID, `[5]` ALARM, `[11:8]` raw FIFO level, `[15:12]` conditioned FIFO level, `[16]` RAW_OVF, `[17]` COND_OVF |
+| 0x1 | 0x04 | `STATUS` | RO | `[0]` STARTUP_DONE, `[1]` GATED, `[2]` RAW_TAP_VALID, `[3]` RAW_FIFO_VALID, `[4]` COND_FIFO_VALID, `[5]` ALARM, `[11:8]` raw FIFO level (0..2), `[15:12]` conditioned FIFO level (0..2), `[16]` RAW_OVF, `[17]` COND_OVF |
 | 0x2 | 0x08 | `RAW_DATA` | RO, pops | 32 raw bits, LSB-first. **Never gated** |
 | 0x3 | 0x0C | `DATA` | RO, pops | one conditioned word; reads 0 and does not pop while gated |
 | 0x4 | 0x10 | `ALARM` | RW1C | `[0]` RCT, `[1]` APT, `[2]` STARTUP |
@@ -83,7 +83,17 @@ document.
 | `C_APT` | 824 | formula evaluation at `H` = 0.5 — **provisional** |
 | start-up test | 1024 samples (20.48 ms at 50 kHz) | SP 800-90B §4.3 |
 | conditioner | CRC-32 LFSR, `K` = 8 (256 raw bits → one 32-bit word) | non-vetted; no full-entropy claim |
-| FIFO depth | 4 words per path | area/latency trade, DR-0004 §4.4 |
+| FIFO depth | 2 words per path | operator selection (#610), DR-0004 §4.4; raw fills in 1.28 ms, conditioned in 10.24 ms at 50 kbit/s |
+
+At 50,000 valid raw bits/s, each FIFO buffers two word periods. Starting
+empty at a word boundary, pop `RAW_DATA` **before 1.92 ms** and sustain at
+least one pop per 0.64 ms. For `DATA` after startup, pop **before 15.36 ms**
+and sustain one pop per 5.12 ms. A third arrival sees the full FIFO even
+when a pop occurs on that edge. These deadlines assume register reads.
+The always-ready streaming transfer defect is tracked in #909, together
+with the queued-word collision rule (a same-edge register read owns the word;
+the stream must not also count it, DR-0004 §4.4). Neither is fixed at this
+head, so the interface row stays unmet.
 
 **Every entropy-dependent number here is provisional and
 simulation-derived.** Nothing in this directory has been measured on
@@ -114,8 +124,11 @@ python3 sim/digital-synthesis/harness/synthesize-and-verify.py --emit-record   #
 are committed `klt synthesize` requests against `sky130_fd_sc_hd` at
 `tt_025C_1v80`: one unconstrained (`clock_period_ns: null`, the reproducible
 cell-count baseline), one at this block's own 50 kHz sample-clock period
-(`clock_period_ns: 20000`). Both map to 2320 instances (22203.80 µm² /
-22099.95 µm² respectively); `klt equiv` (`"yosys-sequential"` engine --
+(`clock_period_ns: 20000`). At the two-word FIFO depth (DR-0004 §4.4,
+#701) both map to 1748 instances (16264.35 µm² / 16179.27 µm²
+respectively; the pre-#701 four-word design mapped to 2320 instances,
+22203.80 µm² / 22099.95 µm², record `20260910-001436-a4c3194`, kept as
+append-only history); `klt equiv` (`"yosys-sequential"` engine --
 this design has flip-flops, so the default combinational engine is a hard
 scope error) proves both mapped netlists sequentially equivalent to the
 source RTL, and the same directed stimulus program
@@ -127,18 +140,19 @@ record for cell count, area, ABC's pre-layout `critical_path_ps` estimate
 for both configurations, and `sim/README.md`'s "`level: gate` records"
 section for the convention.
 
-**Cold-start reproduction** (pinned to `sim/pdk.json`'s open_pdks commit;
-`klt --version` at time of record mint is in the record's own `tools`
-block):
+**Reproducing the two-word mapping.** Use open_pdks
+`f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`, klayout-tools 0.4.0,
+Yosys 0.67+post and Icarus 13.0. Set `PDK_ROOT` to the directory that
+contains this build of `sky130A`. The December replay records the RTL
+revision and TT Liberty digest. [Replay and reproduction commands](../sim/digital-synthesis/records/20261203-170822-4eb71307.md).
 
 ```bash
 # either request document, run standalone --
 PDK=sky130A klt synthesize digital/flow/unconstrained/synthesize-trng-digital.json --format json
 PDK=sky130A klt synthesize digital/flow/constrained-50khz/synthesize-trng-digital-50khz.json --format json
 
-# -- or the full harness (both configs + klt equiv + gate-level cosim +
-#    record mint) in one command:
-python3 sim/digital-synthesis/harness/synthesize-and-verify.py --emit-record
+# Both configurations, sequential equivalence and gate co-simulation:
+python3 sim/digital-synthesis/harness/synthesize-and-verify.py
 ```
 
 ## Place and route (issue #166)
@@ -174,8 +188,10 @@ route-DRC and 0 antenna violations; `klt drc --deck sky130` is clean on the
 routed GDS; cell-level LVS matches the as-built netlist; `klt sta` on the
 routed DEF plus extracted SPEF meets setup and hold at all 16 shipped
 `sky130_fd_sc_hd` Liberty corners at 20000 ns; the routed netlist
-reproduces the normative model over the existing directed program (gate
-co-sim); and four negative controls (LVS pin swap, LVS deleted instance, a
+reproduces the four-word normative model over the existing directed program
+(gate co-sim; the committed route is the pre-#701 four-word design and does
+**not** match the two-word model, 1,108 of 4,239 cycles differ, so depth-two
+routed verification is pending #702); and four negative controls (LVS pin swap, LVS deleted instance, a
 1 ns clock, an xor-to-and mutant in co-sim) are detected.
 
 What it does **not** establish: the DRC deck is klt's curated `sky130` deck,

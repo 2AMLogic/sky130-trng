@@ -46,6 +46,18 @@ and ``layout/test_verify_whole.py`` each carried a copy, and
 ``layout/test_pex_netlist.py`` would have become a third (issue #834).
 :meth:`Checker.library_seam` is the shared form of the seam check itself,
 which those three suites had then each written around the probe (issue #845).
+
+:func:`import_with_file_access_poisoned`, :func:`sim_campaign_sources` and
+:data:`BY_PATH_FORK` are the shared forms of the three sim-side seam probes
+four ``sim/tests`` suites had each hand-rolled (issue #928): a fresh import
+with file access poisoned ("reads no file at import"), the walk of every
+campaign script under ``sim/`` outside ``sim/tests/``, and the code shapes of
+a by-path fork of a shared library -- ``load_module(...)``, and ``loadmod`` or
+``evidence_record`` as an import target, as a statement or through
+``__import__``. Code shapes, not bare substrings: a docstring may still name
+``evidence_record.mint_record``. Five import collectors among those suites
+collapsed onto :func:`imports_of` at the same time; ``layout/test_klt_common.py``'s
+``check_sim_tests_share_the_seam_probes`` holds them there.
 """
 
 from __future__ import annotations
@@ -53,11 +65,13 @@ from __future__ import annotations
 import ast
 import importlib.util
 import inspect
+import re
 import subprocess
 import sys
 import types
 from collections.abc import Callable, Collection
 from pathlib import Path
+from unittest import mock
 
 
 def imports_of(path: Path) -> tuple[set[str], dict[str, set[str]]]:
@@ -75,6 +89,37 @@ def imports_of(path: Path) -> tuple[set[str], dict[str, set[str]]]:
             roots.add(module.split(".")[0])
             taken.setdefault(module, set()).update(alias.name for alias in node.names)
     return roots, taken
+
+
+BY_PATH_FORK = re.compile(
+    r"\bload_module\s*\("
+    r"|\b__import__\s*\(\s*['\"](?:loadmod|evidence_record)\b"
+    r"|\b(?:from|import)\s+(?:loadmod|evidence_record)\b"
+)
+
+
+def sim_campaign_sources(repo_root: Path) -> list[tuple[str, str]]:
+    """Every ``.py`` under ``repo_root / "sim"`` outside ``sim/tests/``, as
+    ``(repo-relative posix path, text)`` in path order: the campaign and
+    harness scripts a by-path scan of the CLIs reads."""
+    out: list[tuple[str, str]] = []
+    for path in sorted((repo_root / "sim").rglob("*.py")):
+        rel = path.relative_to(repo_root).as_posix()
+        if not rel.startswith("sim/tests/"):
+            out.append((rel, path.read_text()))
+    return out
+
+
+def import_with_file_access_poisoned(path: Path) -> types.ModuleType:
+    """Import the module at *path* fresh -- not through ``sys.modules`` --
+    with ``Path.glob``, ``Path.read_text`` and ``open`` poisoned to raise
+    ``AssertionError``, so a record scan at import time fails loudly instead
+    of passing as "it imported"."""
+    why = f"import-time file access in {path.name}"
+    with mock.patch.object(Path, "glob", side_effect=AssertionError(why)), \
+            mock.patch.object(Path, "read_text", side_effect=AssertionError(why)), \
+            mock.patch("builtins.open", side_effect=AssertionError(why)):
+        return load_entry_point(path, path.stem + "_import_probe")
 
 
 def defined_functions(module: types.ModuleType) -> set[str]:

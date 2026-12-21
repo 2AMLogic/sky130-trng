@@ -30,9 +30,30 @@ a 130 nm CMOS open PDK, designed and verified by AI agents. Apache-2.0.
   SP 800-22-style batteries) run on simulated bitstreams, with the standing
   caveat that simulation-derived entropy claims are provisional until
   measured on silicon.
+- **Signoff evidence is minted at milestones, not after every change**
+  (fleet rule: 2AMLogic/2am `FLEET.md` §"Signoff evidence cadence",
+  [2am#9146](https://github.com/2AMLogic/2am/issues/9146)). Keep a record
+  and its producer across documentation, a behaviour-preserving refactor,
+  or a klt patch that leaves the verdict unchanged. Mint fresh evidence for
+  a release or tape-out gate (dispatch `ci.yml` on the candidate; see
+  `signoff/README.md` §"Milestone signoff record") or when a cited design
+  input a claim rests on changes, and surface a failed check immediately.
+  Freshness findings between milestones go to this repo's **one** open
+  freshness tracker issue — search for it and add the citation; never file
+  an issue per record or per pass, and Hermit and Auditor reuse it. Grader
+  re-pins are batched: at most one per repo per klt minor release.
 - Spec changes go through `spec/` with a decision record; agents do not
   relax the ratified spec to make results pass.
 
 <!-- BEGIN LOOM ORCHESTRATION -->
 This repository uses [Loom](https://github.com/rjwalters/loom) for AI-powered development orchestration — see the Loom repository for the full guide (roles, labels, worktrees, configuration). When installed, Loom also writes a locally-substituted copy of that guide to `.loom/CLAUDE.md`.
 <!-- END LOOM ORCHESTRATION -->
+
+<!-- BEGIN REPO-SKILLS -->
+This repository has [Repo Skills](https://github.com/2AMLogic/repo) v0.29.20 installed —
+general repository hygiene and environment commands invoked as `/repo:<command>`. Run
+`/repo:help` for the command list, or see `.claude/skills/repo/SKILL.md` for the full
+guide. Hygiene commands apply safe, reversible fixes by default and report each
+change; run with `--ask` to review first, and `--prune` to allow irreversible
+removals. Managed by `install.sh` — edit outside the markers only.
+<!-- END REPO-SKILLS -->

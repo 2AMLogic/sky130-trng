@@ -6,9 +6,10 @@ lag-k match-count monitor; ``sim/digital-synthesis/prototypes/
 lagcount_monitor.v`` is a straightforward parallel-counter implementation of
 it. This harness maps that prototype alone against ``sky130_fd_sc_hd``
 (``klt synthesize``, the same engine and PDK corner as
-``synthesize-and-verify.py``) for a grid of ``(LAGS, WIN)`` and reports cell
-count, area, sequential area and leakage, next to the area of the existing
-``trng_digital`` block for scale.
+``synthesize-and-verify.py``) for a grid of ``(LAGS, WIN)``, each row
+elaborated from the unmodified prototype through the request's ``parameters``
+override (klayout-tools#3466), and reports cell count, area, sequential area
+and leakage, next to the area of the existing ``trng_digital`` block for scale.
 
 What it is: a cell-count / area estimate of a prototype, nothing more. It is
 NOT synthesised into ``digital/rtl/trng_digital.v`` (that file is untouched),
@@ -16,6 +17,17 @@ there is no ``klt equiv`` proof, no gate-level cosim, no place-and-route, and
 no timing claim. RTL-vs-model agreement of the prototype is checked in
 ``sim/tests/test_health_detection_coverage.py`` with Icarus, on small
 parameters.
+
+Record ``20261015-214950-df2fc8b`` predates the ``parameters`` override: its
+rows were minted from regex-specialised copies of the RTL whose ``parameter``
+*defaults* carried each row's values. Yosys re-derives the module for
+``chparam`` under new auto-generated names, and ABC's heuristic then returns a
+different netlist for the same pre-mapping network, so a re-run does not
+reproduce that record digit for digit. Measured 2026-12-05 (klt 0.8.0, yosys
+0.67+post) on all 8 rows against that record: sequential area identical, cell
+count -2.6 % to +2.2 %, area -1.0 % to +1.0 %, and the old and new netlists of
+every row proven equivalent (yosys ``equiv_induct`` over the RTL-named
+registers). The record is kept as minted, and DR-0015 quotes it.
 
 Usage::
 
@@ -28,7 +40,6 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import re
 import shutil
 import sys
 import tempfile
@@ -51,21 +62,6 @@ GRID = ((8, 1024), (16, 1024), (16, 2048), (32, 1024), (32, 4096), (64, 4096), (
 SLUG = "digital-synthesis"
 
 
-def specialise(src: str, lags: int, win: int, cutoff: int) -> str:
-    """Override the three module parameter defaults in a per-config copy of the source.
-
-    ``klt synthesize`` has no parameter-override field and silently ignores an unknown
-    request key (klayout-tools#3466), so each sweep point gets its own specialised source.
-    """
-    win_bits = win.bit_length() - 1
-    assert 1 << win_bits == win
-    out = src
-    for name, val in (("LAGS", lags), ("WIN_BITS", win_bits), ("CUTOFF", cutoff)):
-        out, n = re.subn(rf"(parameter\s+{name}\s*=\s*)\d+", rf"\g<1>{val}", out, count=1)
-        assert n == 1, name
-    return out
-
-
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--klt", default=os.environ.get("KLT", "klt"))
@@ -82,15 +78,19 @@ def main(argv=None) -> int:
     libs_ref = libs_ref_of(pdk_info)
 
     work = Path(tempfile.mkdtemp(prefix="lagcount-synth-"))
-    src = PROTO.read_text()
+    shutil.copy2(PROTO, work / "lagcount_monitor.v")
     rows = []
     for lags, win in GRID:
         cutoff = lagcount.c_lag(lags, win)
+        win_bits = win.bit_length() - 1
+        if 1 << win_bits != win:
+            raise SystemExit(f"error: WIN={win} is not a power of two (WIN_BITS={win_bits})")
+        parameters = {"LAGS": lags, "WIN_BITS": win_bits, "CUTOFF": cutoff}
         d = work / f"L{lags}_W{win}"
         d.mkdir()
-        (d / "lagcount_monitor.v").write_text(specialise(src, lags, win, cutoff))
         req = {"schema": "klt.synthesize.request/1", "engine": "yosys",
-               "sources": ["lagcount_monitor.v"], "hdl_toplevel": "lagcount_monitor",
+               "sources": ["../lagcount_monitor.v"], "hdl_toplevel": "lagcount_monitor",
+               "parameters": parameters,
                "pdk": {"cell_library": "sky130_fd_sc_hd", "corner": "tt_025C_1v80"},
                "constraints": {"clock_period_ns": None}}
         (d / "request.json").write_text(json.dumps(req, indent=2))
@@ -102,6 +102,7 @@ def main(argv=None) -> int:
         if missing:
             raise SystemExit(f"error: no leakage entry for {missing[:5]}")
         rows.append({"lags": lags, "win": win, "cutoff": cutoff,
+                     "parameters": res["parameters"],
                      "instances": res["instance_count"], "area_um2": res["area_um2"],
                      "seq_area_um2": res.get("sequential_area_um2"), "leakage_nw": leak_nw,
                      "engine_version": res.get("engine_version"),
@@ -120,7 +121,8 @@ def main(argv=None) -> int:
     a("")
     a("- DUT: `sim/digital-synthesis/prototypes/lagcount_monitor.v` (STUDY PROTOTYPE, DR-0015 / #301), "
       "parallel per-lag counters, sticky alarm, verdict at window end; `LAGS`, `WIN_BITS`, `CUTOFF` "
-      "specialised per row. **`digital/rtl/trng_digital.v` is not edited**; the monitor is not adopted.")
+      "overridden per row through the `klt synthesize` request's `parameters` field (the source is "
+      "synthesised unmodified). **`digital/rtl/trng_digital.v` is not edited**; the monitor is not adopted.")
     a(f"- engine: yosys (`klt synthesize`) unconstrained; PDK: {pdk_info['variant']} ({pdk_info['version']}); "
       "`sky130_fd_sc_hd` / `tt_025C_1v80`")
     a("- **Estimate of a prototype only**: no `klt equiv`, no gate-level cosim, no place-and-route, no "

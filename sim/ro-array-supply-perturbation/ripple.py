@@ -91,6 +91,7 @@ from _hashing import sha256_file as _sha256  # noqa: E402
 from request_dir import load_request_dir  # noqa: E402
 from replay_equal import replay_equal as _replay_equal  # noqa: E402  (issue #519: one shared replay equality; sim/tests/test_ripple_reduction.py references it under this name)
 from loadmod import load_module  # noqa: E402
+from evidence_record import fleet_job_ids  # noqa: E402  (issue #930: the one fleet job-id reader)
 
 NEDGE = 40
 DRIFT_LOCK = 0.1                 # ring cycles slipped over the window below which => locked
@@ -864,7 +865,8 @@ def _provenance(rs):
     """Tool / PDK pins and input hashes carried by one klt sim response."""
     env, prov = rs.get("environment", {}), rs.get("provenance", {})
     rem = env.get("remote") or {}
-    return {"job_id": rem.get("job_id"), "client_klt": prov.get("klt_version"),
+    ids = fleet_job_ids(rs)
+    return {"job_id": ids[0] if len(ids) == 1 else ids, "client_klt": prov.get("klt_version"),
             "runner_klt": rem.get("runner_klt_version"), "runner_compatibility": rem.get("runner_compatibility"),
             "klayout": prov.get("klayout_version"), "engine": env.get("engine"),
             "engine_version": env.get("engine_version"), "pdk": prov.get("pdk"),
@@ -899,7 +901,7 @@ def emit_record(reqdir):
             claim = CLAIM
         mine = [(nm, pl, rs) for nm, pl, rs in chunks if pl["corner"] == cn]
         mine_missing = [(nm, pl, why) for nm, pl, why in missing if pl["corner"] == cn]
-        jobs = [(rs.get("environment", {}).get("remote") or {}).get("job_id") for _, _, rs in mine]
+        jobs = [j for _, _, rs in mine for j in fleet_job_ids(rs)]
         cdir = os.path.join(REPO, "sim", SLUG, "corners", rid)
         rdir = os.path.join(REPO, "sim", SLUG, "records")
         write_corner_bundle(cdir, reqdir, mine, records_dir=rdir, rid=rid)   # raw response verbatim + exactly what was submitted
@@ -922,7 +924,7 @@ def emit_record(reqdir):
             criteria.update(nedge=summ["nedge"], detuning_resolution_pct=summ["detuning_resolution_pct"],
                             claimed_resolution_pct=0.1)
         first = mine[0][2] if mine else {}
-        rec = {"record_id": rid, "slug": SLUG, "claim": claim, "level": "transistor", "status": PROV,
+        rec = {"slug": SLUG, "claim": claim, "level": "transistor", "status": PROV,
                "seed": "N/A (deterministic transient, no injected noise)", "pvt": pvt, "campaign": campaign,
                "criteria": criteria,
                "testbench": "sim/ro-array-supply-perturbation/testbench/tb_ro_array_supply_perturbation.spice "
@@ -933,7 +935,7 @@ def emit_record(reqdir):
                            "models_lib_sha256": first.get("environment", {}).get("models_lib_sha256"),
                            "submitter_klt": first.get("provenance", {}).get("klt_version"),
                            "responses": f"sim/{SLUG}/corners/{rid}/*.klt-sim.json.gz"},
-               "supersedes": "(none)", "summary": summ, "rows": rows, "timestamp_utc": now.isoformat()}
+               "summary": summ, "rows": rows}
         if campaign == LR:
             rec["inputs"] = inputs
             rec["requests_missing"] = [{"request": nm, "reason": why} for nm, _, why in mine_missing]
@@ -943,7 +945,7 @@ def emit_record(reqdir):
                 shutil.copyfile(hist, os.path.join(cdir, "submission-history.json"))
         if campaign == LR:
             header, body = render_lr_md(rid, pvt, rows, summ, jobs, inputs, rec.get("submission_history"))
-            supersedes = "(none; extends the #200 records)"   # the LR footer's no-correction marker, as before
+            supersedes = "(none; extends the #200 records)"   # the LR no-correction marker, footer and JSON alike
         else:
             header, body = render_md(rid, cn, pvt, rows, summ, jobs, claim)
             supersedes = "(none)"
@@ -996,7 +998,7 @@ def supersede(recpath, sha=None):
     responses with the current reducer.  No simulation and no edit of the
     superseded record: its `corners/<old-id>/` bundle is copied byte-for-byte to
     `corners/<new-id>/` (sim/README.md's correction rule, issue #467)."""
-    from evidence_record import mint_record, new_record_id, reserve_corner_dir
+    from evidence_record import mint_record, new_record_id, reserve_corner_dir, RESERVED_RECORD_KEYS
     from pathlib import Path
     old = json.load(open(recpath))
     oid = old["record_id"]
@@ -1012,7 +1014,9 @@ def supersede(recpath, sha=None):
     reserve_corner_dir(Path(cdir), Path(rdir), rid)      # refuses an id that already exists; claims cdir
     shutil.copytree(ocdir, cdir, dirs_exist_ok=True)     # raw responses verbatim: a re-reduction, not a re-run
     rec = dict(old)
-    rec.update(record_id=rid, supersedes=oid, summary=summ, rows=rows, timestamp_utc=now.isoformat())
+    for k in RESERVED_RECORD_KEYS:                       # writer-owned: this mint's values, never the parent's
+        rec.pop(k, None)
+    rec.update(summary=summ, rows=rows)
     rec["klt_sim"] = dict(old["klt_sim"], responses=f"sim/{SLUG}/corners/{rid}/*.klt-sim.json.gz")
     jobs = old["klt_sim"].get("jobs") or []
     if old.get("campaign") == LR:

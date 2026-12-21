@@ -1076,7 +1076,7 @@ class TestEngineReproducer(unittest.TestCase):
 
     def test_premise_an_asymmetric_pair_in_the_malignant_direction_is_lost(self):
         # The engine defect this realisation works around, pinned so the day a
-        # pinned engine stops showing it, this fails and DR-0021 is revisited:
+        # pinned engine stops showing it, this fails and DR-0022 is revisited:
         # a 300 ps rise pending, a 120 ps fall posted 10.8 ps later -- the
         # fall removes the rise, the remover is consumed, a rejected step is
         # backed out between them and the removed rise fires with nothing
@@ -1086,7 +1086,7 @@ class TestEngineReproducer(unittest.TestCase):
         y, q0, q1 = run_repro(card, REPRO_DISTURBED)
         self.assertEqual((q0, q1), (0.0, 1.98))
         self.assertGreater(y, 1.9, "ngspice no longer loses the transition: the #862 pin "
-                        "premise is gone, revisit DR-0021")
+                        "premise is gone, revisit DR-0022")
 
     def test_the_same_asymmetric_card_is_correct_without_the_analog_partition(self):
         # the record's isolated slice: the same pair, no rejected step, the
@@ -1520,9 +1520,8 @@ class TestPointFlag(unittest.TestCase):
     def test_parse_point(self):
         self.assertEqual(G.parse_point("ss:-40:1.62"), ("ss", -40.0, 1.62))
         self.assertEqual(G.parse_point("tt:27:1.8"), ("tt", 27.0, 1.8))
-        # malformed -> GateModelError; well-formed but unmapped -> a
-        # DeckMapError raised from make-gate-model's own pvt_deck_map
-        # import -- a ValueError under either module identity
+        # malformed -> ValueError; well-formed but unmapped -> DeckMapError
+        # (a ValueError subclass) from pvt_deck_map.parse_point
         for bad in ("ss:-40", "ls:-40:1.62", "ss:-40C:1.62", "", "ss:40:1"):
             with self.assertRaises((GateModelError, ValueError), msg=bad):
                 G.parse_point(bad)
@@ -1596,9 +1595,8 @@ class TestSharedEmitter(unittest.TestCase):
 
     def test_the_cli_re_exports_the_library_emitter(self):
         for name in ("build_gate_model", "load_liberty_cells", "GateModel", "wrap_card", "_eng",
-                     "_ff_pin", "WRAP_COLS", "DAC_EDGE_S", "DEFAULT_SLEW_NS",
-                     "DEFAULT_PORT_LOAD_PF", "MIN_DELAY_S", "parse_verilog", "extract_cell_blocks",
-                     "CellModel", "GateModelError"):
+                     "WRAP_COLS", "DEFAULT_SLEW_NS", "DEFAULT_PORT_LOAD_PF", "MIN_DELAY_S",
+                     "parse_verilog", "GateModelError"):
             self.assertIs(getattr(G, name), getattr(GL, name), name)
         # defined once, in the library: no second copy to drift
         self.assertNotRegex(GENERATOR.read_text(), r"^def (build_gate_model|wrap_card|_eng|_ff_pin)\(")

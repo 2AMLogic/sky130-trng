@@ -87,6 +87,7 @@ from _klt_common import libs_ref  # noqa: E402
 sys.path.insert(0, str(HERE))
 import program as P  # noqa: E402
 import pvt_deck_map as PVT  # noqa: E402
+from pvt_deck_map import parse_point  # noqa: E402
 # the gate model the coupled decks drive is the generator's emitter, imported
 # (never the sibling CLI executed, #804): one model per matrix point (#815)
 from gate_model_lib import (  # noqa: E402
@@ -107,7 +108,6 @@ from program import (  # noqa: E402
     ROUTED_V,
     VIH,
     W1,
-    coupled_measurements,
     whole_block_measurement_cards as measurement_cards,
 )
 
@@ -713,20 +713,6 @@ def _partition_plan() -> dict:
     return {k: pc[k] for k in ("flat_whole_netlist_sha256", "analog_partition_sha256",
                                "digital_gate_netlist_sha256")} | {
         "partition_check": {k: v for k, v in pc.items() if not k.endswith("_sha256")}}
-
-
-_POINT_RE = re.compile(r"^(tt|ss|ff):(-?\d+(?:\.\d+)?):(\d+(?:\.\d+)?)$")
-
-
-def parse_point(spec: str) -> tuple[str, float, float]:
-    """``ff:125:1.98`` -> ``("ff", 125.0, 1.98)``; a malformed spec raises
-    ``ValueError`` naming the shape, an unmapped one ``PVT.DeckMapError``."""
-    m = _POINT_RE.match(spec.strip())
-    if not m:
-        raise ValueError(f"--point {spec!r} is not PROC:TEMP_C:VDD (e.g. ff:125:1.98)")
-    proc, temp, vdd = m.group(1), float(m.group(2)), float(m.group(3))
-    PVT.deck_row(proc, temp, vdd)  # fail closed: unmapped points have no deck
-    return proc, temp, vdd
 
 
 #: cycles of the program the X probe runs (#843): the three UNMET points'

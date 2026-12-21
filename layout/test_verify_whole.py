@@ -59,6 +59,7 @@ from _test_check import Checker, public_names  # noqa: E402
 import drc_coverage_audit as A  # noqa: E402
 import physical_estimates as PE  # noqa: E402
 import physical_estimates_lib as PEL  # noqa: E402
+import _pex_rewrite as rw  # noqa: E402
 import verify_whole_lib as V  # noqa: E402
 
 _checker = Checker()
@@ -100,6 +101,29 @@ def check_flatten() -> None:
     _check("the internal net m joins the two instances", nets["a_m"] == 4, dict(nets))
 
 
+def check_parse_subckts_folds_continuations() -> None:
+    """The ``+``-line folder behind parse_subckts is _pex_rewrite's (issue
+    #881), not this library's retired fork: a continuation joins its card
+    before tokenising, and a deck that opens with an orphan ``+`` refuses as a
+    BuildError instead of the line being silently dropped."""
+    folded = ANALOG.replace(
+        "XMn y a vss vss sky130_fd_pr__nfet_01v8 L=0.15u W=0.42u",
+        "XMn y a vss vss sky130_fd_pr__nfet_01v8\n+ L=0.15u W=0.42u")
+    subs = V.parse_subckts(folded)
+    _check("parse_subckts folds a `+` line into its card before tokenising",
+           subs["inner"]["cards"][1] == ["XMn", "y", "a", "vss", "vss",
+                                         "sky130_fd_pr__nfet_01v8", "L=0.15u", "W=0.42u"],
+           subs["inner"]["cards"])
+    _check("a deck split over `+` lines parses to the cards of the flat one",
+           {k: v["cards"] for k, v in subs.items()}
+           == {k: v["cards"] for k, v in V.parse_subckts(ANALOG).items()})
+    _raises("parse_subckts refuses a deck that opens with an orphan `+` line",
+            lambda: V.parse_subckts("+ orphan\n.subckt top a\n.ends\n"),
+            "starts with a continuation line", exc_type=rw.BuildError)
+    _check("parse_subckts' folder is _pex_rewrite's, not a fork",
+           V.join_continuations is rw.join_continuations)
+
+
 def check_canonicalise() -> None:
     ports = ["vdd", "vss", "a", "b"]
     text = "\n".join([
@@ -136,6 +160,14 @@ M$1 y x vss vss nfet L=0.15U W=0.42U
 .SUBCKT cellB A VPWR VGND
 .ENDS cellB
 """
+
+
+def check_substrate_strip_serialization() -> None:
+    raw = LAYOUT.replace("cellA A B VPWR VGND", "cellA A B VPWR VGND VNB")
+    raw = raw.replace("Xc1 x y vdd vss cellA", "Xc1 x y vdd vss vss cellA")
+    canonical, facts = V.strip_substrate_pins(raw, "trng_whole")
+    _check("stripping VNB reproduces the LVS netlist bytes, including its final blank line",
+           canonical == LAYOUT + "\n" and facts["same_net_as_vgnd"] == 1)
 
 
 def check_endpoints() -> None:
@@ -756,9 +788,62 @@ def check_dispatcher_publication() -> None:
     _check("dispatcher tests left the committed verify evidence untouched", snapshot(VERIFY) == repo_verify_before)
 
 
+def check_split_label_review() -> None:
+    """L15 (warning review) accounts for every warning, split labels included."""
+    vw = _load_verify_whole()
+    ext_path = VERIFY / "extract.json.gz"
+    if not ext_path.is_file():
+        print("skip   split-label review (extract.json.gz absent)")
+        return
+    ext = json.loads(gzip.decompress(ext_path.read_bytes()))
+    rev = vw.split_label_review(ext)
+    _check("every split-label warning is classified", rev["total"] == len(ext["split_net_labels"]) and not rev["unclassified"], rev["unclassified"])
+    rail_labels = {"vddr", "g_vddr_m1", "mnt_g", "s1_vddr_m1", "s2_vddr_m1", "s3_vddr_m1", "s4_vddr_m1"}
+    _check("all seven ring rail labels map one-to-one to the four ports", set(rev["rails"]) == rail_labels, rev["rails"])
+    review = vw.warning_review(ext)
+    _check("L15 marks the committed warning set reviewed", review["status"] == "reviewed" and "all classified" in review["detail"])
+    cov = json.loads((VERIFY / "coverage.json").read_text())
+    _check("published L15 reproduces from the extraction", next(row for row in cov["limitations"] if row["id"] == "L15") == review)
+    bad = dict(ext)
+    bad["split_net_labels"] = [*ext["split_net_labels"], {"label": "vss", "nets": [1, 2], "count": 2}]
+    bad["warnings"] = [*ext["warnings"], "label 'vss' is drawn on 2 separate nets (net_id 1, 2) -- x"]
+    _check("a split vss with no matching ports is unreviewed", vw.warning_review(bad)["status"] == "UNREVIEWED")
+    bad = {**ext, "warnings": [*ext["warnings"], "label 'zz' is drawn on 2 separate nets (net_id 1, 2) -- x"]}
+    _check("an unaccounted split-label warning is unreviewed", vw.warning_review(bad)["status"] == "UNREVIEWED")
+
+    # Keep the 123 declarations and split count intact. Change the ID in both
+    # representations, so only looking up the physical net can catch the error.
+    rail4 = next(n["net_id"] for n in ext["nets"] if "vddr4" in n["name"].split("|"))
+    internal = next(n["net_id"] for n in ext["nets"] if not n["pin"] and "clkb" in n["name"].split("|"))
+    for label in sorted(rail_labels):
+        bad = dict(ext)
+        bad["split_net_labels"] = [
+            {**entry, "nets": [internal if i == rail4 else i for i in entry["nets"]]}
+            if entry["label"] == label else entry for entry in ext["split_net_labels"]
+        ]
+        bad["warnings"] = [
+            w.replace(str(rail4), str(internal)) if w.startswith(f"label '{label}' ") else w
+            for w in ext["warnings"]
+        ]
+        _check(f"{label} on an internal net blocks L15 review", vw.warning_review(bad)["status"] == "UNREVIEWED")
+
+    _check("disagreement on just a warning net ID blocks L15 review",
+           vw.warning_review({**ext, "warnings": bad["warnings"]})["status"] == "UNREVIEWED")
+    rail = next(n for n in ext["nets"] if n["net_id"] == rail4)
+    for reason, changes in (
+        ("internal net carrying a port label", {"pin": False}),
+        ("two nets for the same port", {"name": rail["name"].replace("vddr4", "vddr3")}),
+        ("one net joined to two ports", {"name": rail["name"] + "|vss"}),
+    ):
+        nets = [{**n, **changes} if n["net_id"] == rail4 else n for n in ext["nets"]]
+        _check(f"{reason} blocks L15 review", vw.warning_review({**ext, "nets": nets})["status"] == "UNREVIEWED")
+
+
 def main() -> int:
     check_flatten()
+    check_parse_subckts_folds_continuations()
     check_canonicalise()
+    check_substrate_strip_serialization()
     check_endpoints()
     check_build_reference()
     check_committed_evidence()
@@ -770,6 +855,7 @@ def main() -> int:
     check_committed_physical_estimates()
     check_physical_estimate_geometry()
     check_dispatcher_publication()
+    check_split_label_review()
     return _checker.summary("layout/test_verify_whole.py")
 
 
