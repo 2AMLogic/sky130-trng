@@ -36,7 +36,8 @@ def _nl(key):
 
 
 def fake_unit(d: Path, t, v, seed, *, bits=None, state="done", exit_code="0", corner_status="pass",
-              resp_temp=None, resp_vdd=None, drop_process=None, key=None, nl_key=None):
+              resp_temp=None, resp_vdd=None, drop_process=None, key=None, nl_key=None,
+              error_process=None, error_diag="timestep_too_small"):
     key = key or x.pvt_key(t, v, seed)
     man = {"schema": x.MANIFEST_SCHEMA, "key": key, "temp_c": t, "vdd_v": v, "seed": seed, "ts_ns": 100,
            "nbits": 24, "processes": ["tt", "ss", "ff"], "netlist_sha256": _nl(nl_key or key)}
@@ -51,8 +52,13 @@ def fake_unit(d: Path, t, v, seed, *, bits=None, state="done", exit_code="0", co
         for k in range(24):
             meas.append({"name": f"bit{k}", "value": rv if b[k] else 1e-6, "status": "pass"})
             meas.append({"name": f"valid{k}", "value": rv, "status": "pass"})
-        corners.append({"process": p, "temperature_c": t if resp_temp is None else resp_temp,
-                        "status": corner_status, "measurements": meas})
+        corner = {"process": p, "temperature_c": t if resp_temp is None else resp_temp,
+                  "status": corner_status, "measurements": meas, "diagnostics": []}
+        if p == error_process:      # one corner the engine could not run (e.g. nonconvergence)
+            corner["status"], corner["measurements"] = "error", [{"name": n, "value": None, "status": "error"}
+                                                                  for n in ("bit0", "valid0")]
+            corner["diagnostics"] = [{"code": error_diag, "severity": "error", "message": "Timestep too small"}]
+        corners.append(corner)
     resp = {"status": "pass", "environment": {"netlist_sha256": _nl(nl_key or key), "models_lib_sha256": "ab" * 32,
                                               "remote": {"job_id": f"klt-sim-{key[-8:]}", "state": state,
                                                          "exit_code": exit_code}},
@@ -200,6 +206,38 @@ class ReducerTests(unittest.TestCase):
         self.assertTrue(all(r["status"] == "tool_fail" for r in red["rows"] if r["unit"] in (k2, k3)))
         c = next(c for c in red["cells"] if (c["temp_c"], c["vdd_v"], c["corner"]) == (125.0, 1.98, "tt"))
         self.assertEqual({u["seed"] for u in c["unsuccessful"]}, {102, 103})
+
+    def test_verdict_exit_job_is_graded_per_corner(self):
+        # one corner that did not converge makes klt exit 4 (its own verdict) with a complete
+        # per-corner report: only that corner is unsuccessful, and its reason names the diagnostic
+        full_matrix(self.d)
+        key = x.pvt_key(-40.0, 1.62, 101)
+        fake_unit(self.d, -40.0, 1.62, 101, state="failed", exit_code="4", error_process="ss")
+        red = reduce_dir(self.d)
+        rows = {r["process"]: r for r in red["rows"] if r["unit"] == key}
+        self.assertEqual(rows["ss"]["status"], "tool_fail")
+        self.assertIn("corner status=error", rows["ss"]["reason"])
+        self.assertIn("timestep_too_small", rows["ss"]["reason"])
+        self.assertEqual((rows["tt"]["status"], rows["ff"]["status"]), ("ok", "ok"))
+        self.assertEqual(rows["ss"]["job_id"], rows["tt"]["job_id"])
+        self.assertFalse(red["matrix_complete"])
+        for corner in ("tt", "ff"):
+            c = next(c for c in red["cells"] if (c["temp_c"], c["vdd_v"], c["corner"]) == (-40.0, 1.62, corner))
+            self.assertIn(101, c["usable_seeds"])
+        c = next(c for c in red["cells"] if (c["temp_c"], c["vdd_v"], c["corner"]) == (-40.0, 1.62, "ss"))
+        self.assertEqual(c["missing_seeds"], [101])
+        self.assertEqual(c["status"], "insufficient_seeds")   # 3 usable seeds < MIN_SEEDS
+        self.assertIsNone(c["hamming"])
+
+    def test_non_verdict_job_failure_fails_every_corner(self):
+        full_matrix(self.d)
+        key = x.pvt_key(-40.0, 1.62, 101)
+        fake_unit(self.d, -40.0, 1.62, 101, state="timeout", exit_code="124", corner_status="error")
+        red = reduce_dir(self.d)
+        rows = [r for r in red["rows"] if r["unit"] == key]
+        self.assertEqual(len(rows), 3)
+        self.assertTrue(all(r["status"] == "tool_fail" and "exit_code=124" in r["reason"] for r in rows))
+        self.assertFalse(red["matrix_complete"])
 
     def test_missing_measurements_and_nonfinite(self):
         full_matrix(self.d)

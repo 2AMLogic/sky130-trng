@@ -16,7 +16,11 @@ a request: process list, temperature, supply, seed, Ts, netlist/request hashes, 
 response).  `<key>` = `pvt_<T>C_<V>V_Ts<ns>ns_seed<S>`.
 
 Every unit is reduced to one row per process corner with an explicit status; nothing is
-dropped.  Cells are keyed by (process, temp, supply) so distinct PVT points can never be
+dropped.  A job that ended on `klt sim`'s own verdict exit (3 or 4) carries a complete
+per-corner report and is graded per corner (one corner that did not converge fails only its
+own row); any other failed job state (runner mismatch 87, whole-job ceiling 124, ...) is the
+tool failing and fails every corner of that unit.  Cells are keyed by (process, temp, supply)
+so distinct PVT points can never be
 pooled.  `matrix_complete` is true only when EVERY declared (point, process, seed) unit is
 usable; anything else is reported as incomplete with the reason per row.
 
@@ -58,6 +62,7 @@ MIN_SAMPLES = 23         # same as the nominal cross-check (ss loses its start-u
 SUPPLY_TOL = 0.05        # the highest valid-high level must be within 5 % of the declared supply
 RAIL_TOL = 0.20          # a sample must be within 20 % of vdd of a rail, else indeterminate
 NBITS = 24
+VERDICT_EXITS = ("3", "4")   # `klt sim` exit codes that carry a complete, graded per-corner report
 
 
 def pvt_key(temp, vdd, seed, ts_ns=TS_NS):
@@ -146,8 +151,10 @@ def classify(unit: dict, process: str) -> dict:
     row["netlist_sha256"] = env.get("netlist_sha256")
     row["models_lib_sha256"] = env.get("models_lib_sha256")
     row["engine_version"] = env.get("engine_version")
-    if remote and (remote.get("state") not in (None, "done") or str(remote.get("exit_code", "0")) != "0"):
-        return bad("tool_fail", f"batch job state={remote.get('state')} exit_code={remote.get('exit_code')}")
+    state, code = remote.get("state"), str(remote.get("exit_code", "0"))
+    graded = state in ("done", "failed") and code in VERDICT_EXITS
+    if remote and not graded and (state not in (None, "done") or code != "0"):
+        return bad("tool_fail", f"batch job state={state} exit_code={code}")
     if env.get("netlist_sha256") != m.get("netlist_sha256"):
         return bad("pvt_mismatch", "response netlist_sha256 differs from the request manifest "
                    "(response belongs to a different PVT/seed/deck)")
@@ -159,7 +166,10 @@ def classify(unit: dict, process: str) -> dict:
     if not _num(c.get("temperature_c")) or abs(c["temperature_c"] - m["temp_c"]) > 1e-9:
         return bad("pvt_mismatch", f"response temperature_c={c.get('temperature_c')} != manifest {m['temp_c']}")
     if c.get("status") != "pass":
-        return bad("tool_fail", f"corner status={c.get('status')}")
+        codes = sorted({str(d.get("code")) for d in c.get("diagnostics") or []
+                        if isinstance(d, dict) and d.get("code")})
+        reason = f"corner status={c.get('status')}" + (f" diagnostics: {', '.join(codes)}" if codes else "")
+        return bad("tool_fail", reason)
     meas = {x.get("name"): x.get("value") for x in c.get("measurements", [])}
     names = [f"bit{k}" for k in range(NBITS)] + [f"valid{k}" for k in range(NBITS)]
     miss = [n for n in names if not _num(meas.get(n))]
