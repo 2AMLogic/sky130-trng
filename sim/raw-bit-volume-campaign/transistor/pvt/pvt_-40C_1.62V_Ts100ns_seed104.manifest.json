@@ -1,0 +1,19 @@
+{
+  "key": "pvt_-40C_1.62V_Ts100ns_seed104",
+  "nbits": 24,
+  "netlist_sha256": "c18fdedc26470ed9043a217b4f2952a7f0b534b030327139c99fc0add8271d58",
+  "processes": [
+    "tt",
+    "ss",
+    "ff"
+  ],
+  "request_sha256": "689cc8b56becf77119e149b2d5045b962b79779692b26ff70720d5df7202f7ae",
+  "sampler_sha256": "34a9af2714b7cfd71092c9733fb4007a61747b032eadcf5491ae9db811999b71",
+  "schema": "raw-bit-pvt-request/1",
+  "seed": 104,
+  "temp_c": -40.0,
+  "testbench": "sim/raw-bit-min-entropy/testbench/tb_raw_bit_stream.spice",
+  "testbench_sha256": "b67c1f95c77f405693abe52fd3e52586e681907b0453ceccfe47a803a3be1ca8",
+  "ts_ns": 100,
+  "vdd_v": 1.62
+}
