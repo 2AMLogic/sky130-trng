@@ -54,7 +54,7 @@ def fake_unit(d: Path, t, v, seed, *, bits=None, state="done", exit_code="0", co
             meas.append({"name": f"valid{k}", "value": rv, "status": "pass"})
         corner = {"process": p, "temperature_c": t if resp_temp is None else resp_temp,
                   "status": corner_status, "measurements": meas, "diagnostics": []}
-        if p == error_process:      # one corner the engine could not run (e.g. nonconvergence)
+        if p == error_process:
             corner["status"], corner["measurements"] = "error", [{"name": n, "value": None, "status": "error"}
                                                                   for n in ("bit0", "valid0")]
             corner["diagnostics"] = [{"code": error_diag, "severity": "error", "message": "Timestep too small"}]
@@ -208,8 +208,6 @@ class ReducerTests(unittest.TestCase):
         self.assertEqual({u["seed"] for u in c["unsuccessful"]}, {102, 103})
 
     def test_verdict_exit_job_is_graded_per_corner(self):
-        # one corner that did not converge makes klt exit 4 (its own verdict) with a complete
-        # per-corner report: only that corner is unsuccessful, and its reason names the diagnostic
         full_matrix(self.d)
         key = x.pvt_key(-40.0, 1.62, 101)
         fake_unit(self.d, -40.0, 1.62, 101, state="failed", exit_code="4", error_process="ss")
@@ -226,7 +224,7 @@ class ReducerTests(unittest.TestCase):
             self.assertIn(101, c["usable_seeds"])
         c = next(c for c in red["cells"] if (c["temp_c"], c["vdd_v"], c["corner"]) == (-40.0, 1.62, "ss"))
         self.assertEqual(c["missing_seeds"], [101])
-        self.assertEqual(c["status"], "insufficient_seeds")   # 3 usable seeds < MIN_SEEDS
+        self.assertEqual(c["status"], "insufficient_seeds")
         self.assertIsNone(c["hamming"])
 
     def test_non_verdict_job_failure_fails_every_corner(self):

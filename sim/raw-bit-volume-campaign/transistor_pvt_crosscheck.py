@@ -19,10 +19,10 @@ Every unit is reduced to one row per process corner with an explicit status; not
 dropped.  A job that ended on `klt sim`'s own verdict exit (3 or 4) carries a complete
 per-corner report and is graded per corner (one corner that did not converge fails only its
 own row); any other failed job state (runner mismatch 87, whole-job ceiling 124, ...) is the
-tool failing and fails every corner of that unit.  Cells are keyed by (process, temp, supply)
-so distinct PVT points can never be
-pooled.  `matrix_complete` is true only when EVERY declared (point, process, seed) unit is
-usable; anything else is reported as incomplete with the reason per row.
+tool failing and fails every corner of that unit.  Cells are keyed by (process, temp,
+supply) so distinct PVT points can never be pooled.  `matrix_complete` is true only when
+EVERY declared (point, process, seed) unit is usable; anything else is reported as
+incomplete with the reason per row.
 
     transistor_pvt_crosscheck.py                       # print the reduction
     transistor_pvt_crosscheck.py --ingest REQDIR       # copy resp.json + manifest.json of each unit
@@ -62,7 +62,7 @@ MIN_SAMPLES = 23         # same as the nominal cross-check (ss loses its start-u
 SUPPLY_TOL = 0.05        # the highest valid-high level must be within 5 % of the declared supply
 RAIL_TOL = 0.20          # a sample must be within 20 % of vdd of a rail, else indeterminate
 NBITS = 24
-VERDICT_EXITS = ("3", "4")   # `klt sim` exit codes that carry a complete, graded per-corner report
+VERDICT_EXITS = ("3", "4")
 
 
 def pvt_key(temp, vdd, seed, ts_ns=TS_NS):

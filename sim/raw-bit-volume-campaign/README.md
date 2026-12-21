@@ -17,6 +17,7 @@ DR-0003's Ts = 20 us. Splitting into seeds does not cut simulated time.
 | `derive-combining.py` | turns the combining batch responses into append-only `ro-array-core-combining` records (deck `let` figures recomputed; raw response kept under `sim/ro-array-core-combining/corners/<id>/klt-sim.json`) |
 | `transistor_pvt_crosscheck.py` | issue #289 reducer for the non-nominal transistor cross-check (below): validates every `klt sim` response against its request manifest, reduces per (process, T, Vdd), `--ingest` / `--emit-record` / `--check` |
 | `transistor/seed*.klt-sim.json` | committed batch responses (job id in `environment.remote.job_id`) read by the cross-check |
+| `transistor/pvt/` | issue #289 units: `<key>.manifest.json` + `<key>.klt-sim.json` per (PVT point, seed), read by `transistor_pvt_crosscheck.py` |
 | `records/`, `runs/<id>/` | append-only record (`.md`/`.json`) and the packed-hex bitstreams |
 
 ```bash
@@ -62,9 +63,10 @@ The hot volume record is `records/20261008-135454-847b454`.
 `--set hot` mints a record with ONLY the 18 hot streams (3 process x 3 supplies
 x 2 Ts, 131072 bits each) and runs the jitter cross-check over all six PVT
 points. Failing cross-check rows are listed under "Findings" in the record, not
-filtered. There is no transistor-level raw-bit run at 125 C, so the p_hat /
-Hamming cross-checks still exist only at 27 C/1.8 V. The #188 record is not
-modified or superseded.
+filtered. The p_hat / Hamming cross-checks in that record exist only at 27 C/1.8 V
+(there was no transistor-level raw-bit run at 125 C then; the non-nominal points
+are covered by the #289 cross-check below). The #188 record is not modified or
+superseded.
 
 ## Battery and 90B analysis of these streams (issue #195)
 
@@ -133,7 +135,7 @@ requests, 60 corner-runs. A Hamming comparison needs >= 4 usable seeds per
 
 ```bash
 python3 sim/raw-bit-volume-campaign/make-requests.py REQDIR --pvt=-40:1.62,-40:1.98,125:1.62,125:1.8,125:1.98 --seeds 101,102,103,104
-klt sim REQDIR/<key>/request.json -o REQDIR/<key>/out --format json > REQDIR/<key>/resp.json   # KLT_SIM_BACKEND=batch, one per unit
+klt sim REQDIR/<key>/request.json -o REQDIR/<key>/out --format json --wait-for-capacity 600 > REQDIR/<key>/resp.json   # KLT_SIM_BACKEND=batch, one per unit; --batch-set submits several at once
 python3 sim/raw-bit-volume-campaign/transistor_pvt_crosscheck.py --ingest REQDIR   # no-overwrite copy into transistor/pvt/
 python3 sim/raw-bit-volume-campaign/transistor_pvt_crosscheck.py                   # print the reduction
 python3 sim/raw-bit-volume-campaign/transistor_pvt_crosscheck.py --emit-record     # append-only record
@@ -157,25 +159,53 @@ python3 sim/raw-bit-volume-campaign/transistor_pvt_crosscheck.py --check sim/raw
   `inside`/`outside` (all declared seeds usable), `incomplete`, `insufficient_seeds`,
   `no_data` or `no_calibration`. `matrix_complete` is true only if every cell is
   `inside`/`outside` and no undeclared PVT is present; points are never pooled.
+  A job that ended on `klt sim`'s own verdict exit (3 or 4) carries a complete per-corner
+  report and is graded per corner: a corner that did not converge fails only its own row
+  (`tool_fail`, naming its diagnostic codes), while its passing siblings stay usable. Any
+  other failed job state (runner mismatch 87, whole-job ceiling 124) is the tool failing and
+  fails every corner of that unit.
 * The record carries tool/PDK/netlist hashes (`environment` of each response), job ids,
   per-seed sample counts, invalid/indeterminate counts, p_hat and Hamming with model bands.
 * Controls: `sim/tests/test_raw_bit_pvt_crosscheck.py` (swapped PVT/temperature, missing
   corner/seed/manifest/response, wrong supply, failed tool responses, collisions,
   undeclared points; synthetic fixtures only, never evidence).
 
-**Status: evidence runs pending.** The generator, reducer, controls and docs are in; no
-non-nominal transistor result exists yet. Submitting the first unit (`pvt_125C_1.8V_Ts100ns_seed101`)
-to the batch fleet failed on 2026-10-11: client klt 0.7.0 got `runner_batch_version_mismatch`
-(runner 0.5.0, exit 87 after 5 s), and client 0.6.0 (`uvx --from klayout-tools==0.6.0`) exited 4
-after 6 s with every corner `error` (jobs `klt-sim-73ca7992bfe9`, `klt-sim-08f37305d25a`); a data
-point was added to 2AMLogic/klayout-tools#2851. No local fallback was run and nothing was fabricated.
-A single retry on 2026-10-11 (after PR #290 merged, client klt 0.7.0+gc4c7dfe79365, same unit, job
-`klt-sim-f040aa152070`, spot m7i.4xlarge) failed identically: `runner_compatibility: mismatch`, runner 0.5.0,
-exit 87 after 4 s, all 3 corners `error` (`batch_job_failed`). The remaining 19 units were not submitted
-and still nothing was run locally.
-Once a compatible client/runner pair exists, run the 20 units, `--ingest`, and mint the record as
-new evidence.
+**Status: evidence produced, matrix INCOMPLETE by one cell** (record `20261221-064326-5afed235`,
+`--check` replays). All 20 units ran on the batch fleet on 2026-12-21 with no local fallback:
+the probe `pvt_125C_1.8V_Ts100ns_seed101` (job `klt-sim-35aacb9fff1e`) as one `klt sim
+--wait-for-capacity 600`, the other 19 as one `klt sim --batch-set --max-in-flight 10
+--capacity-retries 3 --wait-for-capacity 600` (no refusal). Runner klt 0.10.0, client klt
+0.10.10, ngspice 47, sky130A open_pdks f6eeac7d, `runner_compatibility: match`, spot
+m6i/m7i/c6i/c7i.4xlarge (one c6i.8xlarge), 152-221 s per job; every job id is in the
+record. 16 units pass on
+all three corners. The four `-40 C/1.62 V` units (seeds 101..104, jobs `klt-sim-39ff93cfe6c8`,
+`klt-sim-6e8600df93f5`, `klt-sim-c408ad9c89c4`, `klt-sim-b90457784845`) end on klt's verdict
+exit 4: their **tt** corner aborts with `timestep_too_small` at t = 1e-7 s (node `vclk#branch`)
+on every seed, while ss and ff pass. Per the operator ruling of 2026-12-21 that
+nonconvergence is a recorded finding; the matrix, bands and solver options are unchanged.
+
+Result as the tool computes it: 56 of 60 rows `ok`, 4 `tool_fail` (all tt at -40 C/1.62 V),
+so that cell is `no_data` and `matrix_complete` is false. The other 14 cells are `inside`
+their #188 99 % bands for both p_hat (0.500-0.792) and Hamming; none is `outside` and no
+band was retuned. Every compared cell used all four seeds. The start-up sample is invalid
+for ss at -40 C/1.62 V, tt and ss at 125 C/1.62 V and ss at 125 C/1.8 V (23 usable samples,
+as for nominal ss); no sample is indeterminate. Reported, not absorbed: the seed-to-seed
+Hamming distance sits at the low end of its band at the 1.62 V points (125 C: 0.087-0.160;
+-40 C: 0.125 for ff and 0.0000 for ss, the band's lower edge, where all four seeds give the
+same 23-bit sequence) against 0.153-0.333 at 1.98 V. A seed-independent 2.4 us window is
+consistent with a window still dominated by the `.ic`/`uic` start-up (#216 owns start-up
+transients); it was not investigated further here and is not a band disagreement.
+
+History. 2026-10-11: the first unit failed on a runner/client mismatch (client klt 0.7.0 vs
+runner 0.5.0, `runner_batch_version_mismatch`, exit 87; jobs `klt-sim-73ca7992bfe9`,
+`klt-sim-08f37305d25a`, `klt-sim-f040aa152070`; 2AMLogic/klayout-tools#2851). 2026-11-05:
+`batch_no_capacity` (shared spot quota). 2026-11-13: the probe passed (`klt-sim-e115a7bddc81`)
+but the four `-40 C/1.62 V` units errored or stalled (`klt-sim-5ec364aff503`,
+`klt-sim-f0583b9424c4`, `klt-sim-562407f2d971`, `klt-sim-25d223a58f01`) and the step stopped
+for a ruling. Those jobs had expired from the fleet bucket by 2026-12-21, so nothing was
+reconciled from them and all 20 units were re-run.
 
 **Remaining limits**: a 24-sample, Ts = 100 ns, 4-seed model check, not a million-bit
 transistor run and not a Ts = 20 us (50 kbps) validation, which stays an extrapolation;
+the tt corner at -40 C/1.62 V has no transistor comparison (ngspice nonconvergence, above);
 simulation-derived and provisional until silicon.
