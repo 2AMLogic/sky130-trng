@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import math
 import re
@@ -15,7 +14,9 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
+sys.path.insert(0, str(REPO / "layout" / "bin"))
 sys.path.insert(0, str(HERE.parent / "bin"))
+from _hashing import sha256_file  # noqa: E402
 from evidence_record import (mint_record, new_record_id, read_corner_bundle, write_corner_bundle)  # noqa: E402
 from loadmod import load_module  # noqa: E402
 from replay_equal import replay_diff  # noqa: E402
@@ -38,10 +39,6 @@ def require(condition, message):
         raise RD.ReductionError(message)
 
 
-def digest(path):
-    return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
 def verified_measurements(name, plan, resp, deck, request_path):
     request = json.loads(request_path.read_text())
     env = resp["environment"]
@@ -50,7 +47,7 @@ def verified_measurements(name, plan, resp, deck, request_path):
             f"{name}: unexpected planned PVT")
     require(request["netlist"] == "netlist.cir" and request["corners"] ==
             {"process": [proc], "temperature_c": [temp]}, f"{name}: request corner mismatch")
-    require(env["netlist_sha256"] == digest(deck), f"{name}: netlist digest mismatch")
+    require(env["netlist_sha256"] == sha256_file(deck), f"{name}: netlist digest mismatch")
     supply = re.search(r"^Vddr(?:A)?\s+\S+\s+0\s+dc\s+(\S+)", deck.read_text(), re.M | re.I)
     require(supply is not None and float(supply.group(1)) == vdd, f"{name}: applied supply mismatch")
     if name.startswith("jitter-"):
@@ -191,7 +188,7 @@ def reduce(chunks, netlist_path, request_path):
         if common is None:
             common = provenance
         require(common == provenance, f"{name}: mixed executed provenance")
-        inputs[name] = {"plan": plan, "netlist_sha256": digest(deck), "request_sha256": digest(request)}
+        inputs[name] = {"plan": plan, "netlist_sha256": sha256_file(deck), "request_sha256": sha256_file(request)}
     return {"provenance": common, "inputs": inputs, "controls": controls(measured),
             "jitter": jitter_summary(measured),
             "buffer": {slot: buffer_summary(measured[f"buffer-{slot}"], 1.98) for slot in sorted(BUFFER_SLOTS)}}
