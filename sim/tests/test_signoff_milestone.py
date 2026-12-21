@@ -674,8 +674,22 @@ class MilestoneRecord(unittest.TestCase):
             (self.root / rel).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(REPO / rel, self.root / rel)
         manifest = self.read_manifest()
+        layout_digest = chk.sha((self.root / chk.PEX_LAYOUT).read_bytes())
         pex = json.loads((self.root / fx.PEX_EXEMPT_REPORT).read_text())
-        manifest["evidence"][ANALOG]["content_hash"] = pex["provenance"]["input"]["content_hash"]
+        pex["provenance"]["input"]["content_hash"] = layout_digest
+        (self.root / fx.PEX_EXEMPT_REPORT).write_text(json.dumps(pex))
+        ih_path = self.root / run / "input-hashes.json"
+        ih = json.loads(ih_path.read_text())
+        if chk.PEX_LAYOUT in ih:
+            ih[chk.PEX_LAYOUT] = layout_digest
+            ih_path.write_text(json.dumps(ih))
+        rec_path = self.root / "sim" / run.parts[1] / "records" / f"{run.parts[3]}.json"
+        if rec_path.is_file():
+            rec = json.loads(rec_path.read_text())
+            if isinstance(rec.get("input_hashes"), dict) and chk.PEX_LAYOUT in rec["input_hashes"]:
+                rec["input_hashes"][chk.PEX_LAYOUT] = layout_digest
+                rec_path.write_text(json.dumps(rec))
+        manifest["evidence"][ANALOG]["content_hash"] = layout_digest
         self.manifest.write_text(json.dumps(manifest))
         self.sha = commit_all(self.root, "use the eight native responses and their committed inputs")
         self.mint()

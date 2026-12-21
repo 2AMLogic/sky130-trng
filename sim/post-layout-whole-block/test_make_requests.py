@@ -1188,23 +1188,27 @@ def test_committed_coupled_artifacts_match_generator() -> None:
         fresh = Path(tmp) / "c" / "coupled-probe"
         assert json.loads((fresh / "request.json").read_text()) == json.loads((committed / "request.json").read_text())
         # plan.json is historical evidence (byte-stable): the current plan differs
-        # by exactly two intentional metadata changes (issue #682).
+        # by intentional metadata/pin updates (#682 boundary_load_option; #383 0.8.0 trng_whole.gds sha256).
+        whole_gds_sha = hashlib.sha256((mr.REPO / "layout" / "trng_whole" / "trng_whole.gds").read_bytes()).hexdigest()
         expected = json.loads((committed / "plan.json").read_text())
         expected["reductions"]["input_load"] = (
             "Liberty input-pin capacitance per d_genlut input; the DR-0017 "
             "boundary-load choice is settled as option 2 (#595, see boundary_load_option)")
         expected["boundary_load_option"] = mr.PVT.boundary_load_block()
+        expected["trng_whole_gds_sha256"] = whole_gds_sha
         assert json.loads((fresh / "plan.json").read_text()) == expected
-        # the runs measured on the fleet on 2026-11-28: request, plan and
-        # deck are what the generator emits today, and the committed report
-        # ran that deck
+        # the runs measured on the fleet on 2026-11-28: request and deck are
+        # what the generator emits today, plan differs only by the 0.8.0
+        # trng_whole.gds sha256 metadata stamp, and the committed report ran that deck
         for mode in ("coupled-probe", "coupled-full"):
             out = Path(tmp) / mode
             with contextlib.redirect_stdout(io.StringIO()):
                 assert mr.main([str(out), "--set", mode]) == 0
             fresh, run = out / mode, HERE / f"runs/20261128-{mode}/requests" / mode
-            for name in ("request.json", "plan.json"):
-                assert json.loads((fresh / name).read_text()) == json.loads((run / name).read_text()), (mode, name)
+            assert json.loads((fresh / "request.json").read_text()) == json.loads((run / "request.json").read_text()), (mode, "request.json")
+            expected_plan = json.loads((run / "plan.json").read_text())
+            expected_plan["trng_whole_gds_sha256"] = whole_gds_sha
+            assert json.loads((fresh / "plan.json").read_text()) == expected_plan, (mode, "plan.json")
             plan = json.loads((fresh / "plan.json").read_text())
             deck = hashlib.sha256((fresh / "netlist.cir").read_bytes()).hexdigest()
             report = json.loads((HERE / f"runs/20261128-{mode}/report.json").read_text())

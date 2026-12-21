@@ -337,10 +337,9 @@ def main(argv: list[str] | None = None) -> int:
                 "flag": r["accounting"]["flag"]}
                for r in payload["per_stream"]
                if r["accounting"]["flag"] != "ok"]
-    out = {"record_id": rid, "slug": SLUG, "level": "behavioral (derived)",
+    out = {"slug": SLUG, "level": "behavioral (derived)",
            "analysis": ANALYSIS, "source_record": payload["source_record"],
-           "source_json": rel, "author": args.author,
-           "timestamp_utc": now.isoformat(), "repo_sha": sha,
+           "source_json": rel,
            "caveat": CAVEAT, "flagged_corners": flagged,
            "analysis_payload": payload}
     result = mint_record(RECORDS_DIR, REPO_ROOT, rid,

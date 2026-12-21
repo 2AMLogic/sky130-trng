@@ -821,7 +821,7 @@ def emit_det(reqdir):
                 # reads the same six responses: store them once, under the first det record's id
                 store_rid = rid
                 _store_chunks(rid, reqdir, good)
-            rec = {"record_id": rid, "slug": SLUG, "leg": "det", "claim": DET_CLAIM, "level": "transistor", "status": PROV,
+            rec = {"slug": SLUG, "leg": "det", "claim": DET_CLAIM, "level": "transistor", "status": PROV,
                    "seed": "N/A (deterministic transient, no injected noise)", "pvt": {"temp_c": temp, "vdd_v": vdd},
                    "process_corners": sorted({u["process"] for u in rows}),
                    "testbench": "sim/wake-up-transient/testbench/tb_wakeup_array.spice (mode ramp: tb_wakeup_array_ramp.spice) (via sim/wake-up-transient/make-requests.py)",
@@ -833,7 +833,7 @@ def emit_det(reqdir):
                                "submitter_klt": good[0][2]["provenance"]["klt_version"],
                                "responses": f"sim/{SLUG}/corners/{store_rid}/*.klt-sim.json.gz"},
                    "corners_dir": store_rid,
-                   "supersedes": "(none)", "summary": summ, "rows": rows, "timestamp_utc": now.isoformat(), "repo_sha": sha}
+                   "summary": summ, "rows": rows}
             header, body = det_md(rid, temp, vdd, rows, summ, _jobs(good), [p for _, p, _ in good], DET_CLAIM)
             out = mint_record(HERE / "records", REPO, rid, header, body, rec,
                               author="loom-builder@sky130-trng", now=now, sha=sha)
@@ -887,7 +887,7 @@ def emit_noisy(reqdir):
         now, sha, rid = new_record_id(REPO, offset=20 + n)
         mine = [c for c in good if c[1]["point"] == point]
         _store_chunks(rid, reqdir, mine)
-        rec = {"record_id": rid, "slug": SLUG, "leg": "noisy", "claim": NOISY_CLAIM, "level": "transistor", "status": PROV,
+        rec = {"slug": SLUG, "leg": "noisy", "claim": NOISY_CLAIM, "level": "transistor", "status": PROV,
                "seeds": [u["seed"] for u in units], "control_seeds": [u["seed"] for u in ctl],
                "pvt": {"temp_c": plan["temp"], "vdd_v": plan["vdd"]}, "process_corners": [plan["process"]],
                "testbench": "sim/wake-up-transient/testbench/tb_wakeup_raw_bits.spice (via sim/wake-up-transient/make-requests.py)",
@@ -900,8 +900,7 @@ def emit_noisy(reqdir):
                            "submitter_klt": mine[0][2]["provenance"]["klt_version"],
                            "responses": f"sim/{SLUG}/corners/{rid}/*.klt-sim.json.gz"},
                "corners_dir": rid,
-               "supersedes": "(none)", "summary": summ, "xcheck": xchk, "units": units, "control_units": ctl,
-               "timestamp_utc": now.isoformat(), "repo_sha": sha}
+               "summary": summ, "xcheck": xchk, "units": units, "control_units": ctl}
         header, body = noisy_md(rid, plan, units, ctl, summ, xchk, _jobs(mine))
         out = mint_record(HERE / "records", REPO, rid, header, body, rec,
                           author="loom-builder@sky130-trng", now=now, sha=sha)

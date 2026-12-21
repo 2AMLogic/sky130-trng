@@ -158,6 +158,30 @@ every canonicalized parasitic value agrees, it says so in as many words, and
 prints the committed evidence's own ``provenance.klt_version`` next to the
 running one and to ``layout/pdk.json``'s ``klt_version_pin``, so the result
 explains itself instead of dumping a raw diff.
+
+What ``--check`` could not see (issue #942)
+-------------------------------------------
+
+Everything above compares the committed library with *this descriptor's*
+output. That proves the library matches the descriptor; it cannot prove the
+descriptor is right. ``layout/pex-sampler-core/pex.json`` names its six
+sampler outputs through explicit aliases on the extractor's ``$N`` net names
+and says the table was built from ``layout/sampler_core/lvs.json``'s
+``net_correspondence`` -- and when the analog chain was regenerated (#181)
+the extractor renumbered those nets, four of the six aliases went stale, and
+``--check`` reproduced the stale table byte for byte and stayed green. The
+extracted library then wired ``raw_bit``/``raw_valid``/``ring_bit1``/
+``ring_bit2`` to the wrong samplers, and simulated cleanly.
+
+So before anything is extracted -- in ``--check`` and in a regeneration
+alike -- ``main`` runs :mod:`_pex_aliases` over the descriptor: every alias
+that names one of the cell's declared ports must map to the net the LVS
+record beside the cell's GDS assigns to that same port, and every joined LVS
+pin that is a declared port must have that alias. A disagreement is exit 1
+naming the net, the port and the LVS record's own answer; no ``klt`` is run.
+That comparison needs nothing installed, which is why
+``layout/test_pex_netlist.py`` also runs it over every committed descriptor
+on the PR-blocking CI path.
 """
 
 from __future__ import annotations
@@ -171,6 +195,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _klt_common import REPO_ROOT, BuildError, run_klt, write_json  # noqa: E402
+from _pex_aliases import descriptor_disagreements  # noqa: E402
 from _pex_rewrite import rewrite_cell  # noqa: E402
 from pex_netlist_lib import (  # noqa: E402
     CHECK_FIELDS,
@@ -401,6 +426,19 @@ def main(argv: list[str] | None = None) -> int:
     # correct for a descriptor directory other than layout/pex/ (see
     # descriptor_path's own docstring).
     descriptor = descriptor_path(spec_path)
+
+    # Issue #942: a descriptor whose port aliases disagree with the LVS record
+    # would reproduce itself here, byte for byte, and stay green. Refused
+    # before any extraction -- see the module docstring.
+    disagreements = descriptor_disagreements(spec_path)
+    if disagreements:
+        print(f"error: {descriptor}: net_aliases disagree with the LVS record "
+              "they must derive from:", file=sys.stderr)
+        for line in disagreements:
+            print(f"  {line}", file=sys.stderr)
+        print("  rebuild the port aliases from that record's net_correspondence "
+              "and regenerate the library", file=sys.stderr)
+        return 1
 
     try:
         if args.check:

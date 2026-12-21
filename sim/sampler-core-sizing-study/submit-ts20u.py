@@ -33,6 +33,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "bin"))
+from evidence_record import fleet_job_ids  # noqa: E402
 from loadmod import load_module  # noqa: E402
 
 gen = load_module("make_ts20u_requests", HERE / "make-ts20u-requests.py")
@@ -129,10 +130,9 @@ def cmd_status(_args: argparse.Namespace, dirs: list[Path]) -> int:
 COMPLETED = ("pass", "fail")
 
 
-def _report_job(report: object) -> str | None:
-    env = report.get("environment") if isinstance(report, dict) else None
-    remote = env.get("remote") if isinstance(env, dict) else None
-    return remote.get("job_id") if isinstance(remote, dict) else None
+def _report_job(report: object) -> str | list[str] | None:
+    ids = fleet_job_ids(report) if isinstance(report, dict) else []
+    return (ids[0] if len(ids) == 1 else ids) or None
 
 
 def _read_json(path: Path) -> object | None:

@@ -346,7 +346,6 @@ def main(argv=None) -> int:
     if not args.emit_record:
         return 0
     now, shaid, rid = new_record_id(REPO_ROOT)
-    summary = {"record_id": rid, "timestamp_utc": now.isoformat(), "repo_sha": shaid, **summary}
     res = mint_record(STUDY / "records", REPO_ROOT, rid, L, "", summary,
                       author="Loom builder (issue #251)", now=now, sha=shaid)
     return 0 if res else 1

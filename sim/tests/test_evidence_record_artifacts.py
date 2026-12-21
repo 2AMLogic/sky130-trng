@@ -602,6 +602,78 @@ class ReservedSummaryKeys(unittest.TestCase):
         self.assertIn(f"`{rec['repo_sha']}`", md)
 
 
+class ReservedRecordKeys(unittest.TestCase):
+    """Issue #935: mint_record owns the JSON provenance keys the way
+    mint_behavioral_record does (issue #276) -- written from the same
+    arguments as the markdown footer and appended after the caller's keys, so
+    the two halves of a record cannot state different provenance."""
+
+    RID = "20260101-000000-abc1234"
+    WRITER_KEYS = [k for k in er.RESERVED_RECORD_KEYS if k != "repo_dirty_paths"]
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.root = Path(self._tmp.name) / "repo"
+        self.root.mkdir()
+        self.recs = self.root / "sim" / "slug" / "records"
+
+    def mint(self, summary, rid=RID, **kw):
+        import datetime as dt
+        args = {"author": "t", "now": dt.datetime(2026, 1, 1, tzinfo=dt.timezone.utc), "sha": "abc1234"}
+        return er.mint_record(self.recs, self.root, rid, [f"# {rid}", ""], "body\n", summary, **{**args, **kw})
+
+    def test_every_reserved_key_rejected_without_output(self):
+        # The case that matters is a summary cloned from an earlier record: it
+        # arrives carrying the parent's whole writer-owned tail.
+        for key in er.RESERVED_RECORD_KEYS:
+            with self.subTest(key=key):
+                with self.assertRaises(SystemExit) as cm:
+                    self.mint({key: "inherited", "ok": 1})
+                self.assertIn(f"'{key}'", str(cm.exception))
+                self.assertEqual(list(self.root.rglob("*")), [])
+
+    def test_all_conflicting_keys_named(self):
+        with self.assertRaises(SystemExit) as cm:
+            self.mint({"repo_sha": "x", "supersedes": "x", "fine": 1})
+        msg = str(cm.exception)
+        self.assertIn("'repo_sha'", msg)
+        self.assertIn("'supersedes'", msg)
+        self.assertNotIn("'fine'", msg)
+
+    def test_reserved_set_covers_writer_json_fields(self):
+        _, js = self.mint({})
+        rec = json.loads(js.read_text())
+        # repo_dirty_paths is conditional (issue #666): a mint whose tree is
+        # clean -- or unknown, like this non-repo fixture -- omits it.
+        self.assertEqual(list(rec), self.WRITER_KEYS)
+
+    def test_ordinary_summary_shape_and_provenance_agree(self):
+        import datetime as dt
+        md, js = self.mint({"verdict": "PASS", "n": 3}, supersedes="20251231-235959-0000000")
+        rec = json.loads(js.read_text())
+        self.assertEqual(rec["verdict"], "PASS")
+        self.assertEqual(rec["n"], 3)
+        self.assertEqual(list(rec)[:2], ["verdict", "n"])  # caller keys first, writer keys appended
+        self.assertEqual(list(rec)[2:], self.WRITER_KEYS)
+        self.assertEqual(rec["record_id"], self.RID)
+        self.assertEqual((rec["author"], rec["repo_sha"]), ("t", "abc1234"))
+        self.assertEqual(rec["timestamp_utc"], dt.datetime(2026, 1, 1, tzinfo=dt.timezone.utc).isoformat())
+        self.assertEqual(rec["supersedes"], "20251231-235959-0000000")
+        md_text = md.read_text()
+        # one source for both halves: every JSON value is what the markdown states
+        self.assertTrue(md_text.startswith(f"# {self.RID}\n"), md_text)
+        self.assertIn(f"- Author: {rec['author']}", md_text)
+        self.assertIn(f"- Timestamp (UTC): {rec['timestamp_utc']}", md_text)
+        self.assertIn(f"- Repo commit: `{rec['repo_sha']}`", md_text)
+        self.assertIn(f"- Supersedes: {rec['supersedes']}", md_text)
+
+    def test_default_supersedes_is_the_footers_no_correction_marker(self):
+        md, js = self.mint({})
+        self.assertEqual(json.loads(js.read_text())["supersedes"], "(none)")
+        self.assertEqual(md.read_text().splitlines()[-1], "- Supersedes: (none)")
+
+
 class MintRecordDirtyDisclosure(unittest.TestCase):
     """Issue #676: mint_record discloses working-tree state like
     mint_behavioral_record, and the default record_footer stays unchanged."""
@@ -632,6 +704,7 @@ class MintRecordDirtyDisclosure(unittest.TestCase):
         self.assertIs(rec["repo_dirty"], False)
         self.assertNotIn("repo_dirty_paths", rec)
         self.assertEqual(list(rec)[0], "k")  # caller keys first, writer keys appended
+        self.assertEqual(list(rec), ["k", *er.RESERVED_RECORD_KEYS[:5], "repo_dirty"])
         self.assertIn("- Working tree: clean (matches the cited commit)", md.read_text())
 
     def test_dirty_tracked_file(self):
@@ -661,8 +734,8 @@ class MintRecordDirtyDisclosure(unittest.TestCase):
         self.assertIn(f"({n} paths differ", md.read_text())
 
     def test_summary_key_clash_raises_and_writes_nothing(self):
-        for key in ("repo_dirty", "repo_dirty_paths"):
-            with self.assertRaises(SystemExit):
+        for key in er.RESERVED_RECORD_KEYS:
+            with self.subTest(key=key), self.assertRaises(SystemExit):
                 self.mint(summary={key: 1})
         self.assertFalse(self.recs.exists())
 
@@ -1378,6 +1451,117 @@ class NoRemoteJobIdReads(unittest.TestCase):
             "sim/slug/broken.py": "def (:\n",
         }
         self.assertEqual(self._scan(clean), set())
+
+
+# --- static guard: no reserved record key in a mint_record summary (issue #935) ---
+
+
+def _reserved_summary_keys(root: Path = REPO) -> dict[str, list[tuple[int, str]]]:
+    """Sim-relative paths whose `mint_record(...)` summary carries a writer-owned
+    name (`er.RESERVED_RECORD_KEYS`) the caller assembled itself, each with the
+    `(line, key)` pairs (issue #935).
+
+    The summary is the sixth positional argument or `summary=`. It is checked
+    when it is a dict literal, or a name the same file builds from one: a
+    literal key, or a `name["key"] = ...` store, minus any `name.pop("key")` /
+    `del name["key"]` of that key (a record cloned from an earlier one drops
+    them first). Dicts nested inside the summary are its own data, not record
+    metadata. A summary built in another function is out of reach; the call
+    sites' own tests cover those.
+    """
+    reserved = set(er.RESERVED_RECORD_KEYS)
+    hits: dict[str, list[tuple[int, str]]] = {}
+    for path in sorted((root / "sim").rglob("*.py")):
+        rel = path.relative_to(root).as_posix()
+        if rel == "sim/bin/evidence_record.py" or rel.startswith("sim/tests/") or path.name.startswith("test_"):
+            continue
+        try:
+            tree = ast.parse(path.read_text())
+        except (SyntaxError, ValueError, UnicodeDecodeError):
+            continue
+        nodes = list(ast.walk(tree))
+
+        def literal_keys(d):
+            return [(k.lineno, k.value) for k in d.keys if _str(k) in reserved]
+
+        added: dict[str, list[tuple[int, str]]] = {}
+        dropped: dict[str, set[str]] = {}
+        for n in nodes:
+            targets = []
+            if isinstance(n, ast.Assign):
+                targets = [(t, n.value) for t in n.targets]
+            elif isinstance(n, ast.AnnAssign) and n.value is not None:
+                targets = [(n.target, n.value)]
+            for t, v in targets:
+                if isinstance(t, ast.Name) and isinstance(v, ast.Dict):
+                    added.setdefault(t.id, []).extend(literal_keys(v))
+                elif (isinstance(t, ast.Subscript) and isinstance(t.value, ast.Name)
+                      and _str(t.slice) in reserved):
+                    added.setdefault(t.value.id, []).append((n.lineno, _str(t.slice)))
+            if isinstance(n, ast.Delete):
+                for t in n.targets:
+                    if isinstance(t, ast.Subscript) and isinstance(t.value, ast.Name) and _str(t.slice):
+                        dropped.setdefault(t.value.id, set()).add(_str(t.slice))
+            if (isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "pop"
+                    and isinstance(n.func.value, ast.Name) and n.args and _str(n.args[0])):
+                dropped.setdefault(n.func.value.id, set()).add(_str(n.args[0]))
+        found = []
+        for n in nodes:
+            if not (isinstance(n, ast.Call) and getattr(n.func, "id", getattr(n.func, "attr", None)) == "mint_record"):
+                continue
+            arg = n.args[5] if len(n.args) > 5 else next((k.value for k in n.keywords if k.arg == "summary"), None)
+            if isinstance(arg, ast.Dict):
+                found += literal_keys(arg)
+            elif isinstance(arg, ast.Name):
+                found += [(ln, k) for ln, k in added.get(arg.id, []) if k not in dropped.get(arg.id, set())]
+        if found:
+            hits[rel] = sorted(set(found))
+    return hits
+
+
+class NoReservedKeysInMintSummary(unittest.TestCase):
+    """Static guard (issue #935): `mint_record` writes `RESERVED_RECORD_KEYS`
+    itself, so no call site may put one into the summary it passes -- the
+    writer refuses the clash, and a reducer nothing else exercises would raise
+    on every `--emit` (`output-alias-reread.py` did, green CI notwithstanding)."""
+
+    def test_no_call_site_assembles_a_writer_owned_key(self):
+        self.assertEqual(_reserved_summary_keys(), {},
+                         "a mint_record summary carries a writer-owned key -- drop it and pass the "
+                         "value through the matching mint_record argument (issue #935)")
+
+    def _scan(self, files: dict[str, str]) -> dict:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            for rel, text in files.items():
+                ast.parse(text)
+                p = root / rel
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_text(text)
+            return _reserved_summary_keys(root)
+
+    def test_detector_flags_the_hand_assembled_tails(self):
+        bad = {
+            "sim/a/literal.py": 'mint_record(d, r, rid, h, b, {"x": 1, "author": a}, author=a, now=n, sha=s)\n',
+            "sim/a/spread.py": 'summary = {**S, "record_id": rid, "repo_sha": sha}\n'
+                               'if not mint_record(d, r, rid, h, b, summary, author=a, now=n, sha=s):\n    pass\n',
+            "sim/a/store.py": 'rec = build()\nrec["timestamp_utc"] = now\nout = mint_record(d, r, rid, h, b, rec, author=a, now=n, sha=s)\n',
+            "sim/a/kw.py": 'out = mint_record(d, r, rid, h, b, summary={"supersedes": x}, author=a, now=n, sha=s)\n',
+        }
+        self.assertEqual(set(self._scan(bad)), set(bad))
+
+    def test_detector_passes_nested_ids_pops_and_other_callees(self):
+        clean = {
+            "sim/a/nested.py": 'out = {"points": [{"record_id": 1}]}\nmint_record(d, r, rid, h, b, out, author=a, now=n, sha=s)\n',
+            "sim/a/popped.py": 'rec = dict(old)\nrec["supersedes"] = 1\nrec.pop("supersedes")\n'
+                               'del rec["record_id"]\nrec = {**rec}\nmint_record(d, r, rid, h, b, rec, author=a, now=n, sha=s)\n',
+            "sim/a/other.py": 'x = {"author": 1}\nother(d, r, rid, h, b, x)\n',
+            "sim/bin/evidence_record.py": 'mint_record(d, r, rid, h, b, {"author": 1})\n',
+            "sim/tests/test_x.py": 'mint_record(d, r, rid, h, b, {"author": 1})\n',
+            "sim/a/broken.py": "def (:\n",
+        }
+        clean.pop("sim/a/broken.py")  # ast.parse in _scan would reject it; the detector skips it
+        self.assertEqual(self._scan(clean), {})
 
 
 if __name__ == "__main__":

@@ -425,8 +425,7 @@ def emit_record(reqdir, liberty_dir, synth_output=None):
             digital["source"] = SYNTH_RECORD
         md = markdown(rid, rows, fl, wst, rec_val, digital, jobs, backend)
         summary = {
-            "record_id": rid, "slug": SLUG, "level": "circuit", "claim": CLAIM, "seeds": "N/A (deterministic .op)",
-            "supersedes": "(none)", "author": "loom-builder@sky130-trng", "timestamp_utc": now.isoformat(), "repo_sha": sha,
+            "slug": SLUG, "level": "circuit", "claim": CLAIM, "seeds": "N/A (deterministic .op)",
             "pdk": "sky130A", "rows": rows, "flags": fl, "worst": wst, "recommended_idle_target_uw": rec_val,
             "recommendation_rule": f"{RECOMMEND_MARGIN}x the worst combined standby (with the 125 C digital extrapolation), rounded up to the next 1-2-5 value; recommendation only",
             "digital": digital,
