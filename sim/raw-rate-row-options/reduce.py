@@ -1211,7 +1211,7 @@ def idle_two_word(red: dict) -> dict:
 # ---------------------------------------------------------------------------
 # rendering
 # ---------------------------------------------------------------------------
-def render_body(rows, red, ctrl_j, ctrl_sc, extra) -> str:
+def render_body(rows, red, ctrl_j, ctrl_sc, extra, *, reuses_archive: bool) -> str:
     e = red
     V, WS, SM = extra["verdicts"], extra["ring3_window_sensitivity"], extra["swing_matched"]
     CE, I2 = extra["control_envelope"], extra["idle_two_word"]
@@ -1235,11 +1235,12 @@ def render_body(rows, red, ctrl_j, ctrl_sc, extra) -> str:
         review = extra["ee_review_evidence"]
         A("## EE review — disposition and limits of the evidence")
         A("")
+        origin = ("This interpretation replays the same 39 archived units and adds no new simulation."
+                  if reuses_archive else f"This record reports a newly submitted batch of {len(rows)} units.")
         A("The operator rejected the 50 kbps rate amendment on 2026-12-20 "
           "([PR #620 ruling](https://github.com/2AMLogic/sky130-trng/pull/620#issuecomment-7902480091)). "
           "The >1 Mbps target remains unmet. The 20 µs interval is a historical operating "
-          "point. This interpretation replays the same 39 archived units and adds no new "
-          "simulation. The following model calculations diagnose the study's assumptions. "
+          f"point. {origin} The following model calculations diagnose the study's assumptions. "
           "No validated entropy, usable three-stage rate, or physical clock ceiling follows from them.")
         A("")
         A("### Jitter accumulation and model clock")
@@ -1339,8 +1340,12 @@ def render_body(rows, red, ctrl_j, ctrl_sc, extra) -> str:
           f"{r['committed_sigma_1_raw']*1e15:.1f} | {pct(r['dev_sigma_1'])} |")
     A("")
     inside = [c for c in ("tt", "ss", "ff") if CE[c]["lo_ps"] <= CE[c]["committed_ps"] <= CE[c]["hi_ps"]]
-    A("`tbar` reproduces at the 1e-3 level. For `sigma_1`, **one archived draw per")
-    A("process replays from the corner bundle**; the ctrl5 runs are not repeated here.")
+    if reuses_archive:
+        A("`tbar` reproduces at the 1e-3 level. For `sigma_1`, **one archived draw per")
+        A("process replays from the corner bundle**; the ctrl5 runs are not repeated here.")
+    else:
+        A("`tbar` reproduces within the deterministic gate. For `sigma_1`, **one new draw per")
+        A("process is recorded in the new corner bundle**.")
     A("The envelope check additionally uses the hard-coded `CONTROL_PROBE_PS` values,")
     A("typed from earlier manual runs whose draws are not archived in the bundle and")
     A("do not replay. The check takes the minimum and maximum of those typed draws and")
@@ -1927,7 +1932,7 @@ def emit_record(reqdir, author="loom-builder@sky130-trng"):
     results = study_results(rows, provenance["worker_pdk_stamp"])
     red = results["reduction"]
     now, sha, rid = new_record_id(REPO)
-    body = render_body(rows, red, results["control_jitter"], results["control_sc"], results)
+    body = render_body(rows, red, results["control_jitter"], results["control_sc"], results, reuses_archive=False)
     jobs = provenance["jobs"]
     header = [
         f"# {rid} -- {SLUG}", "",
@@ -1989,6 +1994,8 @@ def emit_superseding(prior_rid, author="loom-doctor@sky130-trng"):
     """
     records = HERE / "records"
     prior_json = json.loads((records / f"{prior_rid}.json").read_text())
+    if prior_json.get("record_type") == "ee_local_probes":
+        raise ReductionError("EE local probes have a separate reducer; use reduce-ee-probes.py")
     prior_md = (records / f"{prior_rid}.md").read_text().splitlines()
     cut = prior_md.index("---")
     citation = prior_json["klt_sim"]["responses"]
@@ -1996,7 +2003,8 @@ def emit_superseding(prior_rid, author="loom-doctor@sky130-trng"):
     klt = {**batch_provenance(chunks), "responses": citation}
     results = study_results(rows, klt["worker_pdk_stamp"])
     now, sha, rid = new_record_id(REPO)
-    body = render_body(rows, results["reduction"], results["control_jitter"], results["control_sc"], results)
+    body = render_body(rows, results["reduction"], results["control_jitter"], results["control_sc"], results,
+                       reuses_archive=True)
     header = [f"# {rid} -- Raw-rate options, interpretation tied to computed results", "",
               f"This record supersedes [{prior_rid}]({prior_rid}.md). It reuses the original batch "
               "measurements with the current reducer.", ""]
@@ -2070,6 +2078,9 @@ def archived_rows(rec, *, corners_dir=None):
 
 def check_record(recpath, *, corners_dir=None):
     rec = json.loads(Path(recpath).read_text())
+    if rec.get("record_type") == "ee_local_probes":
+        probes = load_module("raw_rate_ee_probes", HERE / "reduce-ee-probes.py")
+        return probes.check_record(recpath, corners_dir=corners_dir)
     rid = rec["record_id"]
     citation = rec["klt_sim"]["responses"]
     chunks, rows = archived_rows(rec, corners_dir=corners_dir)

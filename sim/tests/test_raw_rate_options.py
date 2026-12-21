@@ -78,7 +78,7 @@ class EEJitterRequests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp)
             self.assertEqual(EE.make_requests(out), 21)
-            for config, process, period in EE.POINTS:
+            for config, process in EE.POINTS:
                 slots = sorted(out.glob(f"{config}-{process}-*"))
                 self.assertEqual(len(slots), 7)
                 for slot in slots:
@@ -89,14 +89,17 @@ class EEJitterRequests(unittest.TestCase):
                     self.assertEqual(bool(active_noise), plan["noise_on"])
                     self.assertEqual(request["backend"], "batch")
                     self.assertEqual(request["corners"], {"process": [process], "temperature_c": [-40.0]})
-                    self.assertIn("measdgt=15", deck)
-                    crossings = [m for m in request["measurements"] if "when v(ro)" in m["spice"]]
-                    self.assertTrue(all("td=20n" in m["spice"] for m in crossings))
-                    if plan["long_stride_periods"] is not None:
-                        self.assertEqual(len(crossings), 42)
-                        self.assertGreaterEqual(20 * period * plan["long_stride_periods"], 20e-6)
-                    else:
-                        self.assertEqual(len(crossings), 21)
+                    self.assertIn(f'.option seed={plan["seed_card"]}', deck)
+                    stop = "25u" if "-long-" in slot.name else "160n"
+                    self.assertEqual(plan["stop"], stop)
+                    self.assertEqual(request["analysis"]["args"], f"20p {stop} 0 20p uic")
+                    crossings = [m for m in request["measurements"] if "crossings" in m]
+                    self.assertEqual(len(crossings), 1)
+                    self.assertEqual(crossings[0]["crossings"], {
+                        "signal": "v(ro)", "level": 0.81, "edge": "rise",
+                        "from": "20n", "to": stop, "max": 20000,
+                    })
+                    self.assertEqual(request["options"]["save_vectors"], ["v(ro)"])
 
 
 class ScDerive(unittest.TestCase):
@@ -280,10 +283,15 @@ class ControlGates(unittest.TestCase):
 def assert_record_markdown(case, path):
     rec = json.loads(path.read_text())
     case.assertEqual(path.stem, rec["record_id"])
+    if rec.get("record_type") == "ee_local_probes":
+        # The local-probe replay includes both JSON and Markdown equality.
+        case.assertEqual(RD.check_record(path), 0)
+        return
     chunks, rows = RD.archived_rows(rec)
     stamp = RD.batch_provenance(chunks)["worker_pdk_stamp"]
     res = RD.study_results(rows, stamp, legacy=rec["record_id"] in RD.PRE_EE_REVIEW_RECORDS)
-    body = RD.render_body(rows, res["reduction"], res["control_jitter"], res["control_sc"], res)
+    body = RD.render_body(rows, res["reduction"], res["control_jitter"], res["control_sc"], res,
+                          reuses_archive=rec.get("supersedes") not in (None, "(none)"))
     md = path.with_suffix(".md").read_text()
     header, rest = md.split("---\n", 1)
     saved_body, footer = rest.rsplit("\n---\n", 1)
@@ -551,7 +559,16 @@ class RecordPublication(unittest.TestCase):
         fresh = self.records / f"{self.rid}.json"
         corrected = json.loads(correction.read_text())
         self.assertEqual(corrected["supersedes"], self.prior)
-        self.assertIn(f"]({self.prior}.md)", correction.with_suffix(".md").read_text())
+        correction_md = correction.with_suffix(".md").read_text()
+        fresh_md = fresh.with_suffix(".md").read_text()
+        self.assertIn(f"]({self.prior}.md)", correction_md)
+        self.assertIn("This interpretation replays the same 39 archived units and adds no new simulation.", correction_md)
+        self.assertNotIn("This record reports a newly submitted batch", correction_md)
+        self.assertIn("This record reports a newly submitted batch of 39 units.", fresh_md)
+        self.assertNotIn("adds no new simulation", fresh_md)
+        self.assertIn("the ctrl5 runs are not repeated here.", correction_md)
+        self.assertIn("one new draw per\nprocess is recorded in the new corner bundle", fresh_md)
+        self.assertNotIn("the ctrl5 runs are not repeated here.", fresh_md)
         self.assertEqual(json.loads(fresh.read_text())["supersedes"], "(none)")
         self.assertNotEqual(corrected["reduction"], json.loads(fresh.read_text())["reduction"])
         for path in (correction, fresh):
@@ -580,6 +597,35 @@ class RecordPublication(unittest.TestCase):
         self.assertEqual(json.loads(first)["supersedes"], self.prior)
 
 
+class EEProbeReduction(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.ee = load_module("test_raw_rate_ee", Path(D) / "reduce-ee-probes.py")
+
+    def test_short_window_reuses_committed_estimator(self):
+        times = [20e-9 + i * 4.8e-9 + (i % 3) * 2e-12 for i in range(21)]
+        expected = RD.estimator(times)
+        result = self.ee.accumulation(times, (1, 2, 4, 8))
+        self.assertEqual(result["period_s"], expected["tbar"])
+        for k in (1, 2, 4, 8):
+            self.assertAlmostEqual(result["lags"][str(k)]["sigma_s"], expected[f"sigma_{k}"], places=22)
+
+    def test_truncated_crossing_series_is_refused(self):
+        with self.assertRaisesRegex(self.ee.RD.ReductionError, "truncated"):
+            self.ee.crossings({"value": 3, "crossings": {
+                "times": [2e-8, 3e-8], "edges": ["rise", "rise"], "truncated": True,
+            }})
+
+    def test_local_probe_generator_prepares_both_controls_and_clocked_dff(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "local-probes"
+            self.assertEqual(self.ee.prepare_local(out), 0)
+            self.assertEqual({p.name for p in out.iterdir()}, self.ee.SLOTS)
+            request = json.loads((out / "buffer-ring3-p1-n1-cld0.5f" / "request.json").read_text())
+            self.assertIn("roA_rises", {m["name"] for m in request["measurements"]})
+            self.assertIn("q_9_max", {m["name"] for m in request["measurements"]})
+
+
 class DerivedNarrative(unittest.TestCase):
     """Verdict text follows the computed inequalities (both sides of each threshold)."""
 
@@ -600,7 +646,7 @@ class DerivedNarrative(unittest.TestCase):
 
     def body(self, red):
         extra = {**self.res, "verdicts": RD.derive_verdicts(red)}
-        return RD.render_body(self.rows, red, self.res["control_jitter"], self.res["control_sc"], extra)
+        return RD.render_body(self.rows, red, self.res["control_jitter"], self.res["control_sc"], extra, reuses_archive=True)
 
     def test_archived_draw_is_negative_and_2x_crosses(self):
         v = self.res["verdicts"]
@@ -720,7 +766,8 @@ class DerivedNarrative(unittest.TestCase):
         self.assertFalse(doubled["ring_buffer_meets_power_row_at_n_1mbps"])
         self.assertFalse(doubled["crosses_1mbps_at_power_cap"])
         self.assertIn("ring3 at ff / 27 C / 1.8 V", result["limiting_quantity"])
-        body = RD.render_body(rows, result["reduction"], result["control_jitter"], result["control_sc"], result)
+        body = RD.render_body(rows, result["reduction"], result["control_jitter"], result["control_sc"], result,
+                              reuses_archive=True)
         self.assertIn("At ff / 27 C / 1.8 V their rings and buffers alone draw 2.00 mW", body)
         self.assertIn("even at the 2x endpoint the rings-and-buffers model stays below 1 Mbps", body)
 
@@ -807,7 +854,7 @@ class DerivedNarrative(unittest.TestCase):
 
     def test_prose_states_loaded_values_unknown_and_no_direction(self):
         body = RD.render_body(self.rows, self.res["reduction"], self.res["control_jitter"],
-                              self.res["control_sc"], self.res)
+                              self.res["control_sc"], self.res, reuses_archive=True)
         self.assertNotIn("optimistic", body)
         self.assertNotIn("raises the buffer", body)
         self.assertIn("are **unknown**", body)
@@ -917,7 +964,8 @@ class DerivedNarrative(unittest.TestCase):
         red = json.loads(json.dumps(self.res))
         red["bench_conditions"]["buffer_output_open"] = False
         with self.assertRaises(RD.ReductionError):
-            RD.render_body(self.rows, red["reduction"], red["control_jitter"], red["control_sc"], red)
+            RD.render_body(self.rows, red["reduction"], red["control_jitter"], red["control_sc"], red,
+                           reuses_archive=True)
 
 
 if __name__ == "__main__":
