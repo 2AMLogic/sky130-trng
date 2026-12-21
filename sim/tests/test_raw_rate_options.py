@@ -627,6 +627,50 @@ class EEProbeReduction(unittest.TestCase):
             with self.assertRaisesRegex(RD.ReductionError, "lag20"):
                 RD.check_record(altered)
 
+    RID = "20261221-055902-16d5a0f9"
+
+    def _reduce_with_alias(self, alias):
+        """Reduce the archived bundle, serving each slot's files from alias.get(slot, slot)."""
+        cdir = Path(D, "corners", self.RID)
+        chunks = {n: (p, r) for n, p, r in RD.read_corner_bundle(cdir)}
+        swapped = [(n, *chunks[alias.get(n, n)]) for n in sorted(chunks)]
+        src = lambda n: alias.get(n, n)
+        return self.ee.reduce(swapped, lambda n: cdir / f"{src(n)}.netlist.cir",
+                              lambda n: cdir / f"{src(n)}.request.json")
+
+    def test_archived_inputs_reduce_unaliased(self):
+        self.assertEqual(self._reduce_with_alias({})["jitter"]["lag20"],
+                         json.loads(next(Path(D, "records").glob(f"{self.RID}.json")).read_text())["ee_probes"]["jitter"]["lag20"])
+
+    def test_exchanged_buffer_geometry_is_refused(self):
+        alias = {"buffer-ring3-p1-n1-cld0.5f": "buffer-ring5-p1-n1-cld0.5f",
+                 "buffer-ring5-p1-n1-cld0.5f": "buffer-ring3-p1-n1-cld0.5f"}
+        with self.assertRaisesRegex(self.ee.RD.ReductionError, "plan does not match the named geometry"):
+            self._reduce_with_alias(alias)
+
+    def test_buffer_deck_must_match_named_geometry(self):
+        cdir = Path(D, "corners", self.RID)
+        name = "buffer-ring3-p1-n1-cld0.5f"
+        plan = json.loads((cdir / f"{name}.plan.json").read_text())
+        deck = (cdir / f"{name}.netlist.cir").read_text()
+        self.ee.check_slot_geometry(name, plan, deck)
+        with self.assertRaisesRegex(self.ee.RD.ReductionError, "executed ring stages"):
+            self.ee.check_slot_geometry(name, plan, deck.replace("x1A ", "x1A_ ", 1).replace("x1A_", "z1A", 1))
+        other = (cdir / "buffer-ring3-p2-n1-cld0.5f.netlist.cir").read_text()
+        with self.assertRaisesRegex(self.ee.RD.ReductionError, "buffer devices"):
+            self.ee.check_slot_geometry(name, plan, other)
+
+    def test_duplicated_jitter_draw_is_refused(self):
+        alias = {f"jitter-short-{i}": "jitter-short-1" for i in (2, 3, 4)}
+        with self.assertRaisesRegex(self.ee.RD.ReductionError, "jitter seed does not match"):
+            self._reduce_with_alias(alias)
+
+    def test_fresh_report_carries_only_supplied_execution_note(self):
+        result = self._reduce_with_alias({})
+        self.assertNotIn("AWS", self.ee.render(result))
+        self.assertIn("ran on the fleet", self.ee.render(result, "ran on the fleet"))
+        self.assertIn("AWS CLI", self.ee.render(result, self.ee.LEGACY_NOTE))
+
     def test_local_probe_generator_prepares_both_controls_and_clocked_dff(self):
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / "local-probes"

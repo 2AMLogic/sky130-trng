@@ -31,12 +31,49 @@ BUFFER_SLOTS = {
 SLOTS = {"baseline-ctrl5", "baseline-sc5", *(f"jitter-{run}" for run in RUNS),
          *(f"buffer-{slot}" for slot in BUFFER_SLOTS)}
 TYPE = "ee_local_probes"
+JITTER_SEEDS = {"short-1": 1, "short-2": 2, "short-3": 3, "short-4": 4,
+                "short-off": 1, "long-1": 5, "long-off": 5}
+# The 20261221-055902-16d5a0f9 record predates execution notes; its published
+# body carries this sentence and replay must keep reproducing it byte for byte.
+LEGACY_RID = "20261221-055902-16d5a0f9"
+LEGACY_NOTE = ("The multi-corner baseline batch submit failed before upload because the AWS CLI was unavailable; "
+               "an isolated AWS CLI credential probe also reported no credentials. "
+               "These are scoped single-corner characterization runs.")
 CLAIM = "Single-corner electrical diagnostics of the raw-rate options; fleet PVT and loaded jitter remain open."
 
 
 def require(condition, message):
     if not condition:
         raise RD.ReductionError(message)
+
+
+def check_slot_geometry(name, plan, deck_text):
+    """Tie the named slot, its saved plan and the executed deck together."""
+    if name.startswith("jitter-"):
+        run = name[len("jitter-"):]
+        seed = re.findall(r"^\.option\s+seed=(\d+)", deck_text, re.M)
+        require(plan["seed_card"] == JITTER_SEEDS[run] and seed == [str(JITTER_SEEDS[run])],
+                f"{name}: jitter seed does not match the named draw")
+        require(bool(re.search(r"^V\S+\s.*\btrnoise\(", deck_text, re.M | re.I)) == (not run.endswith("-off")),
+                f"{name}: deck noise sources do not match the named draw")
+    elif name.startswith("buffer-ring"):
+        m = re.fullmatch(r"buffer-ring(\d+)-p(\d+)-n(\d+)-cld(\S+)f", name)
+        require(m is not None, f"{name}: unparseable buffer slot")
+        stages, p_count, n_count = (int(m[i]) for i in (1, 2, 3))
+        cld = float(m[4])
+        require((plan["stages"], plan["p_count"], plan["n_count"], plan["cld_ff"]) ==
+                (stages, p_count, n_count, cld), f"{name}: plan does not match the named geometry")
+        ring = [ln for ln in deck_text.splitlines() if re.match(r"x(?:g|\d+)A\s", ln)]
+        require(len(ring) == stages and all(f"cld={cld:g}f" in ln.split() for ln in ring),
+                f"{name}: executed ring stages/load do not match the named geometry")
+        probe = re.search(r"^\.subckt ro_probe_buf\b.*?^\.ends\b", deck_text, re.M | re.S)
+        require(probe is not None, f"{name}: missing probe buffer")
+        require(len(re.findall(r"^XMp\d+\s", probe.group(), re.M)) == p_count and
+                len(re.findall(r"^XMn\d+\s", probe.group(), re.M)) == n_count,
+                f"{name}: executed buffer devices do not match the named geometry")
+        ic = re.search(r"^\.ic\s+(.*)$", deck_text, re.M)
+        require(ic is not None and len(re.findall(r"v\(", ic.group(1))) == stages,
+                f"{name}: initial conditions do not match the named stage count")
 
 
 def verified_measurements(name, plan, resp, deck, request_path):
@@ -48,6 +85,7 @@ def verified_measurements(name, plan, resp, deck, request_path):
     require(request["netlist"] == "netlist.cir" and request["corners"] ==
             {"process": [proc], "temperature_c": [temp]}, f"{name}: request corner mismatch")
     require(env["netlist_sha256"] == sha256_file(deck), f"{name}: netlist digest mismatch")
+    check_slot_geometry(name, plan, deck.read_text())
     supply = re.search(r"^Vddr(?:A)?\s+\S+\s+0\s+dc\s+(\S+)", deck.read_text(), re.M | re.I)
     require(supply is not None and float(supply.group(1)) == vdd, f"{name}: applied supply mismatch")
     if name.startswith("jitter-"):
@@ -189,6 +227,8 @@ def reduce(chunks, netlist_path, request_path):
             common = provenance
         require(common == provenance, f"{name}: mixed executed provenance")
         inputs[name] = {"plan": plan, "netlist_sha256": sha256_file(deck), "request_sha256": sha256_file(request)}
+    short_decks = [inputs[f"jitter-short-{i}"]["netlist_sha256"] for i in (1, 2, 3, 4)]
+    require(len(set(short_decks)) == 4, "short noise draws are not four distinct executed decks")
     return {"provenance": common, "inputs": inputs, "controls": controls(measured),
             "jitter": jitter_summary(measured),
             "buffer": {slot: buffer_summary(measured[f"buffer-{slot}"], 1.98) for slot in sorted(BUFFER_SLOTS)}}
@@ -198,12 +238,12 @@ def period_ns(value):
     return "unresolved" if value is None else f"{value * 1e9:.3f}"
 
 
-def render(result):
+def render(result, execution_note=None):
     j, b, c, prov = (result[key] for key in ("jitter", "buffer", "controls", "provenance"))
     lines = [
         "## Executed single-corner diagnostics", "",
         f"Executed locally through klt {prov['klt']} / ngspice {prov['engine']} on {prov['pdk']}.",
-        "The multi-corner baseline batch submit failed before upload because the AWS CLI was unavailable; an isolated AWS CLI credential probe also reported no credentials. These are scoped single-corner characterization runs.",
+        *([execution_note] if execution_note else []),
         "All measurements are simulation-derived and provisional until silicon.", "",
         "### Baseline controls", "",
         f"The original ss / −40 °C / 1.62 V jitter vehicle reproduced period to {c['ctrl5_ss']['deviation']['tbar']:+.3%} and raw σ₁ to {c['ctrl5_ss']['deviation']['sigma_1']:+.2%}.",
@@ -256,12 +296,13 @@ def check_record(path, *, corners_dir=None):
     require(not differences, "EE probe replay: " + "\n".join(differences))
     md = Path(path).with_suffix(".md").read_text()
     body = md.split("---\n", 1)[1].rsplit("\n---\n", 1)[0]
-    require(body == render(result), "EE probe Markdown replay mismatch")
+    note = rec.get("execution_note", LEGACY_NOTE if rid == LEGACY_RID else None)
+    require(body == render(result, note), "EE probe Markdown replay mismatch")
     print(f"record {rid} replays clean (local EE probes)")
     return 0
 
 
-def emit(reqdir):
+def emit(reqdir, execution_note=None):
     chunks = [(name, json.loads((reqdir / name / "plan.json").read_text()),
                json.loads((reqdir / name / "resp.json").read_text())) for name in sorted(SLOTS)]
     result = reduce(chunks, lambda n: reqdir / n / "netlist.cir", lambda n: reqdir / n / "request.json")
@@ -276,12 +317,13 @@ def emit(reqdir):
              "**Level**: schematic-level transistor, local single-corner diagnostic", "",
              "**Status**: simulation-derived; provisional until silicon", "",
              f"**Analysis**: `sim/{RD.SLUG}/reduce-ee-probes.py`", "", "---", ""],
-            render(result), {"slug": RD.SLUG, "record_type": TYPE, "claim": CLAIM,
+            render(result, execution_note), {"slug": RD.SLUG, "record_type": TYPE, "claim": CLAIM,
                              "level": "transistor", "status": "simulation-derived; provisional until silicon",
                              "analysis": f"sim/{RD.SLUG}/reduce-ee-probes.py",
                              "testbench": f"sim/{RD.SLUG}/make-ee-jitter-requests.py and make-ee-buffer-requests.py",
                              "seed": "1–4 on the short noise draws, 5 on the long noise draw, matched noise-off controls",
-                             "raw_bundle": f"sim/{RD.SLUG}/corners/{rid}/", "ee_probes": result},
+                             "raw_bundle": f"sim/{RD.SLUG}/corners/{rid}/", "ee_probes": result,
+                             **({"execution_note": execution_note} if execution_note else {})},
             author="loom-doctor@sky130-trng", now=now, sha=sha,
         )
     finally:
@@ -321,12 +363,15 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     mode = p.add_mutually_exclusive_group(required=True)
     mode.add_argument("--emit-record", type=Path)
+    p.add_argument("--execution-note", help="provenance sentence for this run, recorded verbatim (only with --emit-record)")
     mode.add_argument("--check", type=Path)
     mode.add_argument("--prepare-local", type=Path)
     args = p.parse_args()
     if args.prepare_local:
         return prepare_local(args.prepare_local)
-    return emit(args.emit_record) if args.emit_record else check_record(args.check)
+    if args.execution_note and not args.emit_record:
+        p.error("--execution-note requires --emit-record")
+    return emit(args.emit_record, args.execution_note) if args.emit_record else check_record(args.check)
 
 
 if __name__ == "__main__":

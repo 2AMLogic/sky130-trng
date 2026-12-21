@@ -250,6 +250,12 @@ klt sim LOCAL_REQDIR/<draw>/request.json --backend local --pdk-root PDK_ROOT --f
 python3 sim/raw-rate-row-options/reduce-ee-probes.py --emit-record LOCAL_REQDIR
 ```
 
+`--emit-record` fails closed when a slot's saved plan, name or executed deck
+disagree (ring stages, buffer devices, load, noise seed) or when the four short
+noise draws are not distinct decks. A fresh record describes only the execution
+provenance passed with `--execution-note TEXT`; with no note it states none.
+The December 21 record keeps its historical AWS statement and replays unchanged.
+
 The fleet jitter campaign remains prepared via `make-ee-jitter-requests.py`.
 It generates 21 one-unit batch requests for the bare five-stage ss and tt
 and three-stage ss vehicles at −40 °C / 1.62 V. Each point has four settled
