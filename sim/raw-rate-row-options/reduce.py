@@ -77,7 +77,7 @@ from _hashing import sha256_file  # noqa: E402
 sys.path.insert(0, str(REPO / "sim" / "bin"))
 from loadmod import load_module  # noqa: E402
 from replay_equal import replay_diff  # noqa: E402
-from ro_array_math import h_from_q  # noqa: E402
+from ro_array_math import MARGIN_M, h_from_q  # noqa: E402
 
 MR = load_module("rrro_make_requests", HERE / "make-requests.py")
 CORE_POWER = load_module("rrro_core_power", REPO / "sim/post-layout-sampler-core/analysis/reduce-active-power-budget.py")
@@ -277,6 +277,7 @@ def load_ring5_grid() -> list[dict]:
                 "temp_c": t, "vdd_v": v,
                 "corner": c["corner"], "tbar": m["tbar"],
                 "sigma_1": quad_correct(m["sigma_1"]),
+                "sigma_1_raw": m["sigma_1"], "sigma_8_raw": m["sigma_8"],
                 "swing_frac": m["swing_frac"], "record_id": d["record_id"],
             })
     if len(rows) != 27:
@@ -1041,6 +1042,7 @@ PRE_COMPARISON_RECORDS = set(LEGACY_MISSING_KEYS) | {
     "20261206-170338-12774016", "20261206-174846-d0dbaaec",
 }
 PRE_RAW_VALID_RECORDS = PRE_COMPARISON_RECORDS | {"20261207-001235-915fbb5f"}
+PRE_EE_REVIEW_RECORDS = PRE_RAW_VALID_RECORDS | {"20261207-035302-4edc145d"}
 
 
 def derive_verdicts(red: dict) -> dict:
@@ -1228,6 +1230,91 @@ def render_body(rows, red, ctrl_j, ctrl_sc, extra) -> str:
     A = L.append
     pct = lambda x: f"{x:+.2%}"
 
+    current = "ee_review_evidence" in extra
+    if current:
+        review = extra["ee_review_evidence"]
+        A("## EE review — disposition and limits of the evidence")
+        A("")
+        A("The operator rejected the 50 kbps rate amendment on 2026-12-20 "
+          "([PR #620 ruling](https://github.com/2AMLogic/sky130-trng/pull/620#issuecomment-7902480091)). "
+          "The >1 Mbps target remains unmet. The 20 µs interval is a historical operating "
+          "point. This interpretation replays the same 39 archived units and adds no new "
+          "simulation. The following model calculations diagnose the study's assumptions. "
+          "No validated entropy, usable three-stage rate, or physical clock ceiling follows from them.")
+        A("")
+        A("### Jitter accumulation and model clock")
+        A("")
+        A("For independent period errors the raw variance ratio σ₈²/(8σ₁²) should be near one "
+          "under the committed estimator. Across the historical 27-point five-stage grid it ranges "
+          f"from {review['historical_ring5_accumulation']['min_ratio']:.3f} "
+          f"({format_point(review['historical_ring5_accumulation']['min_point'])}) to "
+          f"{review['historical_ring5_accumulation']['max_ratio']:.3f} "
+          f"({format_point(review['historical_ring5_accumulation']['max_point'])}). "
+          "The same estimator gives the following two scenarios at N = 4. The scaled column "
+          "is a sensitivity calculation assuming the eight-period variance ratio persists "
+          "to the sample interval. That assumption has no long-window testbench result.")
+        A("")
+        A("| Five-stage input | raw variance ratio | Q at 20 µs | Q if ratio persisted | Model max clock (M·Q_H0) | Model clock if ratio persisted |")
+        A("|---|---:|---:|---:|---:|---:|")
+        for value in review["clock_sensitivity"].values():
+            A(f"| {format_point(value['point'])} | {value['sigma8_variance_ratio']:.3f} | "
+              f"{value['q_at_operating_point']:.6f} | {value['q_if_ratio_persisted']:.6f} | "
+              f"{value['model_clock_hz']/1e3:.2f} kHz | "
+              f"{value['model_clock_hz_if_ratio_persisted']/1e3:.2f} kHz |")
+        A("")
+        A(f"The model's un-margined Q_H0 is {review['model_q_h0']:.6f}. At the historical "
+          "ss point the scaled Q falls below even that threshold. The four-ring model clock "
+          "even without scaling is stricter than the nine-point XOR mean-edge-spacing estimate. "
+          "The model has a non-physical finite H(0) and no demonstrated validity at these Q values. "
+          "A permissible hardware sample clock remains unestablished. DR-0002's historical ss "
+          "design input is retained: tt is the minimum of the 12 matched loaded-period points only, "
+          "and the unmatched voltages and temperatures could change it. Replacing the input needs "
+          "a full covered PVT grid and a decision record. Actual raw min-entropy awaits silicon.")
+        A("")
+        A("### Three-stage electrical feasibility")
+        A("")
+        hot = review["hot_buffer"]
+        factors = review["same_batch_gain_factors"]
+        A(f"At {format_point(hot['point'])} the ring3 node swings only "
+          f"{hot['ring3_swing_fraction']:.3f} × Vdd and its open buffer swings "
+          f"{hot['buffer3_swing_fraction']:.3f} × Vdd. The buffer currents are "
+          f"{hot['buffer3_current_ua']:.2f} µA (ring3) and {hot['buffer5_current_ua']:.2f} µA (ring5), "
+          f"or {hot['buffer3_to_ring_current']:.2f} and {hot['buffer5_to_ring_current']:.2f} "
+          "times the respective ring currents. The reduced ring swing is consistent with "
+          "substantial simultaneous conduction in the buffer. Its output has no demonstrated "
+          "usable DFF logic levels. The ideal identical-stage gain requirement 1/cos(π/n) is "
+          "2.0 for three stages and 1.236 for five. DR-0002 measures the isolated `ro_stage` "
+          "gain at three headline corners. The enabled NAND, actual loaded feedback loop and "
+          "margin to loss of oscillation need measurement for the three-stage circuit. "
+          "The swing alone does not quantify loop gain.")
+        A("")
+        A(f"The same-batch ss coefficient ratio factors into a corrected jitter ratio of "
+          f"{factors['sigma_ratio']:.3f} squared ({factors['sigma_ratio_squared']:.3f}) and a "
+          f"loaded period ratio of {factors['period_ratio']:.3f} cubed ({factors['period_ratio_cubed']:.3f}). "
+          f"For equal per-stage delay and independent stage jitter the expected jitter ratio is "
+          f"{math.sqrt(3/5):.3f}. The measured three-stage per-stage period is "
+          f"{factors['ring3_to_ring5_period_per_stage']:.3f} of the five-stage value. "
+          "The extra apparent gain comes from the faster per-stage operating point as well as "
+          "the single-draw jitter ratio. The result cannot establish a transferable stage-count "
+          "gain when the hot-corner output swing and loaded jitter remain unresolved.")
+        A("")
+        A("Two-sided sensitivity of the historical S+J arithmetic with the entire 500 µW "
+          "budget assigned to the archived, open-output ring and buffer geometry:")
+        A("")
+        A("| σ₁ multiplier | Model N at 1 Mbps | Model rate at the power cap (kbps) |")
+        A("|---|---:|---:|")
+        for name, values in review["sigma_sensitivity"].items():
+            A(f"| {name.removeprefix('sigma_x')} | {values['n_1mbps']} | "
+              f"{values['ring_buffer_model_kbps']:.1f} |")
+        A("")
+        A("The ring3 power cap comes from a circuit with collapsed swing. Hold its N and rate "
+          "as diagnostic arithmetic only. A resized buffer must first demonstrate valid sampled "
+          "levels with a clocked DFF at the hot corner and across the covered grid, then its "
+          "settled loaded period, jitter and power must be measured together. Independent noise "
+          "draws, a noise-off control and a settled long-window draw at both candidate binding "
+          "corners must resolve accumulation. Those measurements remain open.")
+        A("")
+
     A("## Baseline control 1: the committed jitter vehicle re-run (statistical sigma, deterministic tbar)")
     A("")
     A(f"Re-run of the committed 5-stage jitter vehicle (`ctrl5`) at -40 C / 1.62 V,")
@@ -1311,7 +1398,7 @@ def render_body(rows, red, ctrl_j, ctrl_sc, extra) -> str:
       f"coefficient gives {ss_rate:.2f} kbps at N = {chosen_n}. Across {ring5['matched_points']} "
       f"matched points, the lowest coefficient is {ring5['k']:.5f} s⁻¹ at "
       f"{format_point(ring5['binding_corner'])}, giving {matched_rate:.2f} kbps "
-      f"at N = {chosen_n}. The proposed {committed['rate_kbps']:g} kbps is "
+      f"at N = {chosen_n}. The {'historical operating point of' if current else 'proposed'} {committed['rate_kbps']:g} kbps is "
       f"{RATE_1MBPS / (committed['rate_kbps'] * 1e3):g}× below 1 Mbps.")
     A("")
     A(f"The historical arithmetic gives {committed['n_min_entropy_1mbps_ring5']} "
@@ -1610,7 +1697,8 @@ def render_body(rows, red, ctrl_j, ctrl_sc, extra) -> str:
       f"The separate {power['array125_anchor_uw']:.0f} µW hot array figure counts rings already in these totals. | unmet "
       f"(four-word block, {COMMITTED_WHOLE_MM2:.6f} mm² placed; two-word footprint unmeasured) | {e['committed']['ceiling_kbps']:.1f} kbps "
       f"using historical ss jitter and the nine-point mean-spacing model (N = 6). "
-      f"At N = {chosen_n}, the matched-grid estimate is {matched_rate:.2f} kbps and 50 kbps is proposed. |")
+      f"At N = {chosen_n}, the matched-grid estimate is {matched_rate:.2f} kbps and "
+      + ("50 kbps remains a historical operating point. |" if current else "50 kbps is proposed. |"))
     A(f"| J only (ring3, analog XOR) | mean-spacing model falls below 1 Mbps | whole-block power "
       f"unmeasured | four-word digital macro exceeds target; two-word footprint unmeasured | {e['ring3']['ceiling_kbps']:.0f} "
       f"kbps estimated from mean edge spacing over nine matched width points (N = {e['ring3']['n_max_combine']}) |")
@@ -1634,13 +1722,14 @@ def render_body(rows, red, ctrl_j, ctrl_sc, extra) -> str:
     sc = V["scales"]
     def cross_txt(name):
         return ("crosses 1 Mbps" if sc[name]["crosses_1mbps_at_power_cap"] else "stays below 1 Mbps")
-    A(f"**Negative result.** At 1 Mbps the S+J entropy model requires "
+    A(("**Negative result for the tested geometry (diagnostic arithmetic).** " if current else "**Negative result.** ")
+      + f"At 1 Mbps the S+J entropy model requires "
       f"{e['ring3']['n_min_entropy_1mbps']} rings. At {pt(power['ring3_peak_power'])} their "
       f"rings and buffers alone draw {power['SJ_uw']/1e3:.2f} mW, "
       f"which fails the < {ROW_ACTIVE_UW:g} uW block target. Allocating that entire budget to the measured "
       f"peak power per ring and buffer permits {power['n_power_row_ring3']} rings "
       f"({V['ring3_power_cap_ring_buffer_uw']:.1f} uW for rings and buffers). At that count "
-      f"the conditional upper bound is **{bound['rate_kbps_ring3']:.0f} kbps** for "
+      f"the {'historical model result' if current else 'conditional upper bound'} is **{bound['rate_kbps_ring3']:.0f} kbps** for "
       f"this jitter draw, {ds['sigma_x1.5']['ring_power_bound_kbps']:.0f} kbps for a "
       f"1.5x `sigma_1` ({ds['sigma_x1.5']['n_1mbps']} rings needed at 1 Mbps; {cross_txt('sigma_x1.5')}) and "
       f"{ds['sigma_x2']['ring_power_bound_kbps']:.0f} kbps for a 2x `sigma_1` "
@@ -1719,7 +1808,78 @@ def baseline_comparison(rows, red, worker_pdk_stamp):
     }
 
 
-def study_results(rows, worker_pdk_stamp):
+def ee_review_evidence(rows, red):
+    """Stress the sizing law with the archived short-window data.
+
+    These ratios describe individual draws, not a calibrated accumulation
+    law or evidence that the model applies at the sampler's time scale.
+    """
+    grid = load_ring5_grid()
+    ratios = {
+        key_of(r["temp_c"], r["vdd_v"], r["corner"]):
+        r["sigma_8_raw"] ** 2 / (8 * r["sigma_1_raw"] ** 2)
+        for r in grid
+    }
+    n = red["committed"]["n"]
+    q_required = red["q_required"]
+    rate = red["committed"]["rate_kbps"] * 1e3
+    scenarios = {}
+    for name, point, k in (
+        ("historical_ss", (-40.0, 1.62, "ss"), red["k5"]),
+        ("matched_min", tuple(red["ring5"]["binding_corner"]), red["ring5"]["k"]),
+    ):
+        ratio = ratios[point]
+        q = n * k / rate
+        scenarios[name] = {
+            "point": list(point), "sigma8_variance_ratio": ratio,
+            "q_at_operating_point": q, "q_if_ratio_persisted": q * ratio,
+            "model_clock_hz": rate_ceiling_at_n(n, k, q_required),
+            "model_clock_hz_if_ratio_persisted": rate_ceiling_at_n(n, k * ratio, q_required),
+        }
+    minimum, maximum = min(ratios, key=ratios.get), max(ratios, key=ratios.get)
+    binding3 = tuple(red["ring3"]["binding_corner"])
+    binding = {r["config"]: r for r in rows
+               if key_of(r["temp_c"], r["vdd_v"], r["corner"]) == binding3}
+    jitter_ratio = binding["ring3"]["sigma_1_corrected"] / binding["ctrl5"]["sigma_1_corrected"]
+    period_ratio = binding["sc5"]["t0_loaded_s"] / binding["sc3"]["t0_loaded_s"]
+    hot = {r["config"]: r for r in rows
+           if key_of(r["temp_c"], r["vdd_v"], r["corner"]) == HOT_KEY}
+    sensitivity = {}
+    for scale in (0.5, 0.7, 1.0, 1.5, 2.0):
+        k = red["k3"] * scale ** 2
+        sensitivity[f"sigma_x{scale:g}"] = {
+            "n_1mbps": entropy_n(k, q_required, RATE_1MBPS),
+            "ring_buffer_model_kbps": rate_ceiling_at_n(red["power"]["n_power_row_ring3"], k, q_required) / 1e3,
+        }
+    return {
+        "model_q_h0": q_required / MARGIN_M,
+        "clock_sensitivity": scenarios,
+        "historical_ring5_accumulation": {
+            "points": len(ratios), "min_point": list(minimum), "min_ratio": ratios[minimum],
+            "max_point": list(maximum), "max_ratio": ratios[maximum],
+        },
+        "same_batch_gain_factors": {
+            "sigma_ratio": jitter_ratio, "sigma_ratio_squared": jitter_ratio ** 2,
+            "period_ratio": period_ratio, "period_ratio_cubed": period_ratio ** 3,
+            "ring3_to_ring5_period_per_stage": 5 / (3 * period_ratio),
+        },
+        "hot_buffer": {
+            "point": list(HOT_KEY), "ring3_swing_fraction": hot["sc3"]["swing_frac_ring"],
+            "buffer3_swing_fraction": hot["sc3"]["swing_frac_buf"],
+            "buffer3_current_ua": hot["sc3"]["i_buf_a"] * 1e6,
+            "buffer5_current_ua": hot["sc5"]["i_buf_a"] * 1e6,
+            "buffer3_to_ring_current": hot["sc3"]["i_buf_a"] / hot["sc3"]["i_ring_run_a"],
+            "buffer5_to_ring_current": hot["sc5"]["i_buf_a"] / hot["sc5"]["i_ring_run_a"],
+        },
+        "sigma_sensitivity": sensitivity,
+        "usable_rate_ceiling_hz": None,
+        "ring3_loop_gain_margin": "unmeasured",
+        "ring3_buffer_loaded_logic_levels": "unmeasured",
+        "long_window_accumulation": "unmeasured",
+    }
+
+
+def study_results(rows, worker_pdk_stamp, *, legacy=False):
     """The complete set of derived fields saved and verified on replay."""
     mismatch = load_mismatch_corners()
     red = full_reduction(rows, mismatch)
@@ -1728,7 +1888,7 @@ def study_results(rows, worker_pdk_stamp):
     power = red["power"]
     peak_corners = (f"ring5 at {format_point(power['ring5_peak_power']['point'])}, "
                     f"ring3 at {format_point(power['ring3_peak_power']['point'])}")
-    return {
+    result = {
         "tolerances": {"jitter_tbar": TOL_TBAR_JITTER,
                        "sigma_binding": TOL_SIGMA_BINDING, "sigma_coarse": TOL_SIGMA_COARSE,
                        "sc_tbar": TOL_TBAR_SC, "sc_swing": TOL_SWING_SC, "sc_current": TOL_CURRENT_SC},
@@ -1751,6 +1911,14 @@ def study_results(rows, worker_pdk_stamp):
         "sampler_inventory": sampler_inventory(red),
         "sampling_frequency_range": sampling_frequency_range(rows),
     }
+    if not legacy:
+        result["ee_review_evidence"] = ee_review_evidence(rows, red)
+        result["limiting_quantity"] = (
+            f"Peak per-ring active power ({peak_corners}) against the < {ROW_ACTIVE_UW:g} uW "
+            "budget in the archived geometry, with inadequate three-stage buffer swing "
+            "at the hot corner. Usable rate ceiling unestablished."
+        )
+    return result
 
 
 def emit_record(reqdir, author="loom-builder@sky130-trng"):
@@ -1795,7 +1963,7 @@ def emit_record(reqdir, author="loom-builder@sky130-trng"):
     written = None
     try:
         summary = {
-            "record_id": rid, "slug": SLUG, "claim": CLAIM,
+            "slug": SLUG, "claim": CLAIM,
             "level": "transistor", "status": "simulation-derived; provisional until silicon",
             "seed": "1 on jitter decks, fresh ngspice-47 noise streams. Deterministic swing/current decks.",
             "testbench": f"sim/{SLUG}/testbench/ (2 templates, via sim/{SLUG}/make-requests.py)",
@@ -1836,10 +2004,10 @@ def emit_superseding(prior_rid, author="loom-doctor@sky130-trng"):
                      if not line.startswith(("This analysis reuses", "This record supersedes"))]
     header += ["\n".join(prior_details).lstrip("\n"), ""]
     summary = {
-        "record_id": rid, "slug": SLUG, "claim": CLAIM, "level": "transistor",
+        "slug": SLUG, "claim": CLAIM, "level": "transistor",
         "status": "simulation-derived; provisional until silicon",
         "seed": prior_json["seed"], "testbench": prior_json["testbench"], "analysis": prior_json["analysis"],
-        "klt_sim": klt, **results, "supersedes": prior_rid,
+        "klt_sim": klt, **results,
     }
     written = mint_record(records, REPO, rid, header, body, summary, author=author, now=now, sha=sha,
                           supersedes=prior_rid)
@@ -1906,7 +2074,7 @@ def check_record(recpath, *, corners_dir=None):
     citation = rec["klt_sim"]["responses"]
     chunks, rows = archived_rows(rec, corners_dir=corners_dir)
     provenance = batch_provenance(chunks)
-    results = study_results(rows, provenance["worker_pdk_stamp"])
+    results = study_results(rows, provenance["worker_pdk_stamp"], legacy=rid in PRE_EE_REVIEW_RECORDS)
     if rid in PRE_COMPARISON_RECORDS:
         del results["baseline_comparison"]
     elif rid in PRE_RAW_VALID_RECORDS:

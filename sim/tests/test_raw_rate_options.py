@@ -255,13 +255,15 @@ def assert_record_markdown(case, path):
     case.assertEqual(path.stem, rec["record_id"])
     chunks, rows = RD.archived_rows(rec)
     stamp = RD.batch_provenance(chunks)["worker_pdk_stamp"]
-    res = RD.study_results(rows, stamp)
+    res = RD.study_results(rows, stamp, legacy=rec["record_id"] in RD.PRE_EE_REVIEW_RECORDS)
     body = RD.render_body(rows, res["reduction"], res["control_jitter"], res["control_sc"], res)
     md = path.with_suffix(".md").read_text()
     header, rest = md.split("---\n", 1)
     saved_body, footer = rest.rsplit("\n---\n", 1)
     case.assertEqual(body, saved_body)
     parent = rec.get("supersedes")
+    if parent == "(none)":
+        parent = None
     case.assertIn(f"- Supersedes: {parent or '(none)'}", footer.splitlines())
     if parent is not None:
         case.assertTrue((path.parent / f"{parent}.json").is_file())
@@ -523,7 +525,7 @@ class RecordPublication(unittest.TestCase):
         corrected = json.loads(correction.read_text())
         self.assertEqual(corrected["supersedes"], self.prior)
         self.assertIn(f"]({self.prior}.md)", correction.with_suffix(".md").read_text())
-        self.assertNotIn("supersedes", json.loads(fresh.read_text()))
+        self.assertEqual(json.loads(fresh.read_text())["supersedes"], "(none)")
         self.assertNotEqual(corrected["reduction"], json.loads(fresh.read_text())["reduction"])
         for path in (correction, fresh):
             with self.subTest(record=path.stem):
@@ -581,6 +583,30 @@ class DerivedNarrative(unittest.TestCase):
         text = self.body(self.red())
         self.assertIn("1040 kbps for a 2x `sigma_1` (5 rings needed; crosses 1 Mbps)", text)
         self.assertIn("260 / 585 / 1,040 kbps bounds", text)
+
+    def test_ee_review_stresses_clock_and_withholds_usable_rate(self):
+        review = self.res["ee_review_evidence"]
+        ss = review["clock_sensitivity"]["historical_ss"]
+        tt = review["clock_sensitivity"]["matched_min"]
+        self.assertAlmostEqual(ss["sigma8_variance_ratio"], 0.6401, places=4)
+        self.assertAlmostEqual(tt["sigma8_variance_ratio"], 0.5325, places=4)
+        self.assertLess(ss["q_if_ratio_persisted"], review["model_q_h0"])
+        self.assertAlmostEqual(tt["model_clock_hz"] / 1e3, 51.34, places=2)
+        self.assertAlmostEqual(review["historical_ring5_accumulation"]["min_ratio"], 0.220, places=3)
+        self.assertAlmostEqual(review["historical_ring5_accumulation"]["max_ratio"], 3.222, places=3)
+        self.assertAlmostEqual(review["hot_buffer"]["buffer3_to_ring_current"], 1.50, places=2)
+        self.assertIsNone(review["usable_rate_ceiling_hz"])
+        self.assertEqual(review["ring3_buffer_loaded_logic_levels"], "unmeasured")
+        self.assertEqual(review["sigma_sensitivity"]["sigma_x0.5"]["n_1mbps"], 77)
+        self.assertEqual(review["sigma_sensitivity"]["sigma_x0.7"]["n_1mbps"], 40)
+        factors = review["same_batch_gain_factors"]
+        self.assertAlmostEqual(factors["sigma_ratio_squared"] * factors["period_ratio_cubed"],
+                               self.res["baseline_comparison"]["gain_vs_batch_ring5"])
+        text = self.body(self.red())
+        self.assertIn("The >1 Mbps target remains unmet", text)
+        self.assertIn("A permissible hardware sample clock remains unestablished", text)
+        self.assertIn("Hold its N and rate as diagnostic arithmetic only", text)
+        self.assertNotIn("50 kbps is proposed", text)
 
     def test_mismatch_examples_and_adjacent_gaps(self):
         corners = self.res["mismatch_corners"]
