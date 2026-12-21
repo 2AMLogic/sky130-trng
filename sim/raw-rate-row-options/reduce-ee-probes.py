@@ -22,6 +22,8 @@ from loadmod import load_module  # noqa: E402
 from replay_equal import replay_diff  # noqa: E402
 
 RD = load_module("raw_rate_reducer", HERE / "reduce.py")
+JITTER = load_module("ee_jitter_requests", HERE / "make-ee-jitter-requests.py")
+BUFFER = load_module("ee_buffer_requests", HERE / "make-ee-buffer-requests.py")
 RUNS = ("short-1", "short-2", "short-3", "short-4", "short-off", "long-1", "long-off")
 BUFFER_SLOTS = {
     "ring5-p1-n1-cld0.5f", "ring3-p1-n1-cld0.25f", "ring3-p1-n1-cld1f",
@@ -94,9 +96,16 @@ def verified_measurements(name, plan, resp, deck, request_path):
         require(plan["noise_on"] == noise_on and
                 (len(sources) == 5 and all(src["kind"] == "trnoise" for src in sources)
                  if noise_on else not sources), f"{name}: noise provenance mismatch")
-        require(plan["config"] == "ctrl5" and
-                plan["stop"] == ("25u" if name.startswith("jitter-long") else "160n"),
+        stop = "25u" if name.startswith("jitter-long") else "160n"
+        require(plan["config"] == "ctrl5" and plan["settle"] == JITTER.SETTLE and plan["stop"] == stop,
                 f"{name}: conflicting jitter plan")
+        expected = JITTER.request_for("ctrl5", proc, stop)
+    elif name.startswith("buffer-"):
+        expected = BUFFER.request()
+    else:
+        expected, _ = RD.MR.request_for(name.removeprefix("baseline-"), temp, vdd)
+    for field in ("analysis", "measurements"):
+        require(request.get(field) == expected[field], f"{name}: request {field} mismatch for this slot")
     require(env["backend"]["resolved"] == "local" and env["netlist_source"] == "schematic"
             and env["models_lib_sha256_scope"] == "local", f"{name}: execution provenance mismatch")
     require(resp["status"] == "pass" and len(resp["corners"]) == 1,
@@ -334,13 +343,11 @@ def emit(reqdir, execution_note=None):
 
 def prepare_local(outdir):
     """Generate the identical study decks for the two scoped local probes."""
-    jitter = load_module("ee_jitter_requests", HERE / "make-ee-jitter-requests.py")
-    buffer = load_module("ee_buffer_requests", HERE / "make-ee-buffer-requests.py")
     outdir.mkdir(parents=True, exist_ok=False)
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
-        jitter.make_requests(tmp / "jitter")
-        buffer.make_requests(tmp / "buffer")
+        JITTER.make_requests(tmp / "jitter")
+        BUFFER.make_requests(tmp / "buffer")
         for run in RUNS:
             shutil.copytree(tmp / "jitter" / f"ctrl5-ss-{run}", outdir / f"jitter-{run}")
         for slot in BUFFER_SLOTS:

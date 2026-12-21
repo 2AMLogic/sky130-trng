@@ -642,6 +642,52 @@ class EEProbeReduction(unittest.TestCase):
         self.assertEqual(self._reduce_with_alias({})["jitter"]["lag20"],
                          json.loads(next(Path(D, "records").glob(f"{self.RID}.json")).read_text())["ee_probes"]["jitter"]["lag20"])
 
+    def test_short_request_in_long_slot_fails_emit_and_replay(self):
+        archive = Path(D, "corners", self.RID)
+        original = Path(D, "records", f"{self.RID}.json")
+        with tempfile.TemporaryDirectory(dir=self.ee.REPO) as tmp:
+            bundle = Path(tmp, "bundle")
+            shutil.copytree(archive, bundle)
+            shutil.copyfile(bundle / "jitter-short-1.request.json", bundle / "jitter-long-1.request.json")
+            # A record published from the swapped request would cite its actual hash.
+            summary = json.loads(original.read_text())
+            inputs = summary["ee_probes"]["inputs"]
+            inputs["jitter-long-1"]["request_sha256"] = inputs["jitter-short-1"]["request_sha256"]
+            record = Path(tmp, original.name)
+            record.write_text(json.dumps(summary))
+            shutil.copyfile(original.with_suffix(".md"), record.with_suffix(".md"))
+            with self.subTest(entry="replay"), self.assertRaisesRegex(
+                    self.ee.RD.ReductionError, "jitter-long-1: request analysis"):
+                self.ee.check_record(record, corners_dir=bundle)
+
+            requests = Path(tmp, "requests")
+            for name, plan, response in RD.read_corner_bundle(bundle):
+                slot = requests / name
+                slot.mkdir(parents=True)
+                (slot / "plan.json").write_text(json.dumps(plan))
+                (slot / "resp.json").write_text(json.dumps(response))
+                for filename in ("netlist.cir", "request.json"):
+                    shutil.copyfile(bundle / f"{name}.{filename}", slot / filename)
+            with patch.object(self.ee, "HERE", Path(tmp, "study")), self.assertRaisesRegex(
+                    self.ee.RD.ReductionError, "jitter-long-1: request analysis"):
+                self.ee.emit(requests)
+            self.assertFalse(Path(tmp, "study").exists())
+
+    def test_short_crossing_window_in_long_analysis_is_refused(self):
+        archive = Path(D, "corners", self.RID)
+        name = "jitter-long-1"
+        plan = json.loads((archive / f"{name}.plan.json").read_text())
+        with gzip.open(archive / f"{name}.klt-sim.json.gz", "rt") as fh:
+            response = json.load(fh)
+        request = json.loads((archive / f"{name}.request.json").read_text())
+        crossing = next(m["crossings"] for m in request["measurements"] if m["name"] == "ro_rises")
+        crossing["to"] = "160n"
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp, "request.json")
+            path.write_text(json.dumps(request))
+            with self.assertRaisesRegex(self.ee.RD.ReductionError, "jitter-long-1: request measurements"):
+                self.ee.verified_measurements(name, plan, response, archive / f"{name}.netlist.cir", path)
+
     def test_exchanged_buffer_geometry_is_refused(self):
         alias = {"buffer-ring3-p1-n1-cld0.5f": "buffer-ring5-p1-n1-cld0.5f",
                  "buffer-ring5-p1-n1-cld0.5f": "buffer-ring3-p1-n1-cld0.5f"}

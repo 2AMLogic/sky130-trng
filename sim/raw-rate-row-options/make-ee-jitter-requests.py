@@ -22,6 +22,29 @@ POINTS = (("ctrl5", "ss"), ("ctrl5", "tt"), ("ring3", "ss"))
 SETTLE = "20n"
 
 
+def request_for(config: str, process: str, stop: str) -> dict:
+    request, _ = BASE.request_for(config, -40.0, 1.62)
+    request["corners"]["process"] = [process]
+    request["analysis"]["args"] = f"20p {stop} 0 20p uic"
+    # Scalar ngspice .meas crossing times are rounded in the report,
+    # losing picosecond resolution at a 20 us offset. klt extracts
+    # the full-resolution threshold crossings from the transient.
+    measurements = [{
+        "name": "ro_rises",
+        "crossings": {"signal": "v(ro)", "level": 0.81, "edge": "rise",
+                      "from": SETTLE, "to": stop, "max": 20000},
+        "limits": {"min": 21},
+    }]
+    measurements += [
+        {"name": f"v{kind}_ss", "spice": f".meas tran v{kind}_ss {kind} v(ro) from={SETTLE} to={stop}"}
+        for kind in ("min", "max")
+    ]
+    request["measurements"] = measurements
+    request["options"]["save_vectors"] = ["v(ro)"]
+    request["options"]["threads_per_worker"] = 1
+    return request
+
+
 def make_requests(outdir: Path) -> int:
     count = 0
     for config, process in POINTS:
@@ -37,26 +60,8 @@ def make_requests(outdir: Path) -> int:
             deck = deck.replace(".option seed=1", f".option seed={seed}")
             if not noise:
                 deck = deck.replace(f" trnoise({BASE.NA} {BASE.NT} 0 0)", "")
-            request, _ = BASE.request_for(config, -40.0, 1.62)
-            request["corners"]["process"] = [process]
             stop = "25u" if long else "160n"
-            request["analysis"]["args"] = f"20p {stop} 0 20p uic"
-            # Scalar ngspice .meas crossing times are rounded in the report,
-            # losing picosecond resolution at a 20 us offset. klt extracts
-            # the full-resolution threshold crossings from the transient.
-            measurements = [{
-                "name": "ro_rises",
-                "crossings": {"signal": "v(ro)", "level": 0.81, "edge": "rise",
-                              "from": SETTLE, "to": stop, "max": 20000},
-                "limits": {"min": 21},
-            }]
-            measurements += [
-                {"name": f"v{kind}_ss", "spice": f".meas tran v{kind}_ss {kind} v(ro) from={SETTLE} to={stop}"}
-                for kind in ("min", "max")
-            ]
-            request["measurements"] = measurements
-            request["options"]["save_vectors"] = ["v(ro)"]
-            request["options"]["threads_per_worker"] = 1
+            request = request_for(config, process, stop)
             slot = outdir / f"{config}-{process}-{run}"
             slot.mkdir(parents=True, exist_ok=False)
             (slot / "netlist.cir").write_text(deck)
