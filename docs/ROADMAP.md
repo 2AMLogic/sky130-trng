@@ -34,7 +34,7 @@ regeneration (#952) and `7.digital` waits on the two-word route (#702). Tracker:
 
 | Target row | Verdict | Why, and who owns it |
 |---|---|---|
-| Raw rate | unmet | 50 kbps operating point against > 1 Mbps (DR-0003); evidence study #600 |
+| Raw rate | unmet | 50 kbps operating point against > 1 Mbps (DR-0003); the operator kept the target on 2026-12-20 (PR #620); evidence study #600 |
 | Raw min-entropy | unmet | one tt local-mismatch record at `H_bias` 0.472 against the 0.5 floor; #221 |
 | Interface | unmet | the always-ready streaming receiver loses words (#909); routed replay pending #702 |
 | Power | not measured | idle half met against DR-0018's 200 µW envelope; whole-block active record pending #308 |
@@ -62,17 +62,27 @@ Tool pins: grader and layout are both on klayout-tools 0.8.0 (`layout/pdk.json`;
 ## Now (open, with a PR or a builder)
 
 1. **Re-realise the gate model so a gate cannot lose a transition under the coupled solver** (#862,
-   `loom:very-important`; PR #878, approved and operator-held). This is the one thing between the matrix and
-   12 of 12. The engine defect is klayout-tools#8340.
+   `loom:very-important`; PR #878, approved and operator-held). The PR already carries the superseding
+   record for all twelve points
+   ([`20261201-034131-ca14b027`](https://github.com/2AMLogic/sky130-trng/blob/3d13325f32682bff40d82579386827441e41a7c0/sim/post-layout-whole-block/records/20261201-034131-ca14b027.json):
+   `expected=12, met=12, unmet=0, complete=true`). It is not on `main`, so the 11 of 12 above stands until the
+   PR merges; what it waits on is the
+   [owner sign-off](https://github.com/2AMLogic/sky130-trng/pull/878#issuecomment-7915951527) the operator
+   reserved, not another fleet run. The engine defect is klayout-tools#8340.
 2. **Finish the klayout-tools 0.8.0 tail**: the whole-block verify adaptation (#381, PR #388, approved), the
    composite and pex regeneration issue (#371, PR #382) and the `ro_array_core` recipe whose taps moved (#749,
    PR #754). The pin itself has moved; these and the tracker #366 are still open. #371 is the stated
    prerequisite of #702.
 3. **Stop the streaming receiver losing words when the selected FIFO starts empty** (#909, PR #911,
    operator-held). It is the Interface row's recorded failure.
-4. **Finish the two evidence studies on the unmet rows**: raw rate (#600, PR #620: sample-before-combine and a
-   three-inversion ring) and area (#599, PR #612: each structural option DR-0010 names). Both decide nothing
-   about a target.
+4. **Finish the two evidence studies on the unmet rows.** Raw rate (#600, PR #620: sample-before-combine and a
+   three-inversion ring): the operator rejected the amendment to 50 kbps on 2026-12-20 and kept > 1 Mbps as
+   an unmet target ([ruling](https://github.com/2AMLogic/sky130-trng/pull/620#issuecomment-7902480091)).
+   PR #620 records that in DR-0010; it is approved as a partial delivery of #600 and held for
+   [ratification](https://github.com/2AMLogic/sky130-trng/pull/620#issuecomment-7904295527). The fleet
+   baseline and the remaining five-stage tt and three-stage ss measurements stay open under #600. Area
+   (#599, PR #612: each structural option DR-0010 names) is evidence only and decides nothing about its
+   target.
 5. **Signoff plumbing under the milestone cadence** ([`CLAUDE.md`](../CLAUDE.md)): run the strict item-7
    checks once in the record producer (#939, PR #950; PR #903 makes routine drift advisory), drop the fixed
    equivalence claim from RTL-cosim reports (#767, PR #772), and guard that every `test_*.py` is wired into
@@ -81,16 +91,21 @@ Tool pins: grader and layout are both on klayout-tools 0.8.0 (`layout/pdk.json`;
 
 ## Next (unblocked by a named item)
 
-- **Re-run the UNMET matrix point and mint the superseding record** (#307). After #862. Close only when all
-  twelve points are MET. O5d, O7 and O8 stay UNMET under DR-0017, so this does not by itself meet #18 AC3.
+- **Reconcile #307 against the landed matrix record.** After #862 (PR #878 merged). The superseding record is
+  already produced on that PR, so no further fleet run or record is scheduled: check #307's acceptance
+  criteria against the record once it is on `main`. Close only when all twelve points are MET there. O5d, O7
+  and O8 stay UNMET under DR-0017, so this does not by itself meet #18 AC3.
 - **Route and electrically verify the two-word digital macro**, with functional and SDF replay (#702,
   `loom:important`). After #371. It is the route the retired digital citations (DRC, LVS, power delivery,
   SDF) need on the current RTL.
 - **Recompose the whole block with that macro and measure its drawn area** (#703), which closes the adoption
   tracker #610 and gives the Area row a measurement. After #702.
-- **Re-cite `7.analog` against a PEX run on the 0.8.0 `sampler_core`** and reconcile the README citation prose
-  (#952, `loom:important`). The digital SDF re-mint (#771) is operator-held; `7.digital` stays uncited until
-  the SDF-timed run is repeated on the two-word route (#702).
+- **Re-cite `7.analog` against a PEX run on the 0.8.0 `sampler_core`** (#952, `loom:important`). After fleet
+  batch access ([2am#9353](https://github.com/2AMLogic/2am/issues/9353)): the 12-corner run needs a worker
+  that can submit to the batch fleet, and the attempts so far launched no job. Merged PR #953 already
+  reconciled the README citation prose with the retired citation. What remains is the run, its append-only
+  record, the manifest citation and the README update that matches it. The digital SDF re-mint (#771) is
+  operator-held; `7.digital` stays uncited until the SDF-timed run is repeated on the two-word route (#702).
 - **Measured per-supply currents for static IR and digital dynamic power** (#308, `loom:important`), replacing
   the assumed ring loads. After #307; it also supplies the whole-block active-power record the Power row and
   #921 wait on.
@@ -103,8 +118,14 @@ Tool pins: grader and layout are both on klayout-tools 0.8.0 (`layout/pdk.json`;
   (DR-0021), and its raw-bit entropy is open.
 - **Raw min-entropy below the floor at tt** (#221, DR-0013 in PR #249): amend the floor, the operating point
   or the lock-proximity criterion, or add trim or selection?
-- **Raw rate and area.** DR-0010 presents the dispositions; nothing is decided. #600 and #599 supply the
-  evidence; the folded-sampler cell and whole block (#609, #611) are labelled blocked.
+- **Raw rate: what reaches > 1 Mbps?** The target itself is decided: the operator rejected the 50 kbps
+  amendment and kept > 1 Mbps, unmet (2026-12-20; PR #620 carries DR-0010's record of it and awaits
+  ratification). What stays open is how to meet it. PR #620's DR-0010 text leaves the row open pending
+  evidence of sustained raw-tap throughput at the entropy target, and #600's study of the two structural
+  options is unfinished.
+- **Area: hold < 0.05 mm² or amend it?** Not decided. DR-0010 presents both options without a recommendation
+  and waits on the two-word measurement (#702, #703). #599 supplies the evidence; the folded-sampler cell
+  and whole block (#609, #611) are labelled blocked.
 - **T1 item 5, both partitions.** Needs a ratified spec; DR-0010 is the packet for the target table and
   DR-0004 gates the digital row.
 - **T1 item 6.** `6.analog` cites three `klt yield` reports (#598) and stays unmet on purpose: the one
@@ -116,7 +137,8 @@ Tool pins: grader and layout are both on klayout-tools 0.8.0 (`layout/pdk.json`;
 ## Blocked and waiting
 
 - **Ratification.** Seventeen decision records and the README target table are Proposed; the README calls
-  ratification an operator decision. T1 item 5 and the Chipalooza submission status both wait on it.
+  ratification an operator decision. T1 item 5 and the Chipalooza submission status both wait on it. PR #620,
+  which records the raw-rate ruling in DR-0010, is under a Champion ratification hold.
 - **Whole-block chain:** #18 (AC3) <- #170 <- #174 <- #307 and #308 <- #862.
 - **End-of-life Vth drift** (#262, decided 2026-10-15): the operating point is nominal-only for aging.
   End-of-life qualification requires a reliability-backed mission profile and a Vth guard band; the
