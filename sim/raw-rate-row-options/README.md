@@ -30,10 +30,14 @@ and reports the spacing limits and sampler-offset examples at their measured cor
 and labels the three-stage spacing estimates as hypothetical transfers from the five-stage ring.
 The [matched-grid revision](records/20261206-174846-d0dbaaec.md) uses the lowest modeled five-stage
 rate across the 12 matched jitter and loaded-period points for option S.
-The [current record](records/20261207-035302-4edc145d.md) compares both five-stage jitter baselines
+The [December 7 record](records/20261207-035302-4edc145d.md) compares both five-stage jitter baselines
 and distinguishes historical ss sizing from the 12-point minimum. It qualifies
 both analog XOR rate estimates and records the hot extracted raw_valid voltage
-alongside the 20 µs sampler-core power.
+alongside the 20 µs sampler-core power. The [current EE-review replay](records/20261221-053028-f83fecc8.md)
+records the operator's rejection of the 50 kbps amendment, evaluates the historical
+accumulation ratios and the two-sided jitter sensitivity, and withholds a usable
+three-stage rate ceiling pending electrical and long-window evidence. It uses
+the same 39 archived units. All earlier records and their raw bundles are preserved.
 
 | Config | Deck | Role |
 |---|---|---|
@@ -88,7 +92,16 @@ and for sampled XOR has yet to be established. H = 0.5415 at the historical
 four-ring, 20 µs point and all dependent rates and counts are sizing estimates.
 At four rings the historical ss coefficient gives 51.78 kbps. The minimum
 across the 12 matched five-stage points is 76.31368 s⁻¹ at tt / −40 °C /
-1.62 V, giving 51.34 kbps. The proposed 50 kbps is 20× below 1 Mbps.
+1.62 V, giving a model maximum sample clock of 51.34 kHz at M·Q_H0.
+The historical 50 kbps operating point is 20× below 1 Mbps. The operator
+rejected the 50 kbps amendment on 2026-12-20 ([PR #620 ruling](https://github.com/2AMLogic/sky130-trng/pull/620#issuecomment-7902480091)).
+The >1 Mbps target is unmet. The eight-period variance ratio at the historical
+ss point is 0.640 and the 27-point five-stage grid spans 0.220–3.222. If the
+ss ratio persisted to 20 µs, Q would fall from 0.006157 to 0.003941, below
+the unmargined Q_H0 of 0.003964. The model clock with margin then becomes
+33.14 kHz (27.34 kHz in the analogous tt scenario). Neither scenario establishes
+a usable sample clock. DR-0002's historical ss design input remains in force
+pending the complete matched PVT grid and a decision record.
 
 ## Findings
 
@@ -106,8 +119,12 @@ across the 12 matched five-stage points is 76.31368 s⁻¹ at tt / −40 °C /
   All 12 gain ratios compare three-stage draws on open_pdks `f6eeac7d` with
   historical five-stage jitter and loaded periods on `c6d73a35`. At this corner
   the ratio is **4.02×**. Using the five-stage control from the same batch gives
-  **4.60×** (309.224 / 67.272 s⁻¹). Each jitter estimate uses one 20-period draw,
-  so the comparison cannot isolate stage count or the effect of the PDK revision.
+  **4.60×** (309.224 / 67.272 s⁻¹). The same-batch ratio is 0.683 from
+  corrected σ₁ squared times 6.728 from the loaded-period ratio cubed. The
+  per-stage loaded period is 0.883 of ring5's and the corrected jitter ratio
+  is 0.827 (the ideal independent-stage value is √(3/5) = 0.775). These
+  are single-draw diagnostic ratios at the measured operating points, not a
+  stage-count gain that can be transferred to a functioning three-stage design.
   The gain, ring counts and rates assume that the buffer preserves bare-ring
   jitter and that ring5’s nominal 0.646 ps noise-off floor applies to ring3.
   The ss draw spans 46.710 ns and gives raw σ₈ = 4.969 ps against √8·σ₁ = 7.967 ps.
@@ -116,8 +133,10 @@ across the 12 matched five-stage points is 76.31368 s⁻¹ at tt / −40 °C /
   is 0.165 x Vdd at ff/125 C/1.98 V for the buffer-loaded `sc3` deck. The matched
   buffer-loaded `sc5` ring5 deck gives 0.782 x Vdd there; DR-0002 §2's 0.809 x Vdd
   is the unloaded jitter vehicle and not a like-for-like value. No bar is applied.
-  The deck forces an initial condition and sweeps nothing toward loss of
-  oscillation, so that margin is open.
+  The ideal identical-stage gain requirement increases from 1.236 to 2.0.
+  DR-0002's isolated-stage gain measurements leave the enabled NAND and
+  loaded feedback-loop gain unmeasured. The deck forces an initial condition
+  and sweeps nothing toward loss of oscillation, so that margin is open.
   Two bench conditions sit under the power and loaded-period figures. In all
   24 `sc3`/`sc5` decks the buffer output (`robA`) drives no other element: `i_buf`,
   the buffered swing and every power bound derived from them (`N_power`, 260 / 585 /
@@ -147,8 +166,8 @@ across the 12 matched five-stage points is 76.31368 s⁻¹ at tt / −40 °C /
   the active-power budget at those counts with open buffer outputs. Power and
   entropy scaling assign identical per-ring power and σ₁²/T₀³ to every ring.
   The committed array detunes the starvation widths from 0.42 to 0.48 µm for
-  period spacing. Per-width power and jitter were not measured. The limiting quantity is
-  the **peak power per ring and buffer**. At ff / 125 °C / 1.98 V the archive gives
+  period spacing. Per-width power and jitter were not measured. The power
+  calculation is limited by **peak power per ring and buffer** in the tested geometry. At ff / 125 °C / 1.98 V the archive gives
   66.31 µW for ring5 and 84.36 µW for ring3. The strict 500 µW budget permits
   seven five-stage rings and buffers. Their conditional rate bound is 89.84 kbps
   at tt / −40 °C / 1.62 V. The historical five-stage estimate of 77.66 kbps
@@ -165,17 +184,21 @@ across the 12 matched five-stage points is 76.31368 s⁻¹ at tt / −40 °C /
   0.5377–0.5442. At ss these are 30.6 mV and 0.3633–0.3709. For 11 independent
   bits the modeled bias is below 10⁻⁷ at ff and reaches 3.19×10⁻⁷ using p = 0.3633
   at ss. The proposed per-ring DFF input biases and correlations remain unmeasured.
-- **Negative result.** Giving all 500 µW to rings and buffers limits S+J to
-  five rings and a conditional upper bound of 260 kbps (585 kbps for a 1.5x
-  and 1040 kbps for a 2x larger `sigma_1`, the upper end of DR-0002 §6's
-  1.5-2x range; 20, 9 and 5 rings are needed at 1 Mbps). The power shortfall
-  follows from those jitter assumptions. At the 2x endpoint the
-  rings-and-buffers model crosses 1 Mbps, while whole-block power, swing and
-  usable rate still need evidence. Five rings, buffers and DFFs occupy an estimated
-  0.013888 mm². The committed four-word digital macro alone occupies 0.06005 mm²
-  against the 0.05 mm² whole-block target; the drawn two-word footprint is unmeasured. Whole-block feasibility remains
-  unestablished given the missing floorplan, unmeasured block overhead and
-  observed ring3 swing.
+- **Negative result for the tested geometry.** At ff / 125 °C / 1.98 V,
+  the open buffer swing is only 0.511 × Vdd. Its current is 25.58 µA for
+  ring3 versus 13.14 µA for ring5, or 1.50 and 0.65 times the respective
+  ring currents. No usable input logic levels have been demonstrated with
+  a DFF load. Giving the model the full 500 µW budget permits five of the
+  archived rings and buffers. The two-sided σ₁ sensitivity at that count
+  gives 65 / 127 / 260 / 585 / 1040 kbps for σ multipliers 0.5 / 0.7 / 1 /
+  1.5 / 2, respectively (77 / 40 / 20 / 9 / 5 modeled rings at 1 Mbps).
+  These calculations use the collapsed-swing geometry and unvalidated
+  independent-jitter law. They establish no usable S+J rate ceiling.
+  Five rings, buffers and DFFs occupy an estimated 0.013888 mm². The
+  committed four-word digital macro alone occupies 0.06005 mm² against the
+  0.05 mm² whole-block target. The drawn two-word footprint is unmeasured.
+  Whole-block feasibility remains unestablished.
+
 
 The idle model uses ring5’s stopped current (0.255 µA) for both topologies.
 At ff / 125 °C / 1.98 V the ring3 deck gives 0.128 µA, so the substitution
@@ -185,3 +208,49 @@ to 125 °C the estimates are 264 µW for S and 147 µW for S+J. With the two-wor
 digital estimate (73.8013 µW, `sim/ro-array-idle-leakage/records/20261203-170822-4eb71307`)
 and the same analog assumptions they are 233.83 µW and 117.08 µW. Whole-block
 idle compliance remains open.
+
+## Outstanding EE measurements
+
+The baseline batch resubmission could not start in the December 21 Doctor
+workspace. `klt sim` required the fleet provisioning script, then failed to
+spawn the AWS CLI when that script was supplied. An AWS configuration probe
+found no credentials or region. No new transistor simulation is claimed.
+
+The binding-corner jitter repeat campaign is prepared by
+`make-ee-jitter-requests.py`. It generates 21 one-unit batch requests for the
+bare five-stage ss and tt and three-stage ss vehicles at −40 °C / 1.62 V.
+Each point has four settled 160 ns noise draws, a matched noise-off control,
+and 25 µs noise-on/off draws with short-window and coarsely spaced crossing
+measurements spanning nominally 20 µs. The actual long span is measured from
+the crossing times. This is a staged characterization of the bare-ring law;
+it cannot establish loaded jitter. The prepared requests passed schema dry-run
+validation. The simulation and its reduction remain open. Use a fresh output
+directory and retain each response with its generated request, deck and plan:
+
+```bash
+python3 sim/raw-rate-row-options/make-ee-jitter-requests.py EE_REQDIR
+klt sim EE_REQDIR/<draw>/request.json --dry-run --format json
+klt sim EE_REQDIR/<draw>/request.json --backend batch --format json --wait-for-capacity 600 > EE_REQDIR/<draw>/resp.json
+```
+
+Before deriving a usable rate or power cap for a redesigned three-stage
+ring and buffer:
+
+- Measure small-signal gain of the enabled NAND and loaded stage at the
+  actual trip/loop operating point. Sweep toward loss of oscillation and
+  measure settled swing and period over the full DR-0003 PVT grid.
+- Sweep buffer sizing with its clocked DFF load. Require both input levels
+  and correct sampled DFF output, then measure the selected geometry's
+  ring, buffer and sampler currents and its settled period. Re-run the
+  original five-stage control and require the committed deterministic gate.
+- At both candidate five-stage binding points (ss and tt, −40 °C, 1.62 V)
+  and the three-stage binding point, run independent noise draws with a
+  matched noise-off control. Record settled crossing times over short
+  windows and a draw spanning at least the 20 µs operating interval. Test
+  σₖ² versus k with the noise-off floor re-derived for each geometry and
+  window. Estimate draw-to-draw variability before fitting accumulation.
+- Use `klt sim` batch requests for the measurements and preserve their
+  executed PDK provenance and immutable corner bundles. Only then re-derive
+  N and the sizing-model clock limits if the measured accumulation law
+  supports them. Raw entropy and usable rate at the specification remain
+  open pending the required sampled-source and silicon evidence.

@@ -27,6 +27,7 @@ from loadmod import load_module  # noqa: E402
 
 MR = load_module("rrro_mr", os.path.join(D, "make-requests.py"))
 RD = load_module("rrro_rd", os.path.join(D, "reduce.py"))
+EE = load_module("rrro_ee", os.path.join(D, "make-ee-jitter-requests.py"))
 
 
 def perfect_clock(t0, n=21, t_start=20e-9):
@@ -70,6 +71,32 @@ class QuadCorrect(unittest.TestCase):
     def test_inside_floor_fails_closed(self):
         with self.assertRaises(RD.ReductionError):
             RD.quad_correct(0.1e-12)
+
+
+class EEJitterRequests(unittest.TestCase):
+    def test_prepares_binding_corner_draws_and_matched_noise_off_controls(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            self.assertEqual(EE.make_requests(out), 21)
+            for config, process, period in EE.POINTS:
+                slots = sorted(out.glob(f"{config}-{process}-*"))
+                self.assertEqual(len(slots), 7)
+                for slot in slots:
+                    plan = json.loads((slot / "plan.json").read_text())
+                    request = json.loads((slot / "request.json").read_text())
+                    deck = (slot / "netlist.cir").read_text()
+                    active_noise = [line for line in deck.splitlines() if line.startswith("Vn") and "trnoise(" in line]
+                    self.assertEqual(bool(active_noise), plan["noise_on"])
+                    self.assertEqual(request["backend"], "batch")
+                    self.assertEqual(request["corners"], {"process": [process], "temperature_c": [-40.0]})
+                    self.assertIn("measdgt=15", deck)
+                    crossings = [m for m in request["measurements"] if "when v(ro)" in m["spice"]]
+                    self.assertTrue(all("td=20n" in m["spice"] for m in crossings))
+                    if plan["long_stride_periods"] is not None:
+                        self.assertEqual(len(crossings), 42)
+                        self.assertGreaterEqual(20 * period * plan["long_stride_periods"], 20e-6)
+                    else:
+                        self.assertEqual(len(crossings), 21)
 
 
 class ScDerive(unittest.TestCase):
