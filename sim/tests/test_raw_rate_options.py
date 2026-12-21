@@ -616,6 +616,17 @@ class EEProbeReduction(unittest.TestCase):
                 "times": [2e-8, 3e-8], "edges": ["rise", "rise"], "truncated": True,
             }})
 
+    def test_changed_local_probe_reduction_fails_replay(self):
+        record = next(p for p in Path(D, "records").glob("*.json")
+                      if json.loads(p.read_text()).get("record_type") == self.ee.TYPE)
+        data = json.loads(record.read_text())
+        data["ee_probes"]["jitter"]["lag20"] += 1
+        with tempfile.TemporaryDirectory() as tmp:
+            altered = Path(tmp) / record.name
+            altered.write_text(json.dumps(data))
+            with self.assertRaisesRegex(RD.ReductionError, "lag20"):
+                RD.check_record(altered)
+
     def test_local_probe_generator_prepares_both_controls_and_clocked_dff(self):
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / "local-probes"
@@ -902,9 +913,11 @@ class DerivedNarrative(unittest.TestCase):
         return out
 
     def test_current_record_missing_any_late_key_fails_replay(self):
+        current = max(p for p in Path(D, "records").glob("*.json")
+                      if "klt_sim" in json.loads(p.read_text()))
         for key in RD.LATE_KEYS:
             with self.subTest(key=key):
-                path = self._record_copy(max(Path(D, "records").glob("*.json")).stem, drop=(key,))
+                path = self._record_copy(current.stem, drop=(key,))
                 with self.assertRaisesRegex(RD.ReductionError, key):
                     RD.check_record(path)
 

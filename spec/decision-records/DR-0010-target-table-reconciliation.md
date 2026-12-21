@@ -155,10 +155,18 @@ usable DFF input levels. The historical power-cap arithmetic (5 rings at
 assumptions, σ₁ multipliers 0.5 / 0.7 / 1 / 1.5 / 2 give 65 / 127 / 260 /
 585 / 1040 kbps and 77 / 40 / 20 / 9 / 5 rings at 1 Mbps. These are diagnostic
 calculations on the failed geometry. The record retains the power, area,
-idle and lock-proximity comparisons and identifies the missing measurement
-of valid DFF-loaded swing, settled loaded periods, buffer resizing, loop
-gain, multi-draw and noise-off jitter controls, and long-window accumulation.
-No new result qualifies either topology for adoption. The >1 Mbps target
+idle and lock-proximity comparisons. The subsequent
+[local EE probes](../../sim/raw-rate-row-options/records/20261221-055902-16d5a0f9.md)
+add measured failures at ff / 125 °C / 1.98 V: all ten tested three-stage
+buffer/loading geometries failed two-rail DFF capture, while the loaded
+five-stage control captured both. The original loaded ring3 buffer spanned
+1.044–1.974 V, with 85.86 µW ring-plus-buffer power. At ss / −40 °C /
+1.62 V four bare-ring5 short noise draws give raw σ₁ of 2.815–5.256 ps.
+The matched long noise-on/off pair spans 24.975 µs and gives a raw variance
+ratio of 0.155 at a 20.003 µs lag (89.104 ps raw σ, 2.461 ps noise-off
+floor). The long-lag estimate comes from one detrended trajectory per arm.
+Fleet baseline and remaining PVT/jitter draws, direct loaded-loop gain,
+and loaded noise measurements are outstanding. The >1 Mbps target
 remains unmet while the physical usable-rate ceiling is unestablished.
 
 ## Operator options: area (not pre-decided)

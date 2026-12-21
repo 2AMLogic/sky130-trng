@@ -37,7 +37,10 @@ alongside the 20 µs sampler-core power. The [current EE-review replay](records/
 records the operator's rejection of the 50 kbps amendment, evaluates the historical
 accumulation ratios and the two-sided jitter sensitivity, and withholds a usable
 three-stage rate ceiling pending electrical and long-window evidence. It uses
-the same 39 archived units. All earlier records and their raw bundles are preserved.
+the same 39 archived units. The [December 21 local EE probes](records/20261221-055902-16d5a0f9.md)
+add 20 new schematic-level single-corner runs, including the two historical
+per-corner controls, the clocked-DFF buffer/load sweep and matched long/short
+jitter draws. All earlier records and their raw bundles are preserved.
 
 | Config | Deck | Role |
 |---|---|---|
@@ -209,26 +212,57 @@ digital estimate (73.8013 µW, `sim/ro-array-idle-leakage/records/20261203-17082
 and the same analog assumptions they are 233.83 µW and 117.08 µW. Whole-block
 idle compliance remains open.
 
-## Outstanding EE measurements
+## EE electrical probes and remaining fleet measurements
 
-The baseline batch resubmission could not start in the December 21 Doctor
-workspace. `klt sim` required the fleet provisioning script, then failed to
-spawn the AWS CLI when that script was supplied. An AWS configuration probe
-found no credentials or region. No new transistor simulation is claimed.
+The baseline batch resubmission failed before the upload in this Doctor
+workspace because the AWS CLI was unavailable. Supplying the fleet
+provisioning script and probing with an isolated AWS CLI also confirmed
+the absence of AWS credentials. The [local EE probe record](records/20261221-055902-16d5a0f9.md)
+therefore records two scoped single-corner diagnostics through `klt sim`
+with open_pdks `f6eeac7d`. The original open-output ring5 ff control and
+bare-ring ss jitter control both passed their existing per-corner gates.
 
-The binding-corner jitter repeat campaign is prepared by
-`make-ee-jitter-requests.py`. It generates 21 one-unit batch requests for the
-bare five-stage ss and tt and three-stage ss vehicles at −40 °C / 1.62 V.
-Each point has four settled 160 ns noise draws, a matched noise-off control,
-and 25 µs noise-on/off draws with short-window and coarsely spaced crossing
-measurements spanning nominally 20 µs. The actual long span is measured from
-the crossing times. This is a staged characterization of the bare-ring law;
-it cannot establish loaded jitter. The prepared requests passed schema dry-run
-validation. The simulation and its reduction remain open. Use a fresh output
-directory and retain each response with its generated request, deck and plan:
+- At ff / 125 °C / 1.98 V, all ten tested ring3 buffer/loading geometries
+  failed to demonstrate correct captures of both logic states. The loaded
+  five-stage comparison captured both. The original loaded ring3 buffer
+  spanned 1.044–1.974 V with 85.86 µW ring-plus-buffer power, and neither
+  rail qualified for capture at the ten clock edges. At 1 fF and 2 fF per
+  stage the original buffer geometry had no settled half-rail ring crossing.
+  The clocked DFF supply power and capture counts are recorded separately.
+  The result is scoped to one required hot corner and the measured sizing
+  and load sweep.
+- At ss / −40 °C / 1.62 V, four independent five-stage bare-ring noise
+  draws yielded raw σ₁ from 2.815 to 5.256 ps (sample SD 1.076 ps).
+  In the matched 25 µs noise-on/off pair the recorded spans were 24.975 µs.
+  At the measured 20.003 µs lag the raw variance ratio was 0.155, raw
+  σ was 89.104 ps and the noise-off floor was 2.461 ps. This is a
+  single detrended trajectory per arm with correlated overlapping
+  intervals. Additional long draws are needed for an accumulation law.
+
+Reproduce the local probe archive or regenerate the scoped diagnostic
+requests. Select the local installation of the same PDK explicitly.
+
+```bash
+python3 sim/raw-rate-row-options/reduce-ee-probes.py --check sim/raw-rate-row-options/records/20261221-055902-16d5a0f9.json
+python3 sim/raw-rate-row-options/reduce-ee-probes.py --prepare-local LOCAL_REQDIR
+# One request at a time, preserving each response in its request directory
+klt sim LOCAL_REQDIR/<draw>/request.json --backend local --pdk-root PDK_ROOT --format json > LOCAL_REQDIR/<draw>/resp.json
+python3 sim/raw-rate-row-options/reduce-ee-probes.py --emit-record LOCAL_REQDIR
+```
+
+The fleet jitter campaign remains prepared via `make-ee-jitter-requests.py`.
+It generates 21 one-unit batch requests for the bare five-stage ss and tt
+and three-stage ss vehicles at −40 °C / 1.62 V. Each point has four settled
+160 ns noise draws, a matched noise-off control, and 25 µs noise-on/off
+draws. Full-resolution rising-crossing series preserve timing precision
+at long offsets. The actual span is derived from the timestamps. Use a
+fresh output directory and retain each response with its request, deck
+and plan. `make-ee-buffer-requests.py` prepares the hot loaded-buffer
+comparison and sizing/load sweep for matching fleet execution.
 
 ```bash
 python3 sim/raw-rate-row-options/make-ee-jitter-requests.py EE_REQDIR
+python3 sim/raw-rate-row-options/make-ee-buffer-requests.py BUF_REQDIR
 klt sim EE_REQDIR/<draw>/request.json --dry-run --format json
 klt sim EE_REQDIR/<draw>/request.json --backend batch --format json --wait-for-capacity 600 > EE_REQDIR/<draw>/resp.json
 ```
@@ -236,21 +270,14 @@ klt sim EE_REQDIR/<draw>/request.json --backend batch --format json --wait-for-c
 Before deriving a usable rate or power cap for a redesigned three-stage
 ring and buffer:
 
-- Measure small-signal gain of the enabled NAND and loaded stage at the
-  actual trip/loop operating point. Sweep toward loss of oscillation and
-  measure settled swing and period over the full DR-0003 PVT grid.
-- Sweep buffer sizing with its clocked DFF load. Require both input levels
-  and correct sampled DFF output, then measure the selected geometry's
-  ring, buffer and sampler currents and its settled period. Re-run the
-  original five-stage control and require the committed deterministic gate.
-- At both candidate five-stage binding points (ss and tt, −40 °C, 1.62 V)
-  and the three-stage binding point, run independent noise draws with a
-  matched noise-off control. Record settled crossing times over short
-  windows and a draw spanning at least the 20 µs operating interval. Test
-  σₖ² versus k with the noise-off floor re-derived for each geometry and
-  window. Estimate draw-to-draw variability before fitting accumulation.
-- Use `klt sim` batch requests for the measurements and preserve their
-  executed PDK provenance and immutable corner bundles. Only then re-derive
-  N and the sizing-model clock limits if the measured accumulation law
-  supports them. Raw entropy and usable rate at the specification remain
+- Obtain the fleet baseline and run the full binding-corner noise
+  campaign, including tt and ring3 ss. Additional independent long draws
+  are needed to quantify variability at the 20 µs lag.
+- Evaluate small-signal gain of the enabled NAND and loaded stage at the
+  actual trip/loop operating point. A viable buffer and ring geometry
+  needs both rail captures over the required PVT grid, settled period,
+  per-rail supply power and loaded jitter with matched noise-off controls.
+- Preserve executed PDK provenance and immutable corner bundles. Re-derive
+  N and sizing-model limits only if the measured accumulation law and
+  electrical behavior support them. Raw entropy and usable rate remain
   open pending the required sampled-source and silicon evidence.

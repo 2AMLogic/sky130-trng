@@ -2080,7 +2080,10 @@ def check_record(recpath, *, corners_dir=None):
     rec = json.loads(Path(recpath).read_text())
     if rec.get("record_type") == "ee_local_probes":
         probes = load_module("raw_rate_ee_probes", HERE / "reduce-ee-probes.py")
-        return probes.check_record(recpath, corners_dir=corners_dir)
+        try:
+            return probes.check_record(recpath, corners_dir=corners_dir)
+        except probes.RD.ReductionError as exc:
+            raise ReductionError(str(exc)) from exc
     rid = rec["record_id"]
     citation = rec["klt_sim"]["responses"]
     chunks, rows = archived_rows(rec, corners_dir=corners_dir)
