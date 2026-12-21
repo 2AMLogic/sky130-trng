@@ -16,13 +16,12 @@ a request: process list, temperature, supply, seed, Ts, netlist/request hashes, 
 response).  `<key>` = `pvt_<T>C_<V>V_Ts<ns>ns_seed<S>`.
 
 Every unit is reduced to one row per process corner with an explicit status; nothing is
-dropped.  A job that ended on `klt sim`'s own verdict exit (3 or 4) carries a complete
-per-corner report and is graded per corner (one corner that did not converge fails only its
-own row); any other failed job state (runner mismatch 87, whole-job ceiling 124, ...) is the
-tool failing and fails every corner of that unit.  Cells are keyed by (process, temp,
-supply) so distinct PVT points can never be pooled.  `matrix_complete` is true only when
-EVERY declared (point, process, seed) unit is usable; anything else is reported as
-incomplete with the reason per row.
+dropped.  A failed job is graded per corner only when a requested corner accounts for the
+report verdict and its exit code (3 or 4).  A report-wide failure such as `not_checked`
+or a batch failure such as a runner mismatch fails every row of the unit.  Cells are keyed
+by (process, temp, supply) so distinct PVT points can never be pooled.  `matrix_complete`
+is true only when every declared (point, process, seed) unit is usable.  Each unsuccessful
+row records its reason.
 
     transistor_pvt_crosscheck.py                       # print the reduction
     transistor_pvt_crosscheck.py --ingest REQDIR       # copy resp.json + manifest.json of each unit
@@ -62,7 +61,7 @@ MIN_SAMPLES = 23         # same as the nominal cross-check (ss loses its start-u
 SUPPLY_TOL = 0.05        # the highest valid-high level must be within 5 % of the declared supply
 RAIL_TOL = 0.20          # a sample must be within 20 % of vdd of a rail, else indeterminate
 NBITS = 24
-VERDICT_EXITS = ("3", "4")
+CORNER_VERDICTS_BY_EXIT = {"3": ("fail",), "4": ("error", "inconclusive")}
 
 
 def pvt_key(temp, vdd, seed, ts_ns=TS_NS):
@@ -152,9 +151,17 @@ def classify(unit: dict, process: str) -> dict:
     row["models_lib_sha256"] = env.get("models_lib_sha256")
     row["engine_version"] = env.get("engine_version")
     state, code = remote.get("state"), str(remote.get("exit_code", "0"))
-    graded = state in ("done", "failed") and code in VERDICT_EXITS
-    if remote and not graded and (state not in (None, "done") or code != "0"):
-        return bad("tool_fail", f"batch job state={state} exit_code={code}")
+    report_status = r.get("status")
+    if report_status == "not_checked" or (r.get("coverage") or {}).get("nothing_checked") is True:
+        return bad("tool_fail", f"report status={report_status}, nothing checked")
+    if remote and (state not in (None, "done") or code != "0"):
+        requested = m.get("processes") or ()
+        corner_verdict = (state in ("done", "failed")
+                          and report_status in CORNER_VERDICTS_BY_EXIT.get(code, ())
+                          and any(c.get("status") == report_status and c.get("process") in requested
+                                  for c in r.get("corners", [])))
+        if not corner_verdict:
+            return bad("tool_fail", f"batch job state={state} exit_code={code}, report status={report_status}")
     if env.get("netlist_sha256") != m.get("netlist_sha256"):
         return bad("pvt_mismatch", "response netlist_sha256 differs from the request manifest "
                    "(response belongs to a different PVT/seed/deck)")

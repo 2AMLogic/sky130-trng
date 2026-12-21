@@ -37,7 +37,7 @@ def _nl(key):
 
 def fake_unit(d: Path, t, v, seed, *, bits=None, state="done", exit_code="0", corner_status="pass",
               resp_temp=None, resp_vdd=None, drop_process=None, key=None, nl_key=None,
-              error_process=None, error_diag="timestep_too_small"):
+              error_process=None, error_diag="timestep_too_small", report_status="pass", nothing_checked=False):
     key = key or x.pvt_key(t, v, seed)
     man = {"schema": x.MANIFEST_SCHEMA, "key": key, "temp_c": t, "vdd_v": v, "seed": seed, "ts_ns": 100,
            "nbits": 24, "processes": ["tt", "ss", "ff"], "netlist_sha256": _nl(nl_key or key)}
@@ -59,9 +59,9 @@ def fake_unit(d: Path, t, v, seed, *, bits=None, state="done", exit_code="0", co
                                                                   for n in ("bit0", "valid0")]
             corner["diagnostics"] = [{"code": error_diag, "severity": "error", "message": "Timestep too small"}]
         corners.append(corner)
-    resp = {"status": "pass", "environment": {"netlist_sha256": _nl(nl_key or key), "models_lib_sha256": "ab" * 32,
-                                              "remote": {"job_id": f"klt-sim-{key[-8:]}", "state": state,
-                                                         "exit_code": exit_code}},
+    resp = {"status": report_status, "coverage": {"nothing_checked": nothing_checked},
+            "environment": {"netlist_sha256": _nl(nl_key or key), "models_lib_sha256": "ab" * 32,
+                            "remote": {"job_id": f"klt-sim-{key[-8:]}", "state": state, "exit_code": exit_code}},
             "corners": corners}
     (d / f"{key}.manifest.json").write_text(json.dumps(man))
     (d / f"{key}.klt-sim.json").write_text(json.dumps(resp))
@@ -210,7 +210,7 @@ class ReducerTests(unittest.TestCase):
     def test_verdict_exit_job_is_graded_per_corner(self):
         full_matrix(self.d)
         key = x.pvt_key(-40.0, 1.62, 101)
-        fake_unit(self.d, -40.0, 1.62, 101, state="failed", exit_code="4", error_process="ss")
+        fake_unit(self.d, -40.0, 1.62, 101, state="failed", exit_code="4", report_status="error", error_process="ss")
         red = reduce_dir(self.d)
         rows = {r["process"]: r for r in red["rows"] if r["unit"] == key}
         self.assertEqual(rows["ss"]["status"], "tool_fail")
@@ -226,6 +226,23 @@ class ReducerTests(unittest.TestCase):
         self.assertEqual(c["missing_seeds"], [101])
         self.assertEqual(c["status"], "insufficient_seeds")
         self.assertIsNone(c["hamming"])
+
+    def test_report_wide_verdict_fails_every_corner(self):
+        full_matrix(self.d)
+        key = x.pvt_key(-40.0, 1.62, 101)
+        # Both reports have numeric observations and three passing corners.
+        for code, status, nothing_checked in (("4", "not_checked", True), ("3", "fail", False)):
+            with self.subTest(report_status=status):
+                fake_unit(self.d, -40.0, 1.62, 101, state="failed", exit_code=code,
+                          report_status=status, nothing_checked=nothing_checked)
+                red = reduce_dir(self.d)
+                self.assertFalse(red["matrix_complete"])
+                self.assertEqual(red["n_rows_unsuccessful"], 3)
+                rows = [r for r in red["rows"] if r["unit"] == key]
+                self.assertEqual({r["process"] for r in rows}, {"tt", "ss", "ff"})
+                for row in rows:
+                    self.assertEqual(row["status"], "tool_fail")
+                    self.assertIn(f"report status={status}", row["reason"])
 
     def test_non_verdict_job_failure_fails_every_corner(self):
         full_matrix(self.d)

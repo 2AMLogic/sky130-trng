@@ -159,11 +159,11 @@ python3 sim/raw-bit-volume-campaign/transistor_pvt_crosscheck.py --check sim/raw
   `inside`/`outside` (all declared seeds usable), `incomplete`, `insufficient_seeds`,
   `no_data` or `no_calibration`. `matrix_complete` is true only if every cell is
   `inside`/`outside` and no undeclared PVT is present; points are never pooled.
-  A job that ended on `klt sim`'s own verdict exit (3 or 4) carries a complete per-corner
-  report and is graded per corner: a corner that did not converge fails only its own row
-  (`tool_fail`, naming its diagnostic codes), while its passing siblings stay usable. Any
-  other failed job state (runner mismatch 87, whole-job ceiling 124) is the tool failing and
-  fails every corner of that unit.
+  A failed job is graded per corner only when a requested corner accounts for klt's report
+  verdict (`fail` for exit 3, `error` or `inconclusive` for exit 4). For example, a corner
+  that did not converge gets `tool_fail` with its diagnostic codes, and passing siblings
+  stay usable. A report-wide failure such as `not_checked`, a runner mismatch (exit 87)
+  or a whole-job timeout (exit 124) gives every corner of the unit a `tool_fail` row.
 * The record carries tool/PDK/netlist hashes (`environment` of each response), job ids,
   per-seed sample counts, invalid/indeterminate counts, p_hat and Hamming with model bands.
 * Controls: `sim/tests/test_raw_bit_pvt_crosscheck.py` (swapped PVT/temperature, missing
@@ -196,10 +196,13 @@ same 23-bit sequence) against 0.153-0.333 at 1.98 V. A seed-independent 2.4 us w
 consistent with a window still dominated by the `.ic`/`uic` start-up (#216 owns start-up
 transients); it was not investigated further here and is not a band disagreement.
 
-History. 2026-10-11: the first unit failed on a runner/client mismatch (client klt 0.7.0 vs
-runner 0.5.0, `runner_batch_version_mismatch`, exit 87; jobs `klt-sim-73ca7992bfe9`,
-`klt-sim-08f37305d25a`, `klt-sim-f040aa152070`; 2AMLogic/klayout-tools#2851). 2026-11-05:
-`batch_no_capacity` (shared spot quota). 2026-11-13: the probe passed (`klt-sim-e115a7bddc81`)
+On 2026-10-11, client klt 0.7.0 reported `runner_batch_version_mismatch` against runner
+0.5.0 (exit 87) for jobs `klt-sim-73ca7992bfe9` and `klt-sim-f040aa152070`. The attempt
+with client 0.6.0 (`klt-sim-08f37305d25a`) exited 4 with errors on all three corners.
+[PR #290](https://github.com/2AMLogic/sky130-trng/pull/290), 2AMLogic/klayout-tools#2851.
+
+On 2026-11-05, the shared spot quota caused `batch_no_capacity`. On 2026-11-13, the probe
+passed (`klt-sim-e115a7bddc81`)
 but the four `-40 C/1.62 V` units errored or stalled (`klt-sim-5ec364aff503`,
 `klt-sim-f0583b9424c4`, `klt-sim-562407f2d971`, `klt-sim-25d223a58f01`) and the step stopped
 for a ruling. Those jobs had expired from the fleet bucket by 2026-12-21, so nothing was
