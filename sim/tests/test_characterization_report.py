@@ -203,6 +203,12 @@ class Compare(unittest.TestCase):
         self.assertFalse(cr.compare([], "lt", 500)[0])
         self.assertFalse(cr.compare([1.0], "lt", 500, missing=1)[0])
 
+    def test_word_transfers_require_the_entire_sequence(self):
+        words = ["00000001", "00000002", "00000003"]
+        for received in ([], words[:2], words[::-1], [words[0]] * 3, words):
+            record = {"expected_words": words, "received_words": received}
+            self.assertEqual(cr.compare([record], "word_transfers", 3)[0], received == words)
+
     def test_unknown_op_still_raises(self):
         with self.assertRaises(SystemExit):
             cr.compare([1.0], "lte", 0.5)
@@ -214,8 +220,11 @@ class Committed(unittest.TestCase):
         spec = [r["parameter"] for r in cr.parse_spec_table((REPO / "README.md").read_text())]
         self.assertEqual([r["parameter"] for r in rep["rows"]], spec)
         self.assertEqual(cr.main(["--check"]), 0)
-        # area is stated unmet, not relaxed
-        self.assertEqual(verdicts(rep)["Area"], "unmet")
+        area = next(r for r in rep["rows"] if r["parameter"] == "Area")
+        self.assertEqual(area["verdict"], "not measured")
+        self.assertTrue(all(e["record_id"] is None for e in area["evidence"]))
+        self.assertIn("0.126116 mm2", area["evidence"][0]["check"])
+        self.assertIn("#703", area["evidence"][0]["check"])
         # DR-0010 row 3 is open on #221: the failing tt mismatch record keeps it unmet
         self.assertEqual(verdicts(rep)["Raw min-entropy per bit"], "unmet")
         ent = {e["record_id"]: e["verdict"] for e in rep["rows"][2]["evidence"]}
@@ -224,6 +233,69 @@ class Committed(unittest.TestCase):
         health = next(r for r in rep["rows"] if r["parameter"] == "Health tests")
         self.assertEqual(len(health["evidence"]), 3)
         self.assertTrue(all("#221" in e["check"] for e in health["evidence"][:2]))
+
+    def test_interface_row_does_not_grade_historical_route_as_current(self):
+        # The committed routed record is the four-word route; it mismatches the
+        # two-word model (#701), so the routed check stays pending #702.
+        rep = cr.build_report(REPO)
+        row = next(r for r in rep["rows"] if r["parameter"] == "Interface")
+        self.assertEqual(row["verdict"], "unmet")
+        receiver = [e for e in row["evidence"] if e["record_path"] == cr.STREAM_RECEIVER]
+        self.assertEqual([e["verdict"] for e in receiver], ["unmet"] * 6)
+        paths_measured = json.loads((REPO / cr.STREAM_RECEIVER).read_text())["paths"]
+        for path in ("raw", "conditioned"):
+            measured = paths_measured[path]
+            self.assertEqual(len(measured["expected_words"]), 3)
+            self.assertEqual(measured["transfer_count"], len(measured["received_words"]))
+            self.assertEqual(measured["delivered_in_order"],
+                             measured["received_words"] == measured["expected_words"])
+            a, b = measured["expected_words"][:2]
+            self.assertNotEqual(a, b)
+            for n in (1, 2):
+                collision = measured["register_pop"][str(n)]
+                expected = [{"bus": a}] + ([{"stream": b}] if n == 2 else [])
+                self.assertEqual(collision["expected_words"], expected)
+                field = f"paths.{path}.register_pop.{n}"
+                entry = next(e for e in cr.EVIDENCE["Interface"] if e["field"] == field)
+                for received in (expected, [{"stream": a}] + expected, expected[:-1], [{"bus": b}]):
+                    verdict, _ = cr.compare([{**collision, "received_words": received}],
+                                            entry["op"], entry["value"])
+                    self.assertEqual(verdict, received == expected)
+        paths = [e["record_path"] for e in row["evidence"]]
+        self.assertNotIn(
+            "sim/digital-functional-verification/records/20261009-120511-d9f51a4.json", paths)
+        routed = next(e for e in row["evidence"] if "functional-verification" in e["record_path"])
+        self.assertEqual(routed["verdict"], "not measured")
+        self.assertIn("#702", routed["check"])
+
+    def test_interface_uses_corrected_rtl_and_both_mappings(self):
+        entries = cr.EVIDENCE["Interface"]
+        replay = json.loads((REPO / entries[0]["record"]).read_text())
+        # SHA-256 of digital/rtl/trng_digital.v at the recorded revision
+        # (git show 5587b2ac:digital/rtl/trng_digital.v | sha256sum).
+        # Keep this check usable in CI's shallow checkout.
+        self.assertEqual((replay.get("repo_sha"), replay.get("rtl_sha256")), (
+            "5587b2ac", "eb37fb2dd5540f28467812ebb089d9a5640ff6afe79c36b6269c4fd18d59a66e"))
+        self.assertEqual(entries[1]["record"], entries[0]["record"])
+        self.assertEqual({c["label"] for c in replay["configs"]}, {"unconstrained", "50khz-constrained"})
+        for config in replay["configs"]:
+            self.assertEqual(config["equivalence"], "equivalent")
+            self.assertEqual(config["gate_cosim"]["cycles"], replay["rtl_cosim"]["cycles"])
+        self.assertEqual(replay["rtl_cosim"]["cycles"], 4239)
+
+    def test_interface_requires_raw_access_and_conditioned_suppression(self):
+        entries = [e for e in cr.EVIDENCE["Interface"] if e["field"].startswith("health_trip_reads.")]
+        self.assertEqual(len(entries), 2)
+        self.assertTrue(all(cr.evaluate(REPO, e)["verdict"] == "met" for e in entries))
+        for raw_reads, data in [(0, [0]), (2, [0, 7]), (2, [])]:
+            with self.subTest(raw_reads=raw_reads, data=data), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                record = root / entries[0]["record"]
+                record.parent.mkdir(parents=True)
+                record.write_text(json.dumps({"health_trip_reads": {
+                    "raw_nonzero_responses": raw_reads, "conditioned_responses": data}}))
+                grades = [cr.evaluate(root, e)["verdict"] for e in entries]
+                self.assertEqual(grades.count("unmet"), 1)
 
     def test_power_row_declared_not_measured(self):
         # DR-0018 idle envelope is evidenced (met on the committed record);
@@ -235,7 +307,7 @@ class Committed(unittest.TestCase):
         self.assertEqual(len(power["evidence"]), 2)
         idle, active = power["evidence"]
         self.assertEqual(idle["verdict"], "met")
-        self.assertEqual(idle["record_id"], "20261106-185750-8deaf42")
+        self.assertEqual(idle["record_id"], "20261203-170822-4eb71307")
         self.assertEqual(active["verdict"], "not measured")
         self.assertIsNone(active["record_id"])
         self.assertIn("#308", active["check"])

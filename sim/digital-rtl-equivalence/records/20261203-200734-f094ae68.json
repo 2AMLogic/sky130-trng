@@ -1,0 +1,46 @@
+{
+  "record_id": "20261203-200734-f094ae68",
+  "slug": "digital-rtl-equivalence",
+  "repo_sha": "f094ae68e98523191ca2124bd3b83e82bbc4e3a8",
+  "repo_dirty": false,
+  "timestamp_utc": "2026-12-03T20:07:34.368657+00:00",
+  "level": "functional RTL, ideal clock",
+  "pvt": null,
+  "seed": 20260905,
+  "tools": {
+    "iverilog": "Icarus Verilog version 13.0 (stable) (v13_0)"
+  },
+  "input_sha256": {
+    "digital/rtl/trng_digital.v": "eb37fb2dd5540f28467812ebb089d9a5640ff6afe79c36b6269c4fd18d59a66e",
+    "digital/tb/tb_trng_digital.v": "4cddae27bfcaa085e99966640f628c896efc4bfc4080f069e16736091f4d16aa",
+    "sim/digital-rtl-equivalence/harness/rtl-cosim.py": "f653c4addbac69dad5cc74d4163b6762e0e62c45b1cb8aebdef9737a31d7db50",
+    "sim/digital-rtl-equivalence/harness/stream-receiver.py": "e6ec6f902b7a577cddb497e81aed1fabd4786dff3db4623b13400408e54e53e6",
+    "digital/model/regmap.py": "c9e6770ac2ae01364244a552e5f31bbfc5cd2d6f43cefdb38eaba38fc4fc2626",
+    "digital/model/params.py": "584dba500de140c5e57d15f88bc6f22cb84d7808440fb612ffe6963fe456d224",
+    "digital/model/conditioner.py": "276e18b4c52223d5a25c38bbb2934c5e9a84387c9bf3440db3cad11a2a692edf"
+  },
+  "paths": {
+    "raw": {
+      "valid_input_bits": 96,
+      "expected_words": [
+        "ba463973",
+        "94769f5b",
+        "bd70d1a4"
+      ],
+      "received_words": [],
+      "transfer_count": 0,
+      "delivered_in_order": false
+    },
+    "conditioned": {
+      "valid_input_bits": 1792,
+      "expected_words": [
+        "5118e124",
+        "93d29317",
+        "c0acf36b"
+      ],
+      "received_words": [],
+      "transfer_count": 0,
+      "delivered_in_order": false
+    }
+  }
+}

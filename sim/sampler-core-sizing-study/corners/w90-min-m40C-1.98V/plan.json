@@ -1,0 +1,44 @@
+{
+  "analysis": {
+    "args": "0.5p 12n",
+    "kind": "tran"
+  },
+  "corners": {
+    "process": [
+      "ff"
+    ],
+    "supply_v": {
+      "vdd": [
+        1.98
+      ]
+    },
+    "temperature_c": [
+      -40.0
+    ]
+  },
+  "design_lib": {
+    "path": "design/sampler_core.spice",
+    "sha256": "34a9af2714b7cfd71092c9733fb4007a61747b032eadcf5491ae9db811999b71"
+  },
+  "level": "projected (schematic)",
+  "measurement_count": 20,
+  "method": "sim/xor-combining-bandwidth/testbench/tb_xor2_pulse_width.spice",
+  "method_sha256": "4c81df45f1b71083627a9a0189f652118351e704a411cc05e27ab265e4241e43",
+  "name": "w90-min-m40C-1.98V",
+  "netlist_sha256": "c1a111287031eedf4ec263f05d580407bcaa1e1594e190bc29c44fff82d63cca",
+  "purpose": "issue #921 sizing study: w_90 of one XOR variant (pre-layout)",
+  "variant": {
+    "xor": "min"
+  },
+  "widths_ps": [
+    500,
+    300,
+    200,
+    140,
+    100,
+    70,
+    50,
+    35,
+    25
+  ]
+}

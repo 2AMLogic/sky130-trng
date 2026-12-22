@@ -111,7 +111,7 @@ and none is invented, so `klt yield` can only *report* the estimates (status `re
 never `fail`) -- which is why T1 item 6 analog stays `unmet`/`partial_coverage` when
 these reports are cited in `signoff/block-manifest.json`: the row is unratified (README
 target table DRAFT, decision records Proposed), and that alone gates it. The row IS
-covered -- the committed `signoff/t1-report.json` reads `uncovered_rows: []` because
+covered -- the `signoff/t1-report.json` render reads `uncovered_rows: []` because
 these untagged reports assert the manifest's rows (klayout-tools#5490 only ever
 affected `spec_row`-tagged measurements) -- so ratifying the row on #3 would render
 the item met on estimates that carry no yield claim and no negative control, which

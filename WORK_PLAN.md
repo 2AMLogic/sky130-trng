@@ -1,20 +1,14 @@
 # Work Plan
 
-This roadmap is generated from the current GitHub label state.
+This backlog snapshot is generated from GitHub labels.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-03T08:40:46Z (snapshot; compare against live labels)_
+_Generated: 2026-12-19T18:58:44Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
-- **#524**: docs(signoff): pin the t1-report regeneration command to klayout-tools 0.8.0 *(held: champion ratification hold)*
-- **#612**: sim/area-limiter-study: measure the area row's structural options (FIFO storage leads at 47.5%, best combination 0.0607 mm2) *(held: champion ratification hold)*
-- **#620**: feat(sim): raw-rate row options evidence -- sample-before-combine and 3-inversion ring study *(held: champion ratification hold)*
-- **#628**: sim: measured sampler_core active-power budget at Ts=20us; DR-0021 corrected to measured values *(held: The two 100 ns controls for #604 need a fleet worker provisioned with the batch-runner-submit AWS profile.)*
-- **#709**: feat(signoff): regenerate item-9 attestation aggregate on main (DR-0021) *(held: champion critical-file hold)*
-- **#711**: feat(digital): two-word FIFOs with RTL and mapped-netlist equivalence evidence *(held: champion ratification hold)*
-- **#895**: fix(signoff): publish verifiable SDF evidence for the digital tier grade *(held: champion ratification hold)*
+_None._
 
 ## Very Important
 
@@ -29,10 +23,11 @@ Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human 
 - **#174**: Whole-block characterization: post-layout PVT, dynamic power and IR evidence *(held)*
 - **#308**: Whole-block static IR and digital dynamic power: replace assumed loads with measured per-supply currents (follow-up of #174) *(held)*
 - **#314**: Re-pin open_pdks to f6eeac7 (ciel) — fleet retires volare c6d73a3
-- **#372**: Move the layout klt pin (pdk-nightly.yml, pdk.json, REPRODUCE.md) to klayout-tools 0.8.0 *(held)*
 - **#381**: verify-whole: adapt the whole-block harness to klayout-tools 0.8.0 VNB handling
-- **#383**: pdk-nightly is red *(held)*
+- **#702**: Route and electrically verify the production depth-2 digital macro, including functional and SDF replay *(held)*
 - **#862**: Re-realise the gate model so a d_genlut cannot lose a transition under the coupled solver (follow-up of #853)
+- **#865**: sim: x_snap_valid reads logic LOW at ff/+125C/1.98V extracted in Ts=20us sampler_core run (root cause) *(held)*
+- **#952**: signoff: reconcile README citation prose with the 0.8.0 manifest pins, and re-cite 7.analog against the 0.8.0 sampler_core PEX *(held)*
 
 ## Ready
 
@@ -44,7 +39,7 @@ _None._
 
 `loom:issue` issues an open linked PR already holds — native admission would refuse them (`OPEN_PR`); listed with the PR and its stage, not counted above.
 
-_None._
+- **#862**: Re-realise the gate model so a d_genlut cannot lose a transition under the coupled solver (follow-up of #853) — open PR #878 (held)
 
 ## In Progress
 
@@ -55,45 +50,31 @@ Issues currently being built (`loom:building`).
 - **#314**: Re-pin open_pdks to f6eeac7 (ciel) — fleet retires volare c6d73a3
 - **#371**: Regenerate composite layout cells, trng_digital/trng_whole and pex libraries under klayout-tools 0.8.0
 - **#381**: verify-whole: adapt the whole-block harness to klayout-tools 0.8.0 VNB handling
-- **#514**: signoff/README.md's t1-report regeneration command carries no klt version pin, so a host klt silently renders a wrong build block
 - **#599**: Area row (< 0.05 mm2): measure each structural option DR-0010 names, starting from the repaired 65 % floorplan, and find what limits the layout
 - **#600**: Raw rate row (> 1 Mbps): evidence study of sample-before-combine and higher-jitter ring options against the rate, power and area rows
-- **#604**: Design iteration: sampler_core analog active power exceeds the 500 uW target at ff/high-Vdd corners (pre-layout already; post-layout adds +6-13%)
-- **#679**: Two more stale klt-pin/verb-availability prose claims survive #674 (pdk-nightly.yml comment, signoff/README.md attest note)
 - **#692**: corner-run repo_state() reports dirty: false when git status cannot run, and mint_record has no working-tree disclosure
-- **#697**: Committed signoff attestation artifacts serialize every concurrent sim/ PR into a merge-conflict treadmill
-- **#701**: Adopt two-word raw and conditioned FIFOs in DR-0004 and prove the production RTL and mapped netlists
 - **#749**: ro_array_core recipe no longer rebuilds: 0.8.0 leaf regens moved the taps its declared ports name (compose-cell --check red)
 - **#767**: Remove the unconditional equivalence claim from RTL-cosim reports
-- **#771**: 7.digital SDF evidence re-mint is blocked: empty-artifact staging and the post-#347 citation scheme
-- **#862**: Re-realise the gate model so a d_genlut cannot lose a transition under the coupled solver (follow-up of #853)
+- **#796**: Remove the Vth-drift replay fallback that masks a mismatched response digest
+- **#909**: Always-ready streaming receiver loses words when the selected FIFO starts empty
+- **#939**: Run the strict item-7 milestone checks once in the record producer
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
-- **#901**: feat(signoff): render item-9 evidence into an effective manifest
+- **#903**: feat(signoff): make routine item-7 freshness drift advisory between milestones *(held)*
 
 ## Approved (Awaiting Merge)
 
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
 - **#388**: fix(verify): strip klt 0.8.0 VNB from abstracted stubs, regenerate whole-block evidence
-- **#524**: docs(signoff): pin the t1-report regeneration command to klayout-tools 0.8.0 — closes #514 *(held: champion ratification hold)*
-- **#612**: sim/area-limiter-study: measure the area row's structural options (FIFO storage leads at 47.5%, best combination 0.0607 mm2) — closes #599 *(held: champion ratification hold)*
-- **#620**: feat(sim): raw-rate row options evidence -- sample-before-combine and 3-inversion ring study — closes #600 *(held: champion ratification hold)*
-- **#628**: sim: measured sampler_core active-power budget at Ts=20us; DR-0021 corrected to measured values *(held: The two 100 ns controls for #604 need a fleet worker provisioned with the batch-runner-submit AWS profile.)*
-- **#684**: docs(signoff): drop the rottable grader-pin value from the pdk-nightly.yml cross-reference — closes #679
-- **#709**: feat(signoff): regenerate item-9 attestation aggregate on main (DR-0021) — closes #697 *(held: champion critical-file hold)*
-- **#711**: feat(digital): two-word FIFOs with RTL and mapped-netlist equivalence evidence — closes #701 *(held: champion ratification hold)*
-- **#895**: fix(signoff): publish verifiable SDF evidence for the digital tier grade — closes #771 *(held: champion ratification hold)*
-- **#897**: feat: gate the item-7 signoff record behind strict milestone checks
 
 ## Proposed
 
 Issues carrying `loom:curated`.
 
-- **#5**: Champion: Merge-Risk Hold Digest *(curated)* *(held)*
 - **#174**: Whole-block characterization: post-layout PVT, dynamic power and IR evidence *(curated)* *(held)*
 - **#221**: Decision record request: local mismatch can cap tt raw-bit H below DR-0004's 0.5 floor; adjacent rings approach 1:1 *(curated)*
 - **#230**: CI: guard that every test_*.py is wired into a CI workflow and path filter *(curated)*
@@ -103,29 +84,25 @@ Issues carrying `loom:curated`.
 - **#347**: Adopt the common artifact store for sim evidence (manifests in git, bytes via klt artifact) *(curated)* *(held)*
 - **#371**: Regenerate composite layout cells, trng_digital/trng_whole and pex libraries under klayout-tools 0.8.0 *(curated)*
 - **#381**: verify-whole: adapt the whole-block harness to klayout-tools 0.8.0 VNB handling *(curated)*
-- **#514**: signoff/README.md's t1-report regeneration command carries no klt version pin, so a host klt silently renders a wrong build block *(curated)*
 - **#596**: Whole-block PVT (DR-0017 option b): build the coupled analog + gate-model deck and measure one fleet run to size the 12-point matrix *(curated)* *(held)*
 - **#599**: Area row (< 0.05 mm2): measure each structural option DR-0010 names, starting from the repaired 65 % floorplan, and find what limits the layout *(curated)*
 - **#600**: Raw rate row (> 1 Mbps): evidence study of sample-before-combine and higher-jitter ring options against the rate, power and area rows *(curated)*
-- **#604**: Design iteration: sampler_core analog active power exceeds the 500 uW target at ff/high-Vdd corners (pre-layout already; post-layout adds +6-13%) *(curated)*
-- **#679**: Two more stale klt-pin/verb-availability prose claims survive #674 (pdk-nightly.yml comment, signoff/README.md attest note) *(curated)*
 - **#692**: corner-run repo_state() reports dirty: false when git status cannot run, and mint_record has no working-tree disclosure *(curated)*
-- **#697**: Committed signoff attestation artifacts serialize every concurrent sim/ PR into a merge-conflict treadmill *(curated)*
-- **#701**: Adopt two-word raw and conditioned FIFOs in DR-0004 and prove the production RTL and mapped netlists *(curated)*
 - **#749**: ro_array_core recipe no longer rebuilds: 0.8.0 leaf regens moved the taps its declared ports name (compose-cell --check red) *(curated)*
 - **#767**: Remove the unconditional equivalence claim from RTL-cosim reports *(curated)*
-- **#771**: 7.digital SDF evidence re-mint is blocked: empty-artifact staging and the post-#347 citation scheme *(curated)*
-- **#773**: Infra: host defaults.json (208 KB) breaks loom_resolve_config's jq merge with E2BIG *(curated)* *(held)*
+- **#771**: 7.digital SDF evidence re-mint is blocked: empty-artifact staging and the post-#347 citation scheme *(curated)* *(held)*
+- **#796**: Remove the Vth-drift replay fallback that masks a mismatched response digest *(curated)*
 - **#857**: Resolve scoped netlist paths in synthesize-and-verify.py with the host klt *(curated)* *(held)*
 - **#862**: Re-realise the gate model so a d_genlut cannot lose a transition under the coupled solver (follow-up of #853) *(curated)*
-- **#900**: Stop committing the item-9 signoff aggregate; compute it instead of a bot push to main *(curated)* *(held)*
+- **#865**: sim: x_snap_valid reads logic LOW at ff/+125C/1.98V extracted in Ts=20us sampler_core run (root cause) *(curated)* *(held)*
+- **#909**: Always-ready streaming receiver loses words when the selected FIFO starts empty *(curated)*
+- **#921**: Sampler core power: sizing study to meet the <500 µW whole-block target at ff / 1.98 V *(curated)* *(held)*
+- **#952**: signoff: reconcile README citation prose with the 0.8.0 manifest pins, and re-cite 7.analog against the 0.8.0 sampler_core PEX *(curated)* *(held)*
 
 ## Proposed (Architect / Hermit)
 
 - **#470**: Consolidate the eight hand-rolled SPICE continuation-line folders: three behaviours for the same input across layout and sim scripts *(hermit)* *(held)*
 - **#495**: Continue the #173 seam: move ~500 lines of PDK-free verdict logic out of verify-whole.py into verify_whole_lib.py *(hermit)* *(held)*
-- **#796**: Remove the Vth-drift replay fallback that masks a mismatched response digest *(hermit)* *(held)*
-- **#899**: Remove the npm alias for the retired worktree return helper *(hermit)* *(held)*
 
 ## Epics
 
@@ -136,15 +113,15 @@ Issues carrying `loom:curated`.
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 7 |
+| Operator merge-risk holds | 0 |
 | Very important | 1 |
-| Important | 7 |
+| Important | 8 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 17 |
-| Held, no other bucket | 19 |
+| In Progress (`loom:building`) | 13 |
+| Held, no other bucket | 12 |
 | PRs awaiting review | 1 |
-| Approved PRs awaiting merge | 10 |
-| Curated | 26 |
-| Architect / Hermit proposals | 4 |
+| Approved PRs awaiting merge | 1 |
+| Curated | 23 |
+| Architect / Hermit proposals | 2 |
 | Active epics | 2 |
 <!-- guide:plan-body:end -->

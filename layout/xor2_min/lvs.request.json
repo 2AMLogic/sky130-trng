@@ -1,0 +1,10 @@
+{
+  "layout": {
+    "netlist": "xor2_min.spice"
+  },
+  "reference": {
+    "netlist": "xor2_min.ref.spice",
+    "form": "subckt-call",
+    "deck": "sky130"
+  }
+}

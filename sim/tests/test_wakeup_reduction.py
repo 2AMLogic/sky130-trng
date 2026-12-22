@@ -318,6 +318,11 @@ class JobIds(unittest.TestCase):
         single = ("b", {}, {"environment": {"remote": {"job_id": "j3"}}})
         self.assertEqual(w._jobs([sharded, single]), ["j1", "j2", "j3"])
 
+    def test_local_probe_contributes_no_placeholder(self):
+        """A local probe ran on no fleet job: it adds nothing, not `None` (issue #930)."""
+        local = ("c", {}, {"environment": {}})
+        self.assertEqual(w._jobs([local]), [])
+
 
 if __name__ == "__main__":
     unittest.main()

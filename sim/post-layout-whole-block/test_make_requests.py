@@ -1188,23 +1188,27 @@ def test_committed_coupled_artifacts_match_generator() -> None:
         fresh = Path(tmp) / "c" / "coupled-probe"
         assert json.loads((fresh / "request.json").read_text()) == json.loads((committed / "request.json").read_text())
         # plan.json is historical evidence (byte-stable): the current plan differs
-        # by exactly two intentional metadata changes (issue #682).
+        # by intentional metadata/pin updates (#682 boundary_load_option; #383 0.8.0 trng_whole.gds sha256).
+        whole_gds_sha = hashlib.sha256((mr.REPO / "layout" / "trng_whole" / "trng_whole.gds").read_bytes()).hexdigest()
         expected = json.loads((committed / "plan.json").read_text())
         expected["reductions"]["input_load"] = (
             "Liberty input-pin capacitance per d_genlut input; the DR-0017 "
             "boundary-load choice is settled as option 2 (#595, see boundary_load_option)")
         expected["boundary_load_option"] = mr.PVT.boundary_load_block()
+        expected["trng_whole_gds_sha256"] = whole_gds_sha
         assert json.loads((fresh / "plan.json").read_text()) == expected
-        # the runs measured on the fleet on 2026-11-28: request, plan and
-        # deck are what the generator emits today, and the committed report
-        # ran that deck
+        # the runs measured on the fleet on 2026-11-28: request and deck are
+        # what the generator emits today, plan differs only by the 0.8.0
+        # trng_whole.gds sha256 metadata stamp, and the committed report ran that deck
         for mode in ("coupled-probe", "coupled-full"):
             out = Path(tmp) / mode
             with contextlib.redirect_stdout(io.StringIO()):
                 assert mr.main([str(out), "--set", mode]) == 0
             fresh, run = out / mode, HERE / f"runs/20261128-{mode}/requests" / mode
-            for name in ("request.json", "plan.json"):
-                assert json.loads((fresh / name).read_text()) == json.loads((run / name).read_text()), (mode, name)
+            assert json.loads((fresh / "request.json").read_text()) == json.loads((run / "request.json").read_text()), (mode, "request.json")
+            expected_plan = json.loads((run / "plan.json").read_text())
+            expected_plan["trng_whole_gds_sha256"] = whole_gds_sha
+            assert json.loads((fresh / "plan.json").read_text()) == expected_plan, (mode, "plan.json")
             plan = json.loads((fresh / "plan.json").read_text())
             deck = hashlib.sha256((fresh / "netlist.cir").read_bytes()).hexdigest()
             report = json.loads((HERE / f"runs/20261128-{mode}/report.json").read_text())
@@ -1269,13 +1273,22 @@ def test_pvt_deck_map_fails_closed() -> None:
     generation itself, which must leave nothing behind (the gate models and
     the deck rows of all 12 points are resolved before a single request is
     written)."""
-    for bad in (("tt", 125.0, 1.62), ("tt", -40.0, 1.65), ("ls", 27.0, 1.8)):
+    for bad in (("tt", 125.0, 1.62), ("tt", -40.0, 1.65), ("ls", 27.0, 1.8),
+                ("tt", 27.04, 1.8), ("tt", 27.0, 1.804)):
         try:
             PVT.deck_row(*bad)
         except PVT.DeckMapError as e:
             assert "no Liberty deck mapping" in str(e), e
         else:
             raise AssertionError(f"deck_row{bad} did not fail closed")
+    for spec in ("tt:27.04:1.8", "tt:27:1.804"):
+        try:
+            PVT.parse_point(spec)
+        except PVT.DeckMapError as e:
+            assert "no Liberty deck mapping" in str(e), e
+        else:
+            raise AssertionError(f"parse_point({spec!r}) rounded a near miss onto a mapped point")
+    assert PVT.parse_point("tt:27.0:1.800") == ("tt", 27.0, 1.8)
     try:
         PVT.plan_entry(["tt"], -40.0, 1.98)
     except PVT.DeckMapError as e:
@@ -1292,6 +1305,91 @@ def test_pvt_deck_map_fails_closed() -> None:
             assert not (Path(tmp) / "grid").exists(), "an unmapped point still wrote a request"
         finally:
             mr.GRID = real_grid
+
+
+def test_pvt_deck_sha256_is_pinned_once_per_deck() -> None:
+    """#904: the expected digests live in ``DECK_SHA256``, one entry per mapped
+    deck (8 for the 12 points), and every row's ``liberty_sha256`` is its
+    deck's entry -- re-pinning a shared deck is one edit, not one per point."""
+    used = sorted({row["liberty_deck"] for row in PVT.DECK_TABLE.values()})
+    assert len(used) == 8 and sorted(PVT.DECK_SHA256) == used, sorted(PVT.DECK_SHA256)
+    for deck, sha in PVT.DECK_SHA256.items():
+        assert re.fullmatch(r"[0-9a-f]{64}", sha), (deck, sha)
+    for key, row in PVT.DECK_TABLE.items():
+        assert row["liberty_sha256"] == PVT.DECK_SHA256[row["liberty_deck"]], key
+
+
+def test_verify_against_disk_hashes_each_deck_once() -> None:
+    """#904: one ``verify_against_disk`` call reads and hashes each of the 8
+    decks once, however many points map to it, and still compares each of the
+    12 rows' own expected digest; the rows come back in ``matrix_points``
+    order with every point-specific field intact."""
+    real = PVT.sha256_file
+    hashed: list[Path] = []
+
+    def counting(path: Path) -> str:
+        hashed.append(Path(path))
+        return real(path)
+
+    order = PVT.matrix_points()
+    with synthetic_pins():
+        with mock.patch.object(PVT, "sha256_file", side_effect=counting):
+            checked = PVT.verify_against_disk(SYNTH.root)
+        assert len(checked) == 12
+        assert sorted(hashed) == sorted(SYNTH.lib / deck for deck in SYNTH.sha) and len(hashed) == 8, hashed
+        for row, key in zip(checked, order):
+            assert row == {**PVT.DECK_TABLE[key],
+                           "point": {"process": key[0], "temperature_c": key[1], "supply_v": key[2]}}, key
+            assert row["liberty_sha256"] == SYNTH.sha[row["liberty_deck"]], key
+    # the LAST row whose deck an earlier row already named: its own pin is
+    # still compared, from the digest measured once for that deck
+    index = max(i for i, k in enumerate(order)
+                if PVT.DECK_TABLE[k]["liberty_deck"] in {PVT.DECK_TABLE[j]["liberty_deck"] for j in order[:i]})
+    deck = PVT.DECK_TABLE[order[index]]["liberty_deck"]
+    hashed.clear()
+    with synthetic_pins():
+        PVT.DECK_TABLE[order[index]]["liberty_sha256"] = "0" * 64
+        with mock.patch.object(PVT, "sha256_file", side_effect=counting):
+            try:
+                PVT.verify_against_disk(SYNTH.root)
+            except PVT.DeckMapError as e:
+                assert f"{deck}: on-disk sha256" in str(e) and f"!= pinned {'0' * 64}" in str(e), e
+            else:
+                raise AssertionError(f"row {index} ({order[index]}) was not compared against its own pin")
+    assert hashed.count(SYNTH.lib / deck) == 1, hashed
+
+
+def test_verify_against_disk_rereads_current_bytes() -> None:
+    """#904: the digest reuse never outlives one call. A direct verification
+    reads the bytes on disk at call time, so a shared deck that changed since
+    the previous call still stops the next one, and a missing deck refuses."""
+    synth = SyntheticPdk()
+    try:
+        with synthetic_pins():
+            PVT.verify_against_disk(synth.root)
+            # the nominal deck serves three points: change it between calls
+            nominal = PVT.deck_row("tt", 27.0, 1.8)
+            shared = synth.lib / nominal["liberty_deck"]
+            shared.write_bytes(shared.read_bytes() + b"\n/* appended after the first call */\n")
+            with mock.patch.object(PVT, "sha256_file", wraps=PVT.sha256_file) as spy:
+                try:
+                    PVT.verify_against_disk(synth.root)
+                except PVT.DeckMapError as e:
+                    assert f"{nominal['liberty_deck']}: on-disk sha256" in str(e), e
+                else:
+                    raise AssertionError("a changed shared deck passed a later verification call")
+                assert [Path(c.args[0]) for c in spy.call_args_list].count(shared) == 1
+            shared.write_text(synthetic_deck_text(nominal["liberty_corner"]))
+            last = synth.lib / PVT.DECK_TABLE[PVT.matrix_points()[-1]]["liberty_deck"]
+            last.unlink()
+            try:
+                PVT.verify_against_disk(synth.root)
+            except PVT.DeckMapError as e:
+                assert f"pinned deck {last.name} is absent from" in str(e), e
+            else:
+                raise AssertionError(f"the missing deck {last.name} passed verification")
+    finally:
+        synth._tmp.cleanup()
 
 
 _grid_plans: list[dict] | None = None
@@ -1583,8 +1681,9 @@ def test_x_probe_request() -> None:
 
 def test_x_probe_fails_closed() -> None:
     """#823: ``--set x-probe`` without ``--point``, with a malformed or an
-    unmapped point, with a ``--cycles`` outside the program, or without a
-    resolvable PDK refuses and writes nothing."""
+    unmapped point -- including a near miss of a mapped point, which is
+    unmapped and never rounded onto it (#913) -- with a ``--cycles`` outside
+    the program, or without a resolvable PDK refuses and writes nothing."""
     with tempfile.TemporaryDirectory(prefix="test-x-probe-refuse-") as tmp:
         out = Path(tmp) / "r"
         for extra in ([], ["--point", "ff:125"], ["--point", "ff:125:2.5"], ["--point", "xx:125:1.98"],
@@ -1594,6 +1693,12 @@ def test_x_probe_fails_closed() -> None:
                 rc, err = run_grid(out, *extra, which="x-probe")
             assert isinstance(rc, SystemExit) and rc.code == 2, (extra, rc, err)
             assert not out.exists(), (extra, err)
+        for point, named in (("tt:27.04:1.8", "tt/27.04C/1.8V"), ("tt:27:1.804", "tt/27.0C/1.804V")):
+            with synthetic_pins():
+                rc, err = run_grid(out, "--point", point, which="x-probe")
+            assert isinstance(rc, SystemExit) and rc.code == 2, (point, rc, err)
+            assert "no Liberty deck mapping for " + named in err, (point, err)
+            assert not out.exists(), (point, err)
         saved = mr._KLT_LIBS_REF
         with mock.patch.object(mr, "libs_ref", side_effect=OSError("klt: not found")):
             mr._KLT_LIBS_REF = mr._UNSET
@@ -2217,6 +2322,9 @@ def main() -> int:
     test_per_card_guard_flags_unvisited_bound()
     test_pvt_deck_table_covers_the_matrix()
     test_pvt_deck_map_fails_closed()
+    test_pvt_deck_sha256_is_pinned_once_per_deck()
+    test_verify_against_disk_hashes_each_deck_once()
+    test_verify_against_disk_rereads_current_bytes()
     test_grid_plans_carry_gate_model_pvt()
     test_grid_emits_twelve_coupled_requests()
     test_grid_fails_closed_without_libs_ref()

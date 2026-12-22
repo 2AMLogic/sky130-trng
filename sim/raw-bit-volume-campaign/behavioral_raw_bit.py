@@ -63,7 +63,7 @@ SLUG_DIR = REPO_ROOT / "sim" / SLUG
 TRANSISTOR_DIR = SLUG_DIR / "transistor"
 sys.path.insert(0, str(REPO_ROOT / "sim" / "bin"))
 sys.path.insert(0, str(REPO_ROOT / "layout" / "bin"))
-from evidence_record import mint_behavioral_record  # noqa: E402
+from evidence_record import fleet_job_ids, mint_behavioral_record  # noqa: E402
 from _hashing import sha256_text  # noqa: E402
 import raw_bit_model  # noqa: E402
 from raw_bit_model import (MASTER_SEED, CORNERS, ENSEMBLE, PERIOD_REL_UNC, PVT_POINTS_BASE,  # noqa: E402
@@ -120,8 +120,8 @@ def load_transistor_sequences() -> dict:
     if TRANSISTOR_DIR.is_dir():
         for p in sorted(TRANSISTOR_DIR.glob("seed*.klt-sim.json")):
             resp = json.loads(p.read_text())
-            job = resp["environment"].get("remote", {}).get("job_id")
-            jobs.append({"file": p.name, "job_id": job, "status": resp.get("status")})
+            ids = fleet_job_ids(resp)
+            jobs.append({"file": p.name, "job_id": ids[0] if len(ids) == 1 else ids, "status": resp.get("status")})
             for c in resp["corners"]:
                 if c["status"] != "pass":
                     continue

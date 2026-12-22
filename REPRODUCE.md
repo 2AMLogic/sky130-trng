@@ -23,7 +23,7 @@ minted records is not named here, or if the PDK pins in `design/pdk.json`,
 | PDK | sky130A, open_pdks `c6d73a35f524070e85faff4a6a9eef49553ebc2b` | `design/pdk.json`, `sim/pdk.json`, `layout/pdk.json` |
 | PDK install | `volare enable --pdk sky130 c6d73a35f524070e85faff4a6a9eef49553ebc2b` | same files, `install_command` |
 | xschem | >= 3.4.7 (hard gate) | `design/pdk.json` `xschem_version_min` |
-| klt (klayout-tools), layout flow | `0.6.0+g5edb557f91d0` | `layout/pdk.json` `klt_version_pin`, `ci_klt_install` |
+| klt (klayout-tools), layout flow | `0.8.0` | `layout/pdk.json` `klt_version_pin`, `ci_klt_install` |
 | klt (klayout-tools), netlist path | >= 0.9.1 (hard gate) | `design/pdk.json` `klt_version_min`, `ci_klt_install` |
 | KLayout / python klayout | 0.30.12 | `layout/trng_whole/README.md` ("Reproducing") |
 | ngspice | machine-level install; each record stamps the version it ran on | `sim/README.md` ("Quick start") |
@@ -153,9 +153,10 @@ Same runner, against the extracted netlists from section 2 (`layout/pex/`,
 | `sim/post-layout-ro-array-core/` | `testbench/tb_post_layout_ro_array_core.spice` |
 | `sim/post-layout-sampler-dff/` | `testbench/tb_post_layout_sampler_dff.spice`, `testbench/tb_post_layout_sampler_setup.spice` |
 | `sim/post-layout-sampler-dff-assembled/` | `testbench/tb_post_layout_sampler_dff_assembled.spice` |
-| `sim/post-layout-sampler-core/` | `testbench/tb_post_layout_sampler_core.spice`, `analysis/substrate-bracket.py` |
+| `sim/post-layout-sampler-core/` | `testbench/tb_post_layout_sampler_core.spice`, `analysis/substrate-bracket.py`, `make-ts20u-requests.py` (issue #604: regenerates the 20 us requests and, with `--period 100n`, the short 100 ns controls; since issue #865 the two `*_snap_valid` snapshots carry the VDD +/- 50 mV limits), `analysis/reduce-active-power-budget.py` (reduces the historical reference records and available fleet reports into `analysis/active-power-budget.md`, appending `analysis/disposition.md`), `make-snap-valid-probe.py` (issue #865: the ff / +125 C / 1.98 V single-corner probe of the 20 us hot deck for `klt sim --backend local`, about 50 minutes; `corners/ts20u-125C-1.98V-probe/reduce-trace.py` reduces its rawfile to the committed trace and `corners/ts20u-125C-1.98V-probe/grade-snap-valid.py` grades the archived readings with klt's evaluator) |
 | `sim/pex-sampler-core/` | `harness/pex-measure.py` (the `klt pex --measure-command` harness; invocation recorded in each record's `pex_invocation`), `testbench/tb_sampler_core_body.spice`, `net-aliases.json`; 12 corners per leg (27C/1.8V, -40C/1.62V, -40C/1.98V, 125C/1.98V x tt/ss/ff); see its `README.md` |
 | `sim/post-layout-parasitic-impact/` | `analysis/parasitic-impact.py` (reduction over the records above) |
+| `sim/sampler-core-sizing-study/` | `make-probe-requests.py` and `run-probes.py` (the local pre-layout probes, one corner each), `make-ts20u-requests.py` and `submit-ts20u.py` (the Ts = 20 us fleet requests: submit, status, collect), `analysis/study.py` (reduces the probes and six fleet reports, and replays the cited study record with `--check`), `make-gx-requests.py`, `run-gx-probes.py` and `submit-gx.py` (the measured G+X increment: two local probes, then six fleet jobs), `analysis/gx.py` (reduces those six reports and replays the G+X record with `--check`); see its `README.md` |
 
 ### 3c. Raw-bit and entropy campaigns
 
@@ -202,7 +203,7 @@ python3 sim/digital-pnr/harness/pnr-and-verify.py --emit-record                #
 | `sim/digital-rtl-equivalence/` | `harness/rtl-cosim.py` (needs iverilog) |
 | `sim/digital-synthesis/` | `harness/synthesize-and-verify.py` |
 | `sim/digital-functional-verification/` | `harness/fv-cosim.py`; see its `README.md` |
-| `sim/digital-sdf-timed-verification/` | `harness/fv-sdf-cosim.py`; see its `README.md` |
+| `sim/digital-sdf-timed-verification/` | Simulation klt 0.7.0, open_pdks `f6eeac7d`, Icarus 13.0. [Campaign and model-hash checks](sim/digital-sdf-timed-verification/README.md#reproducing-the-cited-run) |
 | `sim/digital-pnr/` | `harness/pnr-and-verify.py` |
 | `sim/digital-electrical-repair/` | `bin/run-study.sh`; see its `README.md` |
 | `sim/digital-floorplan-compaction/` | `bin/run-study.sh`; see its `README.md` |

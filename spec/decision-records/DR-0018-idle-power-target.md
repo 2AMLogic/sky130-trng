@@ -16,6 +16,8 @@ related: "#446 (this record), #444 (leakage survey, merged), sim/ro-array-idle-l
 - 2026-11-13: **Accepted** (operator ruling q54, attended `/fleet:decide`
   round 20261111-r14, option (a)). This record adopts a target. It measures
   nothing and is not a claim that silicon meets it.
+- 2026-12-03: The #701 replay updates the pre-layout estimate for the
+  two-word mapping. The accepted worst-corner limit remains 200 µW.
 
 ## Context
 
@@ -24,7 +26,7 @@ The survey has landed (PR #444, record
 `sim/ro-array-idle-leakage/records/20261106-185750-8deaf42.md`): standby
 (rings gated off, sampler idle) power of the pre-layout `sampler_core` across
 tt/ss/ff x -40/27/125 C x 1.62/1.8/1.98 V, with `trng_digital` leakage taken
-from Liberty `cell_leakage_power`.
+from Liberty `cell_leakage_power` over the four-word FIFO mapping (2,320 cells).
 
 | Quantity | Value |
 |---|---|
@@ -35,6 +37,23 @@ from Liberty `cell_leakage_power`.
 The cell library has no view above 100 C, so the 125 C digital figure is a
 lower bound; 114.9 uW is a separate, labelled exponential-in-temperature
 extrapolation. The figures are simulation-derived and pre-layout.
+
+After #701, the 50 kHz mapping has 1,748 cells. Reusing the 27 analog
+operating points and summing the two-word cell inventory at each Liberty
+view gives **30.40 µW** at ff / 125 °C / 1.98 V with the hottest available
+view, or **84.87 µW** with the digital term extrapolated to 125 °C. The
+digital contribution at that corner is 73.80 µW using state-averaged cell
+leakage extrapolated from the 100 °C view. The four-word figures above
+document the basis of the operator's 200 µW target.
+[Two-word standby record](../../sim/ro-array-idle-leakage/records/20261203-170822-4eb71307.md)
+
+Published silicon figures cover different operating modes. TI gives a typical
+35.6 µA increment for its CC2652R TRNG with the clock enabled and the module
+idle (106.8 µW at 3.0 V and 25 °C). Microchip gives 30 nA typical for the
+entire ATECC608B in sleep under its specified pin conditions (0.09 µW at
+3.0 V, up to 55 °C). The sky130 figure is a pre-layout estimate for gated
+standby at 125 °C.
+[TI CC2652R, Power Consumption – Power Modes](https://www.ti.com/lit/ds/symlink/cc2652r.pdf) · [Microchip ATECC608B, Table 2-5](https://ww1.microchip.com/downloads/en/DeviceDoc/ATECC608B-CryptoAuthentication-Device-Summary-Data-Sheet-DS40002239B.pdf)
 
 ## Decision
 

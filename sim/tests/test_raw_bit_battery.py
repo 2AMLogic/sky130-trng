@@ -13,7 +13,6 @@ input at alpha = 0.01; short input must be INSUFFICIENT, never PASS.
 
 from __future__ import annotations
 
-import ast
 import hashlib
 import io
 import json
@@ -29,7 +28,9 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 _PATH = REPO_ROOT / "sim" / "raw-bit-min-entropy" / "analysis" / "raw-bit-battery.py"
 sys.path.insert(0, os.path.join(REPO_ROOT, "sim", "bin"))
+sys.path.insert(0, os.path.join(REPO_ROOT, "design"))
 from loadmod import load_module  # noqa: E402
+from _test_check import imports_of, sim_campaign_sources  # noqa: E402
 import bitstream_stats  # noqa: E402
 import raw_bit_volume  # noqa: E402
 B = load_module("raw_bit_battery", _PATH)
@@ -468,14 +469,8 @@ class TestSharedStatsLibrary(unittest.TestCase):
     `raw-bit-battery.py` / `raw-bit-entropy.py` by path."""
 
     def test_library_is_stdlib_only(self):
-        tree = ast.parse((REPO_ROOT / "sim" / "bin" / "bitstream_stats.py").read_text())
-        modules = set()
-        for node in ast.walk(tree):
-            if isinstance(node, ast.Import):
-                modules.update(alias.name for alias in node.names)
-            elif isinstance(node, ast.ImportFrom):
-                modules.add(node.module)
-        self.assertEqual(modules, {"__future__", "math", "collections"})
+        self.assertEqual(imports_of(REPO_ROOT / "sim" / "bin" / "bitstream_stats.py")[0],
+                         {"__future__", "math", "collections"})
 
     def test_cli_reexports_the_library(self):
         for name in ("ALPHA", "MIN_SEGMENTS", "TUPLE_CAP", "SOURCE_NOTE",
@@ -516,12 +511,9 @@ class TestSharedStatsLibrary(unittest.TestCase):
         r"load_module\(\s*['\"](?:raw_bit_(?:battery|entropy)|health_test_replay)['\"]")
 
     def test_no_campaign_executes_the_clis_by_path_for_the_math(self):
-        for path in sorted((REPO_ROOT / "sim").rglob("*.py")):
-            rel = path.relative_to(REPO_ROOT).as_posix()
-            if rel.startswith("sim/tests/"):
-                continue
+        for rel, text in sim_campaign_sources(REPO_ROOT):
             with self.subTest(script=rel):
-                self.assertIsNone(self.BY_PATH.search(path.read_text()))
+                self.assertIsNone(self.BY_PATH.search(text))
 
     def test_the_by_path_scan_would_catch_a_re_fork(self):
         for src in ('B = load_module("raw_bit_battery", p)\n',

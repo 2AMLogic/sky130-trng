@@ -31,9 +31,17 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"
 # Assert against the defaults/ SOURCE (what this repo ships and what the
 # generated skills are built from), not an installed .claude/ mirror that may
 # lag a resync.
-CURATOR_MD="$REPO_ROOT/defaults/.claude/commands/loom/curator.md"
+scratch=$(mktemp -d) || exit 1
+trap 'rm -rf "$scratch"' EXIT
+cat "$REPO_ROOT/defaults/.claude/commands/loom/curator.md" \
+    "$REPO_ROOT/defaults/.claude/commands/loom/curator-finding-work.md" \
+    "$REPO_ROOT/defaults/.claude/commands/loom/curator-activities.md" \
+    "$REPO_ROOT/defaults/.claude/commands/loom/curator-dependencies.md" > "$scratch/curator-bundle.md"
+cat "$REPO_ROOT/defaults/.agents/skills/loom-curator/SKILL.md" \
+    "$REPO_ROOT/defaults/.agents/skills/loom-curator/references"/curator-*.md > "$scratch/curator-skill-bundle.md"
+CURATOR_MD="$scratch/curator-bundle.md"
 GUIDE_MD="$REPO_ROOT/defaults/.claude/commands/loom/guide.md"
-CURATOR_SKILL="$REPO_ROOT/defaults/.agents/skills/loom-curator/SKILL.md"
+CURATOR_SKILL="$scratch/curator-skill-bundle.md"
 GUIDE_SKILL="$REPO_ROOT/defaults/.agents/skills/loom-guide/SKILL.md"
 
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/assert.sh"
@@ -116,8 +124,12 @@ CHECK="$(section "$CURATOR_MD" '^## Issue Quality Checklist')"
 expect "Quality Checklist has a Right-sized item"     "$CHECK" "**Right-sized**"
 DECOMP="$(section "$CURATOR_MD" '^## Decomposing Oversized Issues')"
 expect "decomposition sizes children per rightsizing" "$DECOMP" "size each child per \"Backlog Rightsizing\""
-TOC="$(awk '/<!-- toc:begin/,/<!-- toc:end -->/' "$CURATOR_MD")"
-expect "TOC lists the new section"                    "$TOC" "[Backlog Rightsizing (#9026)]"
+TOC="$(awk '/<!-- toc:begin/,/<!-- toc:end -->/' "$REPO_ROOT/defaults/.claude/commands/loom/curator-activities.md")"
+if [[ -n "$TOC" ]]; then
+    expect "TOC lists the new section" "$TOC" "[Backlog Rightsizing (#9026)]"
+else
+    expect "sub-doc carries Backlog Rightsizing heading" "$(cat "$CURATOR_MD")" "## Backlog Rightsizing (#9026)"
+fi
 
 echo ""
 echo "Test group 4: guide.md hands sibling micro-issues to Curator"
@@ -164,8 +176,6 @@ for prompt in "$CURATOR_MD" "$CURATOR_SKILL" "$REPO_ROOT/defaults/.claude/agents
 done
 
 # Exercise the instructions Curator and the attended sweep actually run.
-scratch=$(mktemp -d) || exit 1
-trap 'rm -rf "$scratch"' EXIT
 wave="$REPO_ROOT/defaults/.claude/commands/loom/sweep-wave-lifecycle.md"
 prompt_block() {
     awk -v marker="$2" '
@@ -322,10 +332,11 @@ assert_eq "$handback_restore" "$(EVENTS="$flip_events" sweep_case "$owned_triage
 assert_eq "$handback_restore" "$(EVENTS="$flip_events_reversed" sweep_case "$owned_curated_triage" "$outcome" '' '' 42)" 'either write order of the dispatch flip is recognised'
 assert_eq $'release\ndelete 42\nedit --remove-label loom:building --add-label loom:issue\ndaemon lease release 42' "$(EVENTS="$flip_events" sweep_case "$owned_curated_triage" "$outcome" curator-done 42 42)" 'a hand-back also clears a stale curation checkpoint'
 assert_eq "$handback_restore" "$(EVENTS="$flip_events" sweep_case "$owned_claim" "$outcome" '' 42 42)" 'an owned needs_reproduction outcome hands the claim back'
-assert_eq "$handback_plain" "$(EVENTS="$never_approved_events" sweep_case "$owned_triage" "$outcome" '' 42 42)" 'a never-approved issue is handed back without approval'
+assert_eq "$handback_plain" "$(EVENTS="$never_approved_events" sweep_case "$owned_triage" "$outcome" '' 42 42 2>&1)" 'a never-approved issue is handed back without approval'
 assert_eq "$handback_plain" "$(EVENTS="$demoted_events" sweep_case "$owned_triage" "$outcome" '' 42 42)" 'an approval removed before the claim is not restored'
-assert_eq "$handback_plain" "$(sweep_case "$owned_triage" "$outcome" '' 42 42)" 'an unreadable history restores no approval'
-assert_eq $'unreadable\nedit --remove-label loom:building --add-label loom:issue' "$(EDIT_RC=1 EVENTS="$flip_events" sweep_case "$owned_triage" "$outcome" '' 42 42)" 'a failed label write stops before the lease release'
+assert_eq "$handback_plain" "$(sweep_case "$owned_triage" "$outcome" '' 42 42 2>"$scratch/history-note")" 'an unreadable history restores no approval'
+assert_contains "$(cat "$scratch/history-note")" '#42 label history unreadable, skipped restoring loom:issue' 'failed history lookup explains the omitted restoration for the summary'
+assert_eq $'unreadable\ndelete 42\nedit --remove-label loom:building --add-label loom:issue' "$(EDIT_RC=1 EVENTS="$flip_events" sweep_case "$owned_triage" "$outcome" curator-done 42 42)" 'a failed label write stops before the lease release'
 assert_eq $'unreadable\nedit --remove-label loom:building --add-label loom:issue\ndaemon lease release 42' "$(LEASE_RC=1 EVENTS="$flip_events" sweep_case "$owned_triage" "$outcome" '' 42 42)" 'a failed lease release is reported'
 assert_eq building "$(EVENTS="$flip_events" sweep_case "$owned_triage" "$outcome" '')" 'another session'"'"'s claim beside triage is left in place'
 assert_eq building "$(EVENTS="$flip_events" sweep_case "$owned_triage" "$outcome" '' 41 41)" 'ownership of another issue hands nothing back'

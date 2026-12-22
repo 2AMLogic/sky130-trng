@@ -108,8 +108,9 @@
   "Target specification (DRAFT)" table: every row, with the current README
   value, the measured/derived sky130 value cited to a committed file, and a
   proposed disposition. Carries DR-0003's 50 kbps / ~78 kbps rate amendment
-  with its cost stated; presents area and power as operator options without
-  pre-deciding them (power pending #174/#201); routes min-entropy to #221.
+  with its cost stated. Two-word drawn area awaits #702/#703, whole-block
+  active power awaits #308 under #174, and DR-0018 sets the standby limit.
+  Routes min-entropy to #221 and the unmet streaming requirement to #909.
   Does not edit the README table.
 
 - [`decision-records/DR-0011-external-interface-vs-assumed-challenge-4-pin-budget.md`](decision-records/DR-0011-external-interface-vs-assumed-challenge-4-pin-budget.md)
@@ -158,7 +159,8 @@
 - [`decision-records/DR-0018-idle-power-target.md`](decision-records/DR-0018-idle-power-target.md)
   — **Accepted**. Issue #446: idle power of `sampler_core` <= 200 uW as a
   worst-corner envelope, 125 C digital term counted as the labelled
-  extrapolation (114.9 uW); the 1.5x margin is a stated choice. Simulation-
+  extrapolation (114.9 uW in the original four-word survey, 84.87 uW
+  with two-word FIFOs). The original 1.5x margin was an operator choice. Simulation-
   derived, provisional until silicon.
 
 - [`decision-records/DR-0017-whole-block-reduced-work-pvt.md`](decision-records/DR-0017-whole-block-reduced-work-pvt.md)
@@ -193,6 +195,24 @@
   fields read MATCH. Replay evidence in the record: every committed record
   of the three consumers replays identically before and after (no new
   DIFFERS), and no record is re-minted or edited.
+
+- [`decision-records/DR-0021-analog-active-power-budget.md`](decision-records/DR-0021-analog-active-power-budget.md)
+  — **Accepted**. Issue #604: the measured disposition of the ff / 1.98 V
+  analog active-power overrun. Both measured legs at each temperature
+  exceed 500 uW at Ts = 20 us. The September 100 ns records used an
+  earlier extraction. The budget reports clock-rate deltas only from the
+  matching fleet controls in `sim/post-layout-sampler-core/corners/ts100n-*/`.
+  Shared VDD supplies the buffers, XOR tree and samplers. Options P-A
+  (an unvalidated `< 650 uW` analog allocation),
+  P-B (derogation) and P-C (re-derivation campaign) were laid out for the
+  operator, who selected P-C on 2026-12-06: keep the `< 500 uW` target and
+  investigate a redesign (sizing study [#921](https://github.com/2AMLogic/sky130-trng/issues/921)).
+  P-A is not adopted. Amends nothing by itself; every historical verdict stays
+  recorded against the bound in force when it was measured. The study's G+X
+  candidate was measured on its own extraction on 2026-12-19 (448.3 uW at
+  -40 C, 475.2 uW at +125 C, core only); the whole-block verdict waits on
+  the digital section's switching power, and the measured limit returns to
+  the operator.
 
 ### Open requests for an operator decision record (no record yet)
 

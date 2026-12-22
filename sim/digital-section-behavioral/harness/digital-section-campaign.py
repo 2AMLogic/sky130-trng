@@ -66,7 +66,7 @@ def feed(dut: TrngDigital, bits, out_ready: int = 0) -> dict:
     """Feed a bit sequence, returning the first-event indices seen.
 
     Word production is counted at the point a word is *completed*, not when
-    it lands in a FIFO, so a full FIFO (depth 4, no consumer) does not
+    it lands in a FIFO, so a full FIFO (depth 2, no consumer) does not
     silently understate what the datapath produced.
     """
     events = {"startup_done_at": None, "first_alarm_at": None,

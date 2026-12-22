@@ -587,15 +587,11 @@ def main(argv: list[str] | None = None) -> int:
     header += ["", "---", ""]
 
     summary_out = {
-        "record_id": rid,
         "slug": "ro-array-sizing",
         "level": "transistor (derived)",
         "analysis": "sim/ro-array-sizing/analysis/array-sizing.py",
         "source_records": src_records,
         "gain_records": sorted({g["record_id"] for g in gains}),
-        "author": args.author,
-        "timestamp_utc": now.isoformat(),
-        "repo_sha": sha,
         **summary,
     }
     result = mint_record(OUT_RECORDS, REPO_ROOT, rid, header, body, summary_out,

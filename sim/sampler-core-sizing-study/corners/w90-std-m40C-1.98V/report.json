@@ -1,0 +1,770 @@
+{
+  "schema_version": 3,
+  "netlist": {
+    "path": "sim/sampler-core-sizing-study/corners/w90-std-m40C-1.98V/netlist.cir",
+    "scope": "repo"
+  },
+  "status": "pass",
+  "corner_count": 1,
+  "passed": 1,
+  "failed": 0,
+  "errored": 0,
+  "inconclusive": 0,
+  "diagnostic_counts": {
+    "by_code": {
+      "dc_homotopy_recovery": 1
+    },
+    "by_severity": {
+      "info": 1
+    },
+    "corners_with_diagnostics": 1
+  },
+  "metrics": {
+    "sim__corner__count": 1,
+    "sim__corner__passed_count": 1,
+    "sim__corner__failed_count": 0,
+    "sim__corner__errored_count": 0,
+    "sim__corner__inconclusive_count": 0
+  },
+  "environment": {
+    "engine": "ngspice",
+    "engine_version": "47",
+    "ngspice_binary": "/home/ubuntu/.local/bin/ngspice",
+    "engine_build": {
+      "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Fri Nov 13 23:19:32 UTC 2026\n******",
+      "binary_sha256": "39ca1adb826660324c3626f72bd946ec40704f0f3fc8e243c623f76e24b3eee2",
+      "probe": "ok",
+      "reason": null
+    },
+    "ngspice_init": {
+      "source": "request",
+      "lines": [
+        "set measureprec=12",
+        "set numdgt=12"
+      ],
+      "sha256": "sha256:4acb9f3e5de5df4b02db857db8264286c7f6f0dfeb862f210f24fdf04df7084d"
+    },
+    "models_lib": {
+      "path": null,
+      "scope": "external"
+    },
+    "models_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+    "models_lib_sha256_scope": "local",
+    "netlist_sha256": "b681b2ab203764e94db548ff63eba8ddba02303b14ef041d68dfaa81e5936795",
+    "netlist_sha256_scope": "staged",
+    "netlist_closure": [
+      {
+        "path": "sim/sampler-core-sizing-study/corners/w90-std-m40C-1.98V/netlist.cir",
+        "scope": "repo",
+        "sha256": "b681b2ab203764e94db548ff63eba8ddba02303b14ef041d68dfaa81e5936795"
+      }
+    ],
+    "max_workers": 1,
+    "netlist_identity": "sha256:e564664ddf2fe67b7c67666277e56c967e861a4ccd08f5365ffbc8f7d150040a",
+    "netlist_source": "schematic",
+    "engine_host": "local",
+    "backend": {
+      "resolved": "local",
+      "source": "flag",
+      "requested": "local"
+    },
+    "timeout_preflight_warning": "options.timeout_s (120s) looks implausible for a tran analysis with ~2.4e+04 timepoints (0.5p step, 12n window) -- even 50 timepoints/s (a generous floor, not a real engine-rate estimate) would need 480s per corner. This is only a coarse, advisory pre-grid heuristic -- it does not block the sweep, and a plausible-looking budget can still turn out to be too short in practice."
+  },
+  "coverage": {
+    "corners_simulated": 1,
+    "measurements_declared": 20,
+    "measurements_with_limits": 0,
+    "unrecognized_limit_keys": [],
+    "schema_version": 1,
+    "known": true,
+    "checked": [
+      "measurement:[0,\"ff/1.980V/-40C\",\"ta1\"]/observation",
+      "measurement:[0,\"ff/1.980V/-40C\",\"ty1\"]/observation",
+      "measurement:[0,\"ff/1.980V/-40C\",\"vn1\"]/observation",
+      "measurement:[0,\"ff/1.980V/-40C\",\"vn2\"]/observation",
+      "measurement:[0,\"ff/1.980V/-40C\",\"vn3\"]/observation",
+      "measurement:[0,\"ff/1.980V/-40C\",\"vn4\"]/observation",
+      "measurement:[0,\"ff/1.980V/-40C\",\"vn5\"]/observation",
+      "measurement:[0,\"ff/1.980V/-40C\",\"vn6\"]/observation",
+      "measurement:[0,\"ff/1.980V/-40C\",\"vn7\"]/observation",
+      "measurement:[0,\"ff/1.980V/-40C\",\"vn8\"]/observation",
+      "measurement:[0,\"ff/1.980V/-40C\",\"vn9\"]/observation",
+      "measurement:[0,\"ff/1.980V/-40C\",\"vx1\"]/observation",
+      "measurement:[0,\"ff/1.980V/-40C\",\"vx2\"]/observation",
+      "measurement:[0,\"ff/1.980V/-40C\",\"vx3\"]/observation",
+      "measurement:[0,\"ff/1.980V/-40C\",\"vx4\"]/observation",
+      "measurement:[0,\"ff/1.980V/-40C\",\"vx5\"]/observation",
+      "measurement:[0,\"ff/1.980V/-40C\",\"vx6\"]/observation",
+      "measurement:[0,\"ff/1.980V/-40C\",\"vx7\"]/observation",
+      "measurement:[0,\"ff/1.980V/-40C\",\"vx8\"]/observation",
+      "measurement:[0,\"ff/1.980V/-40C\",\"vx9\"]/observation"
+    ],
+    "skipped": [],
+    "inapplicable": [
+      {
+        "id": "measurement:[0,\"ff/1.980V/-40C\",\"ta1\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/1.980V/-40C\",\"ty1\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/1.980V/-40C\",\"vn1\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/1.980V/-40C\",\"vn2\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/1.980V/-40C\",\"vn3\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/1.980V/-40C\",\"vn4\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/1.980V/-40C\",\"vn5\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/1.980V/-40C\",\"vn6\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/1.980V/-40C\",\"vn7\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/1.980V/-40C\",\"vn8\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/1.980V/-40C\",\"vn9\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/1.980V/-40C\",\"vx1\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/1.980V/-40C\",\"vx2\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/1.980V/-40C\",\"vx3\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/1.980V/-40C\",\"vx4\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/1.980V/-40C\",\"vx5\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/1.980V/-40C\",\"vx6\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/1.980V/-40C\",\"vx7\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/1.980V/-40C\",\"vx8\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/1.980V/-40C\",\"vx9\"]/limits",
+        "reason": "characterization_without_limits"
+      }
+    ],
+    "unknown": [],
+    "nothing_checked": false,
+    "nothing_checked_reasons": []
+  },
+  "provenance": {
+    "klt_version": "0.10.1.dev698+g98f7b7999690",
+    "klt_git_commit": "98f7b7999690b9ab32d6d1e7ba27a19564755bee",
+    "klt_reinstall_spec": "klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@98f7b7999690b9ab32d6d1e7ba27a19564755bee",
+    "klayout_version": "0.30.13",
+    "pdk": {
+      "name": "sky130A",
+      "source": "search root: ~/.ciel",
+      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+      "install": {
+        "sha256": "655ebdc75356ff8fc848a3238e6216453dfa3bbcbd8caa34ae4f3298156abeb8",
+        "version": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+        "via": "artifact-broker",
+        "synced": "2026-11-23T06:48:26Z"
+      },
+      "store_layout": "manager_family"
+    },
+    "deck": {
+      "name": "sky130.lib.spice",
+      "content_hash": "sha256:48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+      "released": false
+    },
+    "input": {
+      "content_hash": "sha256:b681b2ab203764e94db548ff63eba8ddba02303b14ef041d68dfaa81e5936795",
+      "role": "netlist"
+    }
+  },
+  "measurements": [
+    {
+      "name": "vx1",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/1.980V/-40C",
+        "value": 2.06396693531,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/1.980V/-40C",
+        "value": 2.06396693531
+      },
+      "max": {
+        "corner_id": "ff/1.980V/-40C",
+        "value": 2.06396693531
+      }
+    },
+    {
+      "name": "vn1",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/1.980V/-40C",
+        "value": -0.0005240084967997,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/1.980V/-40C",
+        "value": -0.0005240084967997
+      },
+      "max": {
+        "corner_id": "ff/1.980V/-40C",
+        "value": -0.0005240084967997
+      }
+    },
+    {
+      "name": "vx2",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/1.980V/-40C",
+        "value": 2.063336544605,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/1.980V/-40C",
+        "value": 2.063336544605
+      },
+      "max": {
+        "corner_id": "ff/1.980V/-40C",
+        "value": 2.063336544605
+      }
+    },
+    {
+      "name": "vn2",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/1.980V/-40C",
+        "value": -0.0005081179872096,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/1.980V/-40C",
+        "value": -0.0005081179872096
+      },
+      "max": {
+        "corner_id": "ff/1.980V/-40C",
+        "value": -0.0005081179872096
+      }
+    },
+    {
+      "name": "vx3",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/1.980V/-40C",
+        "value": 2.052589303795,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/1.980V/-40C",
+        "value": 2.052589303795
+      },
+      "max": {
+        "corner_id": "ff/1.980V/-40C",
+        "value": 2.052589303795
+      }
+    },
+    {
+      "name": "vn3",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/1.980V/-40C",
+        "value": -0.0002806392399312,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/1.980V/-40C",
+        "value": -0.0002806392399312
+      },
+      "max": {
+        "corner_id": "ff/1.980V/-40C",
+        "value": -0.0002806392399312
+      }
+    },
+    {
+      "name": "vx4",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/1.980V/-40C",
+        "value": 1.98056001474,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/1.980V/-40C",
+        "value": 1.98056001474
+      },
+      "max": {
+        "corner_id": "ff/1.980V/-40C",
+        "value": 1.98056001474
+      }
+    },
+    {
+      "name": "vn4",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/1.980V/-40C",
+        "value": 0.001733225232146,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/1.980V/-40C",
+        "value": 0.001733225232146
+      },
+      "max": {
+        "corner_id": "ff/1.980V/-40C",
+        "value": 0.001733225232146
+      }
+    },
+    {
+      "name": "vx5",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/1.980V/-40C",
+        "value": 1.593606262039,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/1.980V/-40C",
+        "value": 1.593606262039
+      },
+      "max": {
+        "corner_id": "ff/1.980V/-40C",
+        "value": 1.593606262039
+      }
+    },
+    {
+      "name": "vn5",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/1.980V/-40C",
+        "value": 0.05185563169278,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/1.980V/-40C",
+        "value": 0.05185563169278
+      },
+      "max": {
+        "corner_id": "ff/1.980V/-40C",
+        "value": 0.05185563169278
+      }
+    },
+    {
+      "name": "vx6",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/1.980V/-40C",
+        "value": 1.252856049974,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/1.980V/-40C",
+        "value": 1.252856049974
+      },
+      "max": {
+        "corner_id": "ff/1.980V/-40C",
+        "value": 1.252856049974
+      }
+    },
+    {
+      "name": "vn6",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/1.980V/-40C",
+        "value": 0.1374415183979,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/1.980V/-40C",
+        "value": 0.1374415183979
+      },
+      "max": {
+        "corner_id": "ff/1.980V/-40C",
+        "value": 0.1374415183979
+      }
+    },
+    {
+      "name": "vx7",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/1.980V/-40C",
+        "value": 1.258602402979,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/1.980V/-40C",
+        "value": 1.258602402979
+      },
+      "max": {
+        "corner_id": "ff/1.980V/-40C",
+        "value": 1.258602402979
+      }
+    },
+    {
+      "name": "vn7",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/1.980V/-40C",
+        "value": 0.4469808203351,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/1.980V/-40C",
+        "value": 0.4469808203351
+      },
+      "max": {
+        "corner_id": "ff/1.980V/-40C",
+        "value": 0.4469808203351
+      }
+    },
+    {
+      "name": "vx8",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/1.980V/-40C",
+        "value": 1.852975832736,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/1.980V/-40C",
+        "value": 1.852975832736
+      },
+      "max": {
+        "corner_id": "ff/1.980V/-40C",
+        "value": 1.852975832736
+      }
+    },
+    {
+      "name": "vn8",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/1.980V/-40C",
+        "value": 1.40747027766,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/1.980V/-40C",
+        "value": 1.40747027766
+      },
+      "max": {
+        "corner_id": "ff/1.980V/-40C",
+        "value": 1.40747027766
+      }
+    },
+    {
+      "name": "vx9",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/1.980V/-40C",
+        "value": 2.034418349334,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/1.980V/-40C",
+        "value": 2.034418349334
+      },
+      "max": {
+        "corner_id": "ff/1.980V/-40C",
+        "value": 2.034418349334
+      }
+    },
+    {
+      "name": "vn9",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/1.980V/-40C",
+        "value": 1.77872789276,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/1.980V/-40C",
+        "value": 1.77872789276
+      },
+      "max": {
+        "corner_id": "ff/1.980V/-40C",
+        "value": 1.77872789276
+      }
+    },
+    {
+      "name": "ta1",
+      "unit": "s",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/1.980V/-40C",
+        "value": 6.004e-09,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/1.980V/-40C",
+        "value": 6.004e-09
+      },
+      "max": {
+        "corner_id": "ff/1.980V/-40C",
+        "value": 6.004e-09
+      }
+    },
+    {
+      "name": "ty1",
+      "unit": "s",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/1.980V/-40C",
+        "value": 6.084325909564e-09,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/1.980V/-40C",
+        "value": 6.084325909564e-09
+      },
+      "max": {
+        "corner_id": "ff/1.980V/-40C",
+        "value": 6.084325909564e-09
+      }
+    }
+  ],
+  "corners": [
+    {
+      "corner_id": "ff/1.980V/-40C",
+      "process": "ff",
+      "supply_v": {
+        "vdd": 1.98
+      },
+      "temperature_c": -40.0,
+      "status": "pass",
+      "runtime_s": 89.921,
+      "peak_rss_bytes": 274640896,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "vx1",
+          "value": 2.06396693531,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "vn1",
+          "value": -0.0005240084967997,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "vx2",
+          "value": 2.063336544605,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "vn2",
+          "value": -0.0005081179872096,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "vx3",
+          "value": 2.052589303795,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "vn3",
+          "value": -0.0002806392399312,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "vx4",
+          "value": 1.98056001474,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "vn4",
+          "value": 0.001733225232146,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "vx5",
+          "value": 1.593606262039,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "vn5",
+          "value": 0.05185563169278,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "vx6",
+          "value": 1.252856049974,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "vn6",
+          "value": 0.1374415183979,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "vx7",
+          "value": 1.258602402979,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "vn7",
+          "value": 0.4469808203351,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "vx8",
+          "value": 1.852975832736,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "vn8",
+          "value": 1.40747027766,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "vx9",
+          "value": 2.034418349334,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "vn9",
+          "value": 1.77872789276,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "ta1",
+          "value": 6.004e-09,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "ty1",
+          "value": 6.084325909564e-09,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "dc_homotopy_recovery",
+          "recovered_via": "dynamic_gmin_stepping",
+          "message": "DC operating point recovered via dynamic gmin stepping"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null
+    }
+  ]
+}

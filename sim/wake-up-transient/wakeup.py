@@ -84,6 +84,7 @@ from replay_equal import replay_equal as _replay_equal  # noqa: E402  (issue #51
 from request_dir import load_request_dir  # noqa: E402
 from raw_bit_model import PVT_POINTS_BASE, PVT_POINTS_HOT  # noqa: E402
 from raw_bit_model import calibration as model_calibration  # noqa: E402  (this module's own calibration() wraps it)
+from evidence_record import fleet_job_ids  # noqa: E402  (issue #930: the one fleet job-id reader)
 
 PROV = "simulation-derived; provisional until silicon"
 TOLS = (0.01, 0.005)            # settling tolerances (fractional period error); the steady-state
@@ -787,12 +788,8 @@ def _backend(mine):
 
 
 def _jobs(mine):
-    """Fleet job ids, one per shard: a sharded batch run reports `remote.fleet[]`, a single job `remote.job_id`."""
-    out = []
-    for _, _, rs in mine:
-        remote = (rs or {}).get("environment", {}).get("remote") or {}
-        out += [f["job_id"] for f in remote.get("fleet", []) if f.get("job_id")] or [remote.get("job_id")]
-    return out
+    """Fleet job ids, one per shard, over the responses in `mine` (`evidence_record.fleet_job_ids`)."""
+    return [j for _, _, rs in mine for j in fleet_job_ids(rs)]
 
 
 def det_build(chunks, temp, vdd):
@@ -824,7 +821,7 @@ def emit_det(reqdir):
                 # reads the same six responses: store them once, under the first det record's id
                 store_rid = rid
                 _store_chunks(rid, reqdir, good)
-            rec = {"record_id": rid, "slug": SLUG, "leg": "det", "claim": DET_CLAIM, "level": "transistor", "status": PROV,
+            rec = {"slug": SLUG, "leg": "det", "claim": DET_CLAIM, "level": "transistor", "status": PROV,
                    "seed": "N/A (deterministic transient, no injected noise)", "pvt": {"temp_c": temp, "vdd_v": vdd},
                    "process_corners": sorted({u["process"] for u in rows}),
                    "testbench": "sim/wake-up-transient/testbench/tb_wakeup_array.spice (mode ramp: tb_wakeup_array_ramp.spice) (via sim/wake-up-transient/make-requests.py)",
@@ -836,7 +833,7 @@ def emit_det(reqdir):
                                "submitter_klt": good[0][2]["provenance"]["klt_version"],
                                "responses": f"sim/{SLUG}/corners/{store_rid}/*.klt-sim.json.gz"},
                    "corners_dir": store_rid,
-                   "supersedes": "(none)", "summary": summ, "rows": rows, "timestamp_utc": now.isoformat(), "repo_sha": sha}
+                   "summary": summ, "rows": rows}
             header, body = det_md(rid, temp, vdd, rows, summ, _jobs(good), [p for _, p, _ in good], DET_CLAIM)
             out = mint_record(HERE / "records", REPO, rid, header, body, rec,
                               author="loom-builder@sky130-trng", now=now, sha=sha)
@@ -890,7 +887,7 @@ def emit_noisy(reqdir):
         now, sha, rid = new_record_id(REPO, offset=20 + n)
         mine = [c for c in good if c[1]["point"] == point]
         _store_chunks(rid, reqdir, mine)
-        rec = {"record_id": rid, "slug": SLUG, "leg": "noisy", "claim": NOISY_CLAIM, "level": "transistor", "status": PROV,
+        rec = {"slug": SLUG, "leg": "noisy", "claim": NOISY_CLAIM, "level": "transistor", "status": PROV,
                "seeds": [u["seed"] for u in units], "control_seeds": [u["seed"] for u in ctl],
                "pvt": {"temp_c": plan["temp"], "vdd_v": plan["vdd"]}, "process_corners": [plan["process"]],
                "testbench": "sim/wake-up-transient/testbench/tb_wakeup_raw_bits.spice (via sim/wake-up-transient/make-requests.py)",
@@ -903,8 +900,7 @@ def emit_noisy(reqdir):
                            "submitter_klt": mine[0][2]["provenance"]["klt_version"],
                            "responses": f"sim/{SLUG}/corners/{rid}/*.klt-sim.json.gz"},
                "corners_dir": rid,
-               "supersedes": "(none)", "summary": summ, "xcheck": xchk, "units": units, "control_units": ctl,
-               "timestamp_utc": now.isoformat(), "repo_sha": sha}
+               "summary": summ, "xcheck": xchk, "units": units, "control_units": ctl}
         header, body = noisy_md(rid, plan, units, ctl, summ, xchk, _jobs(mine))
         out = mint_record(HERE / "records", REPO, rid, header, body, rec,
                           author="loom-builder@sky130-trng", now=now, sha=sha)

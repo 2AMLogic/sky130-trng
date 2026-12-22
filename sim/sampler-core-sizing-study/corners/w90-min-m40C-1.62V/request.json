@@ -1,0 +1,137 @@
+{
+  "netlist": "netlist.cir",
+  "engine": "ngspice",
+  "backend": "local",
+  "netlist_source": "schematic",
+  "models": {
+    "pdk": "sky130A",
+    "lib": "libs.tech/combined/sky130.lib.spice"
+  },
+  "corners": {
+    "process": [
+      "ss"
+    ],
+    "temperature_c": [
+      -40.0
+    ],
+    "supply_v": {
+      "vdd": [
+        1.62
+      ]
+    }
+  },
+  "analysis": {
+    "kind": "tran",
+    "args": "0.5p 12n"
+  },
+  "measurements": [
+    {
+      "name": "vx1",
+      "unit": "V",
+      "spice": ".meas tran vx1 MAX v(y1) FROM=8n TO=12n"
+    },
+    {
+      "name": "vn1",
+      "unit": "V",
+      "spice": ".meas tran vn1 MIN v(y1) FROM=8n TO=12n"
+    },
+    {
+      "name": "vx2",
+      "unit": "V",
+      "spice": ".meas tran vx2 MAX v(y2) FROM=8n TO=12n"
+    },
+    {
+      "name": "vn2",
+      "unit": "V",
+      "spice": ".meas tran vn2 MIN v(y2) FROM=8n TO=12n"
+    },
+    {
+      "name": "vx3",
+      "unit": "V",
+      "spice": ".meas tran vx3 MAX v(y3) FROM=8n TO=12n"
+    },
+    {
+      "name": "vn3",
+      "unit": "V",
+      "spice": ".meas tran vn3 MIN v(y3) FROM=8n TO=12n"
+    },
+    {
+      "name": "vx4",
+      "unit": "V",
+      "spice": ".meas tran vx4 MAX v(y4) FROM=8n TO=12n"
+    },
+    {
+      "name": "vn4",
+      "unit": "V",
+      "spice": ".meas tran vn4 MIN v(y4) FROM=8n TO=12n"
+    },
+    {
+      "name": "vx5",
+      "unit": "V",
+      "spice": ".meas tran vx5 MAX v(y5) FROM=8n TO=12n"
+    },
+    {
+      "name": "vn5",
+      "unit": "V",
+      "spice": ".meas tran vn5 MIN v(y5) FROM=8n TO=12n"
+    },
+    {
+      "name": "vx6",
+      "unit": "V",
+      "spice": ".meas tran vx6 MAX v(y6) FROM=8n TO=12n"
+    },
+    {
+      "name": "vn6",
+      "unit": "V",
+      "spice": ".meas tran vn6 MIN v(y6) FROM=8n TO=12n"
+    },
+    {
+      "name": "vx7",
+      "unit": "V",
+      "spice": ".meas tran vx7 MAX v(y7) FROM=8n TO=12n"
+    },
+    {
+      "name": "vn7",
+      "unit": "V",
+      "spice": ".meas tran vn7 MIN v(y7) FROM=8n TO=12n"
+    },
+    {
+      "name": "vx8",
+      "unit": "V",
+      "spice": ".meas tran vx8 MAX v(y8) FROM=8n TO=12n"
+    },
+    {
+      "name": "vn8",
+      "unit": "V",
+      "spice": ".meas tran vn8 MIN v(y8) FROM=8n TO=12n"
+    },
+    {
+      "name": "vx9",
+      "unit": "V",
+      "spice": ".meas tran vx9 MAX v(y9) FROM=8n TO=12n"
+    },
+    {
+      "name": "vn9",
+      "unit": "V",
+      "spice": ".meas tran vn9 MIN v(y9) FROM=8n TO=12n"
+    },
+    {
+      "name": "ta1",
+      "unit": "s",
+      "spice": ".meas tran ta1 when v(a1)=0.81 rise=5"
+    },
+    {
+      "name": "ty1",
+      "unit": "s",
+      "spice": ".meas tran ty1 when v(y1)=0.81 rise=5"
+    }
+  ],
+  "options": {
+    "keep_artifacts": false,
+    "save_mode": "netlist",
+    "ngspice_init": [
+      "set measureprec=12",
+      "set numdgt=12"
+    ]
+  }
+}

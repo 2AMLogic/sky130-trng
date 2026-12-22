@@ -41,8 +41,8 @@ On drift: between milestones keep the record and its producer, add the drifted
 input to the repo's one open freshness tracker, and re-mint at the next release
 or tape-out gate (dispatch ci.yml on the candidate). To mint now, mint a NEW
 verification record (never edit hashes of an old one) and update the manifest
-citation, or remove the citation with a stated reason and regenerate
-signoff/t1-report.json.
+citation, or remove the citation with a stated reason and re-render the tier
+report (signoff/README.md, "Rendering the report").
 
 7.digital pin categories (unknown keys are rejected):
   repository file      "<repo-relative path>"          re-hashed
@@ -70,6 +70,8 @@ import zlib
 from functools import partial
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from check_artifact_manifests import MANIFEST_DIR, validate_manifest  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "layout" / "bin"))
 from _hashing import sha256_bytes  # noqa: E402
 
@@ -108,7 +110,13 @@ PEX_PIN_EXEMPTIONS = {
 # mandatory per file as it exists today, except STUDY_ONLY_MODELS.
 ROUTED_NETLIST = "layout/trng_digital/trng_digital.routed.v"
 COCOTB_TESTBENCH = "digital/tb/cocotb/test_trng_digital_fv.py"
+FV_RUNNER = "sim/digital-functional-verification/harness/fv-cosim.py"
+# New runs store their actual sanitized request in the private archive. Its
+# measured hash binds it to these already-public bytes for broker-free signoff.
+DECLARED_REQUEST = ("sim/digital-sdf-timed-verification/runs/"
+                    "20261009-172301-8cbd26a/timed-declared.request.json")
 REQUIRED_FILES = [
+    FV_RUNNER,
     ROUTED_NETLIST,
     "layout/trng_digital/trng_digital.sdf.gz",
     "layout/trng_digital/sta.json",
@@ -366,6 +374,28 @@ def check_pex_measurement_sides(report, tag):
     return problems
 
 
+def check_sdf_archive(root, run, record):
+    """Verify the public manifest for the archive holding this run's request."""
+    manifest = Path(MANIFEST_DIR) / f"{run.parts[1]}-{run.name}.manifest.json"
+    tag = f"{DEFAULT_ITEM} {manifest}"
+    if record["artifact_manifest"] != manifest.as_posix():
+        return [f"{tag}: expected this manifest in the cited record"]
+    try:
+        contents = (root / manifest).read_text(encoding="utf-8")
+    except (OSError, UnicodeError) as exc:
+        return [f"{tag}: cannot read manifest: {exc}"]
+    problems, entries = validate_manifest(contents)
+    if problems:
+        return [f"{tag}: {problem}" for problem in problems]
+    archive = (run / "private-evidence.tar.gz").as_posix()
+    if archive not in record["artifacts"]:
+        return [f"{tag}: record does not list {archive}"]
+    if (len(entries) != 1 or entries[0].get("name") != archive
+            or entries[0]["kind"] != "evidence" or entries[0]["size"] == 0):
+        return [f"{tag}: expected one nonempty evidence entry named {archive}"]
+    return []
+
+
 def check_sdf_report(root, report_path, record, citation=None):
     """Match the native report to the declared run, its pinned baseline SDF and its results."""
     tag = f"{DEFAULT_ITEM} {report_path.name}"
@@ -394,7 +424,16 @@ def check_sdf_report(root, report_path, record, citation=None):
             or environment.get("results_xml") != baseline_xml):
         return [f"{tag}: expected the recorded timed-declared baseline report"]
     request_path = report_path.with_name("timed-declared.request.json")
-    if request_path.relative_to(root).as_posix() not in artifacts:
+    if record.get("artifact_manifest"):
+        problems = check_sdf_archive(root, report_path.parent.relative_to(root), record)
+        if problems:
+            return problems
+        # _check_pins rehashes this file and checks agreement with the record.
+        pins = record.get("input_hashes")
+        if not isinstance(pins, dict) or DECLARED_REQUEST not in pins:
+            return [f"{tag}: missing archived {request_path.name} digest"]
+        request_path = root / DECLARED_REQUEST
+    elif request_path.relative_to(root).as_posix() not in artifacts:
         return [f"{tag}: record does not list {request_path.name}"]
     try:
         request = load_json(request_path)
@@ -641,7 +680,7 @@ def main(argv=None):
         else:
             print("The cited simulation record no longer describes the current inputs: mint a new "
                   "verification record and update the manifest citation (or remove the citation "
-                  "with a reason and regenerate signoff/t1-report.json). Do not edit old hashes.",
+                  "with a reason and re-render the tier report, signoff/README.md). Do not edit old hashes.",
                   file=sys.stderr)
         return 1
     if any(n.startswith("no active evidence") for n in notes):

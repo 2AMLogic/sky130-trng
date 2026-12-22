@@ -15,6 +15,9 @@
 //     drives the inputs for the cycle whose posedge is next.
 //   * so observation line N and stimulus line N describe the same cycle,
 //     just as `obs = observe(); update(stim)` does in the model.
+//   * +receiver instead samples the settled pins 1 ns before the rising
+//     edge, with that cycle's register read and READY already driven.
+//     The registered read response appears on the next observation line.
 //
 //   iverilog -g2005 -o build/tb digital/rtl/trng_digital.v digital/tb/tb_trng_digital.v
 //   vvp build/tb +stim=<path> +obs=<path>
@@ -54,6 +57,15 @@ module tb_trng_digital;
     reg [1023:0] stim_path, obs_path;
     integer v_raw_bit, v_raw_valid, v_addr, v_we, v_re, v_ready;
     reg [31:0] v_wdata;
+    reg receiver;
+
+    task observe;
+        begin
+            $fdisplay(fout, "%08x %0d %08x %0d %0d %0d",
+                      bus_rdata, out_valid, out_data, alarm, gated,
+                      startup_done);
+        end
+    endtask
 
     initial begin
         if (!$value$plusargs("stim=%s", stim_path)) begin
@@ -72,6 +84,7 @@ module tb_trng_digital;
         end
 
         cycles = 0;
+        receiver = $test$plusargs("receiver");
         rst_n = 1'b0;
         @(negedge clk);          // the posedge at t=5 applied the async reset
         rst_n = 1'b1;
@@ -87,12 +100,9 @@ module tb_trng_digital;
                 $finish;
             end
 
-            // 1. record the outputs visible DURING this cycle
-            $fdisplay(fout, "%08x %0d %08x %0d %0d %0d",
-                      bus_rdata, out_valid, out_data, alarm, gated,
-                      startup_done);
+            if (!receiver) observe;
 
-            // 2. drive the inputs this cycle's posedge will act on
+            // Drive the inputs this cycle's posedge will act on.
             raw_bit   = v_raw_bit[0];
             raw_valid = v_raw_valid[0];
             bus_addr  = v_addr[3:0];
@@ -100,6 +110,11 @@ module tb_trng_digital;
             bus_re    = v_re[0];
             bus_wdata = v_wdata;
             out_ready = v_ready[0];
+
+            if (receiver) begin
+                #4;
+                observe;
+            end
 
             cycles = cycles + 1;
             @(negedge clk);

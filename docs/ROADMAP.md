@@ -1,157 +1,171 @@
 # Roadmap
 
 sky130-trng ports the gf180-trng ring-oscillator entropy source to SkyWater sky130 to find out what breaks in
-the PDK, the deck and the tools.
+the PDK, the deck and the tools. The deliverable is an entropy-source block (no DRBG) whose every claim against
+the [README target table](../README.md#target-specification-draft--engineering-to-ratify) traces to a recorded
+result, graded as T1 sim-validated by `klt signoff` (#3), with each tool gap met on the way filed against
+klayout-tools and indexed in [`friction-ledger.md`](friction-ledger.md). The step it is driving toward now is
+the two-word-FIFO design routed, composed and characterized as a whole block (#702, #703, #174).
 
-Status as of 2026-11-17, `main` @ `36c920fa`. Issue and PR numbers are this repo's unless prefixed.
+Status as of 2026-12-21, `main` @ `07428be9`. Issue and PR numbers are this repo's unless prefixed.
 [`WORK_PLAN.md`](../WORK_PLAN.md) is a generated snapshot of label state; this file gives the order and why.
+The evidence of record lives in [`signoff/`](../signoff/README.md), [`spec/`](../spec/README.md) and the
+append-only records under `sim/` and `layout/`; where this file and a record disagree, the record is right.
 
 ## Where it stands
 
-Position on the README's maturity ladder: composed layout with section-level evidence, whole-block curated-deck
-DRC and mixed-level LVS within stated coverage
-([`layout/trng_whole/verify/`](../layout/trng_whole/verify/README.md)); whole-block post-layout characterization
-is not done.
+Position on the README's maturity ladder: **the current two-word design has reached digital synthesis.** The
+two-word FIFOs (operator selection 2026-11-23, #610) passed RTL and mapped-netlist equivalence (#701, closed
+2026-12-05); the routed macro (#702) and the recomposed whole block (#703) do not exist yet. The earlier
+four-word layout supplies the historical whole-block curated-deck DRC and mixed-level LVS evidence within
+stated coverage ([`layout/trng_whole/verify/`](../layout/trng_whole/verify/README.md)).
 
-The graded verdict is [`signoff/t1-report.json`](../signoff/t1-report.json) (`klt signoff` 0.8.0, re-rendered
-and byte-diffed in CI): **15 of 22 T1 rows met.** Tracker: #3.
+The graded verdict is the `klt signoff` 0.8.0 render of `signoff/block-manifest.json`
+([rendered on demand](../signoff/README.md#rendering-the-report-ci-does-exactly-this), never committed since
+#900): **9 of 22 T1 rows met**, down from 15 of 22 at four-word depth. The fall is deliberate.
+[`signoff/README.md`](../signoff/README.md) records that the four-word route's digital DRC, LVS,
+power-delivery and SDF citations were retired when the RTL changed, and digital items 1 and 2 fail because
+the synthesis and place-and-route inventories describe the older RTL. Items 5, 6 and 8 stay unmet on both
+partitions, and neither item-7 row has an active citation: `7.analog` was retired by the 0.8.0 layout
+regeneration (#952) and `7.digital` waits on the two-word route (#702). Tracker: #3.
 
-| T1 item | Analog | Digital | Why a row is unmet |
-|---|---|---|---|
-| 1 Design sources | met | met | |
-| 2 Layout | met | met | |
-| 3 DRC clean | met | met | |
-| 4 LVS clean | met | met | |
-| 5 Full corner verification vs a ratified spec | unmet | unmet | no `klt sim` envelope cited (analog); STA and functional reports exist but the spec is not ratified (digital) |
-| 6 Monte Carlo for statistical claims | unmet | unmet | no `klt yield` report |
-| 7 Post-layout verification | unmet | met | no `klt pex` report; post-layout campaigns use `klt extract --parasitics` netlists, which item 7 does not accept |
-| 8 Characterization report | unmet | unmet | report overall `fail`: 6 met, 3 unmet, 1 not measured of 10 targets |
-| 9 Testbenches shipped | met | met | |
-| 10 Repo hygiene | met | met | |
-| 11 Power delivery (structural) | met | met | |
+[`signoff/characterization-report.md`](../signoff/characterization-report.md) (T1 item 8) reads overall
+**fail: 5 met, 3 unmet, 2 not measured of 10 targets.**
 
-The reasons are spelled out in [`signoff/block-manifest.json`](../signoff/block-manifest.json) and
-[`signoff/characterization-report.md`](../signoff/characterization-report.md). The three unmet targets are raw
-rate (50 kbps operating point against > 1 Mbps, DR-0003), raw min-entropy (one tt local-mismatch record below
-the 0.5 floor, #221) and area (0.126 mm² composed against < 0.05 mm²). Power is "not measured" because the
-whole-block active-power record does not exist yet: the row's idle half maps to the idle-leakage records and
-is met against DR-0018's 200 µW envelope (#485), the active half points at the record #308 will produce.
+| Target row | Verdict | Why, and who owns it |
+|---|---|---|
+| Raw rate | unmet | 50 kbps operating point against > 1 Mbps (DR-0003); the operator kept the target on 2026-12-20 (PR #620); evidence study #600 |
+| Raw min-entropy | unmet | one tt local-mismatch record at `H_bias` 0.472 against the 0.5 floor; #221 |
+| Interface | unmet | the always-ready streaming receiver loses words (#909); routed replay pending #702 |
+| Power | not measured | idle half met against DR-0018's 200 µW envelope; whole-block active record pending #308 |
+| Area | not measured | two-word drawn area pending #702 and #703; the four-word block measured 0.126116 mm² against < 0.05 mm² |
 
-Decision records: DR-0017 (reduced-work whole-block PVT) and DR-0018 (idle power envelope) are Accepted; the
-other sixteen are Proposed. DR-0013 exists only in open PR #249.
+Whole-block PVT (#174, #307): the 12-point coupled matrix has run on the fleet under DR-0017 option (b), at
+mixed level with a connectivity-only extract. **11 of 12 points MET; ff / −40 °C / 1.98 V UNMET**
+([record](../sim/post-layout-whole-block/records/20261130-195809-ba5306bb.md)). The cause is established: a
+lost transition in the timed-delay gate model's realisation, not a race in the design or the Liberty deck
+([record](../sim/post-layout-whole-block/records/20261130-223000-697d5750.md)); the fix is #862.
 
-Whole-block PVT (#174, #307): 0 of 12 points have run to a verdict. The flat transistor-level netlist timed out
-at the 3480 s unit ceiling twice on a 100 ns probe
-([record](../sim/post-layout-whole-block/records/20261106b-rate-probe-repinned-timeout.md)). The analog chain
-alone is feasible (500 ns in 28.7 s,
-[record](../sim/post-layout-whole-block/records/20261105-analog-chain-probe.md)), and the DR-0017 generator,
-partition check and reducer are merged (PR #438). The gate-level digital half now has an ngspice realisation —
-a timed-delay XSPICE netlist, measured feasible (#486,
-[record](../sim/post-layout-whole-block/records/20261114-gate-model-realisation.md)); what is missing is a
-measured full-block rate.
+Analog active power: [DR-0021](../spec/decision-records/DR-0021-analog-active-power-budget.md) keeps the
+< 500 µW target. The committed `sampler_core` exceeds it at ff / 1.98 V; the G+X candidate measures 448.3 µW
+(−40 °C) and 475.2 µW (+125 °C) core-only on its own extraction
+([record](../sim/sampler-core-sizing-study/records/20261219-225248-7bc37a8a.md)). The committed design is
+untouched, and a whole-block pass is neither demonstrated nor excluded until #308.
 
-Tool pins are split: `signoff-check` grades on klayout-tools 0.8.0, while `layout/pdk.json` still pins
-`0.6.0+g5edb557f91d0`, and `pdk-nightly` is red on the layout drift guard (#383, parked on #372). Leaf cells are
-regenerated under 0.8.0 (#369, #370 closed); composites are not (#371).
+Decision records: DR-0017, DR-0018 and DR-0021 are Accepted; the other seventeen are Proposed. DR-0013 exists
+only in open PR #249.
 
-## Now (can start today)
+Tool pins: grader and layout are both on klayout-tools 0.8.0 (`layout/pdk.json`; #372 and #383 closed, so
+`pdk-nightly` is no longer red on the drift guard). open_pdks is still `c6d73a3`; the re-pin to `f6eeac7`
+(#314) is not merged.
 
-The previous snapshot's first three items landed while this file sat in review, each through the issue this
-document's draft filed for it:
+## Now (open, with a PR or a builder)
 
-- **Decision-record status text follows the record front matter** (#484, closed 2026-11-15): `README.md`,
-  `spec/README.md`, row E of `docs/chipalooza/challenge-4-proposal.md` and `tools/check_spec_index.py` (which
-  now parses record front matter) all agree with the records.
-- **The characterization report declares an evidence mapping for the Power row** (#485, closed 2026-11-15):
-  `EVIDENCE["Power"]` maps the idle check to the idle-leakage records under DR-0018's 200 µW envelope (met);
-  the whole-block active check is declared against a record that does not exist yet, so the row stays
-  `not measured`.
-- **The gate-level digital half has an ngspice realisation** (#486, closed 2026-11-14): a timed-delay XSPICE
-  netlist generated from `layout/trng_digital/trng_digital.routed.v`, measured at 0.00975 s per simulated ns
-  against a pre-stated 0.3852 s/ns pass line
-  ([record](../sim/post-layout-whole-block/records/20261114-gate-model-realisation.md)). The rest of #431
-  step 2 (DR-0017 option (b)) stays in Next.
-
-1. **Get the open_pdks re-pin green** (#314, PR #316). Done when PR #316 passes CI with every pin location at
-   `f6eeac7`, ciel provisioning, and a PDK search that reports a revision mismatch instead of using the first
-   tree it finds. The PR is open and held (`loom:blocked` since 2026-10-16); at this read it also conflicts
-   with main and has no CI checks reported, because its branch predates the current workflow.
-2. **Merge the klayout-tools 0.8.0 whole-block verify adaptation** (#381, PR #388, approved); first link of Next.
+1. **Re-realise the gate model so a gate cannot lose a transition under the coupled solver** (#862,
+   `loom:very-important`; PR #878, approved and operator-held). The PR already carries the superseding
+   record for all twelve points
+   ([`20261201-034131-ca14b027`](https://github.com/2AMLogic/sky130-trng/blob/3d13325f32682bff40d82579386827441e41a7c0/sim/post-layout-whole-block/records/20261201-034131-ca14b027.json):
+   `expected=12, met=12, unmet=0, complete=true`). It is not on `main`, so the 11 of 12 above stands until the
+   PR merges; what it waits on is the
+   [owner sign-off](https://github.com/2AMLogic/sky130-trng/pull/878#issuecomment-7915951527) the operator
+   reserved, not another fleet run. The engine defect is klayout-tools#8340.
+2. **Finish the klayout-tools 0.8.0 tail**: the whole-block verify adaptation (#381, PR #388, approved), the
+   composite and pex regeneration issue (#371, PR #382) and the `ro_array_core` recipe whose taps moved (#749,
+   PR #754). The pin itself has moved; these and the tracker #366 are still open. #371 is the stated
+   prerequisite of #702.
+3. **Stop the streaming receiver losing words when the selected FIFO starts empty** (#909, PR #911,
+   operator-held). It is the Interface row's recorded failure.
+4. **Finish the two evidence studies on the unmet rows.** Raw rate (#600, PR #620: sample-before-combine and a
+   three-inversion ring): the operator rejected the amendment to 50 kbps on 2026-12-20 and kept > 1 Mbps as
+   an unmet target ([ruling](https://github.com/2AMLogic/sky130-trng/pull/620#issuecomment-7902480091)).
+   PR #620 records that in DR-0010; it is approved as a partial delivery of #600 and held for
+   [ratification](https://github.com/2AMLogic/sky130-trng/pull/620#issuecomment-7904295527). The fleet
+   baseline and the remaining five-stage tt and three-stage ss measurements stay open under #600. Area
+   (#599, PR #612: each structural option DR-0010 names) is evidence only and decides nothing about its
+   target.
+5. **Signoff plumbing under the milestone cadence** ([`CLAUDE.md`](../CLAUDE.md)): run the strict item-7
+   checks once in the record producer (#939, PR #950; PR #903 makes routine drift advisory), drop the fixed
+   equivalence claim from RTL-cosim reports (#767, PR #772), and guard that every `test_*.py` is wired into
+   CI (#230, draft PR #231).
+6. **Get the open_pdks re-pin green** (#314, PR #316, labelled blocked with a CI failure).
 
 ## Next (unblocked by a named item)
 
-- **Regenerate composite cells, `trng_digital`, `trng_whole` and the pex libraries under 0.8.0** (#371, PR
-  #382). Done when every cell is DRC and LVS clean with 0.8.0 provenance and `compose-cell.py --check` passes in
-  a clean venv. After #381.
-- **Move the layout klt pin** in `pdk-nightly.yml`, `layout/pdk.json` and `REPRODUCE.md` together (#372). Done
-  when `pdk-nightly` is green, which closes #383 and the tracker #366. After #371.
+- **Reconcile #307 against the landed matrix record.** After #862 (PR #878 merged). The superseding record is
+  already produced on that PR, so no further fleet run or record is scheduled: check #307's acceptance
+  criteria against the record once it is on `main`. Close only when all twelve points are MET there. O5d, O7
+  and O8 stay UNMET under DR-0017, so this does not by itself meet #18 AC3.
+- **Route and electrically verify the two-word digital macro**, with functional and SDF replay (#702,
+  `loom:important`). After #371. It is the route the retired digital citations (DRC, LVS, power delivery,
+  SDF) need on the current RTL.
+- **Recompose the whole block with that macro and measure its drawn area** (#703), which closes the adoption
+  tracker #610 and gives the Area row a measurement. After #702.
+- **Re-cite `7.analog` against a PEX run on the 0.8.0 `sampler_core`** (#952, `loom:important`). After fleet
+  batch access ([2am#9353](https://github.com/2AMLogic/2am/issues/9353)): the 12-corner run needs a worker
+  that can submit to the batch fleet, and the attempts so far launched no job. Merged PR #953 already
+  reconciled the README citation prose with the retired citation. What remains is the run, its append-only
+  record, the manifest citation and the README update that matches it. The digital SDF re-mint (#771) is
+  operator-held; `7.digital` stays uncited until the SDF-timed run is repeated on the two-word route (#702).
+- **Measured per-supply currents for static IR and digital dynamic power** (#308, `loom:important`), replacing
+  the assumed ring loads. After #307; it also supplies the whole-block active-power record the Power row and
+  #921 wait on.
 - **Re-qualify reference records under open_pdks `f6eeac7`** (#315). After #314; old records stay append-only.
-- **Finish DR-0017 option (b)** (#431): boundary-load model and Liberty deck per (T, Vdd) point stated with
-  their source, a measured full-block run, and `GRID_TIMEOUT_S` / `poll_timeout_s` set from it. After the
-  gate-model realisation (#486, landed above). A rate over the 3480 s ceiling is recorded as a negative result
-  and stops there.
-- **Run the 12-point whole-block matrix** (#307): tt/ss/ff at the four ratified (T, Vdd) points, reduced with
-  `reduce-whole-block.py --emit-record`. After #431. O5d, O7 and O8 stay UNMET under DR-0017, so this does not
-  by itself meet #18 AC3.
-- **Measured per-supply currents for static IR and digital dynamic power** (#308), replacing the assumed ring
-  loads. After #307; the `klt power` coverage limit is klayout-tools#3124.
-- **T1 item 7, analog: a `klt pex` report for `sampler_core`** cited in the manifest. After #372, so the report
-  is produced by the pinned tool on regenerated cells. No issue yet.
 
 ## Later (each needs an answer first)
 
-- **T1 item 5, both partitions.** Which spec does the grader read as ratified? DR-0010 is the packet for the
-  README target table; DR-0004 gates the digital row. The digital STA and functional reports already exist.
-- **T1 item 6.** Answered for the analog partition (#598): `sim/local-mismatch-monte-carlo/yield/`
-  carries the campaign as three `klt yield` reports (tt/ss/ff, seed + sample count recorded, the
-  mismatch-free `arr0`/`smp0` control beside them), cited in `signoff/block-manifest.json`. The one
-  statistical spec row is **Raw min-entropy per bit** (ring-pair lock proximity, the `Q_array` margin and
-  the `<v(xo)>/vnom` band are DR-0003/DR-0005 design margins, not target-table rows). The item stays
-  `unmet`/`partial_coverage` on purpose: `H_bias` is only an upper bound on the row quantity, the row
-  states no target yield (the reports run `status: reported`, making no yield claim), and the row is
-  unratified -- ratification, named on #3, is the single gate on the committed untagged citations
-  (they assert the manifest's rows, `uncovered_rows: []`; klayout-tools#5490 only ever affected
-  `spec_row`-tagged measurements, and no negative control is declared); tt's 60/1800
-  pairings below the floor stay linked to #221. 6.digital
-  (`not_applicable`, no statistical row) is written down ready in #598's PR description, unapplied until
-  ratification. Follow-up, not blocking: a seeded-defect campaign to feed `klt yield`'s
-  `negative_control` field.
-- **Raw min-entropy below the floor at tt** (#221, DR-0013 in PR #249): amend the floor, the operating point or
-  the lock-proximity criterion, or add trim or selection?
-- **Raw rate and area.** Both targets are unmet by the chosen architecture (about 78 kbps ceiling; 2.52x area).
-  DR-0010 presents the dispositions; nothing is decided.
-- **External interface.** DR-0011 recommends a wrapper against an assumed pin budget; no wrapper exists and the
-  `ro_mon` monitor pin is not implemented. Is the budget assumption right?
+- **Active power: adopt G+X, measure first, or relax?** (#921, operator-held.) The operator's 2026-12-21
+  ruling asks for a ranked decision block before ruling; adopting the candidate is a new operator decision
+  (DR-0021), and its raw-bit entropy is open.
+- **Raw min-entropy below the floor at tt** (#221, DR-0013 in PR #249): amend the floor, the operating point
+  or the lock-proximity criterion, or add trim or selection?
+- **Raw rate: what reaches > 1 Mbps?** The target itself is decided: the operator rejected the 50 kbps
+  amendment and kept > 1 Mbps, unmet (2026-12-20; PR #620 carries DR-0010's record of it and awaits
+  ratification). What stays open is how to meet it. PR #620's DR-0010 text leaves the row open pending
+  evidence of sustained raw-tap throughput at the entropy target, and #600's study of the two structural
+  options is unfinished.
+- **Area: hold < 0.05 mm² or amend it?** Not decided. DR-0010 presents both options without a recommendation
+  and waits on the two-word measurement (#702, #703). #599 supplies the evidence; the folded-sampler cell
+  and whole block (#609, #611) are labelled blocked.
+- **T1 item 5, both partitions.** Needs a ratified spec; DR-0010 is the packet for the target table and
+  DR-0004 gates the digital row.
+- **T1 item 6.** `6.analog` cites three `klt yield` reports (#598) and stays unmet on purpose: the one
+  statistical row, raw min-entropy, is unratified and states no target yield. See
+  [`sim/local-mismatch-monte-carlo/`](../sim/local-mismatch-monte-carlo/README.md).
+- **External interface.** DR-0011 recommends a wrapper against an assumed pin budget; no wrapper exists and
+  the `ro_mon` monitor pin is not implemented.
 
 ## Blocked and waiting
 
+- **Ratification.** Seventeen decision records and the README target table are Proposed; the README calls
+  ratification an operator decision. T1 item 5 and the Chipalooza submission status both wait on it. PR #620,
+  which records the raw-rate ruling in DR-0010, is under a Champion ratification hold.
+- **Whole-block chain:** #18 (AC3) <- #170 <- #174 <- #307 and #308 <- #862.
 - **End-of-life Vth drift** (#262, decided 2026-10-15): the operating point is nominal-only for aging.
   End-of-life qualification requires a reliability-backed mission profile and a Vth guard band; the
   ruling sets no numerical guard band and no lifetime, and authorizes no resizing
   ([October 15 ruling](https://github.com/2AMLogic/sky130-trng/issues/262#issuecomment-6202634084)).
-- **Ratification.** Sixteen decision records and the README target table are Proposed. T1 item 5 and the
-  Chipalooza submission status both wait on it.
-- **Whole-block chain:** #18 (AC3) <- #170 <- #174 <- #307 <- #431.
-- **Held PRs:** #464 (netlist through `klt netlist`, #460), #529 (agents-md path fix, #523) and #524 (the
-  t1-report regeneration pin, #514) are approved and held; #316 (the re-pin, #314) and #382 are labelled
-  blocked; #249 (DR-0013) has changes requested; draft #231 (CI wiring guard, #230) is titled as held for
-  #218, which is closed.
-- **Operator-labelled:** #360 (item 1 analog attestation; the row already renders met), #463 and #475 (CI and
-  `package.json` cleanups), #547 (a test tolerance floor that gates nothing at tiny scales), #494 and #491
-  (oversized or duplicated artifacts checked in), #490 (three copies of one helper), #5.
-- **Labelled blocked:** #347 and #356 (evidence bytes in the artifact store, DR-0016 Proposed), #289 (seeded
-  cross-checks beyond nominal PVT), #470 (SPICE continuation-line folders), #495 (the verify-whole split along
-  the #173 seam), #502 (the FV-harness klt reader consolidation, coupled to the SDF record re-mint), #533
-  (an agents-md regeneration regression in flattened installs).
+- **Operator-held:** PRs #878 (#862), #911 (#909), #754 (#749) and #612 (#599); issues #921 and #771; the
+  merge-risk digest #5.
+- **Labelled blocked:** #347 and #356 (evidence bytes in the artifact store, DR-0016 Proposed), #906 (fleet
+  roll-up path resolution), #786 (no CI guard on the area study's record), #470 (SPICE continuation-line
+  folders), #495 (the verify-whole split along the #173 seam).
 - **Upstream:** the klayout-tools issues this repo cites are indexed in [`friction-ledger.md`](friction-ledger.md).
-
-Five open issues carry `loom:issue` with no blocking label as labelled today (2026-11-17): #230, #314 (since
-2026-10-28), #460, #525 and #555. Only #314's work is already on a PR (the held #316), #460's PR #464 is
-approved but held and #230's is draft #231; #525 and #555 have no open PR at all, so a Builder picking either
-starts a fresh branch.
 
 ## Not planned
 
-- A DRBG or seeding semantics: entropy source only.
-- Relaxing a target to make a result pass; changes go through `spec/` with a decision record.
+- A DRBG or seeding semantics: entropy source only ([README](../README.md)).
+- Relaxing a target to make a result pass; changes go through `spec/` with a decision record
+  ([`CLAUDE.md`](../CLAUDE.md)).
+- A < 650 µW active-power allocation or a corner exception: DR-0021 records both as not adopted.
+- Resizing for aging: the #262 ruling authorizes none.
+- Minting signoff evidence after every change; it is minted at milestones ([`CLAUDE.md`](../CLAUDE.md)).
 - A foundry sign-off claim. Verification here is the curated deck and a mixed-level LVS, and the README says so.
+
+## Open direction questions
+
+1. Should the open_pdks re-pin (#314) land before #702 routes the two-word macro, so that the new digital
+   evidence is minted once on `f6eeac7`, or does the route proceed on `c6d73a3` and get re-qualified under #315?
+2. Can target-table rows be ratified one at a time now (DR-0010), or does ratification wait until the
+   two-word area (#703) and whole-block active power (#308) are measured?
+3. The README's maturity ladder ends at a shuttle seat and measured silicon, and no issue tracks either. Is a
+   shuttle seat in scope for this block, and which evidence state gates it?

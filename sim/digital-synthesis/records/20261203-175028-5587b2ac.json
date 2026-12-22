@@ -1,0 +1,82 @@
+{
+  "record_id": "20261203-175028-5587b2ac",
+  "slug": "digital-synthesis",
+  "level": "RTL and mapped gate co-simulation",
+  "timestamp_utc": "2026-12-03T17:50:28.346416+00:00",
+  "repo_sha": "5587b2ac",
+  "rtl_sha256": "eb37fb2dd5540f28467812ebb089d9a5640ff6afe79c36b6269c4fd18d59a66e",
+  "model_sha256": "f6975e86aeff4ca7c3d60d620f4d19402e11d8bb8de80348d4495d17f98b7727",
+  "fifo_depth_words": 2,
+  "seed": 20260905,
+  "pvt": {
+    "process": "tt",
+    "temp_c": 25,
+    "vdd_v": 1.8
+  },
+  "tools": {
+    "klt": "0.4.0",
+    "yosys": "0.67+post",
+    "equiv": "yosys-sequential",
+    "iverilog": "Icarus Verilog version 13.0 (stable) (v13_0)",
+    "open_pdks": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+    "liberty": "sky130_fd_sc_hd__tt_025C_1v80",
+    "liberty_content_hash": "sha256:8e78e14442062dba34d414fca6490b2f6b96038d4510d1438ca44fee31487135"
+  },
+  "replays": "20261203-170822-4eb71307",
+  "stimulus_sha256": "7a44c814f4f980eece64560b6d43553411c59bf111fd519c97f9722961adae6d",
+  "rtl_cosim": {
+    "cycles": 4239,
+    "mismatches": 0,
+    "observations_sha256": "b921af711f502431f5ef12606db7d00cb2018fc4573595b024c4abdc626b263b"
+  },
+  "configs": [
+    {
+      "label": "unconstrained",
+      "netlist_sha256": "55850e01625dd8ff2a288e8c9b85874bac70ea4f08a094f47c33db345e575601",
+      "equivalence": "equivalent",
+      "gate_cosim": {
+        "cycles": 4239,
+        "mismatches": 0,
+        "observations_sha256": "b921af711f502431f5ef12606db7d00cb2018fc4573595b024c4abdc626b263b"
+      },
+      "instance_count": 1748,
+      "area_um2": 16264.3488,
+      "abc_critical_path_ps": 4270.52
+    },
+    {
+      "label": "50khz-constrained",
+      "netlist_sha256": "d7a158ae91c79a01ed6f9f30cf58c11b5a535e2bc130e3c799d9bee89da578bd",
+      "equivalence": "equivalent",
+      "gate_cosim": {
+        "cycles": 4239,
+        "mismatches": 0,
+        "observations_sha256": "b921af711f502431f5ef12606db7d00cb2018fc4573595b024c4abdc626b263b"
+      },
+      "instance_count": 1748,
+      "area_um2": 16179.2672,
+      "abc_critical_path_ps": 5239.14
+    }
+  ],
+  "health_trip_reads": {
+    "phase_start": 2702,
+    "phase_end_exclusive": 2810,
+    "raw_responses_hex": [
+      "c53a387f",
+      "c339cdb1",
+      "00000000",
+      "00000000"
+    ],
+    "raw_nonzero_responses": 2,
+    "conditioned_responses": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "archived_byte_matches": [
+    "manifests/artifacts/digital-rtl-equivalence-20261123-212051-18490379.manifest.json",
+    "manifests/artifacts/digital-synthesis-20261123-212218-18490379.manifest.json"
+  ],
+  "repo_dirty": false
+}
