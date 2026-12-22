@@ -9,6 +9,10 @@ Chronological record of recently merged pull requests and closed issues.
 
 ## Entries
 
+### 2026-12-22
+
+- **PR #903**: feat(signoff): make routine item-7 freshness drift advisory between milestones
+
 ### 2026-12-21
 
 - **PR #961**: docs: refresh the roadmap to 2026-12-21
