@@ -349,6 +349,9 @@
         "content_hash": "sha256:e0e57a2bea8e140e0b866ca6e38b4c95a5c4683be74b0601ac7bfc45f0d76846"
       }
     ],
+    "7.digital": {
+      "file": "sim/digital-sdf-timed-verification/runs/20261203-173259-cf660393/timed-declared.report.json"
+    },
     "7.analog": {
       "file": "sim/pex-sampler-core/runs/20261121-001303-7330672/pex-report.json",
       "content_hash": "sha256:e3ff54a9bb15122298f0d5df817612ed1caacb3b045533f9ba86d009036c2004"
