@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Run the bit-exact directed `trng_digital` suite through the pinned
-`klt functional-verification` interface (klayout-tools 0.8.0) and preserve
+`klt functional-verification` interface (klayout-tools 0.7.0) and preserve
 the tool's NATIVE report -- issue #222.
 
 What runs (every run is `klt functional-verification <request> --format json`,
@@ -33,13 +33,11 @@ Fail-closed: a pin mismatch (klt, cocotb, Icarus), a missing tool, a
 non-passing baseline, a control that is not detected, or a result whose
 test/trace counts disagree with the program, refuses to mint a record.
 
-    # cold start (nothing host-wide is touched). --klt must be absolute: each
-    # request runs from its own directory, so a relative executable does not
-    # resolve there.
+    # cold start (nothing host-wide is touched):
     uv venv .venv && uv pip install --python .venv/bin/python \
-        "klayout-tools==0.8.0" "cocotb==2.0.1"
+        "klayout-tools==0.7.0" "cocotb==2.0.1"
     python3 sim/digital-functional-verification/harness/fv-cosim.py \
-        --klt "$PWD/.venv/bin/klt" --emit-record
+        --klt .venv/bin/klt --emit-record
 """
 
 from __future__ import annotations
@@ -60,7 +58,6 @@ HOME = Path.home().resolve()
 sys.path.insert(0, str(REPO_ROOT / "digital"))
 sys.path.insert(0, str(REPO_ROOT / "sim" / "bin"))
 sys.path.insert(0, str(REPO_ROOT / "layout" / "bin"))
-import _klt_common  # noqa: E402
 from _hashing import sha256_file  # noqa: E402
 
 from evidence_record import mint_behavioral_record  # noqa: E402
@@ -68,7 +65,7 @@ from loadmod import load_module  # noqa: E402
 
 sha256 = partial(sha256_file, prefix=True)
 
-PINS = {"klt": "0.8.0", "cocotb": "2.0.1", "icarus": "13.0",
+PINS = {"klt": "klt 0.7.0", "cocotb": "2.0.1", "icarus": "13.0",
         "engine": "icarus"}
 DEFAULT_SEED = 20260905
 
@@ -183,24 +180,23 @@ def main(argv=None) -> int:
             return 2
 
     # -- pins --------------------------------------------------------------
-    env = {**os.environ, "PDK": args.pdk}
-    try:
-        sim_version = _klt_common.klt_version(env=env, klt=args.klt)
-    except _klt_common.BuildError as exc:
-        print(f"error: klt version read failed: {exc}", file=sys.stderr)
-        return 2
-    if sim_version != PINS["klt"]:
-        print(f"error: klt {sim_version!r} != pinned {PINS['klt']!r}. Use a "
-              f"venv with klayout-tools=={PINS['klt']} (see this file's docstring); "
+    ver = subprocess.run([args.klt, "--version"], capture_output=True, text=True)
+    klt_version = ver.stdout.strip() or ver.stderr.strip()
+    if klt_version != PINS["klt"]:
+        print(f"error: klt {klt_version!r} != pinned {PINS['klt']!r}. Use a "
+              "venv with klayout-tools==0.7.0 (see this file's docstring); "
               "never change the host tool.", file=sys.stderr)
         return 2
 
-    try:
-        pdk_info = _klt_common.pdk_find(args.pdk, env=env, klt=args.klt)
-        libs_ref = _klt_common.libs_ref_of(pdk_info)
-    except _klt_common.BuildError as exc:
-        print(f"error: klt pdk find failed: {exc}", file=sys.stderr)
+    env = {**os.environ, "PDK": args.pdk}
+    pk = subprocess.run([args.klt, "pdk", "find", "--pdk", args.pdk,
+                         "--format", "json"], capture_output=True, text=True,
+                        env=env)
+    if pk.returncode != 0:
+        print(f"error: klt pdk find failed: {pk.stderr.strip()}", file=sys.stderr)
         return 2
+    pdk_info = json.loads(pk.stdout)
+    libs_ref = Path(pdk_info["assets"]["libs_ref"])
     prim = libs_ref / "sky130_fd_sc_hd" / "verilog" / "primitives.v"
     cells = libs_ref / "sky130_fd_sc_hd" / "verilog" / "sky130_fd_sc_hd.v"
     for f in (prim, cells):
@@ -397,9 +393,9 @@ def main(argv=None) -> int:
 
     iverilog_v = rtl_cosim.iverilog_version()
     repro = ("uv venv .venv && uv pip install --python .venv/bin/python "
-             "\"klayout-tools==0.8.0\" \"cocotb==2.0.1\" && "
+             "\"klayout-tools==0.7.0\" \"cocotb==2.0.1\" && "
              "python3 sim/digital-functional-verification/harness/fv-cosim.py "
-             "--klt \"$PWD/.venv/bin/klt\" --emit-record")
+             "--klt .venv/bin/klt --emit-record")
     native_cmd = (f"TRNG_FV_SEED={args.seed} .venv/bin/klt functional-verification "
                   "<run>/request.json --format json   "
                   "# (+ --mutations <run>/proposals.json for the mutation runs; "
@@ -415,7 +411,7 @@ def main(argv=None) -> int:
     a = L.append
     a("## Configuration")
     a("")
-    a(f"- native interface: `klt functional-verification` ({sim_version}), engine "
+    a(f"- native interface: `klt functional-verification` ({klt_version}), engine "
       f"`icarus` {PINS['icarus']}, cocotb {PINS['cocotb']}; every number below is read "
       "from the tool's own JSON report (`report.json` per run, preserved), whose "
       "verdict is derived by the tool from cocotb's `results.xml` (preserved).")
@@ -532,7 +528,7 @@ def main(argv=None) -> int:
         "mutation_testing": mutation,
         "item5_review": item5,
         "input_hashes": input_hashes,
-        "pins": {**PINS, "klt_version_reported": sim_version,
+        "pins": {**PINS, "klt_version_reported": klt_version,
                  "pdk": {"variant": pdk_info.get("variant"), "version": pdk_info.get("version")}},
         "program": {"seed": args.seed, "cycles": n_cycles,
                     "phases": [{"name": n_, "start": s_, "end": e_} for n_, s_, e_ in phases]},
@@ -541,7 +537,7 @@ def main(argv=None) -> int:
     rid = mint_behavioral_record(
         repo_root=REPO_ROOT, slug="digital-functional-verification",
         claim=("The directed bit-exact trng_digital suite ({} cycles, {} phases) passes through the "
-               "pinned native `klt functional-verification` interface (klayout-tools 0.8.0, cocotb 2.0.1, "
+               "pinned native `klt functional-verification` interface (klayout-tools 0.7.0, cocotb 2.0.1, "
                "Icarus 13.0) on both the RTL and the routed sky130_fd_sc_hd netlist at functional/unit-delay "
                "level against the independent behavioural model; an xor->and routed netlist, truncated, "
                "dropped and missing observations all fail the same path. Not SDF-timed (not item 7); the "
@@ -549,7 +545,7 @@ def main(argv=None) -> int:
         body_md=body, summary=summary,
         level="gate (post-route as-built netlist, functional/unit-delay -- NOT SDF-timed)",
         seeds={"cosim_stimulus_seed": args.seed, "cocotb_random_seed": 1},
-        tools={"klt": sim_version, "cocotb": PINS["cocotb"], "iverilog": iverilog_v},
+        tools={"klt": klt_version, "cocotb": PINS["cocotb"], "iverilog": iverilog_v},
         artifacts=arts)
     print(f"\nrecord id: {rid}", file=sys.stderr)
     return 0
