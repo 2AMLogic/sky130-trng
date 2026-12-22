@@ -151,8 +151,10 @@ def repin_pex(root, run):
 
 
 class ArchivedDigitalRequest(unittest.TestCase):
+    rid = "20261203-173259-cf660393"
+
     def test_changed_public_request_fails_both_modes_and_keeps_its_recorded_pin(self):
-        rid = "20261203-173259-cf660393"
+        rid = self.rid
         run = Path(fx.SLUG) / "runs" / rid
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -176,6 +178,31 @@ class ArchivedDigitalRequest(unittest.TestCase):
             record = json.loads((root / fx.SLUG / "records" / f"{rid}.json").read_text())
             self.assertEqual(json.loads(pins_path.read_text())[chk.DECLARED_REQUEST], recorded)
             self.assertEqual(record["input_hashes"][chk.DECLARED_REQUEST], recorded)
+
+    def test_missing_request_pin_fails_both_modes_even_with_live_drift(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_digital_fixture(root, rid=self.rid)
+            run = Path(fx.SLUG) / "runs" / self.rid
+            inventory = root / run / "input-hashes.json"
+            pins = json.loads(inventory.read_text())
+            del pins[chk.DECLARED_REQUEST]
+            inventory.write_text(json.dumps(pins))
+            fx.repin(root, run)  # Sync the same omission into the fixture record.
+
+            params = Path("digital/model/params.py")
+            for drift in (False, True):
+                if drift:
+                    with (root / params).open("ab") as source:
+                        source.write(b"\n")
+                for mode in ("--advisory", "--require"):
+                    with self.subTest(drift=drift, mode=mode):
+                        result = subprocess.run([sys.executable, chk.__file__, "--repo-root", tmp, mode],
+                                                capture_output=True, text=True)
+                        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                        self.assertIn(f"mandatory pin missing: {chk.DECLARED_REQUEST}", result.stderr)
+                        if drift and mode == "--advisory":
+                            self.assertIn(f"warning: record {self.rid}: DRIFT {params}", result.stdout)
 
 
 class RequireFlag(unittest.TestCase):

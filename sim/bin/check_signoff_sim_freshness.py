@@ -425,14 +425,10 @@ def check_sdf_report(root, report_path, record, citation=None):
             or environment.get("results_xml") != baseline_xml):
         return [f"{tag}: expected the recorded timed-declared baseline report"]
     request_path = report_path.with_name("timed-declared.request.json")
-    if record.get("artifact_manifest"):
+    if "artifact_manifest" in record:
         problems = check_sdf_archive(root, report_path.parent.relative_to(root), record)
         if problems:
             return problems
-        # _check_pins rehashes this file and checks agreement with the record.
-        pins = record.get("input_hashes")
-        if not isinstance(pins, dict) or DECLARED_REQUEST not in pins:
-            return [f"{tag}: missing archived {request_path.name} digest"]
         request_path = root / DECLARED_REQUEST
     elif request_path.relative_to(root).as_posix() not in artifacts:
         return [f"{tag}: record does not list {request_path.name}"]
@@ -559,8 +555,13 @@ def check(root, manifest_path, item=DEFAULT_ITEM, required=False):
         if rec.get("record_id") != rid:
             problems.append(f"{tag}: {record_path.relative_to(root)} has record_id "
                             f"{rec.get('record_id')!r}")
-        if rec.get("input_hashes") != hashes:
+        recorded_pins = rec.get("input_hashes")
+        if recorded_pins != hashes:
             problems.append(f"{tag}: record input_hashes differ from the run's input-hashes.json")
+        if item == DEFAULT_ITEM and "artifact_manifest" in rec:
+            if (not isinstance(recorded_pins, dict) or DECLARED_REQUEST not in recorded_pins
+                    or DECLARED_REQUEST not in hashes):
+                problems.append(f"{item} {tag}: mandatory pin missing: {DECLARED_REQUEST}")
 
     # declared contract: required pins present
     required = list(REQUIRED_FILES + REQUIRED_DECOMPRESSED + [ORACLE_KEY]
