@@ -9,6 +9,51 @@ Chronological record of recently merged pull requests and closed issues.
 
 ## Entries
 
+### 2026-12-21
+
+- **PR #961**: docs: refresh the roadmap to 2026-12-21
+- **PR #960**: feat(sim): record the non-nominal PVT transistor raw-bit cross-check
+- **PR #924**: fix: require all three netlist digests to agree in Vth-drift replay
+- **Issue #289** (closed): Extend seeded transistor raw-bit model cross-checks beyond nominal PVT
+- **Issue #692** (closed): corner-run repo_state() reports dirty: false when git status cannot run, and mint_record has no working-tree disclosure
+- **Issue #360** (closed): T1 item 1 (Design sources, analog partition): attest schematic-to-netlist freshness with klt signoff --attest 1 where xschem runs
+- **Issue #865** (closed): sim: x_snap_valid reads logic LOW at ff/+125C/1.98V extracted in Ts=20us sampler_core run (root cause)
+- **Issue #857** (closed): Resolve scoped netlist paths in synthesize-and-verify.py with the host klt
+- **Issue #796** (closed): Remove the Vth-drift replay fallback that masks a mismatched response digest
+
+### 2026-12-20
+
+- **Issue #596** (closed): Whole-block PVT (DR-0017 option b): build the coupled analog + gate-model deck and measure one fleet run to size the 12-point matrix
+
+### 2026-12-19
+
+- **PR #959**: feat: measure the G+X sampler core on its own extracted layout
+- **Issue #773** (closed): Infra: host defaults.json (208 KB) breaks loom_resolve_config's jq merge with E2BIG
+
+### 2026-12-17
+
+- **PR #956**: Bump Repo Skills 0.27.8 -> 0.29.20
+
+### 2026-12-16
+
+- **PR #955**: fix: pin both FV harnesses to klt 0.8.0 via the shared readers
+- **Issue #502** (closed): Migrate both FV harnesses to shared klt readers and pin the simulator to 0.8.0
+
+### 2026-12-12
+
+- **Issue #372** (closed): Move the layout klt pin (pdk-nightly.yml, pdk.json, REPRODUCE.md) to klayout-tools 0.8.0
+
+### 2026-12-11
+
+- **PR #953**: docs(signoff): reconcile analog citation status and provenance
+
+### 2026-12-10
+
+- **PR #951**: fix(layout): complete klayout-tools 0.8.0 layout regeneration and nightly pin move
+- **PR #941**: chore(loom): drop the repo-owned generate-agents-md.sh fork
+- **Issue #383** (closed): pdk-nightly is red
+- **Issue #927** (closed): Drop the repo-owned generate-agents-md.sh generator: resync now delivers .loom/AGENTS.md in a format the fork cannot reproduce
+
 ### 2026-12-08
 
 - **PR #931**: ci: update the nightly grader reference and simplify the characterization gate
@@ -560,137 +605,4 @@ Chronological record of recently merged pull requests and closed issues.
 - **PR #351**: feat(sim): add timestep-convergence harness so T1 item 9 attests
 - **PR #349**: feat(sim): store new run evidence in the artifact store, commit only manifests
 - **Issue #348** (closed): T1 item 9: commit the testbench for sim/ro-ring-timestep-convergence (or declare it unclaimed) and re-attest
-
-### 2026-10-21
-
-- **PR #339**: ci: remove report-loom-ui job and OIDC permission from pdk-nightly
-- **Issue #338** (closed): Drop the report-loom-ui job from pdk-nightly (CI pushes nothing; no OIDC)
-
-### 2026-10-20
-
-- **PR #343**: refactor(sim): share one importlib path loader across sim scripts
-- **Issue #342** (closed): Consolidate 11 copy-pasted importlib _load helpers into one shared loader
-
-### 2026-10-19
-
-- **PR #336**: refactor: remove unused tautological family_false_alarm_bound
-- **Issue #335** (closed): Remove family_false_alarm_bound: unused tautology (always returns 2**-alpha)
-
-### 2026-10-18
-
-- **PR #329**: sim(whole-block): record fleet startup probe that failed at ngspice parse
-- **PR #328**: fix(sim): correct whole-block stimulus levels, probe measurements and reducer omission handling
-
-### 2026-10-17
-
-- **PR #323**: feat(signoff): cite artifact-anchored generic evidence for T1 items 1, 2, 9, 10
-- **Issue #320** (closed): T1 items 1, 2, 9, 10: cite artifact-anchored inventory envelopes for both partitions
-- **PR #322**: feat: map remaining spec rows to evidence and cite item 8 via generic envelope
-- **Issue #321** (closed): T1 item 8: map the four unmapped characterization rows to their committed records, then cite the report
-
-### 2026-10-15
-
-- **PR #318**: feat(sim): lag-count monitor study — DR-0015 Proposed, additive model, coverage and area evidence
-- **Issue #301** (closed): DR request: on-chip coverage of correlated/periodic raw streams (RCT/APT miss balanced periodic sources)
-- **PR #286**: Guard active SDF signoff evidence against changed simulation inputs
-- **Issue #285** (closed): Guard active SDF signoff evidence against changed simulation inputs
-- **PR #218**: ci: run volume-model and ripple-reduction tests in PR-blocking job
-- **Issue #217** (closed): CI: run test_raw_bit_volume_model and test_ripple_reduction in the PR-blocking lint job
-- **Issue #162** (closed): README: embed the fleet burndown chart (one line)
-
-### 2026-10-12
-
-- **PR #311**: feat(sim): lock-resolution campaign for the supply-ripple evidence (#288)
-- **Issue #288** (closed): Resolve near-frequency supply injection-lock brackets with longer observation windows
-- **PR #309**: Whole-block characterization attempt: partial static IR, 12-point matrix explicitly Unmet (Part of #174)
-- **PR #306**: ci(pdk-nightly): record nightly failures on loom-ui
-
-### 2026-10-11
-
-- **PR #303**: Whole-block verify: informational density and naive antenna-ratio estimates (#283)
-- **Issue #283** (closed): Whole-block verify: informational metal/poly density and naive antenna-ratio estimates (split from #281)
-- **PR #302**: feat(sim): health-test detection coverage on correlated/periodic streams (#300)
-- **Issue #300** (closed): Health-test detection coverage against correlated / injection-locked raw streams
-- **PR #299**: docs(sim): #289 batch retry still blocked by runner/client version mismatch
-- **PR #298**: Friction ledger: index of cited klayout-tools issues with CI coverage check
-- **Issue #295** (closed): Friction ledger: in-repo index of filed klayout-tools issues with CI coverage check
-- **PR #297**: feat(spec): index DR-0011 and add decision-record index checker (#296)
-- **Issue #296** (closed): Decision-record index consistency check (DR-0011 missing from spec/README.md)
-- **PR #294**: docs: top-level REPRODUCE.md cold-start index with CI consistency check
-- **Issue #292** (closed): Top-level REPRODUCE.md cold-start index with CI consistency check (T1 items 9/10)
-- **PR #293**: feat(signoff): aggregated characterization report + CI staleness gate (#291)
-- **Issue #291** (closed): Aggregated characterization report generator with CI staleness gate (T1 item 8)
-- **PR #290**: feat(sim): non-nominal PVT seeded transistor raw-bit cross-check (generator, reducer, controls)
-- **PR #287**: feat(sim): XOR combining-gate alternatives evidence for the raw-rate decision (#282)
-- **Issue #282** (closed): Evidence for the raw-rate decision: measure XOR combining-gate alternatives against the ~78 kbps bandwidth ceiling
-- **PR #284**: feat(verify): audit klt-inapplicable DRC rules and unruled layers against the composed GDS
-- **Issue #281** (closed): Whole-block DRC: audit the 45 klt-inapplicable deck rules and 19 unruled stream layers against the composed GDS
-- **PR #280**: fix(sim): reject summary collisions with behavioral evidence provenance
-- **Issue #276** (closed): Reject summary collisions with behavioral evidence provenance
-- **PR #279**: fix(sim): publish complete evidence bundles with exclusive id reservation
-- **Issue #277** (closed): Publish complete evidence bundles with exclusive record ID reservation
-- **PR #275**: Reject colliding artifact basenames before minting behavioral evidence
-- **Issue #273** (closed): Reject colliding artifact basenames before minting behavioral evidence
-- **Issue #278** (closed): Auditor: guard telemetry dispositions and read-only S3 refinement
-
-### 2026-10-10
-
-- **PR #272**: feat(sim): restart-matrix reduction + behavioural known-answer record for the C5 restart dataset
-- **Issue #267** (closed): Restart-matrix (SP 800-90B restart-test shape) reduction with behavioral known-answer record, ahead of silicon
-- **Issue #270** (closed): Auditor guard telemetry: cloud-cli:aws s3 (rm|rb|cp|mv|sync|mb)
-- **PR #271**: feat(sim): protect measurements/ records and raw captures with append-only guard
-- **Issue #269** (closed): Protect silicon measurement records and raw captures with the existing append-only CI guard
-- **PR #268**: ci(pdk-nightly): reproduce whole-block composition and baseline DRC/LVS (#264)
-- **Issue #264** (closed): PDK nightly: reproduce composed whole-block geometry and baseline DRC/LVS
-- **PR #266**: feat(sim): protect record-associated runs/ and corners/ artifacts in append-only guard
-- **Issue #265** (closed): Preserve raw run artifacts associated with append-only simulation records
-- **Issue #259** (closed): Auditor guard telemetry: gh-api-rawfield-body-literal-at
-- **PR #263**: feat(sim): bounded Vth-shift sensitivity of the RO array across PVT (#254)
-- **Issue #254** (closed): End-of-life drift: bounded Vth-shift (BTI/HCI) derate of the RO array across PVT
-- **Issue #258** (closed): Auditor guard telemetry: worktree-write-confinement-unresolved-var
-- **Issue #244** (closed): Decision record: DR-0004 external interface vs the assumed Challenge #4 pin budget (brief §2 re-map)
-- **Issue #208** (closed): Decision record needed: RO-array supply-quality requirement (droop/ripple) from #200 evidence
-- **Issue #250** (closed): Gate digital P&R success on extracted final-route Liberty electrical limits
-- **Issue #253** (closed): Raw-bit statistical evidence at SP 800-90B standard sample size (>= 2^20 bits per stream)
-- **Issue #251** (closed): Measure repaired digital floorplan compaction with 16-corner electrical closure
-- **Issue #256** (closed): Silicon characterization plan: claim-to-measurement table, observability audit, measurements/ layout
-- **PR #247**: docs(spec): DR-0011 Proposed -- external interface vs assumed Challenge #4 pin budget
-- **PR #248**: docs(spec): DR-0012 Proposed -- RO-array supply-quality requirement (#208)
-- **PR #252**: Gate digital P&R on extracted final-route Liberty electrical limits
-- **PR #255**: feat(sim): 2^20-bit raw-bit streams and min-H shift vs 2^17 (#253)
-- **PR #257**: sim: repaired floorplan compaction with 16-corner electrical closure (#251)
-- **PR #260**: docs(spec): silicon characterization plan, DR-0014 Proposed, measurements/ layout contract (#256)
-- **PR #245**: feat(sim): conditioned-output (DATA) battery + estimator evidence (#243)
-- **PR #241**: docs: sync sim/README slug index and Challenge #4 sign-off row 3 (#240)
-- **PR #242**: docs(spec): DR-0010 target-table reconciliation packet (Proposed)
-- **PR #238**: feat(digital): constraint-driven electrical-limit repair study with 16-corner final-route audit (#236)
-- **Issue #243** (closed): Conditioned-output (DATA) statistical evidence: run the CRC-32 conditioner over the volume-campaign raw streams
-- **Issue #240** (closed): docs: sync sim/README slug index and Challenge #4 sign-off row 3 with delivered evidence
-- **Issue #239** (closed): Spec: DR-0010 target-table reconciliation packet (rate, area, power rows) for operator ratification
-- **Issue #236** (closed): Digital physical closure: repair and audit low-voltage Liberty slew/capacitance violations
-- **Issue #235** (closed): Auditor guard telemetry: worktree-write-confinement-unresolved-var
-
-### 2026-10-09
-
-- **PR #237**: CI: enforce sim/ append-only record rule (#232)
-- **PR #234**: sim: digital floorplan-compaction feasibility study (#226)
-- **PR #229**: Add SDF-annotated routed digital verification with annotation controls (#227)
-- **PR #225**: feat(layout): native supply ERC for routed trng_digital; cite item 11.digital
-- **PR #224**: feat(sim): native klt functional-verification evidence for the digital suite
-- **PR #220**: Local-mismatch Monte Carlo of RO array spread and sampler offset/bias
-- **PR #219**: Wake-up transient campaign vs DR-0004 start-up window (partial, #216)
-- **PR #214**: Cite delivered digital DRC/LVS evidence in T1 manifest (#211)
-- **PR #213**: Refresh current sign-off status and simulated-stream documentation
-- **PR #209**: Supply-ripple and injection-lock robustness campaign for the RO array (#200)
-- **Issue #232** (closed): CI: enforce the sim/ append-only record rule (fail PRs that modify, rename or delete committed records)
-- **Issue #226** (closed): Measure digital floorplan compaction feasibility against the unchanged area target
-- **Issue #223** (closed): Verify routed digital supplies and well ties with native ERC evidence
-- **Issue #227** (closed): Add SDF-annotated routed digital verification with annotation controls
-- **Issue #210** (closed): Guard telemetry: retain containment for unresolved scratch-write variables
-- **Issue #222** (closed): Record native digital functional-verification evidence alongside routed STA
-- **Issue #207** (closed): Guard telemetry: retain shared-stash creation protection
-- **Issue #215** (closed): Local-mismatch Monte Carlo of RO array frequency spread and sampler decision offset/bias
-- **Issue #211** (closed): Refresh T1 manifest with eligible delivered digital physical evidence
-- **Issue #212** (closed): Refresh current sign-off status and simulated-stream documentation
-- **Issue #200** (closed): Supply-ripple and injection-lock robustness campaign for the RO array (transistor level)
 

@@ -3,19 +3,20 @@
 This backlog snapshot is generated from GitHub labels.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-08T19:42:41Z (snapshot; compare against live labels)_
+_Generated: 2026-12-22T08:09:45Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
-- **#612**: sim/area-limiter-study: measure FIFO storage and compare whole-block floorplans *(held: blocked by 2AMLogic/sky130-trng#938)*
-- **#941**: chore(loom): drop the repo-owned generate-agents-md.sh fork *(held: champion ratification hold)*
+- **#620**: feat(sim): raw-rate row options evidence -- sample-before-combine and 3-inversion ring study *(held: champion ratification hold)*
+- **#878**: fix(gate-model): emit one delay per primitive so a gate cannot lose a transition under the coupled solver *(held)*
 
 ## Very Important
 
 `loom:very-important` (one counts per workspace); every stage takes these first.
 
 - **#307**: Run and record the 12-point coupled whole-block PVT matrix on the klt batch fleet *(held)*
+- **#862**: Re-realise the gate model so a d_genlut cannot lose a transition under the coupled solver (follow-up of #853)
 
 ## Important
 
@@ -24,12 +25,9 @@ Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human 
 - **#174**: Whole-block characterization: post-layout PVT, dynamic power and IR evidence *(held)*
 - **#308**: Whole-block static IR and digital dynamic power: replace assumed loads with measured per-supply currents (follow-up of #174) *(held)*
 - **#314**: Re-pin open_pdks to f6eeac7 (ciel) — fleet retires volare c6d73a3
-- **#372**: Move the layout klt pin (pdk-nightly.yml, pdk.json, REPRODUCE.md) to klayout-tools 0.8.0 *(held)*
 - **#381**: verify-whole: adapt the whole-block harness to klayout-tools 0.8.0 VNB handling
-- **#383**: pdk-nightly is red *(held)*
 - **#702**: Route and electrically verify the production depth-2 digital macro, including functional and SDF replay *(held)*
-- **#862**: Re-realise the gate model so a d_genlut cannot lose a transition under the coupled solver (follow-up of #853)
-- **#865**: sim: x_snap_valid reads logic LOW at ff/+125C/1.98V extracted in Ts=20us sampler_core run (root cause) *(held)*
+- **#952**: signoff: reconcile README citation prose with the 0.8.0 manifest pins, and re-cite 7.analog against the 0.8.0 sampler_core PEX *(held)*
 
 ## Ready
 
@@ -41,7 +39,7 @@ _None._
 
 `loom:issue` issues an open linked PR already holds — native admission would refuse them (`OPEN_PR`); listed with the PR and its stage, not counted above.
 
-_None._
+- **#862**: Re-realise the gate model so a d_genlut cannot lose a transition under the coupled solver (follow-up of #853) — open PR #878 (held)
 
 ## In Progress
 
@@ -54,63 +52,51 @@ Issues currently being built (`loom:building`).
 - **#381**: verify-whole: adapt the whole-block harness to klayout-tools 0.8.0 VNB handling
 - **#599**: Area row (< 0.05 mm2): measure each structural option DR-0010 names, starting from the repaired 65 % floorplan, and find what limits the layout
 - **#600**: Raw rate row (> 1 Mbps): evidence study of sample-before-combine and higher-jitter ring options against the rate, power and area rows
-- **#692**: corner-run repo_state() reports dirty: false when git status cannot run, and mint_record has no working-tree disclosure
 - **#749**: ro_array_core recipe no longer rebuilds: 0.8.0 leaf regens moved the taps its declared ports name (compose-cell --check red)
 - **#767**: Remove the unconditional equivalence claim from RTL-cosim reports
-- **#796**: Remove the Vth-drift replay fallback that masks a mismatched response digest
-- **#862**: Re-realise the gate model so a d_genlut cannot lose a transition under the coupled solver (follow-up of #853)
 - **#909**: Always-ready streaming receiver loses words when the selected FIFO starts empty
-- **#927**: Drop the repo-owned generate-agents-md.sh generator: resync now delivers .loom/AGENTS.md in a format the fork cannot reproduce
+- **#939**: Run the strict item-7 milestone checks once in the record producer
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
-- **#903**: feat(signoff): make routine item-7 freshness drift advisory between milestones *(held)*
+_None._
 
 ## Approved (Awaiting Merge)
 
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
 - **#388**: fix(verify): strip klt 0.8.0 VNB from abstracted stubs, regenerate whole-block evidence
-- **#612**: sim/area-limiter-study: measure FIFO storage and compare whole-block floorplans — closes #599 *(held: blocked by 2AMLogic/sky130-trng#938)*
-- **#941**: chore(loom): drop the repo-owned generate-agents-md.sh fork — closes #927 *(held: champion ratification hold)*
+- **#620**: feat(sim): raw-rate row options evidence -- sample-before-combine and 3-inversion ring study *(held: champion ratification hold)*
+- **#878**: fix(gate-model): emit one delay per primitive so a gate cannot lose a transition under the coupled solver — closes #862 *(held)*
 
 ## Proposed
 
 Issues carrying `loom:curated`.
 
-- **#5**: Champion: Merge-Risk Hold Digest *(curated)* *(held)*
 - **#174**: Whole-block characterization: post-layout PVT, dynamic power and IR evidence *(curated)* *(held)*
 - **#221**: Decision record request: local mismatch can cap tt raw-bit H below DR-0004's 0.5 floor; adjacent rings approach 1:1 *(curated)*
 - **#230**: CI: guard that every test_*.py is wired into a CI workflow and path filter *(curated)*
-- **#289**: Extend seeded transistor raw-bit model cross-checks beyond nominal PVT *(curated)* *(held)*
 - **#307**: Run and record the 12-point coupled whole-block PVT matrix on the klt batch fleet *(curated)* *(held)*
 - **#314**: Re-pin open_pdks to f6eeac7 (ciel) — fleet retires volare c6d73a3 *(curated)*
 - **#347**: Adopt the common artifact store for sim evidence (manifests in git, bytes via klt artifact) *(curated)* *(held)*
 - **#371**: Regenerate composite layout cells, trng_digital/trng_whole and pex libraries under klayout-tools 0.8.0 *(curated)*
 - **#381**: verify-whole: adapt the whole-block harness to klayout-tools 0.8.0 VNB handling *(curated)*
-- **#596**: Whole-block PVT (DR-0017 option b): build the coupled analog + gate-model deck and measure one fleet run to size the 12-point matrix *(curated)* *(held)*
 - **#599**: Area row (< 0.05 mm2): measure each structural option DR-0010 names, starting from the repaired 65 % floorplan, and find what limits the layout *(curated)*
 - **#600**: Raw rate row (> 1 Mbps): evidence study of sample-before-combine and higher-jitter ring options against the rate, power and area rows *(curated)*
-- **#692**: corner-run repo_state() reports dirty: false when git status cannot run, and mint_record has no working-tree disclosure *(curated)*
 - **#749**: ro_array_core recipe no longer rebuilds: 0.8.0 leaf regens moved the taps its declared ports name (compose-cell --check red) *(curated)*
 - **#767**: Remove the unconditional equivalence claim from RTL-cosim reports *(curated)*
 - **#771**: 7.digital SDF evidence re-mint is blocked: empty-artifact staging and the post-#347 citation scheme *(curated)* *(held)*
-- **#773**: Infra: host defaults.json (208 KB) breaks loom_resolve_config's jq merge with E2BIG *(curated)* *(held)*
-- **#796**: Remove the Vth-drift replay fallback that masks a mismatched response digest *(curated)*
-- **#857**: Resolve scoped netlist paths in synthesize-and-verify.py with the host klt *(curated)* *(held)*
 - **#862**: Re-realise the gate model so a d_genlut cannot lose a transition under the coupled solver (follow-up of #853) *(curated)*
-- **#865**: sim: x_snap_valid reads logic LOW at ff/+125C/1.98V extracted in Ts=20us sampler_core run (root cause) *(curated)* *(held)*
 - **#909**: Always-ready streaming receiver loses words when the selected FIFO starts empty *(curated)*
 - **#921**: Sampler core power: sizing study to meet the <500 µW whole-block target at ff / 1.98 V *(curated)* *(held)*
-- **#927**: Drop the repo-owned generate-agents-md.sh generator: resync now delivers .loom/AGENTS.md in a format the fork cannot reproduce *(curated)*
+- **#952**: signoff: reconcile README citation prose with the 0.8.0 manifest pins, and re-cite 7.analog against the 0.8.0 sampler_core PEX *(curated)* *(held)*
 
 ## Proposed (Architect / Hermit)
 
 - **#470**: Consolidate the eight hand-rolled SPICE continuation-line folders: three behaviours for the same input across layout and sim scripts *(hermit)* *(held)*
 - **#495**: Continue the #173 seam: move ~500 lines of PDK-free verdict logic out of verify-whole.py into verify_whole_lib.py *(hermit)* *(held)*
-- **#939**: Run the strict item-7 milestone checks once in the record producer *(hermit)* *(held)*
 
 ## Epics
 
@@ -122,14 +108,14 @@ Issues carrying `loom:curated`.
 | Bucket | Count |
 |------|-------|
 | Operator merge-risk holds | 2 |
-| Very important | 1 |
-| Important | 9 |
+| Very important | 2 |
+| Important | 6 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 14 |
-| Held, no other bucket | 13 |
-| PRs awaiting review | 1 |
+| In Progress (`loom:building`) | 11 |
+| Held, no other bucket | 11 |
+| PRs awaiting review | 0 |
 | Approved PRs awaiting merge | 3 |
-| Curated | 25 |
-| Architect / Hermit proposals | 3 |
+| Curated | 17 |
+| Architect / Hermit proposals | 2 |
 | Active epics | 2 |
 <!-- guide:plan-body:end -->

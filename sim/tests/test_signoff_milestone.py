@@ -43,16 +43,20 @@ RUN_URL = "https://github.com/2AMLogic/sky130-trng/actions/runs/1234567890"
 MANIFEST = "signoff/block-manifest.json"
 # This retained run includes the raw control requests and reports.
 CONTROL_RUN = Path(fx.SLUG) / "runs/20261009-172301-8cbd26a"
-ARCHIVE_MANIFEST = Path("manifests/artifacts") / f"digital-sdf-timed-verification-{fx.RID}.manifest.json"
 
 
-def make_digital_fixture(dst):
-    fx.make_tree(dst)
-    if (REPO / ARCHIVE_MANIFEST).is_file():
-        (dst / ARCHIVE_MANIFEST).parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy(REPO / ARCHIVE_MANIFEST, dst / ARCHIVE_MANIFEST)
+def archive_manifest(rid):
+    return Path("manifests/artifacts") / f"digital-sdf-timed-verification-{rid}.manifest.json"
+
+
+def make_digital_fixture(dst, rid=fx.RID):
+    fx.make_tree(dst, rid=rid)
+    manifest = archive_manifest(rid)
+    if (REPO / manifest).is_file():
+        (dst / manifest).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(REPO / manifest, dst / manifest)
     # Older records list their run-local request alongside their report.
-    run = Path(fx.SLUG) / "runs" / fx.RID
+    run = Path(fx.SLUG) / "runs" / rid
     request = run / "timed-declared.request.json"
     if (REPO / request).is_file():
         shutil.copy(REPO / request, dst / request)
@@ -129,6 +133,76 @@ def restore_row(manifest, item, row):
     m = json.loads(manifest.read_text())
     m["evidence"][item] = row
     manifest.write_text(json.dumps(m))
+
+
+def repin_pex(root, run):
+    """Bind the historical PEX report to the fixture's copies of its live inputs
+    (GDS, reference schematic) the way the PEX producer's own digests do, so a
+    live drift -- advisory between milestones -- leaves this fixture consistent."""
+    fx.repin(root, run)
+    pex_path = Path(run) / "pex-report.json"
+    pex = json.loads((root / pex_path).read_text())
+    pex["provenance"]["input"]["content_hash"] = chk.sha((root / chk.PEX_LAYOUT).read_bytes())
+    pex["reference_netlist_sha256"] = chk.sha((root / chk.PEX_SCHEMATIC).read_bytes())
+    (root / pex_path).write_text(json.dumps(pex))
+    manifest = json.loads((root / MANIFEST).read_text())
+    manifest["evidence"][ANALOG]["content_hash"] = pex["provenance"]["input"]["content_hash"]
+    (root / MANIFEST).write_text(json.dumps(manifest))
+
+
+class ArchivedDigitalRequest(unittest.TestCase):
+    rid = "20261203-173259-cf660393"
+
+    def test_changed_public_request_fails_both_modes_and_keeps_its_recorded_pin(self):
+        rid = self.rid
+        run = Path(fx.SLUG) / "runs" / rid
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_digital_fixture(root, rid=rid)
+            request = root / chk.DECLARED_REQUEST
+            pins_path = root / run / "input-hashes.json"
+            recorded = json.loads(pins_path.read_text())[chk.DECLARED_REQUEST]
+            args = [sys.executable, chk.__file__, "--repo-root", tmp, "--item", DIGITAL]
+            for mode in ("--advisory", "--require"):
+                result = subprocess.run([*args, mode], capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+            request.write_bytes(request.read_bytes() + b"\n")
+            for mode in ("--advisory", "--require"):
+                with self.subTest(mode=mode):
+                    result = subprocess.run([*args, mode], capture_output=True, text=True)
+                    self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                    self.assertIn(f"retained artifact mismatch: {chk.DECLARED_REQUEST}", result.stderr)
+
+            fx.repin(root, run)
+            record = json.loads((root / fx.SLUG / "records" / f"{rid}.json").read_text())
+            self.assertEqual(json.loads(pins_path.read_text())[chk.DECLARED_REQUEST], recorded)
+            self.assertEqual(record["input_hashes"][chk.DECLARED_REQUEST], recorded)
+
+    def test_missing_request_pin_fails_both_modes_even_with_live_drift(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_digital_fixture(root, rid=self.rid)
+            run = Path(fx.SLUG) / "runs" / self.rid
+            inventory = root / run / "input-hashes.json"
+            pins = json.loads(inventory.read_text())
+            del pins[chk.DECLARED_REQUEST]
+            inventory.write_text(json.dumps(pins))
+            fx.repin(root, run)  # Sync the same omission into the fixture record.
+
+            params = Path("digital/model/params.py")
+            for drift in (False, True):
+                if drift:
+                    with (root / params).open("ab") as source:
+                        source.write(b"\n")
+                for mode in ("--advisory", "--require"):
+                    with self.subTest(drift=drift, mode=mode):
+                        result = subprocess.run([sys.executable, chk.__file__, "--repo-root", tmp, mode],
+                                                capture_output=True, text=True)
+                        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                        self.assertIn(f"mandatory pin missing: {chk.DECLARED_REQUEST}", result.stderr)
+                        if drift and mode == "--advisory":
+                            self.assertIn(f"warning: record {self.rid}: DRIFT {params}", result.stdout)
 
 
 class RequireFlag(unittest.TestCase):
@@ -357,15 +431,16 @@ class MilestoneRecord(unittest.TestCase):
         # Semantics still match. The archived bytes (including whitespace) must match too.
         request.write_bytes(request.read_bytes() + b"\n")
         self.sha = commit_all(self.root, "change only the public request encoding")
-        self.assert_blocked(f"record {fx.RID}: DRIFT {chk.DECLARED_REQUEST}")
+        self.assert_blocked(f"record {fx.RID}: retained artifact mismatch: {chk.DECLARED_REQUEST}")
 
     def test_archived_request_requires_the_cited_runs_manifest_and_archive(self):
         record = self.root / fx.SLUG / "records" / f"{fx.RID}.json"
         data = json.loads(record.read_text())
         if not data.get("artifact_manifest"):
             self.skipTest("the fixture uses run-local requests")
-        manifest = self.root / ARCHIVE_MANIFEST
-        manifests = (REPO / ARCHIVE_MANIFEST.parent).glob("digital-sdf-timed-verification-*.manifest.json")
+        manifest_path = archive_manifest(fx.RID)
+        manifest = self.root / manifest_path
+        manifests = (REPO / manifest_path.parent).glob("digital-sdf-timed-verification-*.manifest.json")
         other = next(p for p in manifests if p.name != manifest.name)
         original = manifest.read_bytes()
         malformed = json.loads(original)
@@ -673,10 +748,7 @@ class MilestoneRecord(unittest.TestCase):
                     "sim/bin/check_artifact_manifests.py"):
             (self.root / rel).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(REPO / rel, self.root / rel)
-        manifest = self.read_manifest()
-        pex = json.loads((self.root / fx.PEX_EXEMPT_REPORT).read_text())
-        manifest["evidence"][ANALOG]["content_hash"] = pex["provenance"]["input"]["content_hash"]
-        self.manifest.write_text(json.dumps(manifest))
+        repin_pex(self.root, run)
         self.sha = commit_all(self.root, "use the eight native responses and their committed inputs")
         self.mint()
         self.out.unlink()
@@ -795,13 +867,35 @@ class WorkflowWiring(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         text = (REPO / ".github" / "workflows" / "ci.yml").read_text()
-        head, sep, rest = text.partition("\n  signoff-milestone:\n")
+        _, sep, rest = text.partition("\n  signoff-check:\n")
+        assert sep, "ci.yml has no signoff-check job"
+        cls.routine, _, rest = rest.partition("\n  characterization-report-check:\n")
+        _, sep, rest = rest.partition("\n  signoff-milestone:\n")
         assert sep, "ci.yml has no signoff-milestone job"
         cls.job, _, _ = rest.partition("\n  ci-result:\n")
 
     def test_job_is_dispatch_only_and_checks_out_the_immutable_sha(self):
         self.assertIn("if: github.event_name == 'workflow_dispatch'", self.job)
         self.assertIn("ref: ${{ github.sha }}", self.job)
+
+    def test_routine_freshness_steps_are_advisory_only_because_the_gate_is_strict(self):
+        """2am#9146 rollout order, pinned: signoff-check warns on item-7 drift
+        while signoff-milestone exists, requires both rows and blocks on it."""
+
+        def invocations(job):
+            found = set()
+            for line in job.splitlines():
+                line = line.strip()
+                if line.startswith("#") or "sim/bin/check_signoff_sim_freshness.py" not in line:
+                    continue
+                found.add(line.removeprefix("run: "))
+            return found
+
+        self.assertEqual(invocations(self.routine), {
+            "python3 sim/bin/check_signoff_sim_freshness.py --advisory",
+            "python3 sim/bin/check_signoff_sim_freshness.py --item 7.analog --advisory"})
+        # never continue-on-error: that would hide invalid evidence with the drift
+        self.assertNotIn("continue-on-error", self.routine)
 
     def test_the_producer_is_the_only_strict_check_and_precedes_the_upload(self):
         # Issue #939: no duplicate shell list of the required rows; the

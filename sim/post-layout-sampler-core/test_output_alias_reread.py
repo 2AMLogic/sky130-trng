@@ -233,6 +233,34 @@ class CommittedRecords(unittest.TestCase):
             self.assertEqual(rc, 1)
             self.assertIn("check FAIL", err.getvalue())
 
+    def test_changed_digest_or_extra_input_field_fails_historical_replay(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            bad = Path(td) / "bad.json"
+            for slug, paths in _reread_records().items():
+                for key in ("lvs", "descriptor", "library"):
+                    for field, value in (("sha256", "0" * 64), ("unexpected", True)):
+                        with self.subTest(slug=slug, key=key, field=field):
+                            rec = json.loads(paths[0].read_text())
+                            rec["inputs"][key][field] = value
+                            bad.write_text(json.dumps(rec))
+                            err = io.StringIO()
+                            with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
+                                rc = R.main(["--check", str(bad)])
+                            self.assertEqual(rc, 1)
+                            self.assertIn(f"inputs.{key}", err.getvalue())
+                            self.assertIn(field, err.getvalue())
+
+    def test_pinned_historical_digests_match_git_at_the_mint_revision(self) -> None:
+        for rev, entries in R.HISTORICAL_INPUTS.items():
+            if subprocess.run(["git", "-C", str(REPO), "cat-file", "-e", f"{rev}^{{commit}}"],
+                              capture_output=True).returncode != 0:
+                self.skipTest(f"revision {rev} not in this (shallow) clone")
+            for key, (rel, sha) in entries.items():
+                blob = subprocess.run(["git", "-C", str(REPO), "show", f"{rev}:{rel}"],
+                                      capture_output=True, check=True).stdout
+                import hashlib
+                self.assertEqual(hashlib.sha256(blob).hexdigest(), sha, key)
+
     def test_check_refuses_a_record_that_is_not_a_reread(self) -> None:
         other = next(p for p in (REPO / "sim" / R.SLUG_STUDY / "records").glob("*.json")
                      if json.loads(p.read_text()).get("issue") != 942)

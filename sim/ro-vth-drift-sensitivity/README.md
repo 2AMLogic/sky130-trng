@@ -88,7 +88,11 @@ not numerical noise). The
 integrity pins stay hash-exact: the committed
 `.calibration.json`'s own sha256 and all 216 `source_rows.*.row_sha256` pins (under its
 `entries`) are compared with `==` on a SHA-256 against the record's own committed rows; no
-tolerance bridges a hash, and a tampered artifact or row still fails closed.
+tolerance bridges a hash, and a tampered artifact or row still fails closed. Each response's
+own input digest is gated the same way (issue #796): `provenance.input.content_hash` must
+equal the sha256 of the committed netlist *and* the plan's `netlist_sha256` — all three, no
+fallback — so a response filed against another deck fails `--check` even when the stored
+netlist still regenerates byte-identically; the request and all three digests go to stderr.
 
 `--emit-record` refuses to mint a grid record unless a PASSing controls record exists, the generator
 hashes match it, every one of the 222 keys is present exactly once, every row is usable, and every
@@ -227,15 +231,16 @@ How to read it:
   record from its **own** raw responses, and the byte moves do not touch those
   replay legs: the controls record's own `--check` passes, and the documented
   replay `--check records/20261113-150554-fb302c35.json` still reports
-  rows/summary, calibration artifact and "netlists regenerate byte-identically"
-  all MATCH. Since DR-0019
+  matching rows/summary and calibration, byte-identical netlist regeneration
+  and agreement among the response, stored netlist and plan digests. Since DR-0019
   (`spec/decision-records/DR-0019-provenance-pin-exit-contract.md`, resolving
   issue #528), the provenance pins are **reported, not gated**: that replay
   still prints `generator hashes: DIFFER` -- the record pins the pre-#492
-  `aging.py` bytes -- and exits 0, because `check()`'s exit folds only the
-  rows/summary, calibration, netlist-regeneration and manifest legs;
-  byte-identical netlist regeneration (`ok_gen`) is the leg that gates, which
-  is what the refusal message already tells the reader to run.
+  `aging.py` bytes -- and exits 0 because all five replay checks pass:
+  rows/summary, calibration, byte-identical netlist regeneration, input
+  digest agreement and manifest coverage. The regeneration check (`ok_gen`)
+  verifies that the current generator still produces the stored netlists
+  byte-for-byte, which is what the refusal message asks the reader to check.
   `--supersede` never applied the byte pin, because it re-reduces committed
   responses rather than admitting fresh simulation. The pin is restored whenever
   the controls campaign is next re-run for a study extension.

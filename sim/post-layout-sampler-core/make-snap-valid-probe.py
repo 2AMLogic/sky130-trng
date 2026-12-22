@@ -414,9 +414,11 @@ def main(argv: list[str] | None = None) -> int:
     aliases = descriptor_aliases(stale)
     lvs = lvs_assignment()
     design = design_sources()
-    # which design net each extractor net is, by the LVS record
+    # which design net each extractor net is, by the LVS record matching the
+    # library under analysis (the fleet-wiring.json snapshot when stale)
+    lvs_source = STALE_ALIAS_TABLE if stale else LVS_RECORD
     lvs_by_layout = {e["layout"].upper(): e["reference"].lower()
-                     for e in json.loads(LVS_RECORD.read_text())["net_correspondence"]}
+                     for e in json.loads(lvs_source.read_text())["net_correspondence"]}
     ports = {}
     for p in OUTPUT_PORTS:
         net = aliases.get(p)
