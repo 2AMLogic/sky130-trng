@@ -3,13 +3,14 @@
 This backlog snapshot is generated from GitHub labels.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-22T08:09:45Z (snapshot; compare against live labels)_
+_Generated: 2026-12-22T15:59:17Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
 - **#620**: feat(sim): raw-rate row options evidence -- sample-before-combine and 3-inversion ring study *(held: champion ratification hold)*
 - **#878**: fix(gate-model): emit one delay per primitive so a gate cannot lose a transition under the coupled solver *(held)*
+- **#963**: Bump Repo Skills 0.29.20 -> 0.29.29 *(held: champion merge-risk hold)*
 
 ## Very Important
 
@@ -70,6 +71,7 @@ PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-me
 - **#388**: fix(verify): strip klt 0.8.0 VNB from abstracted stubs, regenerate whole-block evidence
 - **#620**: feat(sim): raw-rate row options evidence -- sample-before-combine and 3-inversion ring study *(held: champion ratification hold)*
 - **#878**: fix(gate-model): emit one delay per primitive so a gate cannot lose a transition under the coupled solver — closes #862 *(held)*
+- **#963**: Bump Repo Skills 0.29.20 -> 0.29.29 *(held: champion merge-risk hold)*
 
 ## Proposed
 
@@ -107,14 +109,14 @@ Issues carrying `loom:curated`.
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 2 |
+| Operator merge-risk holds | 3 |
 | Very important | 2 |
 | Important | 6 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
 | In Progress (`loom:building`) | 11 |
 | Held, no other bucket | 11 |
 | PRs awaiting review | 0 |
-| Approved PRs awaiting merge | 3 |
+| Approved PRs awaiting merge | 4 |
 | Curated | 17 |
 | Architect / Hermit proposals | 2 |
 | Active epics | 2 |
