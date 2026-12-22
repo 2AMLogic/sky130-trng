@@ -117,9 +117,8 @@ def repin(root, run):
     sync the record's copy.  A fixture is built from the live tree, which may
     have drifted since its record was minted -- advisory between milestones
     (2AMLogic/2am#9146) -- and every case needs the self-consistent tree that
-    record described.  Run metadata, external, derived and record-local pins
-    are not repository files; an exempt pin (its exemption keys on the recorded
-    digest) is left as recorded."""
+    record described. Preserve run metadata and the recorded digests for
+    external inputs, derived and retained artifacts, and exempt pins."""
     root, run = Path(root), Path(run)
     hashes_path = root / run / "input-hashes.json"
     # A fixture helper only: the real run directories are append-only evidence.
@@ -129,7 +128,7 @@ def repin(root, run):
     exempt = {pin for (path, pin, digest) in chk.PEX_PIN_EXEMPTIONS
               if path == report and hashes.get(pin) == digest}
     for key, digest in hashes.items():
-        if key.startswith(("_", "$")) or key in exempt or Path(key).is_relative_to(run):
+        if key.startswith(("_", "$")) or key in exempt or chk.is_retained_artifact(Path(key), run):
             continue
         if key.endswith(" (decompressed)"):
             archived = root / (key[: -len(" (decompressed)")] + ".gz")

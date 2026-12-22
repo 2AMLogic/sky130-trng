@@ -48,6 +48,7 @@ report (signoff/README.md, "Rendering the report").
   repository file      "<repo-relative path>"          re-hashed
   decompressed         "<path> (decompressed)"         gunzip(<path>.gz) re-hashed
   record-local         baseline SDF + oracle trace     re-hashed from the run dir
+  retained request     public copy of archived request  re-hashed at its pinned path
   derived, not kept    other "derived SDF: ..." pins   present + well-formed only
   external (PDK)       "$PDK_LIBS_REF/..."             present + well-formed only
 
@@ -604,6 +605,11 @@ def _check_pins(problems, notes, tag, hashes, root, run_dir, exemptions=None):
             problems.append(f"{tag}: pin {key!r} is outside the declared input contract")
 
 
+def is_retained_artifact(rel, run):
+    """Archived digital runs pin a public request in an earlier run directory."""
+    return rel.is_relative_to(run) or rel == Path(DECLARED_REQUEST)
+
+
 def _cmp(problems, tag, root, run_dir, key, digest, path, gz=False, archive_digest=None):
     rel = path.relative_to(root)
     try:
@@ -615,7 +621,7 @@ def _cmp(problems, tag, root, run_dir, key, digest, path, gz=False, archive_dige
     if actual == digest:
         return
     detail = f"{key}: recorded {digest[:19]}…, now {actual[:19]}… ({rel})"
-    if path.is_relative_to(run_dir):
+    if is_retained_artifact(rel, run_dir.relative_to(root)):
         problems.append(f"{tag}: retained artifact mismatch: {detail}")
     elif archive_digest is not None and sha(data) == archive_digest:
         problems.append(f"{tag}: inconsistent decompressed pin for the recorded archive: {detail}")

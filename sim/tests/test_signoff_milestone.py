@@ -43,16 +43,20 @@ RUN_URL = "https://github.com/2AMLogic/sky130-trng/actions/runs/1234567890"
 MANIFEST = "signoff/block-manifest.json"
 # This retained run includes the raw control requests and reports.
 CONTROL_RUN = Path(fx.SLUG) / "runs/20261009-172301-8cbd26a"
-ARCHIVE_MANIFEST = Path("manifests/artifacts") / f"digital-sdf-timed-verification-{fx.RID}.manifest.json"
 
 
-def make_digital_fixture(dst):
-    fx.make_tree(dst)
-    if (REPO / ARCHIVE_MANIFEST).is_file():
-        (dst / ARCHIVE_MANIFEST).parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy(REPO / ARCHIVE_MANIFEST, dst / ARCHIVE_MANIFEST)
+def archive_manifest(rid):
+    return Path("manifests/artifacts") / f"digital-sdf-timed-verification-{rid}.manifest.json"
+
+
+def make_digital_fixture(dst, rid=fx.RID):
+    fx.make_tree(dst, rid=rid)
+    manifest = archive_manifest(rid)
+    if (REPO / manifest).is_file():
+        (dst / manifest).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(REPO / manifest, dst / manifest)
     # Older records list their run-local request alongside their report.
-    run = Path(fx.SLUG) / "runs" / fx.RID
+    run = Path(fx.SLUG) / "runs" / rid
     request = run / "timed-declared.request.json"
     if (REPO / request).is_file():
         shutil.copy(REPO / request, dst / request)
@@ -144,6 +148,34 @@ def repin_pex(root, run):
     manifest = json.loads((root / MANIFEST).read_text())
     manifest["evidence"][ANALOG]["content_hash"] = pex["provenance"]["input"]["content_hash"]
     (root / MANIFEST).write_text(json.dumps(manifest))
+
+
+class ArchivedDigitalRequest(unittest.TestCase):
+    def test_changed_public_request_fails_both_modes_and_keeps_its_recorded_pin(self):
+        rid = "20261203-173259-cf660393"
+        run = Path(fx.SLUG) / "runs" / rid
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_digital_fixture(root, rid=rid)
+            request = root / chk.DECLARED_REQUEST
+            pins_path = root / run / "input-hashes.json"
+            recorded = json.loads(pins_path.read_text())[chk.DECLARED_REQUEST]
+            args = [sys.executable, chk.__file__, "--repo-root", tmp, "--item", DIGITAL]
+            for mode in ("--advisory", "--require"):
+                result = subprocess.run([*args, mode], capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+            request.write_bytes(request.read_bytes() + b"\n")
+            for mode in ("--advisory", "--require"):
+                with self.subTest(mode=mode):
+                    result = subprocess.run([*args, mode], capture_output=True, text=True)
+                    self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                    self.assertIn(f"retained artifact mismatch: {chk.DECLARED_REQUEST}", result.stderr)
+
+            fx.repin(root, run)
+            record = json.loads((root / fx.SLUG / "records" / f"{rid}.json").read_text())
+            self.assertEqual(json.loads(pins_path.read_text())[chk.DECLARED_REQUEST], recorded)
+            self.assertEqual(record["input_hashes"][chk.DECLARED_REQUEST], recorded)
 
 
 class RequireFlag(unittest.TestCase):
@@ -372,15 +404,16 @@ class MilestoneRecord(unittest.TestCase):
         # Semantics still match. The archived bytes (including whitespace) must match too.
         request.write_bytes(request.read_bytes() + b"\n")
         self.sha = commit_all(self.root, "change only the public request encoding")
-        self.assert_blocked(f"record {fx.RID}: DRIFT {chk.DECLARED_REQUEST}")
+        self.assert_blocked(f"record {fx.RID}: retained artifact mismatch: {chk.DECLARED_REQUEST}")
 
     def test_archived_request_requires_the_cited_runs_manifest_and_archive(self):
         record = self.root / fx.SLUG / "records" / f"{fx.RID}.json"
         data = json.loads(record.read_text())
         if not data.get("artifact_manifest"):
             self.skipTest("the fixture uses run-local requests")
-        manifest = self.root / ARCHIVE_MANIFEST
-        manifests = (REPO / ARCHIVE_MANIFEST.parent).glob("digital-sdf-timed-verification-*.manifest.json")
+        manifest_path = archive_manifest(fx.RID)
+        manifest = self.root / manifest_path
+        manifests = (REPO / manifest_path.parent).glob("digital-sdf-timed-verification-*.manifest.json")
         other = next(p for p in manifests if p.name != manifest.name)
         original = manifest.read_bytes()
         malformed = json.loads(original)
