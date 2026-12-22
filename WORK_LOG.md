@@ -11,7 +11,9 @@ Chronological record of recently merged pull requests and closed issues.
 
 ### 2026-12-22
 
+- **PR #950**: refactor(signoff): rely on milestone producer for strict item-7 checks
 - **PR #903**: feat(signoff): make routine item-7 freshness drift advisory between milestones
+- **Issue #939** (closed): Run the strict item-7 milestone checks once in the record producer
 
 ### 2026-12-21
 

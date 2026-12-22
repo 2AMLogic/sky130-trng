@@ -3,7 +3,7 @@
 This backlog snapshot is generated from GitHub labels.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-22T15:59:17Z (snapshot; compare against live labels)_
+_Generated: 2026-12-22T20:24:55Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -28,6 +28,7 @@ Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human 
 - **#314**: Re-pin open_pdks to f6eeac7 (ciel) — fleet retires volare c6d73a3
 - **#381**: verify-whole: adapt the whole-block harness to klayout-tools 0.8.0 VNB handling
 - **#702**: Route and electrically verify the production depth-2 digital macro, including functional and SDF replay *(held)*
+- **#703**: Recompose the whole block with the verified two-word FIFO macro and measure its drawn area *(held)*
 - **#952**: signoff: reconcile README citation prose with the 0.8.0 manifest pins, and re-cite 7.analog against the 0.8.0 sampler_core PEX *(held)*
 
 ## Ready
@@ -56,7 +57,6 @@ Issues currently being built (`loom:building`).
 - **#749**: ro_array_core recipe no longer rebuilds: 0.8.0 leaf regens moved the taps its declared ports name (compose-cell --check red)
 - **#767**: Remove the unconditional equivalence claim from RTL-cosim reports
 - **#909**: Always-ready streaming receiver loses words when the selected FIFO starts empty
-- **#939**: Run the strict item-7 milestone checks once in the record producer
 
 ## PRs Awaiting Review
 
@@ -111,10 +111,10 @@ Issues carrying `loom:curated`.
 |------|-------|
 | Operator merge-risk holds | 3 |
 | Very important | 2 |
-| Important | 6 |
+| Important | 7 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 11 |
-| Held, no other bucket | 11 |
+| In Progress (`loom:building`) | 10 |
+| Held, no other bucket | 10 |
 | PRs awaiting review | 0 |
 | Approved PRs awaiting merge | 4 |
 | Curated | 17 |
