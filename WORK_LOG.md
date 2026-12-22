@@ -9,6 +9,27 @@ Chronological record of recently merged pull requests and closed issues.
 
 ## Entries
 
+### 2026-12-21
+
+- **PR #961**: docs: refresh the roadmap to 2026-12-21
+- **PR #960**: feat(sim): record the non-nominal PVT transistor raw-bit cross-check
+- **PR #924**: fix: require all three netlist digests to agree in Vth-drift replay
+- **Issue #289** (closed): Extend seeded transistor raw-bit model cross-checks beyond nominal PVT
+- **Issue #692** (closed): corner-run repo_state() reports dirty: false when git status cannot run, and mint_record has no working-tree disclosure
+- **Issue #360** (closed): T1 item 1 (Design sources, analog partition): attest schematic-to-netlist freshness with klt signoff --attest 1 where xschem runs
+- **Issue #865** (closed): sim: x_snap_valid reads logic LOW at ff/+125C/1.98V extracted in Ts=20us sampler_core run (root cause)
+- **Issue #857** (closed): Resolve scoped netlist paths in synthesize-and-verify.py with the host klt
+- **Issue #796** (closed): Remove the Vth-drift replay fallback that masks a mismatched response digest
+
+### 2026-12-20
+
+- **Issue #596** (closed): Whole-block PVT (DR-0017 option b): build the coupled analog + gate-model deck and measure one fleet run to size the 12-point matrix
+
+### 2026-12-19
+
+- **PR #959**: feat: measure the G+X sampler core on its own extracted layout
+- **Issue #773** (closed): Infra: host defaults.json (208 KB) breaks loom_resolve_config's jq merge with E2BIG
+
 ### 2026-12-17
 
 - **PR #956**: Bump Repo Skills 0.27.8 -> 0.29.20
@@ -584,19 +605,4 @@ Chronological record of recently merged pull requests and closed issues.
 - **PR #351**: feat(sim): add timestep-convergence harness so T1 item 9 attests
 - **PR #349**: feat(sim): store new run evidence in the artifact store, commit only manifests
 - **Issue #348** (closed): T1 item 9: commit the testbench for sim/ro-ring-timestep-convergence (or declare it unclaimed) and re-attest
-
-### 2026-10-21
-
-- **PR #339**: ci: remove report-loom-ui job and OIDC permission from pdk-nightly
-- **Issue #338** (closed): Drop the report-loom-ui job from pdk-nightly (CI pushes nothing; no OIDC)
-
-### 2026-10-20
-
-- **PR #343**: refactor(sim): share one importlib path loader across sim scripts
-- **Issue #342** (closed): Consolidate 11 copy-pasted importlib _load helpers into one shared loader
-
-### 2026-10-19
-
-- **PR #336**: refactor: remove unused tautological family_false_alarm_bound
-- **Issue #335** (closed): Remove family_false_alarm_bound: unused tautology (always returns 2**-alpha)
 
