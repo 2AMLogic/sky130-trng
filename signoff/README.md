@@ -663,17 +663,13 @@ tape-out candidate ref. Its dispatch-only `signoff-milestone` job:
 
 1. checks out the run's immutable `github.sha` — the commit the dispatch
    named, never a branch tip that may have moved since;
-2. runs `sim/bin/check_signoff_sim_freshness.py --require` on both required
-   item-7 rows, `7.digital` and `7.analog`. The rows are declared in
-   `signoff/milestone.py` (`MILESTONE_ITEMS`), not read from the manifest,
-   and `--require` turns a missing citation into a failure that names the
-   row. The routine freshness step in `signoff-check` still passes an
-   uncited row as "nothing to revalidate"; that recovery path is unchanged
-   between milestones;
-3. mints the **item-7 signoff record** (`signoff/milestone.py`) only after
-   both strict checks pass. The script confirms the candidate SHA and runs
-   both checks on a private checkout of that commit. It reads the committed
-   manifest and accepts a `--manifest` override only if its bytes match.
+2. runs `signoff/milestone.py` to verify the candidate SHA and mint the
+   **item-7 signoff record**. The producer declares both required rows
+   (`7.digital` and `7.analog`) in `MILESTONE_ITEMS` and checks them in
+   a private checkout of that commit. A missing citation fails the check
+   and names the row. The producer writes the record only after both checks
+   pass. It reads the committed manifest and accepts a `--manifest`
+   override only if its bytes match.
    The digital check verifies that the citation, results and annotated SDF
    match the recorded `timed-declared` baseline. Both the request and the
    report must name `trng_digital` and its `test_trng_digital_fv` testbench.
@@ -752,10 +748,10 @@ absent mandatory pin or a pin outside the contract still fails the step, and
 behind a drift. The checker's own test suites follow the same contract: their
 live-tree cases fail only on problems that are not drift, and their fixtures
 re-pin the files they copy, so a drifted `main` does not turn them red
-either. `sim/tests/test_signoff_milestone.py` pins the pairing — the routine
-steps carry `--advisory` exactly while the milestone job carries `--require`
-on both rows — since the advisory switch is legitimate only while that gate
-exists. The 2026-12-03 pilot exercised both checks ([run 47094292955](https://github.com/2AMLogic/sky130-trng/actions/runs/47094292955),
+either. `sim/tests/test_signoff_milestone.py` checks the routine
+`--advisory` invocations, exercises the producer's strict checks on both
+rows and verifies that the milestone job runs the producer before upload.
+The 2026-12-03 pilot exercised both checks ([run 47094292955](https://github.com/2AMLogic/sky130-trng/actions/runs/47094292955),
 on `731b2cd2`: a comment-only edit to `digital/model/params.py`, a pinned
 oracle input no attestation inventory lists):
 

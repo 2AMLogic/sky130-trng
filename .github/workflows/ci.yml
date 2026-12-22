@@ -915,17 +915,12 @@ jobs:
   # candidate commit: it checks out the run's immutable `github.sha` (never
   # the branch tip, which can move between dispatch and checkout) and
   # verifies both required item-7 simulation rows against that tree.  The
-  # rows are declared in signoff/milestone.py, never read from the manifest,
-  # so a deleted citation fails the gate instead of passing as "nothing to
-  # revalidate" -- the routine freshness step's documented recovery path,
-  # which signoff-check keeps.  It is also where STALE evidence blocks: the
-  # routine freshness steps in signoff-check run --advisory and only warn on
-  # drift (2AMLogic/2am#9146), so this job is the required check the cadence
-  # rule keeps at the milestone.  signoff/milestone.py re-runs both strict
-  # checks itself and writes nothing unless they pass, so the record cannot
-  # be produced by step order alone.  An absent record, a skipped job, or a
-  # record naming another commit leaves both item-7 claims unsigned -- see
-  # signoff/README.md "Milestone signoff record".  Deliberately NOT in
+  # producer, signoff/milestone.py, declares both rows and checks them in a
+  # private checkout of the candidate. It names any missing or stale row and
+  # writes the record only when both pass. Routine checks in signoff-check
+  # warn on drift between milestones (2AMLogic/2am#9146). An absent record,
+  # a skipped job, or a record for another commit leaves both claims unsigned.
+  # See signoff/README.md "Milestone signoff record". Deliberately NOT in
   # ci-result's `needs`: that aggregate is the push/PR verdict, this job is
   # skipped there by its own `if`, and adding it would give that gate a
   # second skipped reason; the milestone's verdict is the record itself.
@@ -945,12 +940,7 @@ jobs:
       - name: sim/tests/test_signoff_milestone.py (milestone gate tests)
         run: python3 sim/tests/test_signoff_milestone.py
 
-      - name: Strict freshness (both required item-7 rows must be cited and match this tree)
-        run: |
-          python3 sim/bin/check_signoff_sim_freshness.py --item 7.digital --require
-          python3 sim/bin/check_signoff_sim_freshness.py --item 7.analog --require
-
-      - name: Mint the item-7 milestone signoff record (only after both strict checks succeed)
+      - name: Verify both required item-7 rows (strict) and mint the milestone signoff record
         run: |
           python3 signoff/milestone.py \
             --sha "$GITHUB_SHA" \
