@@ -9,6 +9,10 @@ Chronological record of recently merged pull requests and closed issues.
 
 ## Entries
 
+### 2026-12-23
+
+- **PR #963**: Bump Repo Skills 0.29.20 -> 0.29.29
+
 ### 2026-12-22
 
 - **PR #950**: refactor(signoff): rely on milestone producer for strict item-7 checks
@@ -604,11 +608,4 @@ Chronological record of recently merged pull requests and closed issues.
 
 - **PR #357**: docs: scope manifest URI grep claim to manifest files
 - **Issue #350** (closed): Live-verify klt artifact verify on first real sim campaign (follow-up of #347 / PR #349)
-
-### 2026-10-23
-
-- **PR #353**: docs(sim): record ngspice-46 reproduction of ro-ring timestep-convergence points 0 and 4
-- **PR #351**: feat(sim): add timestep-convergence harness so T1 item 9 attests
-- **PR #349**: feat(sim): store new run evidence in the artifact store, commit only manifests
-- **Issue #348** (closed): T1 item 9: commit the testbench for sim/ro-ring-timestep-convergence (or declare it unclaimed) and re-attest
 
