@@ -10,9 +10,12 @@ dependency; the tests skip the groups that need it when it is absent).
 The ngspice ``+``-line folder is ``_pex_rewrite.join_continuations`` (issue
 #638's shared home; imported since #881 rather than forked -- this module's
 own copy silently swallowed a deck that opened with an orphan ``+`` line,
-where the shared one refuses with a ``BuildError``). So importing this module
-by name needs ``layout/bin`` on ``sys.path``; every importer
-(``verify-whole.py``, ``test_verify_whole.py``) puts it there first.
+where the shared one refuses with a ``BuildError``), and the header-only
+read behind ``top_pins`` is its ``_pex_rewrite.fold_header`` (issue #470,
+which retired the private loop that lost a pin on a ``+`` line after a
+comment). So importing this module by name needs ``layout/bin`` on
+``sys.path``; every importer (``verify-whole.py``,
+``test_verify_whole.py``) puts it there first.
 
 Mixed-level comparison boundary (what the generated reference declares)
 ----------------------------------------------------------------------
@@ -68,7 +71,7 @@ from pathlib import Path
 from typing import Protocol, runtime_checkable
 
 from _hashing import sha256_text
-from _pex_rewrite import join_continuations
+from _pex_rewrite import fold_header, join_continuations
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 TOP = "trng_whole"
@@ -362,12 +365,7 @@ def top_pins(text: str, top: str) -> list[str]:
         if re.match(rf"^\.SUBCKT\s+{re.escape(top)}\s*$", l, re.I) or re.match(
             rf"^\.SUBCKT\s+{re.escape(top)}\s", l, re.I
         ):
-            pins = l.split()[2:]
-            j = i + 1
-            while j < len(lines) and lines[j].startswith("+"):
-                pins += lines[j][1:].split()
-                j += 1
-            return pins
+            return fold_header(lines, i)[0][2:]
     raise VerifyError(f".SUBCKT {top} not found in the extracted netlist")
 
 
