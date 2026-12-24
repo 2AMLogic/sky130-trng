@@ -11,6 +11,11 @@ study lag-count monitor (``digital/model/lagcount.py``, experiment J, #301):
 cutoff derivation, the sequential-vs-batch model, window/cutoff edge cases,
 and (when Icarus is installed) RTL-vs-model agreement of the synthesis
 prototype.
+
+That is the one tool-dependent case in this suite. It is guarded by
+``unittest.skipUnless(shutil.which("iverilog") and shutil.which("vvp"), ...)``,
+so on a runner without ``iverilog``/``vvp`` -- the PR-blocking CI runner
+installs neither -- it reports an explicit skip, not a silent pass.
 """
 
 from __future__ import annotations

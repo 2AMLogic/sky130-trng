@@ -9,7 +9,8 @@ would silently lie if it rotted:
 * per-leg totals are the SIGNED sums of the measured rail currents (the
   sources read negative when delivering) times 1.98 V, in uW;
 * headroom is target-minus-total, so a failing corner reports negative;
-* the 20 us verdict grades the unrounded total against the strict < 500 uW bound;
+* the 20 us verdict grades the unrounded total against the strict < 500 uW bound
+  (pinned at 499.99 PASS, 500.00 FAIL, 500.01 FAIL);
 * single-corner reports have distinct job IDs and any recorded input hash
   agrees with that run's planned deck;
 * runner-reported initialization must agree with the request and the other run;

@@ -12,7 +12,20 @@ no PDK and no GDS to verify:
 * the port map path follows ``-o``, so only the default output writes the
   committed ``trng_whole.sim.ports.json``;
 * the committed ``trng_whole.sim.spice.gz`` header port order still equals
-  the committed ``trng_whole.sim.ports.json`` order.
+  the committed ``trng_whole.sim.ports.json`` order (the map's own comment
+  declares that it does).
+
+The generator's own ``--check`` is deliberately NOT exercised here. It shells
+out to ``klt extract`` over the PDK and the committed GDS, and it is a BYTE
+compare whose result is specific to the klt build that produced the committed
+netlist -- the top-level ``.SUBCKT`` port order is not reproducible across klt
+builds (klayout-tools#5534,
+``records/20261113-ports-order-klt-build.md``) -- so running it here would be
+red by construction on whatever klt a runner installs. What IS checkable with
+nothing installed is the half that actually rotted: an ``-o``-directed run
+wrote its port map over the committed ``trng_whole.sim.ports.json`` instead of
+next to its own output. Nothing ran either check before this suite existed,
+and that side-effect write was found by hand.
 
 Pure Python: no klt, no GDS, no ngspice.
 """

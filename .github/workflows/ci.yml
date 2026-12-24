@@ -1,498 +1,31 @@
 name: CI
 
-# PR-blocking checks for this repository:
+# PR-blocking checks -- the policy
 #
-# design/netlist.py --lint (schematic T {...} text-block brace guard)
-#     Pure Python over design/xschem/*.sch's own text -- no xschem, no PDK.
-#     Every schematic carries a `T {...}` free-text header; a literal `{` or
-#     `}` inside that block (even a balanced pair) makes xschem's own parser
-#     miscount and silently drop part of the exported netlist, with no error
-#     from xschem and no error from netlist.py's non-lint export path either.
-#     That failure mode is invisible at review time and cheap to catch at
-#     authorship, so it runs on every PR and blocks on
-#     failure.
+# Every pull request runs the same checks on a stock GitHub-hosted runner:
+# stdlib-only Python over the committed tree (plus git for the two tree-diff
+# rules) and the pinned `klayout-tools` grader `signoff-check` installs for a
+# pure JSON+markdown transform. Nothing here needs the PDK, xschem, ngspice
+# or a GDS read; a check that does belongs in .github/workflows/pdk-nightly.yml
+# (schedule, manual dispatch, or opt-in on a PR via the `run-pdk-check` label).
 #
-# design/test_pdk_search.py (shared PDK-search fallback-order unit test,
-#     issue #25) -- also pure Python over design/_pdk_search.py, no xschem,
-#     no PDK install, so it belongs on the same PR-blocking path as the lint
-#     check above rather than the PDK-gated nightly job below.
+# Adding a suite:
+# 1. Put its rationale -- what it pins, why that would rot silently, what
+#    skips and when -- in the suite module's own docstring, not in this file:
+#    one prose copy, beside the code it describes. (The per-suite comments
+#    that used to live here moved into those docstrings under issue #969.)
+# 2. Add one step to the `lint` job: `name:` the suite's path, its issue
+#    number and a one-line purpose (the step names are the index of what
+#    runs and why); `run:` `python3 <path>`.
+# 3. A test_*.py under sim/tests/ or sim/post-layout-whole-block/ that no
+#    `run:` line executes fails sim/tests/test_ci_suite_coverage.py; a suite
+#    anywhere else has no such guard.
+# 4. A job-level contract -- a pin that deliberately diverges from another
+#    workflow's, an exit-code contract, what a job deliberately leaves out --
+#    is commented inside `jobs:`, beside the step or job it describes.
 #
-# design/test_netlist_xschem_version.py (minimum-xschem-version gate, issue #151)
-#     Also pure Python -- the `xschem --version` subprocess is the one thing
-#     stubbed. sky130's device symbols carry device-area parameters as expr()
-#     templates over @W/@nf, and only xschem >= 3.4.7 evaluates them; an older
-#     xschem emits them verbatim and ngspice rejects the resulting netlist
-#     outright. design/netlist.py refuses to export below design/pdk.json's
-#     xschem_version_min for exactly that reason, and this fixture is that
-#     refusal's regression guard. It belongs on the PR path rather than the
-#     nightly precisely because the nightly cannot catch a weakened gate: an
-#     export by a too-old xschem diffs clean against itself, so --check would
-#     report green on an unsimulable netlist.
-#
-# layout/test_compose_cell.py (LVS reference-netlist rewrite unit test, issue #22)
-#     Pure Python over layout/bin/compose-cell.py's build_reference/
-#     extract_subckt. That code rewrites the *reference* side of every LVS run
-#     under layout/ -- the netlist each composed cell is compared against. A
-#     too-greedy substitution or kwarg drop silently removes a real connection
-#     or parameter, and a too-timid unit rewrite leaves an unsuffixed L=/W=
-#     that klt lvs reads as SI metres (klayout-tools#1492). Either way the run
-#     still completes and reports a verdict about the wrong netlist, and
-#     --check cannot catch it because --check re-runs the same rewrite. Same
-#     PR-blocking path, same reason: it needs nothing installed.
-#
-# layout/test_compose_whole.py (whole-block composition contract, issue #172)
-#     Pure Python over layout/bin/compose-whole.py and the committed
-#     layout/trng_whole/ evidence -- no klt, no PDK, no GDS read (the geometry
-#     checks that need python klayout skip themselves where it is absent). A
-#     whole-block composition can fail while still producing a plausible GDS
-#     and a parseable tool response: run_klt deliberately accepts a partial
-#     composition (klt gen-compose exit 3), a swapped or duplicated boundary pin
-#     composes and routes fine, and an unreviewed edit to a macro input would
-#     silently stale the committed evidence. This pins the verdict check, the
-#     port-coverage/alias audit and the recorded input hashes. Same
-#     PR-blocking path, same reason: it needs nothing installed.
-#
-# layout/test_verify_whole.py (whole-block verification evidence contract, issue #173)
-#     Pure Python over layout/bin/verify_whole_lib.py (synthetic SPICE, no klt)
-#     and the committed layout/trng_whole/verify/ evidence. A "match" verdict
-#     over a black-boxed digital macro proves nothing unless the pin
-#     canonicaliser refuses to repair shorted ports, the endpoint audit sees a
-#     moved cell pin, and every fault control reached the LVS comparison and
-#     failed naming its nets; this pins those, plus that the committed reports
-#     still describe the committed inputs. Since issue #283 it also pins the
-#     physical-estimates calculator (window grids, cumulative antenna ratios,
-#     label-subset net attribution, drift) on pure arithmetic, with the
-#     klayout-dependent geometry controls left to pdk-nightly. Same
-#     PR-blocking path, same reason: it needs nothing installed.
-#
-# layout/test_hashing.py (shared sha256 digest-helper unit test, issue #452)
-#     Pure Python over layout/bin/_hashing.py -- the single definition of
-#     "digest this value" for every recorded sha256 string this repo commits
-#     (layout/, sim/ and signoff/ scripts all import it; issues #452/#455/#487
-#     consolidated eleven hand-rolled copies, which had drifted into two
-#     output formats for the same operation, into it). A changed text encoding,
-#     a flipped prefix default or an altered chunked-file read would silently
-#     move every recorded digest string while every script still runs and
-#     every --check still passes, because --check re-hashes with the same
-#     helper. This pins both output formats (bare hex and "sha256:<hex>"), the
-#     load-bearing UTF-8 encoding, the keyword-only prefix relation, and
-#     file/bytes/text agreement. Same PR-blocking path, same reason: it needs
-#     nothing installed.
-#
-# layout/test_klt_common.py (shared klt-reader contract, issue #500)
-#     Pure Python over layout/bin/_klt_common.py's klt_version / pdk_find /
-#     pdk_root / libs_ref / run_klt_rc -- every case drives a FAKE klt whose
-#     response the test writes, which is the only way these negative controls
-#     can exist (a real klt cannot be asked to answer malformedly). Guards the
-#     two defects #500 found, both of which were invisible while each producer
-#     agreed with itself: the version must be read BARE ("0.8.0", not the
-#     `klt --version` banner "klt 0.8.0") because three string-equality pin
-#     gates compare it and every pin in the repo is bare -- a prefixed read
-#     fails a correctly-pinned host unconditionally; and `pdk find` must always
-#     be read as JSON, never scraped from klt's human-readable rendering, where
-#     a first-match `libs_ref:` regex loses to a `warning:` line (the decoy
-#     control is that exact shape). Same PR-blocking path as the checks below:
-#     it needs nothing installed.
-#
-# layout/test_pex_netlist.py (post-layout netlist rewrite unit test, issue #22)
-#     Pure Python over layout/bin/pex-netlist.py's rewrite functions -- no klt,
-#     no KLayout, no PDK, no GDS. That script turns `klt extract --parasitics`
-#     output into the ngspice library sim/post-layout-ro-ring5/ simulates, and
-#     each of its transformations (net rename, unit-suffix strip, device-card
-#     swap) could silently produce a plausible-but-wrong netlist that
-#     simulates cleanly and reports wrong numbers. Same PR-blocking path as
-#     the two checks above, for the same reason: it needs nothing installed.
-#     Since issue #942 it also runs layout/bin/_pex_aliases.py over the six
-#     committed layout/**/pex.json descriptors: every port alias must agree
-#     with the LVS record beside the cell's GDS (a stale sampler-output table
-#     once reproduced itself through `--check` and wired four outputs of the
-#     extracted sampler_core to the wrong samplers), and pex-netlist.py must
-#     refuse such a descriptor before klt is ever invoked.
-#
-# design/candidates/xor2-min/make.py --check, layout/bin/variant-cells.py --check
-# and layout/test_variant_cells.py (issue #921 G+X candidate cells)
-#     -- stdlib-only over the committed descriptors, candidate libraries and
-#     evidence of the cells the sizing study's measured G+X candidate is built
-#     from, BESIDE the committed ones so nothing committed moves:
-#     layout/xor2_min (the half-width XOR gate), ro_array_core_min,
-#     sampler_core_min and pex-sampler-core-min. The two `--check` lines
-#     re-derive each candidate file from its base and fail on drift; the test
-#     diffs the JSON trees path by path (so a counted substitution that stopped
-#     matching, or matched once too often, fails instead of producing a
-#     candidate that merely looks derived), checks from the committed `klt gen`
-#     responses that every source/drain pad kept the coordinate its parents
-#     route to, pins that the candidate's extraction is the committed one with
-#     exactly 24 device cards halved and every wire kept in count, and pins the
-#     committed DRC/LVS evidence the record cites. The real composition, DRC,
-#     extraction and LVS stay in the PDK nightly's compose-cell.py --check,
-#     which globs every layout/*/cell.json and so covers the three candidate
-#     directories without a new step. No klt, no PDK, no GDS read (the one
-#     klayout-dependent extent check skips itself where klayout is absent).
-#
-# sim/tests/test_raw_bit_entropy.py, test_raw_bit_battery.py, test_digital_section.py
-#     (issue #190) -- stdlib-only unit tests over the raw-bit entropy
-#     estimator, the statistical battery, and the digital section's
-#     Python reference model (health-test/raw-path invariants DR-0004
-#     depends on). No ngspice, no PDK. The only tool-dependent skip is
-#     test_raw_bit_battery's "no campaign record" case, which unittest
-#     reports as an explicit skip (not a silent pass). Previously they could
-#     regress silently because nothing ran them.
-#
-# sim/tests/test_raw_bit_volume_model.py, test_ripple_reduction.py (issue #217)
-#     -- the same stdlib-only, no-ngspice/no-PDK kind of test, over the
-#     raw-bit volume-campaign behavioural model and the supply-ripple
-#     reduction analysis (the evidence behind #188/#200). They were left out
-#     of #190's list, so both could regress with no PR going red. The
-#     campaign/record directories they load are covered too, since the
-#     workflow now runs on every PR (issue #542 removed the path filters).
-#
-# sim/tests/test_conditioned_output.py (issue #243) -- stdlib-only unit test
-#     for the conditioned-output (DATA) analysis: pins the MSB-first word
-#     serialization, block/partial-block handling, the 16 x 1024 conditioned
-#     segment policy, the raw-H x 256 vs 32-bit accounting flags, and that the
-#     committed record's first stream still reproduces. No ngspice, no PDK.
-#
-# sim/tests/test_restart_matrix.py (issue #267) -- stdlib-only unit test of the
-#     restart-matrix reduction (sim/wake-up-transient/restart_matrix.py) the C5
-#     silicon restart dataset will go through: IID known-answer PASS, a
-#     deterministic-column FAIL naming its index, the 1000 x 2048 boundary and
-#     fail-closed input checks, and a replay of one point of the committed
-#     behavioural record. No ngspice, no PDK.
-#
-# sim/tests/test_evidence_record_artifacts.py (issue #273) -- stdlib-only temp-directory
-#     test that mint_behavioral_record refuses colliding or repeated artifact
-#     basenames before creating any record/run output, and that unique names
-#     keep their bytes and the artifacts list format. It runs on every PR
-#     now (issue #542 removed the path filters).
-#
-# sim/tests/test_evidence_paths.py (issue #465) -- stdlib-only unit test of the
-#     one path-hygiene rule (sim/bin/evidence_paths.py) both digital harnesses
-#     apply before writing absolute paths into committed evidence: in-repo ->
-#     repo-relative, home/$TMPDIR//tmp -> external marker, anything else
-#     verbatim, containment by Path.relative_to rather than string prefix. Also
-#     pins the consolidation itself -- neither harness may re-fork a private
-#     copy of the rule. No ngspice, no PDK.
-#
-# sim/post-layout-whole-block/test_make_netlist.py (issue #478) -- stdlib-only
-#     unit test of the whole-block netlist generator and of the committed
-#     evidence pair it produced. The generator's own `--check` is deliberately
-#     NOT here: it shells out to `klt extract` over the PDK and the committed
-#     GDS, and it is a BYTE compare whose result is specific to the klt build
-#     that produced the committed netlist (the top-level .SUBCKT port order is
-#     not reproducible across klt builds -- klayout-tools#5534,
-#     sim/post-layout-whole-block/records/20261113-ports-order-klt-build.md),
-#     so running it here would be red by construction on whatever klt a runner
-#     installs. What IS checkable with nothing installed is the half that
-#     actually rotted: that an `-o`-directed run writes its port map next to
-#     its own output instead of over the committed trng_whole.sim.ports.json,
-#     and that the committed .spice.gz header port order still equals the
-#     committed ports.json order (the map's own comment declares it does).
-#     Nothing ran either test before, and the side-effect write was found by
-#     hand. The two committed evidence files the second test reads are
-#     covered too, since the workflow now runs on every PR (issue #542).
-#
-# sim/post-layout-whole-block/test_make_requests.py (issue #488) -- stdlib-only
-#     unit test of the whole-block request generator's driven-input PWL
-#     stimulus shape. A SPICE PWL source interpolates LINEARLY between its
-#     breakpoints, so the pre-#488 change-instants-only breakpoint list emitted
-#     every bus input as a ramp across its whole hold interval instead of a hold
-#     plus an edge: bus_re came out as PWL(0.0n 1.800 640.0n 0.000 970.0n 0.000),
-#     0.928 V at 310 ns, and 344 of 3000 (driven input x capture point) samples
-#     over the full grid program sat more than 10 % off a rail, the worst at
-#     0.905 V. The control here is the half that cannot be eyeballed: every
-#     emitted card is evaluated at every cycle's t_edge+CAPTURE_NS and must land
-#     within 1 mV of a rail, which FAILS on the old shape. Beside it, the
-#     hold/edge pair is asserted on the card text (639.9n at the old value then
-#     640.0n at the new), plus breakpoint hygiene -- t=0 first, t_stop last, no
-#     two breakpoints sharing a formatted timestamp (what an under-wide EDGE_NS
-#     silently produces, since pwl_card writes f"{t:.1f}n"), and a constant
-#     input still emitting exactly two points. Finally GRID_TIMEOUT_S and the
-#     four committed grid requests' timeout_s/poll_timeout_s are pinned, because
-#     the issue's acceptance criteria forbid this fix disturbing them. It
-#     runs on every PR since issue #542 removed the path filters.
-#     No klt, no PDK, no ngspice.
-#
-# sim/post-layout-sampler-core/test_make_ts20u_requests.py (issue #604) --
-#     stdlib-only unit test of the Ts = 20 us sampler_core active-power
-#     request generator. The fleet run's honesty rests on three properties
-#     nobody can eyeball in a 460 kB inlined deck: the body must be a
-#     circuit BODY (no .lib/.temp/.tran/.meas/.control/.end, no title card)
-#     with both committed netlists inlined verbatim; the three recorded
-#     stimulus deviations must be in the cards themselves (clk at 20 us with
-#     the control's own 49.8 % duty and 320 ns first edge; en/rst PULSE
-#     widths that never fall inside tstop while keeping the 5 ns / 300 ns
-#     release instants that make the 50-250 ns reset window
-#     stimulus-identical to the committed 100 ns controls; tstep 50p under
-#     the fleet's 3600 s whole-job ceiling); and every measurement window
-#     must sit inside the .tran stop with W_ACT exactly one complete clk
-#     period, edges at both endpoints. Deterministic re-emission is pinned
-#     so a regenerated request can never silently drift from the committed
-#     plan.json hashes (outside the inlined PEX library block since issue
-#     #942 renamed four sampler-output ports in that library). Since issue
-#     #865 the two deterministic `*_snap_valid` cards carry the VDD +/- 50 mV rail limits (nothing else does, and
-#     every other request field still reproduces the archived inputs), and
-#     the four archived readings grade through a mirror of klt's inclusive
-#     bound: the hot extracted 0.000397 V fails, the three near-rail values
-#     pass, where the archived reports passed with no limit checked. The
-#     same step covers #865's probe generator (make-snap-valid-probe.py):
-#     its deck is PR #628's hot deck plus .save lines, its connectivity map
-#     of the committed PEX library pins the root cause (the raw_valid port
-#     samples xo; four aliases disagree with lvs.json), and the committed
-#     probe report carries the readings the disposition cites. klt's own
-#     evaluator runs over the archived readings in the signoff-check job.
-#     No klt, no PDK, no ngspice.
-#
-# sim/post-layout-sampler-core/test_output_alias_reread.py (issue #942) --
-#     stdlib-only unit test of the re-read that re-labels the extracted-leg
-#     sampler-output snapshots of the committed Ts = 20 us reports under the
-#     design's port names (analysis/output-alias-reread.py). The mapping is
-#     derived from layout/sampler_core/lvs.json's net correspondence, the
-#     sizing study's hashed snapshot of the stale alias table and the
-#     corrected descriptor, and the corrected library is traced by its own
-#     connectivity; the test pins that mapping, every refusal path (a report
-#     measured on another library, a deck the report was not run on, a missing
-#     snapshot, a descriptor or LVS record that disagrees, a library that
-#     traces wrong), the re-read facts (raw_valid high in all eight reports;
-#     every recorded x_snap_valid failure graded the xo sampler's raw_bit;
-#     the thirteen 2026-09-08 records and the #597 rows unaffected), and that
-#     both committed re-read records replay through --check. No klt, no PDK,
-#     no ngspice.
-#
-# sim/tests/test_active_power_budget.py (issue #604) -- stdlib-only unit
-#     test of the active-power-budget reduction: signed rail sums x 1.98 V,
-#     headroom sign, strict PASS/FAIL grading against the bound (pinned at
-#     499.99 / 500 / 500.01 uW), the W_RST cross-run anchor
-#     delta, verbatim disposition appending, and the two refusal paths
-#     (missing measurement, non-ok ff corner never emit a partial table).
-#     No klt, no PDK, no ngspice.
-#
-# sim/tests/test_gate_model.py (issue #486) -- stdlib-only unit test of the
-#     gate-level digital model generator (sim/post-layout-whole-block/make-gate-model.py),
-#     the ngspice realisation DR-0017 option (b) left open. The strong check
-#     needs no PDK: the COMMITTED manifest of the recorded run is compared with
-#     a fresh parse of layout/trng_digital/trng_digital.routed.v, so every one
-#     of the 2321 routed instances must still be accounted for as a primitive,
-#     a declared polarity inverter or a declared load-only no-op, the cell-type
-#     histogram must agree, and the bridged port list must be exactly the
-#     module's bit-expanded port list with the DR-0017 boundary
-#     (clk/raw_bit/raw_valid/rst_n) as program.boundary_signals() defines it.
-#     The two reductions are checked on hand-computed values (the real
-#     a21oi_1 Liberty `function`, and a 2x2 NLDM table's bilinear
-#     interpolation plus its clamping), and six refusal paths must exit
-#     non-zero leaving NO output directory -- including one through the real
-#     CLI as a subprocess, with a passing positive control beside it. Two
-#     MEASURED ngspice facts are pinned here so a refactor cannot drift off
-#     them: d_genlut's table index puts the first connected input in the LSB,
-#     and d_dff's set/reset are active high. A final group regenerates the
-#     model from the real Liberty deck and must reproduce the committed
-#     manifest; it SKIPS when the PDK install is absent, which is why the
-#     correspondence group above does not depend on it. It runs on every PR
-#     since issue #542 removed the path filters. No klt, no PDK, no ngspice.
-#
-# sim/tests/test_lock_proximity.py (issue #467) -- stdlib-only unit test of the
-#     one DR-0005 lock-proximity rule (sim/bin/lock_proximity.py) all five sim
-#     reducers now use: the slower-over-faster convention DR-0005 section 2
-#     fixes, its symmetry (the property two of the five copies did not have),
-#     DR-0005's own 9.3 % known answer in both argument orders, and exact hits.
-#     Also pins the consolidation itself -- no reducer may re-declare the
-#     rational set -- with a negative control that the detector fires. It runs
-#     on every PR since issue #542 removed the path filters. No ngspice, no PDK.
-#
-# sim/tests/test_request_dir.py (issue #469) -- stdlib-only unit test of the
-#     one request-directory walk (sim/bin/request_dir.py) all five campaign
-#     reducers use: a `klt sim` request with no usable response (absent, empty,
-#     truncated, or carrying no `corners`) is RETURNED to the caller, never
-#     dropped. Pins the local-mismatch reducer's regression specifically -- a
-#     refused Monte Carlo chunk used to vanish and take its draws out of
-#     `n_*_requested`, so a record could read "20/20 array" over 20 of 30
-#     requested draws -- and pins the consolidation itself: no reducer may
-#     re-fork the walk. Replays the committed tt corner bundle back into a
-#     request directory; no ngspice, no PDK, no fleet.
-#
-# sim/tests/test_measurement_names.py (issue #670) -- stdlib-only unit test of
-#     the one measurement-name uniqueness guard (sim/bin/measurement_names.py)
-#     the can-collide reducers use: a repeated `.meas` name in a corner's
-#     measurements list displaces the entry it duplicates when the list is
-#     deduplicated into a name-keyed dict, so a check is silently dropped
-#     while the verdict stays pass (#548's failure mode, seen there first).
-#     Pins: unique names pass, a repeated name raises naming the corner and
-#     the repeated names, the guard counts names BEFORE the `value is not
-#     None` filter (a repeat is a defect whichever entry carried a value),
-#     and the consolidation itself -- the sites fed by generators that lift
-#     names verbatim from a template deck must import the shared module and
-#     keep no bare name-keyed dedupe, with a negative control that the
-#     detector fires. No ngspice, no PDK.
-#
-# sim/tests/test_replay_equal.py (issue #830) -- stdlib-only unit test of the
-#     one DR-0020 replay comparison rule (sim/bin/replay_equal.py:
-#     replay_equal, replay_diff, REPLAY_REL_TOL) every sim/ --check reducer
-#     compares a committed record with its re-derivation through. Pins: the
-#     CPython 3.11/3.12 builtin sum() split is absorbed, a 1e-9 relative
-#     change is not, zero versus any non-zero float is a difference (no
-#     absolute floor), replay_diff's strict_types/nan_equal presets, and the
-#     consolidation itself -- all eight consumers bind the shared function
-#     and no sim/ module re-declares the tolerance, calls isclose, or carries
-#     a private comparator, with negative controls that the detectors fire.
-#     Retires the six per-reducer ReplayTolerance copies. No ngspice, no PDK.
-#
-# sim/tests/test_ro_array_math.py (issue #849) -- stdlib-only unit test of the
-#     shared RO-array library (sim/bin/ro_array_math.py: the DR-0007 sizing
-#     laws, the w_90 interpolation rule, the combining-array derivation and
-#     their committed-record loaders) that array-sizing.py,
-#     operating-point.py and derive-combining.py re-export, and that
-#     ro-vth-drift-sensitivity/analysis/sensitivity.py and
-#     xor-combining-alternatives/reduce.py import instead of executing those
-#     CLIs by path. Pins the moved constants and known-answer laws, the CLI
-#     re-export identity, derive_job's exact delegation to derive_combining
-#     (pre-division period guard kept), each formula stated once, the
-#     library's stdlib-only / no-by-path / no-import-time-record-scan
-#     isolation, and a repo-wide no-by-path-load guard with negative
-#     controls. No ngspice, no PDK.
-#
-# tools/test_docs_post_stage.py (issue #947) -- stdlib-only unit test of
-#     .loom/docs-post-stage.sh, the repo-provided hook the Guide docs tick
-#     (`loom-daemon guide create-docs-pr`) runs after staging its fixed set.
-#     Item 10 pins README.md, which the tick stages, while none of the
-#     attestation is in that set, so a Guide PR that edited README.md landed
-#     red on its first head (PR #934) until a Doctor lap re-pinned it; the
-#     hook re-pins item 10 inside the tick. Every case stages a throwaway git
-#     worktree with the item-10 inputs and the committed attestation and
-#     drives the hook under the verb's contract (cwd = the worktree, $DOCS_WT
-#     exported, each stdout line staged by exact path): a staged member re-pins
-#     exactly the files `attest.py --write 10` regenerates and the committed
-#     result passes `--check 10`; a new workflow file and a staged deletion
-#     are member changes too; no member staged prints nothing and writes
-#     nothing (read-only outputs prove no write was attempted); a member whose
-#     worktree state is beyond the index is refused instead of pinned for
-#     content the commit would not carry; an attest.py failure propagates;
-#     and the hook is tracked as an executable regular file. No loom-daemon,
-#     no klt, no PDK.
-#
-# sim/post-layout-whole-block/test_first_x_census.py (issue #836) -- stdlib-only
-#     unit test of analysis/first-x.py's census reduction, the reduction the
-#     X probe's "which flop outputs read UNKNOWN, from which cycle" evidence is
-#     written from. PR #835's first two heads shipped it with `for k in census`
-#     where `for k in ks` was meant -- census_first_cycle a flop-name string and
-#     census_flops_x_at_first_cycle unconditionally empty -- and nothing raised:
-#     the file is imported by no test and the slip is valid Python, so no
-#     compile check sees it either. The reduction is now the pure function
-#     census_from_measurements and is pinned on synthetic census cards: an int
-#     first cycle with the exact sorted flop list X at it (the control, which
-#     fails on that form), the empty census, a flop first X only later, resolved
-#     and None values ignored, the at-or-above-X_LEVEL_V threshold, no file
-#     access, and that analyse()'s three census_* keys over a synthetic probe
-#     directory are that function's output. Nothing else about analyse() is
-#     pinned. No klt, no PDK, no ngspice.
-#
-# signoff-check (issue #155) -- the gap-to-T1 tier report gate.
-#     `klt signoff --manifest` renders this block's graded T1 item table
-#     from the evidence envelopes the manifest cites. Grading is a pure
-#     JSON+markdown transform -- no xschem, no KLayout-adjacent runs, no PDK
-#     install, no GDS read -- so it belongs on the PR-blocking path: a
-#     manifest citation whose backing envelope changed (regenerated
-#     DRC/LVS, a revised checklist doc, a manifest edit) shows up in THIS
-#     render the same day instead of rotting until a human re-reads the
-#     tracker by hand -- the exact staleness mode issue #155 filed against.
-#     The report itself is no longer committed (issue #900): its item-9
-#     aggregate moved with every sim/ PR, concurrent PRs conflicted on it,
-#     and the operator ruled out a post-merge bot push to main. The job
-#     therefore grades exactly the tree under review -- a pull request's
-#     merge ref, a merge-queue candidate, or the pushed commit -- with item
-#     9 generated from that tree: `signoff/attest.py --check` rebuilds it
-#     in memory and must pass (and rejects a re-committed aggregate);
-#     `signoff/attest.py --render` publishes it with an effective manifest
-#     in a scratch directory outside the checkout; `klt signoff` grades
-#     that; `--check-report` fails unless item 9 is `met` on both
-#     partitions from this tree's inventory. The report is uploaded as a
-#     run artifact for readers, a final `git status` proves the gate left
-#     the checkout untouched, and the token is `contents: read` only.
-#     Exit code contract: klt signoff's tier mode exits 0 only for a block
-#     at tier T1 and 3 for "ran successfully, at least one item unmet" --
-#     the documented mid-ladder state, not a failure -- so the job treats
-#     0 and 3 as render successes and 1/2 as failures.
-#     The `klayout-tools==0.8.0` pin (0.7.0 until issue #363, 0.6.0 until issue #164) deliberately DIVERGES from the PDK
-#     nightly's install (0.5.0 from 2026-09-23, issue #160; klayout-tools
-#     source commit 5edb557f91d0 since issue #181): this job is
-#     a pure JSON+markdown transform with no PDK, so it follows the
-#     grader release -- 0.6.0 is the first tagged build with `erc`-kind
-#     grading (klayout-tools#2247) -- while the nightly's pin gates the
-#     nineteen committed cells' compose-cell --check reproductions and
-#     moves only with a full --check re-verification against the new
-#     build (0.6.0 changed gen-compose's via-drop/tap-role handling,
-#     klayout-tools#2312). The invocation still passes --tiers-doc
-#     pointing at the vendored copy under signoff/. The 0.6.0 wheel's
-#     bundled copy was byte-identical to it under that pin; under the
-#     current 0.8.0 pin the two differ (measured 2026-12-01), so the
-#     explicit --tiers-doc is what keeps grading on the copy this repo
-#     reviews and re-vendors deliberately. Since 0.6.0 the grader pins
-#     the governing checklist into the report by content hash
-#     (source_doc_content_hash, klayout-tools#2191), so grading against
-#     the wheel's bundled default would silently follow whatever doc the
-#     installed or a future wheel bundles. The
-#     envelope-vs-artifact staleness axis (GDS changed, envelope NOT
-#     regenerated) is outside this gate and is
-#     covered by the PDK nightly's compose-cell --check reproductions
-#     instead; see signoff/README.md's freshness section.
-#
-# sim/tests/test_artifact_store.py + sim/bin/check_artifact_manifests.py (issue #347)
-#     -- stdlib-only. New run output is stored through `klt artifact put` and git
-#     keeps only manifests/artifacts/*.manifest.json. The unit tests drive the
-#     writer against a fake `klt`/broker (no broker or klt needed in CI),
-#     including the fail-closed paths; the checker validates the committed
-#     manifests (schema, `artifact:` URIs only, no bucket/account text) and fails
-#     when a stored object's bytes are also tracked. The live `klt artifact
-#     verify` needs the broker and is an out-of-band step. The signoff-check
-#     pin below deliberately stays klayout-tools==0.8.0.
-#
-# sim/tests/test_health_detection_coverage.py (#300),
-# test_idle_leakage.py (#201), test_mismatch_reduction.py (#215),
-# test_raw_bit_pvt_crosscheck.py (#289), test_vth_drift.py (#254),
-# test_wakeup_reduction.py (#216), test_whole_block_reduction.py (#174),
-# test_xor_alternatives.py (#282) (issue #654) -- eight stdlib-only suites
-#     that existed only as local runs until #654 wired them in: each was added
-#     by the PR that introduced its subject (the issue number after each suite;
-#     same pairing as its step name below) without a matching step
-#     here, so a change whose only coverage was one of these suites
-#     regressed with CI fully green -- exactly what happened on PR #649,
-#     whose reduce-whole-block.py change is covered only by
-#     test_whole_block_reduction.py, which CI never ran. All eight load
-#     their subject via sim/bin/loadmod.py and finish in under 2 s each;
-#     no ngspice, no PDK, no network, no klt. The one tool-dependent case
-#     among them -- test_health_detection_coverage's RTL-vs-model check,
-#     guarded by @unittest.skipUnless(shutil.which("iverilog") and
-#     shutil.which("vvp"), ...) -- SKIPS (an explicit skip, not a silent
-#     pass) on a runner without iverilog/vvp, which CI does not install.
-#
-# sim/sampler-core-sizing-study/test_study.py (issue #921) -- stdlib-only unit
-#     test of the sampler_core sizing-study generators and reducer: the PEX
-#     XOR main-structure rewrite (exactly 24 cards, W and AS/AD halved, PS/PD
-#     less 2 dW), the minimum-width xor2 rewrite, the Ts = 20 us decks (the
-#     `base` control is PR #628's deck byte for byte; the clock-gated
-#     candidate differs only in its clk cards, header and graded helper), the
-#     signed rail-sum power and strict < 500 uW verdict, the matched-fleet and
-#     done-job refusal paths, the DR-0003 entropy-margin arithmetic, the
-#     committed w_90 interpolation, and the full reduction over the committed
-#     pre-layout probes. Since the 2026-12-19 G+X increment it also covers
-#     make-gx-requests.py, submit-gx.py and analysis/gx.py: the deck builder
-#     is byte-identical to the committed `base` and `gate` decks and the
-#     measured deck is the `gatex` projection with both libraries swapped,
-#     the late rise counts refuse to leave W_ACT, the reducer over synthetic
-#     reports on the real requests computes power and DR-0003's rescaling
-#     from the rail cards and the late crossings, reports INSUFFICIENT from
-#     the committed estimators and never grades it, refuses a drifted
-#     directory, a report of another deck, a mismatched runner, an errored
-#     job and a crossing outside the window, and replays its own record; and
-#     the full reduction over the COMMITTED G+X reports replays the committed
-#     measured record. No klt, no PDK, no ngspice.
-#
-# sim/bin/check_records_append_only.py (sim/ + measurements/ append-only record rule, issues #232/#269)
-#     Pure Python + git. `sim/` results and `measurements/` silicon evidence are
-#     append-only (sim/README.md, measurements/README.md): the job diffs
-#     base...HEAD and fails if any existing {sim,measurements}/*/records/* file
-#     or record-associated runs/corners artifact is Modified, Deleted, Renamed
-#     or type-changed; Added files pass. Reviewed exceptions
-#     live in sim/records-append-only-allowlist.txt (empty at first). Needs
-#     full history (fetch-depth: 0) and nothing installed.
+# signoff/block-manifest.json's item 10 pins this file by sha256: any edit
+# here needs `python3 signoff/attest.py --write 10` (signoff/README.md).
 #
 # design/netlist.py --check (schematic-vs-netlist staleness guard) is
 # DELIBERATELY NOT here. It shells out to xschem and resolves the sky130
@@ -748,6 +281,28 @@ jobs:
       - name: Fail on modified/deleted/renamed {sim,measurements}/*/{records,runs,corners} evidence
         run: python3 sim/bin/check_records_append_only.py "origin/${{ github.base_ref }}"
 
+  # signoff-check (issue #155) -- the gap-to-T1 tier report gate. `klt signoff
+  # --manifest` renders this block's graded T1 item table from the evidence
+  # envelopes the manifest cites. Grading is a pure JSON+markdown transform --
+  # no xschem, no KLayout-adjacent runs, no PDK install, no GDS read -- so it
+  # belongs on the PR-blocking path: a manifest citation whose backing envelope
+  # changed (regenerated DRC/LVS, a revised checklist doc, a manifest edit)
+  # shows up in THIS render the same day instead of rotting until a human
+  # re-reads the tracker by hand -- the exact staleness mode issue #155 filed
+  # against.
+  #
+  # The report itself is not committed (issue #900): its item-9 aggregate
+  # moved with every sim/ PR, concurrent PRs conflicted on it, and the
+  # operator ruled out a post-merge bot push to main. The job therefore grades
+  # exactly the tree under review -- a pull request's merge ref, a merge-queue
+  # candidate, or the pushed commit -- with item 9 generated from that tree
+  # (the step comments below say how). The report is uploaded as a run
+  # artifact for readers, a final `git status` proves the gate left the
+  # checkout untouched, and the token is `contents: read` only.
+  #
+  # Outside this gate: the envelope-vs-artifact staleness axis (a GDS changed,
+  # its envelope NOT regenerated). The PDK nightly's compose-cell --check
+  # reproductions cover that; see signoff/README.md's freshness section.
   signoff-check:
     name: Signoff tier-report gate (klt signoff --manifest over generated item-9 evidence)
     runs-on: ubuntu-latest
@@ -846,6 +401,16 @@ jobs:
       # directory outside the checkout. Exit 3 is the expected mid-ladder
       # state; what the gate adds is that item 9 grades met on both
       # partitions from this tree's inventory (--check-report).
+      #
+      # --tiers-doc names the vendored signoff/design-evidence-tiers.md on
+      # purpose instead of letting the grader use the wheel's bundled copy:
+      # the two were byte-identical under the 0.6.0 pin but differ under the
+      # current one (measured 2026-12-01), and since 0.6.0 the grader pins
+      # the governing checklist into the report by content hash
+      # (source_doc_content_hash, klayout-tools#2191), so the bundled default
+      # would silently follow whatever doc the installed or a future wheel
+      # bundles. The explicit flag keeps grading on the copy this repo
+      # reviews and re-vendors deliberately.
       - name: Grade this tree with generated item-9 evidence and gate the report
         id: render
         shell: bash

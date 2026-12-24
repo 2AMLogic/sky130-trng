@@ -3,6 +3,13 @@
 library it re-exports, sim/bin/raw_bit_model.py (stdlib only).
 
     python3 sim/tests/test_raw_bit_volume_model.py
+
+The model is issue #188's raw-bit volume campaign. The checks read the
+committed calibration and combining records as well as synthetic streams, so
+the campaign and record directories they load are covered too. No simulator,
+no PDK; the only conditional case is the hot-corner group, which skips
+explicitly until the 125 C combining records are committed. Issue #217 wired
+this suite into CI (it had been left out of #190's list).
 """
 from __future__ import annotations
 

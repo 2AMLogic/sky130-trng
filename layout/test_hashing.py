@@ -1,6 +1,18 @@
 #!/usr/bin/env python3
 """Unit test for layout/bin/_hashing.py (shared sha256_file / _text / _bytes /
-_json helpers) plus the repo-wide no-fork guard over hashlib.sha256 (issue #669)."""
+_json helpers) plus the repo-wide no-fork guard over hashlib.sha256 (issue #669).
+
+Pure Python, so it runs on the PR-blocking CI path: it needs nothing installed.
+``_hashing.py`` is the single definition of "digest this value" for every
+recorded sha256 string this repo commits -- ``layout/``, ``sim/`` and
+``signoff/`` scripts all import it; issues #452/#455/#487 consolidated eleven
+hand-rolled copies, which had drifted into two output formats for the same
+operation, into it. A changed text encoding, a flipped prefix default or an
+altered chunked-file read would silently move every recorded digest string
+while every script still runs and every ``--check`` still passes, because
+``--check`` re-hashes with the same helper. This pins both output formats
+(bare hex and ``sha256:<hex>``), the load-bearing UTF-8 encoding, the
+keyword-only prefix relation, and file/bytes/text agreement (issue #452)."""
 import ast
 import hashlib
 import json

@@ -6,6 +6,10 @@ omitted point is UNMET (incomplete coverage named), a flipped bus bit is an
 oracle mismatch, a klt error envelope / errored corner stays UNMET, and an
 absent measurement never passes.
 
+This suite is what covers ``analysis/reduce-whole-block.py``. Until #654 wired
+it into CI it was a local run only: PR #649 changed that reducer with CI fully
+green, because no workflow step ran this file.
+
 Issue #815 adds the coupled matrix (DR-0017 option (b), one single-process
 request per point): the committed nominal coupled report
 (``runs/20261128-coupled-full``, augmented with finite ring-rail and timing

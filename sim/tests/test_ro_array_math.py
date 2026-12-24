@@ -6,6 +6,18 @@ that re-export it and the two reductions that import it (issue #849).
 
     python3 sim/tests/test_ro_array_math.py
 
+The DR-0007 sizing laws, the w_90 interpolation rule and the combining-array
+derivation are re-exported by sim/ro-array-sizing/analysis/array-sizing.py,
+sim/ro-array-operating-point/analysis/operating-point.py and
+sim/raw-bit-volume-campaign/derive-combining.py, and imported -- instead of
+those CLIs being executed by path -- by
+sim/ro-vth-drift-sensitivity/analysis/sensitivity.py and
+sim/xor-combining-alternatives/reduce.py. Pinned: the moved constants and the
+known-answer laws; the CLI re-export identity; derive_job's exact delegation to
+derive_combining (pre-division period guard kept); each formula stated once;
+the library's stdlib-only, no-by-path and no-import-time-record-scan isolation;
+and a repo-wide no-by-path-load guard, with negative controls.
+
 No simulator and no PDK: hand-computed known answers on synthetic measurements
 and the COMMITTED records only.
 """

@@ -34,6 +34,10 @@ test covers that half:
   is the extractor's, and a declared port the extraction does not have is an
   error (the "terminals on the wrong node" case)
 - R and C element values are passed through untouched
+- the ``+``-line fold shared by every SPICE reader (issue #470) keeps a
+  continuation that follows a comment or a blank line, accepts an indented
+  ``+`` and refuses one with no card before it, and the header-only readers
+  (``fold_header``) follow the same rules
 - ``--check``'s report comparison canonicalizes the extractor's OWN net
   numbering (issue #93) -- an anonymous net relabelled ``\\$3`` -> ``\\$4``
   by a different ``klt`` build, or a permuted ``net_id``, is not verdict
@@ -90,7 +94,9 @@ from _klt_common import REPO_ROOT, BuildError  # noqa: E402
 from _test_check import Checker, imports_of, load_entry_point  # noqa: E402
 import _pex_aliases as pa  # noqa: E402
 import _pex_rewrite as rw  # noqa: E402
+import compose_whole_lib as cw  # noqa: E402
 import pex_netlist_lib as pex  # noqa: E402
+import verify_whole_lib as V  # noqa: E402
 
 _ENTRY_POINT = _HERE / "bin" / "pex-netlist.py"
 
@@ -335,6 +341,110 @@ def check_continuation_lines_are_folded() -> None:
         lambda: rw.join_continuations("+ orphan\n"),
         "starts with a continuation line",
     )
+
+
+#: Issue #470's edge shapes, as physical lines. Before #470 the shared folder
+#: folded a `+` line onto a comment above it (``p3`` lost) or onto a blank
+#: one, and left an indented ``+`` as a line of its own; every header-only
+#: reader carried a private loop that lost the tokens outright. None of the
+#: 163 tracked ``*.spice`` files has one of these shapes (awk pass over
+#: ``git ls-files '*.spice'`` at ``773f548b``, 2026-12-24), so nothing
+#: recorded is wrong; this is a forward-looking guard.
+_CONTINUATION_EDGE_CASES = (
+    ("a `+` line after a comment folds onto the card before it; the comment stays",
+     ".subckt a p1 p2\n* note\n+ p3\n", [".subckt a p1 p2 p3", "* note"]),
+    ("a `+` line after a blank line folds onto the card before it; the blank stays",
+     ".subckt a p1\n\n+ p2\n", [".subckt a p1 p2", ""]),
+    ("an indented `+` line folds onto the card before it",
+     ".subckt a p1\n  + p2\n", [".subckt a p1 p2"]),
+    ("a `+` chain folds onto one card, indented or not",
+     "X1 a b\n+ c d\n  + e f\nR1 a b 1\n", ["X1 a b c d e f", "R1 a b 1"]),
+)
+
+#: The production readers #470 moved onto the shared fold, each with the
+#: names it must take from ``_pex_rewrite``: a whole-text fold is
+#: ``join_continuations``, a ``.subckt`` header read is ``fold_header``.
+_FOLD_CONSUMERS = {
+    "layout/bin/compose_whole_lib.py": {"join_continuations", "fold_header"},
+    "layout/bin/verify_whole_lib.py": {"join_continuations", "fold_header"},
+    "sim/post-layout-whole-block/check-bin-coverage.py": {"join_continuations"},
+    "sim/post-layout-whole-block/make-netlist.py": {"fold_header"},
+    "sim/post-layout-whole-block/make-requests.py": {"fold_header"},
+}
+
+#: a ``.subckt`` header whose port list continues on a ``+`` line after a
+#: comment: the shape every private header loop lost a port on
+_COMMENT_SPLIT_XSCHEM = (
+    ".subckt s a b\n* note\n+ c\n*.ipin a\n*.ipin b\n*.ipin c\n.ends s\n")
+_COMMENT_SPLIT_KLT = ".SUBCKT top a b\n* note\n+ c\n.ends top\n"
+
+
+def check_continuation_edge_cases() -> None:
+    """Issue #470: the three rules every ``+`` fold in the repo now shares --
+    a ``+`` line joins the last card before it that is neither blank nor a
+    ``*`` comment, a ``+`` line with no such card is an error, and leading
+    whitespace before the ``+`` is accepted -- plus the header-only read
+    ``fold_header`` that follows them for the callers which rewrite only a
+    ``.subckt`` header and need the index where it ends."""
+    for label, text, expected in _CONTINUATION_EDGE_CASES:
+        lines = rw.join_continuations(text)
+        _check(f"join_continuations: {label}", lines == expected, str(lines))
+    for label, text in (
+        ("leading", "+ orphan\n"),
+        ("comment-separated", "* note\n+ p3\n"),
+        ("blank-separated", "\n\n+ p2\n"),
+    ):
+        _raises(f"join_continuations: a {label} `+` line has no card to fold onto and is an error",
+                lambda text=text: rw.join_continuations(text), "no card before it")
+
+    header = [".subckt a p1 p2", "* note", "+ p3", "X1 a p1 p2 p3 d"]
+    tokens, end = rw.fold_header(header, 0)
+    _check("fold_header: a header whose `+` line follows a comment reads whole, and ends after that line",
+           (tokens, end) == ([".subckt", "a", "p1", "p2", "p3"], 3), (tokens, end))
+    _check("fold_header: the caller's lines are left as they were",
+           header == [".subckt a p1 p2", "* note", "+ p3", "X1 a p1 p2 p3 d"], header)
+    tokens, end = rw.fold_header(["* preamble", "", ".subckt a p1", "  + p2", ".ends a"], 2)
+    _check("fold_header: leading whitespace before the `+` is accepted; the end index is into the caller's lines",
+           (tokens, end) == ([".subckt", "a", "p1", "p2"], 4), (tokens, end))
+    tokens, end = rw.fold_header([".subckt a p1 p2", "", ".ends a"], 0)
+    _check("fold_header: a header with no `+` line ends at the next line, blank or not",
+           (tokens, end) == ([".subckt", "a", "p1", "p2"], 1), (tokens, end))
+    _raises("fold_header: a `+` line with no card before it is an error",
+            lambda: rw.fold_header(["+ p3"], 0), "no card before it")
+    _raises("fold_header: a continuation line is not where a card starts",
+            lambda: rw.fold_header([".subckt a", "+ b"], 1), "no card before it")
+    _raises("fold_header: a comment line is not a header, `+` line after it or not",
+            lambda: rw.fold_header(["* note", "+ p3"], 0), "not the start of a card")
+    _raises("fold_header: a blank line is not a header",
+            lambda: rw.fold_header([".subckt a", "", "+ b"], 1), "not the start of a card")
+
+
+def check_spice_readers_take_the_shared_fold() -> None:
+    """Issue #470's regression guard on the consumers: each reader that used
+    to carry a private ``+`` loop reaches the shared fold instead, and the
+    layout/bin pair keep the tokens theirs dropped. #881's guard
+    (``test_klt_common.py``) only catches a ``def join_continuations`` fork;
+    none of these sites was one, which is how they outlived it."""
+    for rel, needed in _FOLD_CONSUMERS.items():
+        _, taken = imports_of(_REPO_ROOT / rel)
+        _check(f"{rel} takes its `+` fold from _pex_rewrite, not a loop of its own",
+               needed <= taken.get("_pex_rewrite", set()),
+               sorted(taken.get("_pex_rewrite", set())))
+    pins = cw.parse_spice_pins(_COMMENT_SPLIT_XSCHEM, "s")
+    _check("parse_spice_pins: a port on a `+` line after a comment is kept",
+           [p["name"] for p in pins] == ["a", "b", "c"], pins)
+    pins = V.top_pins(_COMMENT_SPLIT_KLT, "top")
+    _check("top_pins: a pin on a `+` line after a comment is kept",
+           pins == ["a", "b", "c"], pins)
+    _raises("top_pins: a missing .SUBCKT is still the caller's own VerifyError",
+            lambda: V.top_pins(".SUBCKT other a\n.ends other\n", "top"),
+            ".SUBCKT top not found", exc_type=V.VerifyError)
+    circuits = cw.parse_spice_hierarchy(_COMMENT_SPLIT_XSCHEM)
+    _check("parse_spice_hierarchy: a port on a `+` line after a comment is kept",
+           circuits["s"]["ports"] == ["a", "b", "c"], circuits)
+    _raises("parse_spice_hierarchy: a `+` line with no card before it is an error",
+            lambda: cw.parse_spice_hierarchy("+ orphan\n.subckt s a\n.ends s\n"),
+            "no card before it")
 
 
 def check_unknown_element_card_is_an_error() -> None:
@@ -989,6 +1099,8 @@ def main() -> int:
     check_rename_cannot_merge_two_nets()
     check_passthrough_of_parasitic_values()
     check_continuation_lines_are_folded()
+    check_continuation_edge_cases()
+    check_spice_readers_take_the_shared_fold()
     check_unknown_element_card_is_an_error()
     check_wrapper_port_order()
     check_library_header_names_its_own_descriptor()
