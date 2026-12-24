@@ -59,10 +59,20 @@ top-level ``.SUBCKT`` port order (measured 2026-11-13, klayout-tools#5534 --
 identical GDS, deck and ``--pins``, same 50713 device/net lines, header port
 order different). So a different klt build legitimately produces a different,
 equally valid body, and ``--check`` reproduces the committed bytes only under
-``PRODUCING_KLT_VERSION`` below::
+``PRODUCING_KLT_VERSION`` below -- and only on the GDS the committed netlist
+was extracted from, ``PRODUCING_GDS_SHA256`` (a byte compare is defined for
+one input). As of 2026-12-24 the committed GDS is a later one (regenerated
+2026-12-10 without re-deriving the netlist), so on the current tree the
+command below does NOT print ``check OK``: it exits 1 naming the GDS change
+(``records/20261224-netlist-check-gds-moved.md``). Against the GDS the
+netlist came from it does::
 
     uvx --from "klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@ef1ec19c95f6" \\
         python3 sim/post-layout-whole-block/make-netlist.py --check
+
+A differing netlist is diagnosed by the GDS on disk: another GDS is the
+layout change (both hashes named, the klt build not blamed), the recorded
+GDS keeps the klt-build diagnosis.
 
 ``--check`` also asserts the structural invariants: 123 ports, one canonical
 pin per port cluster, and the device count the fresh extract reports. The
@@ -96,19 +106,26 @@ COMMITTED_GZ = HERE / "trng_whole.sim.spice.gz"  # the copy actually committed
 PORTS_JSON = HERE / "trng_whole.sim.ports.json"
 PORTS_SUFFIX = ".ports.json"
 
-# The klt build that produced the committed netlist and port map
+# The klt build and the GDS that produced the committed netlist and port map
 # (records/20261105-body-rename-repin.md). `--check` is a BYTE compare and the
 # top-level `.SUBCKT` port order is not reproducible across klt builds
 # (measured 2026-11-13, klayout-tools#5534; records/20261113-ports-order-klt-build.md),
-# so `--check` only prints OK under this build:
+# so `--check` prints OK only under this build -- and only on this GDS: a byte
+# compare is defined for the input the netlist was extracted from, and the
+# committed layout was regenerated on 2026-12-10 (78ce5a3c) WITHOUT re-deriving
+# the netlist. So on the current tree the command below does NOT print OK; it
+# exits 1 naming the GDS change (records/20261224-netlist-check-gds-moved.md).
+# Against the producing GDS it does:
 #
 #   uvx --from "klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@ef1ec19c95f6" \
 #       python3 sim/post-layout-whole-block/make-netlist.py --check
 #
-# Used only in the `--check` failure message, so a reader can tell "ran under a
-# different klt build" from "the committed netlist really is stale".
+# Used only in the `--check` failure message, so a reader can tell "the
+# layout moved after the netlist was produced" from "ran under a different
+# klt build" from "the committed netlist really is stale".
 PRODUCING_KLT_VERSION = "0.9.1.dev102+gef1ec19c95f6"
 PRODUCING_KLT_COMMIT = "ef1ec19c95f6"
+PRODUCING_GDS_SHA256 = "af2f8dfe2800599e97d769bdedd14924c9fa3f24fc7e1c4f43ccd72ac5572ddd"
 
 BRACKET_RE = re.compile(r"\b([A-Za-z_][A-Za-z0-9_]*)\[(\d+)\]")
 # transform 4: smallest bin of the PDK's scalable nfet_01v8 is wmin = 0.42 um
@@ -326,6 +343,60 @@ def build(dest: Path, ports_dest: Path) -> dict:
     }
 
 
+def _gds_sha256_or_none() -> str | None:
+    """``sha256_file(GDS)``, or ``None`` when the file cannot be read."""
+    try:
+        return sha256_file(GDS)
+    except OSError:  # pragma: no cover - diagnostic path only
+        return None
+
+
+def mismatch_diagnosis(ran_klt: str, gds_sha256: str | None) -> str:
+    """The ``--check`` failure text for a netlist that differs, by its GDS.
+
+    A byte compare holds only for the input the committed netlist was
+    extracted from, so the GDS on disk decides what the message names.
+    A sha other than ``PRODUCING_GDS_SHA256`` is the layout change (both
+    hashes named; the klt build is not blamed and nothing is re-pinned).
+    The recorded sha -- or ``None``, a GDS that cannot be read was not
+    shown to have moved -- keeps the klt-build diagnosis
+    (records/20261113-ports-order-klt-build.md).
+    """
+    head = (f"error: re-derived netlist differs from the committed "
+            f"{COMMITTED_GZ.relative_to(REPO)}.\n"
+            f"  this run used klt:                 {ran_klt}\n")
+    if gds_sha256 is not None and gds_sha256 != PRODUCING_GDS_SHA256:
+        return head + (
+            f"  GDS this run extracted:            {GDS.relative_to(REPO)}\n"
+            f"    sha256                           {gds_sha256}\n"
+            "  GDS the committed netlist was extracted from\n"
+            f"    sha256                           {PRODUCING_GDS_SHA256}\n"
+            "Why this differs: the layout changed after the committed netlist\n"
+            "was produced -- the GDS on disk is not the one it was extracted\n"
+            "from. That alone makes a byte compare differ (anonymous-net\n"
+            "numbering belongs to one extraction, klayout-tools#1063), so this\n"
+            "is expected under the producing klt build too, and the result\n"
+            "says nothing about this run's build. It is not a pass either -- a\n"
+            "byte compare cannot tell whether the committed netlist still\n"
+            "describes the current layout.\n"
+            "What was measured about the difference:\n"
+            "  records/20261224-netlist-check-gds-moved.md\n")
+    return head + (
+        f"  committed netlist produced by klt: "
+        f"{PRODUCING_KLT_VERSION}\n"
+        "A DIFFERENT klt build is the expected cause, not a stale\n"
+        "netlist: this is a byte compare, and the top-level .SUBCKT\n"
+        "port order is not reproducible across klt builds\n"
+        "(klayout-tools#5534; records/20261113-ports-order-klt-build.md).\n"
+        "Reproduce the committed bytes with\n"
+        f'  uvx --from "klayout-tools @ git+https://github.com/'
+        f'2AMLogic/klayout-tools@{PRODUCING_KLT_COMMIT}" \\\n'
+        "      python3 sim/post-layout-whole-block/make-netlist.py --check\n"
+        "Only if that ALSO differs is the committed netlist stale;\n"
+        "then re-run make-netlist.py -o and re-pin the records that\n"
+        "cite its hash.")
+
+
 def check() -> int:
     try:
         committed = gzip.decompress(COMMITTED_GZ.read_bytes()).decode()
@@ -340,23 +411,8 @@ def check() -> int:
         run_extract(raw)
         text, mapping = canonicalise(raw.read_text())
     if text != committed:
-        ran = _klt_version_or_unknown()
-        print(f"error: re-derived netlist differs from the committed "
-              f"{COMMITTED_GZ.relative_to(REPO)}.\n"
-              f"  this run used klt:                 {ran}\n"
-              f"  committed netlist produced by klt: "
-              f"{PRODUCING_KLT_VERSION}\n"
-              "A DIFFERENT klt build is the expected cause, not a stale\n"
-              "netlist: this is a byte compare, and the top-level .SUBCKT\n"
-              "port order is not reproducible across klt builds\n"
-              "(klayout-tools#5534; records/20261113-ports-order-klt-build.md).\n"
-              "Reproduce the committed bytes with\n"
-              f'  uvx --from "klayout-tools @ git+https://github.com/'
-              f'2AMLogic/klayout-tools@{PRODUCING_KLT_COMMIT}" \\\n'
-              "      python3 sim/post-layout-whole-block/make-netlist.py --check\n"
-              "Only if that ALSO differs is the committed netlist stale;\n"
-              "then re-run make-netlist.py -o and re-pin the records that\n"
-              "cite its hash.", file=sys.stderr)
+        print(mismatch_diagnosis(_klt_version_or_unknown(), _gds_sha256_or_none()),
+              file=sys.stderr)
         return 1
     # the committed copy itself must connect every port (issue #435)
     cl = committed.split("\n")
