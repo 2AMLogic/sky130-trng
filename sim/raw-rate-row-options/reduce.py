@@ -1043,6 +1043,8 @@ PRE_COMPARISON_RECORDS = set(LEGACY_MISSING_KEYS) | {
 }
 PRE_RAW_VALID_RECORDS = PRE_COMPARISON_RECORDS | {"20261207-001235-915fbb5f"}
 PRE_EE_REVIEW_RECORDS = PRE_RAW_VALID_RECORDS | {"20261207-035302-4edc145d"}
+# These read the extracted `raw_valid` port as the vdd-tied sampler (DR-0021, #865).
+PRE_PORT_RENAME_RECORDS = PRE_EE_REVIEW_RECORDS | {"20261221-053028-f83fecc8"}
 
 
 def derive_verdicts(red: dict) -> dict:
@@ -1687,18 +1689,32 @@ def render_body(rows, red, ctrl_j, ctrl_sc, extra, *, reuses_archive: bool) -> s
         f"{row['schematic_uw']:.1f}/{row['extracted_uw']:.1f} µW at {row['temp_c']:+d} °C"
         for row in core_rows)
     failed = any(row[leg] >= ROW_ACTIVE_UW for row in core_rows for leg in ("schematic_uw", "extracted_uw"))
-    hot = next(row for row in core_rows if row["temp_c"] == HOT_TEMP_C)
-    other_exceedances = sum(
-        row[leg] > ROW_ACTIVE_UW
-        for row in core_rows for leg in ("schematic_uw", "extracted_uw")
-        if (row["temp_c"], leg) != (HOT_TEMP_C, "extracted_uw")
-    )
+    reading = extra.get("sampler_port_reading")
+    if reading:
+        legs = [row[leg] for row in core_rows for leg in ("schematic_uw", "extracted_uw")]
+        sampler_text = (
+            f"In the hot extracted run the port named `raw_valid` read "
+            f"{1e3 * reading['raw_valid_port']['v']:.3f} mV: the committed PEX library puts that name "
+            f"on the sampler whose D is `{reading['raw_valid_port']['d_net']}` (a captured LOW), and the "
+            f"`vdd`-tied sampler drives `{reading['vdd_tied_sampler_port']['port']}`, which read "
+            f"{reading['vdd_tied_sampler_port']['v']:.3f} V (DR-0021, #865). "
+            f"{sum(v > ROW_ACTIVE_UW for v in legs)} of {len(legs)} legs exceed {ROW_ACTIVE_UW:g} µW "
+            "and count as failures. ")
+    else:
+        hot = next(row for row in core_rows if row["temp_c"] == HOT_TEMP_C)
+        other_exceedances = sum(
+            row[leg] > ROW_ACTIVE_UW
+            for row in core_rows for leg in ("schematic_uw", "extracted_uw")
+            if (row["temp_c"], leg) != (HOT_TEMP_C, "extracted_uw")
+        )
+        sampler_text = (
+            f"During the hot extracted run, raw_valid measured {1e3 * hot['extracted_raw_valid_v']:.3f} mV "
+            f"after capture with the D input tied high. Of the other three legs, "
+            f"{other_exceedances} independently exceed {ROW_ACTIVE_UW:g} µW. ")
     A(f"| committed (ring5, analog XOR) | combining prevents 1 Mbps in the model | "
       f"**{'FAIL' if failed else 'within budget for core alone'}** at N = 4, Tₛ = 20 µs. "
       f"Sampler core, schematic/extracted at ff / 1.98 V: {core_power}. "
-      f"During the hot extracted run, raw_valid measured {1e3 * hot['extracted_raw_valid_v']:.3f} mV "
-      f"after capture with the D input tied high. Of the other three legs, "
-      f"{other_exceedances} independently exceed {ROW_ACTIVE_UW:g} µW. "
+      f"{sampler_text}"
       f"The separate {power['array125_anchor_uw']:.0f} µW hot array figure counts rings already in these totals. | unmet "
       f"(four-word block, {COMMITTED_WHOLE_MM2:.6f} mm² placed; two-word footprint unmeasured) | {e['committed']['ceiling_kbps']:.1f} kbps "
       f"using historical ss jitter and the nine-point mean-spacing model (N = 6). "
@@ -1813,6 +1829,26 @@ def baseline_comparison(rows, red, worker_pdk_stamp):
     }
 
 
+def sampler_port_reading():
+    """Which extracted sampler sits behind each port in the hot 20 us report.
+
+    The archived PEX library renames ports (DR-0021, #865), so the port names
+    alone do not say which D input was sampled.
+    """
+    corners = CORE_POWER.SLUG / "corners"
+    plan = json.loads((corners / "ts20u-125C-1.98V-probe" / "plan.json").read_text())
+    report = json.loads((corners / "ts20u-125C-1.98V" / "report.json").read_text())
+    values = {m["name"]: m["value"] for m in report["corners"][0]["measurements"]}
+    d_of = {e["port"]: e["d_net"] for e in plan["sampler_map"]}
+    vdd_port = next((port for port, d in d_of.items() if d == "vdd"), None)
+    if d_of.get("raw_valid") != "xo" or vdd_port != "ring_bit1":
+        raise ReductionError(f"sampler_port_reading: unexpected sampler map {d_of}")
+    return {
+        "raw_valid_port": {"d_net": d_of["raw_valid"], "v": values["x_snap_valid"]},
+        "vdd_tied_sampler_port": {"port": vdd_port, "v": values["x_snap_bit1"]},
+    }
+
+
 def ee_review_evidence(rows, red):
     """Stress the sizing law with the archived short-window data.
 
@@ -1884,7 +1920,7 @@ def ee_review_evidence(rows, red):
     }
 
 
-def study_results(rows, worker_pdk_stamp, *, legacy=False):
+def study_results(rows, worker_pdk_stamp, *, legacy=False, port_rename=True):
     """The complete set of derived fields saved and verified on replay."""
     mismatch = load_mismatch_corners()
     red = full_reduction(rows, mismatch)
@@ -1918,6 +1954,8 @@ def study_results(rows, worker_pdk_stamp, *, legacy=False):
     }
     if not legacy:
         result["ee_review_evidence"] = ee_review_evidence(rows, red)
+        if port_rename:
+            result["sampler_port_reading"] = sampler_port_reading()
         result["limiting_quantity"] = (
             f"Peak per-ring active power ({peak_corners}) against the < {ROW_ACTIVE_UW:g} uW "
             "budget in the archived geometry, with inadequate three-stage buffer swing "
@@ -2088,7 +2126,10 @@ def check_record(recpath, *, corners_dir=None):
     citation = rec["klt_sim"]["responses"]
     chunks, rows = archived_rows(rec, corners_dir=corners_dir)
     provenance = batch_provenance(chunks)
-    results = study_results(rows, provenance["worker_pdk_stamp"], legacy=rid in PRE_EE_REVIEW_RECORDS)
+    results = study_results(rows, provenance["worker_pdk_stamp"], legacy=rid in PRE_EE_REVIEW_RECORDS,
+                            port_rename=rid not in PRE_PORT_RENAME_RECORDS)
+    if rid not in PRE_PORT_RENAME_RECORDS and "sampler_port_reading" not in rec:
+        raise ReductionError(f"record {rid} lacks required field(s): sampler_port_reading")
     if rid in PRE_COMPARISON_RECORDS:
         del results["baseline_comparison"]
     elif rid in PRE_RAW_VALID_RECORDS:

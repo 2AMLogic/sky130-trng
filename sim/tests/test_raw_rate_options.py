@@ -289,7 +289,8 @@ def assert_record_markdown(case, path):
         return
     chunks, rows = RD.archived_rows(rec)
     stamp = RD.batch_provenance(chunks)["worker_pdk_stamp"]
-    res = RD.study_results(rows, stamp, legacy=rec["record_id"] in RD.PRE_EE_REVIEW_RECORDS)
+    res = RD.study_results(rows, stamp, legacy=rec["record_id"] in RD.PRE_EE_REVIEW_RECORDS,
+                           port_rename=rec["record_id"] not in RD.PRE_PORT_RENAME_RECORDS)
     body = RD.render_body(rows, res["reduction"], res["control_jitter"], res["control_sc"], res,
                           reuses_archive=rec.get("supersedes") not in (None, "(none)"))
     md = path.with_suffix(".md").read_text()
@@ -921,8 +922,10 @@ class DerivedNarrative(unittest.TestCase):
         self.assertIn("**4.60x**", body)
         row = next(line for line in body.splitlines() if line.startswith("| committed (ring5, analog XOR)"))
         for term in ("**FAIL**", "519.1/577.2", "569.1/599.6", "20 µs", "schematic/extracted",
-                     "0.397 mV after capture", "D input tied high", "3 independently exceed 500 µW"):
+                     "`raw_valid` read 0.397 mV", "D is `xo`", "`ring_bit1`, which read 1.980 V",
+                     "4 of 4 legs exceed 500 µW"):
             self.assertIn(term, row)
+        self.assertNotIn("D input tied high", body)
 
     def test_historical_and_matched_grid_estimates_are_identified(self):
         body = self.body(self.red())
