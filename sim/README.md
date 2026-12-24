@@ -62,7 +62,7 @@ directed stimulus program against each mapped netlist via Icarus + the
 | Slug | Claim under test | Landed by |
 |---|---|---|
 | `digital-synthesis/` | cell count, area, Liberty-summed leakage and ABC's pre-layout critical-path estimate for `trng_digital.v` mapped onto `sky130_fd_sc_hd`, unconstrained and at the block's own 50 kHz sample clock; RTL↔gate equivalence; gate-level cosim against the same directed program `digital-rtl-equivalence/` uses | #117 |
-| `digital-pnr/` | placed-and-routed `trng_digital` (sky130_fd_sc_hd, 50 kHz-constrained netlist): klt-deck DRC, cell-level LVS, 16-corner post-route STA on routed DEF + extracted SPEF, routed-netlist functional cosim vs the normative model, negative controls; geometry under `layout/trng_digital/` | #166 |
+| `digital-pnr/` | placed-and-routed `trng_digital` (sky130_fd_sc_hd, 50 kHz-constrained netlist): klt-deck DRC, cell-level LVS, 16-corner post-route STA on routed DEF + extracted SPEF, routed-netlist functional cosim vs the normative model, negative controls; geometry under `layout/trng_digital/` (four-word, #166) and `layout/trng_digital_depth2/` (the two-word production macro, #702, with the final-route electrical audit) | #166, #702 |
 | `digital-floorplan-compaction/` | area feasibility only: the same netlist re-placed-and-routed at 40/55/65 % target utilisation through the `digital-pnr/` chain (DRC, LVS, 16-corner STA, cosim, controls); combined-area lower bounds and labelled estimates vs the unchanged 0.05 mm2 target. Study geometry is NOT promoted; `layout/trng_digital/` stays the 40 % baseline | #226 |
 | `digital-electrical-repair/` | isolated study of the unrepaired Liberty max-slew / max-capacitance violations in the routed `trng_digital` macro (1167 pin rows over 16 corners of the in-flow global-route estimate): constraint-driven repair requests run through the unchanged `digital-pnr/` chain, then a final-route OpenSTA audit per corner. Edits nothing in `digital/flow/`, `layout/trng_digital/` or `layout/trng_whole/`; no geometry is promoted; the 0.05 mm2 area target is untouched | #236 |
 | `digital-functional-verification/` | native `klt functional-verification` (cocotb + Icarus) of `trng_digital`: the directed program and independent model of `digital-rtl-equivalence/` against the RTL and the routed netlist, with four negative controls and single-point mutants. Functional / unit-delay only, NOT SDF-timed evidence | #222 |
@@ -101,8 +101,8 @@ netlist's hash. Reproduction of what exists today:
 
 ```bash
 python3 sim/tests/test_digital_section.py                       # 31 unit tests
-python3 sim/digital-pnr/harness/pnr-and-verify.py --emit-record # full P&R + verify (pinned tools)
-klt drc layout/trng_digital/trng_digital.gds --deck sky130      # DRC re-check of the committed GDS
+python3 sim/digital-pnr/harness/pnr-and-verify.py --emit-record # full P&R + verify of the two-word macro (pinned tools)
+klt drc layout/trng_digital_depth2/trng_digital.gds --deck sky130 # DRC re-check of the committed two-word GDS
 python3 layout/test_compose_whole.py                            # whole-block composition contract (no klt)
 python3 layout/bin/compose-whole.py layout/trng_whole/floorplan.json --check  # isolated rebuild + diff
 ```

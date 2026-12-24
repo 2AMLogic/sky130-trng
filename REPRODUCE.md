@@ -192,7 +192,9 @@ route (issue #166)"). The harnesses mint new append-only records with
 python3 sim/tests/test_digital_section.py          # stdlib only
 python3 digital/model/params.py                    # cutoff derivation
 python3 sim/digital-synthesis/harness/synthesize-and-verify.py --emit-record   # needs klt, iverilog
-python3 sim/digital-pnr/harness/pnr-and-verify.py --emit-record                # ~30 min; tool pins in digital/flow/place-and-route/tool-pins.json
+python3 sim/digital-pnr/harness/pnr-and-verify.py --emit-record                # ~30 min; two-word macro, pins in digital/flow/place-and-route/depth2/tool-pins.json
+python3 sim/digital-functional-verification/harness/fv-cosim.py --klt <0.8.0 venv>/bin/klt --emit-record          # klt functional-verification, RTL + routed netlist
+python3 sim/digital-sdf-timed-verification/harness/fv-sdf-cosim.py --klt <0.8.0 venv>/bin/klt --emit-record      # SDF-annotated routed netlist
 ```
 
 | Directory | Entry point |

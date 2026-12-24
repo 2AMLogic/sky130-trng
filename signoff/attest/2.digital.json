@@ -2,16 +2,13 @@
   "schema_version": 1,
   "kind": "generic",
   "t1_item": 2,
-  "status": "fail",
+  "status": "pass",
   "source": "signoff/attest.py",
-  "failures": [
-    "GDS sha256 != the content_hash the manifest pins for 3.digital",
-    "P&R record input_hashes.rtl != current RTL sha256 (P&R stale vs RTL)"
-  ],
+  "failures": [],
   "provenance": {
     "input": {
       "path": "signoff/attest/2.digital.inventory.json",
-      "content_hash": "sha256:67f3502031f7fdb03c31fdfbab2e4edf3343e2ebc4dd5e83df8fda59e7d7be45"
+      "content_hash": "sha256:9aeec1b8a2604e07f0c7d6c54c649e1cc4b8f50f66a0add53f2a12fbd4f3bfd0"
     }
   }
 }

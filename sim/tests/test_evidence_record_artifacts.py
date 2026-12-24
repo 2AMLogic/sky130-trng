@@ -3,6 +3,10 @@
 
     python3 sim/tests/test_evidence_record_artifacts.py
 
+The #273 cases: mint_behavioral_record refuses colliding or repeated artifact basenames before creating any
+record or run output, and unique names keep their bytes and the artifacts list format. Later groups pin the
+reserved summary and record keys (#276) and the publication-integrity and supersedes-footer contracts (#277).
+
 Standard library only. Everything runs in temporary directories; nothing is written to the committed sim/ tree.
 """
 from __future__ import annotations

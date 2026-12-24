@@ -1,0 +1,331 @@
+{
+ "schema_version": 1,
+ "issue": 979,
+ "klt_version": "0.8.0",
+ "klayout_version": "0.30.14",
+ "all_detected": true,
+ "controls": [
+  {
+   "id": "P0-baseline",
+   "description": "committed GDS + committed spec (positive control: must be clean)",
+   "expected": "clean",
+   "detected": true,
+   "klt_exit": 4,
+   "input_sha256": "sha256:2280d2111189174a648799d1a8e472ed10379489badeb6c04ef0ffba345a3118",
+   "spec_sha256": "sha256:e81f17662ce4360758f61c369898b9622fa7f2e29c06927b13eea1b171d323a5",
+   "command": "klt erc <input> <spec> --findings-only --compact --format json",
+   "erc_status": "clean",
+   "erc_finding_count": 0,
+   "rules": {},
+   "findings_sample": [],
+   "net_islands": {
+    "VPWR": 1,
+    "VGND": 1
+   },
+   "coverage_checked_non_gate": [
+    "erc.missing_tie:[\"nwell_vpwr\"]",
+    "erc.missing_tie:[\"substrate_vgnd\"]",
+    "erc.net_connectivity:[\"VGND\"]",
+    "erc.net_connectivity:[\"VPWR\"]"
+   ],
+   "coverage_skipped": []
+  },
+  {
+   "id": "N1-supply-disconnection",
+   "description": "delete every met4-met5 cut (71/44): the met5 straps (and their VPWR/VGND labels) detach from the met4/met1 grid",
+   "expected": "erc.unconnected_net",
+   "detected": true,
+   "klt_exit": 3,
+   "input_sha256": "sha256:3bb34be7ae2fef5e470ca1a2949a7e428de9f1aee8c6b0a1f928d4423423544a",
+   "spec_sha256": "sha256:e81f17662ce4360758f61c369898b9622fa7f2e29c06927b13eea1b171d323a5",
+   "command": "klt erc <input> <spec> --findings-only --compact --format json",
+   "erc_status": "violations",
+   "erc_finding_count": 2,
+   "rules": {
+    "erc.unconnected_net": 2
+   },
+   "findings_sample": [
+    {
+     "rule": "erc.unconnected_net",
+     "description": "declared net 'VGND' resolves to 2 disconnected electrical islands (expected exactly one)",
+     "net": "VGND",
+     "other_net": null,
+     "gate_id": null,
+     "layer": null,
+     "bbox": {
+      "left": 5060,
+      "bottom": 5200,
+      "right": 206080,
+      "top": 202185
+     },
+     "islands": [
+      {
+       "bbox": {
+        "left": 5060,
+        "bottom": 5200,
+        "right": 206080,
+        "top": 202185
+       },
+       "layer": "met1",
+       "shape_count": 599
+      },
+      {
+       "bbox": {
+        "left": 5060,
+        "bottom": 18240,
+        "right": 206080,
+        "top": 19840
+       },
+       "layer": "met5",
+       "shape_count": 1
+      }
+     ]
+    },
+    {
+     "rule": "erc.unconnected_net",
+     "description": "declared net 'VPWR' resolves to 2 disconnected electrical islands (expected exactly one)",
+     "net": "VPWR",
+     "other_net": null,
+     "gate_id": null,
+     "layer": null,
+     "bbox": {
+      "left": 5060,
+      "bottom": 6910,
+      "right": 206080,
+      "top": 204240
+     },
+     "islands": [
+      {
+       "bbox": {
+        "left": 5060,
+        "bottom": 6910,
+        "right": 206080,
+        "top": 204240
+       },
+       "layer": "met1",
+       "shape_count": 599
+      },
+      {
+       "bbox": {
+        "left": 5060,
+        "bottom": 31840,
+        "right": 206080,
+        "top": 33440
+       },
+       "layer": "met5",
+       "shape_count": 1
+      }
+     ]
+    }
+   ],
+   "net_islands": {
+    "VPWR": 2,
+    "VGND": 2
+   },
+   "coverage_checked_non_gate": [
+    "erc.missing_tie:[\"nwell_vpwr\"]",
+    "erc.missing_tie:[\"substrate_vgnd\"]",
+    "erc.net_connectivity:[\"VGND\"]",
+    "erc.net_connectivity:[\"VPWR\"]"
+   ],
+   "coverage_skipped": []
+  },
+  {
+   "id": "N2-supply-short",
+   "description": "drop a met5 box bridging two adjacent power straps (one VPWR, one VGND)",
+   "expected": "erc.supply_short",
+   "detected": true,
+   "klt_exit": 3,
+   "input_sha256": "sha256:787667183d306807da5571f687b3f794bd51a5bf66f58d178efd09b7014d3554",
+   "spec_sha256": "sha256:e81f17662ce4360758f61c369898b9622fa7f2e29c06927b13eea1b171d323a5",
+   "command": "klt erc <input> <spec> --findings-only --compact --format json",
+   "erc_status": "violations",
+   "erc_finding_count": 1,
+   "rules": {
+    "erc.supply_short": 1
+   },
+   "findings_sample": [
+    {
+     "rule": "erc.supply_short",
+     "description": "declared nets 'VGND' and 'VPWR' are electrically the same net (shorted together)",
+     "net": "VGND",
+     "other_net": "VPWR",
+     "gate_id": null,
+     "layer": null,
+     "bbox": null,
+     "islands": null
+    }
+   ],
+   "net_islands": {
+    "VPWR": 1,
+    "VGND": 1
+   },
+   "coverage_checked_non_gate": [
+    "erc.missing_tie:[\"nwell_vpwr\"]",
+    "erc.missing_tie:[\"substrate_vgnd\"]",
+    "erc.net_connectivity:[\"VGND\"]",
+    "erc.net_connectivity:[\"VPWR\"]"
+   ],
+   "coverage_skipped": []
+  },
+  {
+   "id": "N3-missing-well-tie",
+   "description": "remove the n-tap from every tapcell of one nwell: that drawn well keeps no VPWR tap",
+   "expected": "erc.missing_tie",
+   "detected": true,
+   "klt_exit": 3,
+   "input_sha256": "sha256:bfddc0ea7eb7d11ee859034cdc62070525a71034a337a472b6617f958658d195",
+   "spec_sha256": "sha256:e81f17662ce4360758f61c369898b9622fa7f2e29c06927b13eea1b171d323a5",
+   "command": "klt erc <input> <spec> --findings-only --compact --format json",
+   "erc_status": "violations",
+   "erc_finding_count": 1,
+   "rules": {
+    "erc.missing_tie": 1
+   },
+   "findings_sample": [
+    {
+     "rule": "erc.missing_tie",
+     "description": "well/tub region has no 'nwell_vpwr' tap contact drawn inside it",
+     "net": "VPWR",
+     "other_net": null,
+     "gate_id": null,
+     "layer": "nwell_vpwr",
+     "bbox": {
+      "left": 4870,
+      "bottom": 104665,
+      "right": 206270,
+      "top": 107495
+     },
+     "islands": null
+    }
+   ],
+   "net_islands": {
+    "VPWR": 1,
+    "VGND": 1
+   },
+   "coverage_checked_non_gate": [
+    "erc.missing_tie:[\"nwell_vpwr\"]",
+    "erc.missing_tie:[\"substrate_vgnd\"]",
+    "erc.net_connectivity:[\"VGND\"]",
+    "erc.net_connectivity:[\"VPWR\"]"
+   ],
+   "coverage_skipped": []
+  },
+  {
+   "id": "N4-missing-substrate-tie",
+   "description": "remove the p-tap from one tapcell: its asserted substrate box holds no VGND tap",
+   "expected": "erc.missing_tie",
+   "detected": true,
+   "klt_exit": 3,
+   "input_sha256": "sha256:b501e7207c849d2f0cb7144d08267769a692d594c870941abaa28e9e4717b001",
+   "spec_sha256": "sha256:e81f17662ce4360758f61c369898b9622fa7f2e29c06927b13eea1b171d323a5",
+   "command": "klt erc <input> <spec> --findings-only --compact --format json",
+   "erc_status": "violations",
+   "erc_finding_count": 1,
+   "rules": {
+    "erc.missing_tie": 1
+   },
+   "findings_sample": [
+    {
+     "rule": "erc.missing_tie",
+     "description": "well/tub region has no 'substrate_vgnd' tap contact drawn inside it",
+     "net": "VGND",
+     "other_net": null,
+     "gate_id": null,
+     "layer": "substrate_vgnd",
+     "bbox": {
+      "left": 19005,
+      "bottom": 103680,
+      "right": 19175,
+      "top": 104205
+     },
+     "islands": null
+    }
+   ],
+   "net_islands": {
+    "VPWR": 1,
+    "VGND": 1
+   },
+   "coverage_checked_non_gate": [
+    "erc.missing_tie:[\"nwell_vpwr\"]",
+    "erc.missing_tie:[\"substrate_vgnd\"]",
+    "erc.net_connectivity:[\"VGND\"]",
+    "erc.net_connectivity:[\"VPWR\"]"
+   ],
+   "coverage_skipped": []
+  },
+  {
+   "id": "N5-wrong-net-tie",
+   "description": "spec mutation: declare the nwell tie against VGND instead of VPWR (every well's taps reach VPWR, not VGND)",
+   "expected": "erc.missing_tie",
+   "detected": true,
+   "klt_exit": 3,
+   "input_sha256": "sha256:2280d2111189174a648799d1a8e472ed10379489badeb6c04ef0ffba345a3118",
+   "spec_sha256": "sha256:007b33a7759ecd5b9d779da3ff633692db79ff3227dc03a8ccfc71ecd6503543",
+   "command": "klt erc <input> <spec> --findings-only --compact --format json",
+   "erc_status": "violations",
+   "erc_finding_count": 37,
+   "rules": {
+    "erc.missing_tie": 37
+   },
+   "findings_sample": [
+    {
+     "rule": "erc.missing_tie",
+     "description": "well/tub tap is not connected to declared net 'VGND'",
+     "net": "VGND",
+     "other_net": null,
+     "gate_id": null,
+     "layer": "nwell_vpwr",
+     "bbox": {
+      "left": 4870,
+      "bottom": 6745,
+      "right": 206270,
+      "top": 9575
+     },
+     "islands": null
+    },
+    {
+     "rule": "erc.missing_tie",
+     "description": "well/tub tap is not connected to declared net 'VGND'",
+     "net": "VGND",
+     "other_net": null,
+     "gate_id": null,
+     "layer": "nwell_vpwr",
+     "bbox": {
+      "left": 4870,
+      "bottom": 12185,
+      "right": 206270,
+      "top": 15015
+     },
+     "islands": null
+    },
+    {
+     "rule": "erc.missing_tie",
+     "description": "well/tub tap is not connected to declared net 'VGND'",
+     "net": "VGND",
+     "other_net": null,
+     "gate_id": null,
+     "layer": "nwell_vpwr",
+     "bbox": {
+      "left": 4870,
+      "bottom": 17625,
+      "right": 206270,
+      "top": 20455
+     },
+     "islands": null
+    }
+   ],
+   "net_islands": {
+    "VPWR": 1,
+    "VGND": 1
+   },
+   "coverage_checked_non_gate": [
+    "erc.missing_tie:[\"nwell_vpwr\"]",
+    "erc.missing_tie:[\"substrate_vgnd\"]",
+    "erc.net_connectivity:[\"VGND\"]",
+    "erc.net_connectivity:[\"VPWR\"]"
+   ],
+   "coverage_skipped": []
+  }
+ ]
+}

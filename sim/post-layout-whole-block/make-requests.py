@@ -84,6 +84,7 @@ REPO = HERE.parents[1]
 sys.path.insert(0, str(REPO / "layout" / "bin"))
 from _hashing import sha256_file, sha256_text  # noqa: E402
 from _klt_common import libs_ref  # noqa: E402
+from _pex_rewrite import fold_header  # noqa: E402
 sys.path.insert(0, str(HERE))
 import program as P  # noqa: E402
 import pvt_deck_map as PVT  # noqa: E402
@@ -606,17 +607,7 @@ def _subckt_ports() -> list[str]:
     if _SUBCKT_PORTS is None:
         lines = _netlist_text().splitlines()
         i = next(i for i, ln in enumerate(lines) if ln.startswith(".SUBCKT trng_whole"))
-        ports: list[str] = []
-        while i < len(lines):
-            ln = lines[i]
-            if ln.startswith(".SUBCKT"):
-                ports += ln.split()[2:]
-            elif ln.startswith("+"):
-                ports += ln[1:].split()
-            else:
-                break
-            i += 1
-        _SUBCKT_PORTS = ports
+        _SUBCKT_PORTS = fold_header(lines, i)[0][2:]
     return _SUBCKT_PORTS
 
 

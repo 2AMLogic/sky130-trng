@@ -3,6 +3,9 @@
 
     python3 sim/tests/test_restart_matrix.py
 
+The reduction is the one the silicon restart dataset of `spec/silicon-characterization-plan.md` C5 will go
+through; what runs here is the behavioural stand-in for it, before silicon.
+
 Known-answer fixtures independent of the physical model: a seeded IID matrix must PASS the matrix sanity verdict, and
 the same matrix with one deterministic column must FAIL the column-MCV rule naming exactly that index. Boundary
 tests pin the 1000 x 2048 minimum shape and the fail-closed input checks. The last class replays one entry of the

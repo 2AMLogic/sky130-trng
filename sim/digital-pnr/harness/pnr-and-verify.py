@@ -1,19 +1,22 @@
 #!/usr/bin/env python3
 """Place and route `trng_digital` (DR-0004 digital section) and gather
-physical sign-off evidence -- issue #166.
+physical sign-off evidence -- issues #166 and #702.
 
 Chain (every step shells out to `klt ... --format json`, same plumbing as
-`sim/digital-synthesis/harness/synthesize-and-verify.py`):
+`sim/digital-synthesis/harness/synthesize-and-verify.py`). `--target` (default
+`depth2`, the two-word production design; `fourword` is the retired macro)
+selects the request, the tool pins and the committed macro directory
+(`sim/bin/digital_targets.py`):
 
-1. Tool/PDK pin check against `digital/flow/place-and-route/tool-pins.json`
+1. Tool/PDK/input pin check against the target's `tool-pins.json`
    (a drifted tool is a hard stop unless `--allow-tool-drift`, which marks
-   the record).
-2. `klt place-and-route digital/flow/place-and-route/pnr-trng-digital-50khz.json`
-   -- floorplan -> place -> CTS -> global/detailed route, with PDN/tap/filler
-   (`power` block), post-route SPEF + SDF, and the flow's own 16-corner
-   post-route sweep. Input netlist is the committed, klt-equiv-proven
-   `sim/digital-synthesis/` 50 kHz-constrained netlist; its sha256 is checked
-   against the hash that record carries.
+   the record): the PDK build, the input netlist digest, the RTL digest the
+   pinned synthesis record carries and, where the pins name it, the committed
+   RTL itself.
+2. `klt place-and-route <request>` -- floorplan -> place -> CTS -> global/
+   detailed route, with PDN/tap/filler (`power` block), post-route SPEF + SDF,
+   and the flow's own 16-corner post-route sweep. The input netlist is the
+   committed-by-digest, klt-equiv-proven 50 kHz-constrained synthesis netlist.
 3. `klt drc --deck sky130` on the routed, standard-cell-merged GDS.
 4. `klt extract --abstract-cells` (cell-level black boxes, DEF-derived top
    pins) + `klt lvs` against the routed as-built Verilog
@@ -36,15 +39,18 @@ Chain (every step shells out to `klt ... --format json`, same plumbing as
    unsupported corner, a failed session, or any violation FAILS it; the
    other checks' results are preserved unchanged. The in-flow slew/cap
    columns remain global-route ESTIMATES and are labelled as such.
-9. `--emit-record` stages geometry under `layout/trng_digital/` and mints an
-   append-only record under `sim/digital-pnr/records/`.
+9. `--emit-record` publishes the macro under the target's layout directory
+   (geometry and the tool reports, in git), stores the controls, audit and
+   co-simulation transcripts in the artifact store as one private archive,
+   and mints an append-only record under `sim/digital-pnr/records/`.
 
-Needs: `klt` (pinned, see tool-pins.json), an `openroad` on `$PATH` (klt's
-own contract), iverilog, installed sky130A PDK (`sim/pdk.json`'s pin).
-Run from anywhere; klt is invoked with cwd = repo root because a
-containerised `openroad` wrapper mounts only `$PWD`.
+Needs: `klt` (pinned, see the target's tool-pins.json), an `openroad` on
+`$PATH` (klt's own contract), iverilog, installed sky130A PDK
+(`sim/pdk.json`'s pin). Run from anywhere; klt is invoked with cwd = repo
+root because a containerised `openroad` wrapper mounts only `$PWD`.
 
     python3 sim/digital-pnr/harness/pnr-and-verify.py --emit-record
+    python3 sim/digital-pnr/harness/pnr-and-verify.py --target fourword --emit-record
     python3 sim/digital-pnr/harness/pnr-and-verify.py --skip-flow   # reuse .klt/ outputs of the last run
 """
 
@@ -80,6 +86,15 @@ from _klt_common import (  # noqa: E402
 from evidence_paths import sanitize_paths  # noqa: E402
 from evidence_record import mint_behavioral_record  # noqa: E402
 from loadmod import load_module  # noqa: E402
+from digital_targets import (  # noqa: E402
+    DEFAULT_TARGET,
+    MANIFEST_DIR,
+    PRIVATE_EVIDENCE,
+    add_target_argument,
+    archive_files,
+    stored_objects,
+    target as resolve_target,
+)
 
 final_route_audit = load_module(
     "final_route_audit",
@@ -88,14 +103,70 @@ final_route_audit = load_module(
 electrical = final_route_audit.E
 
 FLOW_DIR = REPO_ROOT / "digital" / "flow" / "place-and-route"
-REQUEST = FLOW_DIR / "pnr-trng-digital-50khz.json"
-PINS = FLOW_DIR / "tool-pins.json"
-KLT_OUT = FLOW_DIR / ".klt" / "place-and-route"
-LAYOUT_DIR = REPO_ROOT / "layout" / "trng_digital"
+RTL = REPO_ROOT / "digital" / "rtl" / "trng_digital.v"
+# The default target's request, pins, scratch and committed macro directory.
+# main() re-resolves all four from --target; a study --request overrides
+# REQUEST and KLT_OUT only.
+_DEFAULT = resolve_target(DEFAULT_TARGET)
+REQUEST = _DEFAULT.request_path
+PINS = _DEFAULT.tool_pins_path
+KLT_OUT = _DEFAULT.klt_out
+LAYOUT_DIR = _DEFAULT.layout_path
 TOP = "trng_digital"
 DEFAULT_SEED = 20260905
 
 sha256 = partial(sha256_file, prefix=True)
+
+
+def _constrained(synth_rec: dict) -> dict:
+    cfgs = [c for c in synth_rec["configs"] if c.get("label") == "50khz-constrained"]
+    if len(cfgs) != 1:
+        raise KeyError("the synthesis record has no single 50khz-constrained config")
+    return cfgs[0]
+
+
+def _prefixed(digest: str) -> str:
+    return digest if digest.startswith("sha256:") else "sha256:" + digest
+
+
+def synthesis_rtl_hash(synth_rec: dict) -> str:
+    """The RTL digest a synthesis record pins, as ``sha256:<hex>``: the
+    constrained config's ``netlist_content_hash_input`` (klt's synthesize
+    input digest, the shape of the 2026-09 records) or, when the record has
+    none, its top-level ``rtl_sha256`` (the 2026-12 replay records spell it
+    bare). Both are the SHA-256 of the RTL the mapped netlist was synthesized
+    from."""
+    return _prefixed(_constrained(synth_rec).get("netlist_content_hash_input")
+                     or synth_rec["rtl_sha256"])
+
+
+def synthesis_netlist_hash(synth_rec: dict) -> str | None:
+    """The mapped 50 kHz-constrained netlist file digest the synthesis record
+    carries (``sha256:<hex>``), or None when the record predates the field."""
+    h = _constrained(synth_rec).get("netlist_sha256")
+    return h and _prefixed(h)
+
+
+def annotation_summary(sta_rows: list[dict]) -> str:
+    """SPEF annotation of the STA sweep in one phrase; per corner when the
+    corners disagree."""
+    pairs = sorted({(r["spef_annotation"]["design_nets_annotated"],
+                     r["spef_annotation"]["design_nets_total"]) for r in sta_rows})
+    if len(pairs) == 1:
+        return f"{pairs[0][0]}/{pairs[0][1]} design nets annotated"
+    return "per corner: " + ", ".join(
+        f"{r['corner']} {r['spef_annotation']['design_nets_annotated']}/"
+        f"{r['spef_annotation']['design_nets_total']}" for r in sta_rows) + " design nets annotated"
+
+
+def stored_clashes(committed: list, artifacts: list, manifest_dir) -> list:
+    """``committed`` paths whose bytes are already in the artifact store (a
+    committed manifest names them) or are about to be (this run's
+    ``artifacts``). Committed and stored must stay disjoint: committing a
+    stored object fails ``sim/bin/check_artifact_manifests.py``."""
+    stored = stored_objects(manifest_dir)
+    stored |= {(sha256_file(p), p.stat().st_size) for p in artifacts}
+    return [str(p) for p in committed if (sha256_file(p), p.stat().st_size) in stored]
 
 
 def run_klt_cwd(klt, args, env):
@@ -156,6 +227,33 @@ def mutate_delete_instance(text: str) -> tuple[str, str]:
     return text[:m.start()] + text[m.end():], f"deleted nor2_1 instance {m.group(1)}"
 
 
+SUBSTRATE_PIN = "VNB"   # substrate-only pin klt 0.8.0 keeps on abstracted standard-cell stubs
+
+
+def rail_connectivity(lvs: dict) -> dict:
+    """Reduce klt's ``power_connectivity`` block of an abstract-cell LVS run
+    over the supply rails; returns the tool's own status, the findings that
+    are not about the substrate pin, and ``ok``.
+
+    klt 0.8.0 keeps the substrate-only ``VNB`` pin on every abstracted
+    standard cell and binds it to whatever conductor sits at the centre of
+    its LEF box (klayout-tools#4571; measured in
+    ``layout/trng_whole/verify/README.md``), so ``status`` reads ``mismatch``
+    whatever the rails do. The rails are what this flow routes and what an
+    abstract-cell extraction can see: a finding on any other pin fails, and
+    so does a status that is neither ``match`` nor a ``mismatch`` explained
+    entirely by ``VNB`` findings. Those are counted and disclosed here, in
+    the record and in the report; the tool's block is never edited.
+    """
+    pc = lvs.get("power_connectivity") or {}
+    findings = pc.get("findings") or []
+    rails = [str(f.get("description", f))[:300] for f in findings if f.get("pin") != SUBSTRATE_PIN]
+    status = pc.get("status")
+    return {"status": status, "power_pins": pc.get("power_pins"),
+            "rail_findings": rails, "substrate_pin_findings": len(findings) - len(rails),
+            "ok": status == "match" or (status == "mismatch" and bool(findings) and not rails)}
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--klt", default=os.environ.get("KLT", "klt"))
@@ -176,9 +274,13 @@ def main(argv=None) -> int:
                     help="write this run's report, klt responses, negative controls, verdict "
                          "and a gzipped copy of the routed artifacts here (kept even when a "
                          "step fails); default: nothing extra is written")
+    add_target_argument(ap)
     args = ap.parse_args(argv)
 
-    global REQUEST, KLT_OUT
+    global REQUEST, KLT_OUT, PINS, LAYOUT_DIR
+    tgt = resolve_target(args.target)
+    REQUEST, PINS, LAYOUT_DIR = tgt.request_path, tgt.tool_pins_path, tgt.layout_path
+    KLT_OUT = tgt.klt_out
     if args.request is not None:
         req = args.request.resolve()
         if req != REQUEST.resolve():
@@ -217,6 +319,11 @@ def main(argv=None) -> int:
     pins = json.loads(PINS.read_text())
     request = json.loads(REQUEST.read_text())
     netlist_in = (REQUEST.parent / request["netlist"]).resolve()
+    if not netlist_in.is_file():
+        print(f"error: input netlist {rel(netlist_in)} is absent -- restore it from the "
+              "artifact store (see this target's tool-pins.json) before routing; a missing "
+              "input is not evidence, so nothing is minted", file=sys.stderr)
+        return 2
     all_ok = True
     notes: list[str] = []
 
@@ -226,11 +333,16 @@ def main(argv=None) -> int:
         drift.append(f"PDK {pdk_info['version']!r} != pinned {pins['open_pdks']!r}")
     if sha256(netlist_in) != pins["input_netlist_sha256"]:
         drift.append("input netlist sha256 != tool-pins.json input_netlist_sha256")
-    synth_rec = REPO_ROOT / pins["input_netlist_synthesis_record"]
-    synth_hash = json.loads(synth_rec.read_text())["configs"][1][
-        "netlist_content_hash_input"]
-    if synth_hash != pins["input_netlist_klt_content_hash"]:
-        drift.append("synthesis record's netlist content_hash != pinned")
+    synth_rec = json.loads((REPO_ROOT / pins["input_netlist_synthesis_record"]).read_text())
+    if synthesis_rtl_hash(synth_rec) != pins["input_netlist_klt_content_hash"]:
+        drift.append("synthesis record's RTL content hash != pinned")
+    synth_netlist_hash = synthesis_netlist_hash(synth_rec)
+    if synth_netlist_hash is not None and synth_netlist_hash != pins["input_netlist_sha256"]:
+        drift.append("synthesis record's netlist sha256 != pinned input_netlist_sha256")
+    rtl_hash = sha256(RTL)
+    if "input_rtl_sha256" in pins and rtl_hash != pins["input_rtl_sha256"]:
+        drift.append("digital/rtl/trng_digital.v sha256 != pinned input_rtl_sha256 "
+                     "(the RTL changed after the netlist was synthesized)")
 
     # 2. place and route ----------------------------------------------------
     resp_saved = KLT_OUT / "last-response.json"
@@ -304,7 +416,8 @@ def main(argv=None) -> int:
         return run_klt_cwd(args.klt, ["lvs", str(p)], env)
 
     lvs = lvs_request(routed_v, "lvs-request.json")
-    lvs_ok = lvs["status"] == "match" and lvs["error_count"] == 0
+    rails = rail_connectivity(lvs)
+    lvs_ok = lvs["status"] == "match" and lvs["error_count"] == 0 and rails["ok"]
     all_ok &= lvs_ok
 
     # 5. STA ----------------------------------------------------------------
@@ -380,11 +493,14 @@ def main(argv=None) -> int:
     a = L.append
     a("## Configuration")
     a("")
+    a(f"- target: `{tgt.name}` ({tgt.fifo_depth_words}-word FIFO design; macro published under "
+      f"`{rel(LAYOUT_DIR)}`)")
     a(f"- request: `{rel(REQUEST)}` (floorplan {request['floorplan']}, io {request['io']}, "
       f"power {request['power']}, constraints {cons}, seed {request['seed']})")
     a(f"- input netlist: `{rel(netlist_in)}` sha256 `{sha256(netlist_in)}` (= klt's P&R "
-      f"input content_hash `{prov['input']['content_hash']}`); its synthesis-side klt content_hash "
-      f"`{pins['input_netlist_klt_content_hash']}` is the one recorded in `{pins['input_netlist_synthesis_record']}`)")
+      f"input content_hash `{prov['input']['content_hash']}`); synthesized from RTL sha256 "
+      f"`{synthesis_rtl_hash(synth_rec)}` by `{pins['input_netlist_synthesis_record']}` "
+      f"(committed `digital/rtl/trng_digital.v` hashes `{rtl_hash}`)")
     a(f"- klt `{prov['klt_version']}`, OpenROAD `{pnr['engine_version']}`, KLayout "
       f"`{prov['klayout_version']}`, iverilog `{cosim['iverilog_version']}`, PDK {pdk_info['variant']} "
       f"({pdk_info['version']}); liberty deck content_hash `{prov['deck']['content_hash']}`")
@@ -402,11 +518,17 @@ def main(argv=None) -> int:
       f"antenna violations {pnr['antenna_violation_count']}")
     a(f"- DRC (`klt drc --deck sky130`): **{drc['status']}**, {drc['violation_count']} violations")
     a(f"- LVS (`gate-level-verilog` reference, cell-abstracted layout): **{lvs['status']}**, "
-      f"{lvs['error_count']} errors, power_connectivity `{lvs.get('power_connectivity', {}).get('status')}`")
+      f"{lvs['error_count']} errors")
+    a(f"- Supply rails, klt `power_connectivity` over {rails['power_pins']}: tool status "
+      f"`{rails['status']}`, findings on a rail pin {len(rails['rail_findings'])}, on the "
+      f"substrate-only pin `{SUBSTRATE_PIN}` {rails['substrate_pin_findings']} -> rails each one "
+      f"net: **{rails['ok']}** (the `{SUBSTRATE_PIN}` finding is the abstract-stub artefact of "
+      "klayout-tools#4571; substrate continuity is not checked)")
     a(f"- Functional co-sim of the routed netlist: **{'PASS' if cosim['ok'] else 'FAIL'}** "
       f"({cosim['cycles']} cycles, {cosim['mismatches']} mismatches)")
     a("")
-    a("### Post-route timing (routed DEF + extracted SPEF, 20000 ns clock, IO delay 4000 ns)")
+    a(f"### Post-route timing (routed DEF + extracted SPEF, {cons['clock_period_ns']} ns clock, "
+      f"IO delay {cons['input_delay_ns']} ns)")
     a("")
     a("| corner | setup slack ns | hold slack ns | setup viol | hold viol | clock skew ns | max-slew viol (lib) | max-cap viol (lib) |")
     a("|---|---|---|---|---|---|---|---|")
@@ -450,8 +572,10 @@ def main(argv=None) -> int:
     a("")
     a("## What this record does and does not establish")
     a("")
+    repair = ", ".join(f"`constraints.{k}` = {cons[k]}" for k in ("max_transition_ns", "max_capacitance_pf")
+                       if k in cons) or "none (the request sets no slew or capacitance limit)"
     for line in COVERAGE:
-        a(f"- {line}")
+        a(f"- {line.format(annotation=annotation_summary(sta_rows), repair=repair)}")
     body = "\n".join(L)
     print(body)
 
@@ -486,6 +610,13 @@ def main(argv=None) -> int:
         return 1
 
     # ---- stage committed geometry + reports --------------------------------
+    # Two destinations, deliberately disjoint (issue #347): the macro directory
+    # carries, in git, the geometry and the tool reports a reader needs to
+    # re-check it; the run's controls, audit and co-simulation transcripts go to
+    # the artifact store as ONE private archive. Not one object per file: the
+    # directed program's stimulus is byte-identical to the blob committed for
+    # the four-word macro, and sim/bin/check_artifact_manifests.py fails a tree
+    # that tracks the bytes of a stored object.
     LAYOUT_DIR.mkdir(parents=True, exist_ok=True)
     geo = {}
     for src, name in ((gds, "trng_digital.gds"), (deff, "trng_digital.def"),
@@ -498,43 +629,41 @@ def main(argv=None) -> int:
         geo[name.replace(".gz", "") + " (uncompressed)"] = sha256(src)
     shutil.copy2(layout_spice, LAYOUT_DIR / "trng_digital.layout.abstract.spice")
     geo["trng_digital.layout.abstract.spice"] = sha256(layout_spice)
-    reports = {"pnr": pnr, "drc": drc, "extract": ext, "lvs": lvs, "sta": sta}
-    stage = work / "artifacts"
+    for k, v in {"pnr": pnr, "drc": drc, "extract": ext, "lvs": lvs, "sta": sta}.items():
+        write_json(LAYOUT_DIR / f"{k}.json", sanitize_paths(v))
+    stage = work / "private-evidence"
     stage.mkdir()
-    arts = []
-    for k, v in reports.items():
-        p = stage / f"{k}-output.json"
-        write_json(p, sanitize_paths(v))
-        shutil.copy2(p, LAYOUT_DIR / f"{k}.json")
-        arts.append(p)
-    p = stage / "negative-controls.json"
-    write_json(p, controls)
-    arts.append(p)
-    p = stage / "electrical-audit.json"
-    write_json(p, sanitize_paths({**ea, "request": rel(REQUEST)}))
-    arts.append(p)
+    write_json(stage / "negative-controls.json", controls)
+    write_json(stage / "electrical-audit.json", sanitize_paths({**ea, "request": rel(REQUEST)}))
     for lg in sorted(elec_log_dir.glob("*.log.gz")):
-        dst = stage / f"electrical-audit-{lg.name}"
-        shutil.copy2(lg, dst)
-        arts.append(dst)
+        shutil.copy2(lg, stage / f"electrical-audit-{lg.name}")
     for f in ("stimulus.txt", "gate-observations.txt"):
-        dst = stage / f"routed-gate-cosim-{f}"
-        shutil.copy2(work / "cosim" / f, dst)
-        arts.append(dst)
-    req_copy = stage / REQUEST.name
-    shutil.copy2(REQUEST, req_copy)
-    arts.append(req_copy)
+        shutil.copy2(work / "cosim" / f, stage / f"routed-gate-cosim-{f}")
+    arts = [work / PRIVATE_EVIDENCE]
+    members = archive_files(stage, arts[0])
+    clash = stored_clashes([*sorted(LAYOUT_DIR.iterdir()), REQUEST, PINS], arts,
+                           REPO_ROOT / MANIFEST_DIR)
+    if clash:
+        print("refusing to mint a record: committed files whose bytes are in the artifact "
+              "store (sim/bin/check_artifact_manifests.py would fail the tree): "
+              + ", ".join(clash), file=sys.stderr)
+        return 1
 
     rid = mint_behavioral_record(
         repo_root=REPO_ROOT, slug="digital-pnr",
-        claim=("digital/rtl/trng_digital.v (50 kHz-constrained sky130_fd_sc_hd netlist) places "
-               "and routes at 42.6% utilisation; the routed GDS is DRC-clean (sky130 klt deck), "
-               "cell-level LVS-clean against the as-built netlist, meets the 20000 ns clock at "
-               "all 16 shipped Liberty corners with extracted SPEF parasitics, and the routed "
-               "netlist reproduces the normative model over the directed program; negative "
-               "controls fail as they must"),
+        claim=(f"digital/rtl/trng_digital.v at the {tgt.fifo_depth_words}-word FIFO depth "
+               "(50 kHz-constrained sky130_fd_sc_hd netlist) places "
+               f"and routes at {pnr['utilization_pct']}% utilisation; the routed GDS is DRC-clean "
+               "(sky130 klt deck), cell-level LVS-clean against the as-built netlist with every "
+               "supply rail one net, meets the "
+               f"{cons['clock_period_ns']} ns clock at all {len(corners)} shipped Liberty corners with "
+               "extracted SPEF parasitics, the final-route max-slew / max-capacitance audit is clean "
+               "at every one of those corners, and the routed netlist reproduces the normative model "
+               "over the directed program; negative controls fail as they must"),
         body_md=body,
         summary={"verdict": verdict, "geometry_sha256": geo, "controls": controls,
+                 "target": tgt.name, "fifo_depth_words": tgt.fifo_depth_words,
+                 "macro_dir": rel(LAYOUT_DIR),
                  "area": {k: pnr[k] for k in ("die_area_um2", "core_area_um2", "utilization_pct",
                                               "wirelength_um")},
                  "power_delivery": sanitize_paths(pnr["power"]),
@@ -550,11 +679,16 @@ def main(argv=None) -> int:
                      "coverage_disclosure": ea.get("coverage_disclosure")},
                  "spef_sta": sanitize_paths(pnr["spef_sta"]),
                  "input_hashes": {"request": sha256(REQUEST), "netlist": sha256(netlist_in),
-                                  "rtl": sha256(REPO_ROOT / "digital" / "rtl" / "trng_digital.v"),
+                                  "rtl": rtl_hash,
                                   "testbench": sha256(gate_cosim.TB),
                                   "tool_pins": sha256(PINS)},
+                 "synthesis_record": {"path": pins["input_netlist_synthesis_record"],
+                                      "rtl_sha256": synthesis_rtl_hash(synth_rec),
+                                      "netlist_sha256": synth_netlist_hash},
                  "gate_cosim": {k: v for k, v in cosim.items()
                                 if k not in ("stimulus_path", "observations_path")},
+                 "power_connectivity": rails,
+                 "private_evidence": {"archive": PRIVATE_EVIDENCE, "members": members},
                  "pdk": sanitize_paths(pdk_info), "tool_drift": drift},
         level="gate (post-route: placed-and-routed as-built netlist, extracted parasitics)",
         seeds={"cosim_stimulus_seed": args.seed, "pnr_seed": request["seed"]},
@@ -568,14 +702,22 @@ def main(argv=None) -> int:
 COVERAGE = [
     "Established: the committed request places and routes `trng_digital` with sky130_fd_sc_hd; "
     "geometry, as-built netlist, SPEF and SDF are produced and hashed.",
+    "Electrical repair in the request: {repair}. `repair_design` runs once, in the place stage, "
+    "with only the request's `pdk.corner` Liberty loaded; the slow corners are analysed afterwards, "
+    "so a limit there is a tt-deck budget (derived in `sim/digital-electrical-repair`, issue #236) "
+    "and the final-route audit below is what tests it.",
     "DRC is the **klt `sky130` curated deck** (`klt drc --deck sky130`) over the standard-cell-merged "
     "GDS -- not the foundry signoff deck; its `coverage` block lists unsupported/skipped rules (see "
-    "`layout/trng_digital/drc.json`). Metal fill / density rules are not covered by this flow "
+    "the macro directory's `drc.json`). Metal fill / density rules are not covered by this flow "
     "(no fill step), so density-rule cleanliness is NOT claimed.",
     "LVS is **cell-level**: layout is extracted with standard cells as opaque black boxes "
     "(`--abstract-cells`), reference is the as-built Verilog, which carries **signal pins only** -- "
     "intra-cell transistors are not compared (cell internals are the PDK's), and a power-net defect is "
-    "invisible to the Verilog-derived compare except for klt's own `power_connectivity` check. "
+    "invisible to the Verilog-derived compare except for klt's own `power_connectivity` check, "
+    "which gates here over the supply rails (a finding on VPWR, VGND or VPB fails the run): the "
+    "substrate-only `VNB` pin that klt 0.8.0 keeps on abstracted stubs is bound to whatever "
+    "conductor sits at its LEF-box centre (klayout-tools#4571), so the tool's own status can read "
+    "`mismatch` while every rail is one net; substrate continuity is not checked. "
     "Filler/tap cells inserted by the flow are pruned from the compare (`topology.power_only_pruned`), "
     "not matched. The top-level `VPWR`/`VGND` supply ports exist only as layout pins/labels.",
     "Timing is `klt sta` (OpenSTA) on the routed DEF with SPEF extracted from the routed GDS, at every "
@@ -586,7 +728,7 @@ COVERAGE = [
     "`rst_n` is analysed as an ordinary constrained input. klt reports `timing_status: constrained` "
     "but no explicit unconstrained-endpoint list -- completeness of constraint coverage is therefore "
     "not independently enumerated.",
-    "SPEF annotation: 2309/2309 design nets annotated; the SPEF also contains non-design (`$N`) "
+    "SPEF annotation: {annotation}; the SPEF also contains non-design (`$N`) "
     "fragments OpenSTA ignores (reader warnings recorded in `sta.json`).",
     "Library max-slew / max-capacitance limits are GATED on the **final route** (issue #250): a "
     "sibling OpenSTA session per Liberty corner over the routed DEF + extracted SPEF "

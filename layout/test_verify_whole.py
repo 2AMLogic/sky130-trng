@@ -18,6 +18,11 @@ What these guard, because a verdict string alone is not evidence:
 - the pin canonicaliser must NEVER repair a net that carries zero or several
   whole-block port names (a short between two ports must stay visible);
 - the endpoint audit must flag a single moved standard-cell pin;
+- the whole-block verdict logic (issue #495) lives in the library and must
+  stay there: the four per-port coverage columns each flip on their own
+  defect, the baseline gate names each one it catches, and the committed
+  coverage.json / coverage.md / verify.json are exactly what the library
+  computes from the committed reports -- no klt, no PDK, no GDS read;
 - the committed reports must still describe the committed inputs and the
   committed canonical layout netlist, and every fault control must have reached
   the LVS comparison and failed naming its nets;
@@ -41,6 +46,7 @@ What these guard, because a verdict string alone is not evidence:
 
 from __future__ import annotations
 
+import ast
 import gzip
 import importlib.util
 import json
@@ -54,7 +60,7 @@ _HERE = Path(__file__).resolve().parent
 _REPO_ROOT = _HERE.parent
 sys.path.insert(0, str(_REPO_ROOT / "design"))
 sys.path.insert(0, str(_HERE / "bin"))
-from _hashing import sha256_file  # noqa: E402
+from _hashing import sha256_file, sha256_text  # noqa: E402
 from _test_check import Checker, public_names  # noqa: E402
 import drc_coverage_audit as A  # noqa: E402
 import physical_estimates as PE  # noqa: E402
@@ -232,6 +238,398 @@ END COMPONENTS
 
 
 # --------------------------------------------------------------------------
+# library: whole-block verdict logic (issue #495)
+# --------------------------------------------------------------------------
+
+_VERDICT_FUNCTIONS = (
+    "host_path_hits", "write_requests", "summarise_endpoints", "endpoint_audit", "lvs_pairing",
+    "coverage_matrix", "split_label_review", "warning_review", "coverage_markdown", "warn_summary",
+    "accepted_warnings", "baseline_checks", "dead_metal_review", "stable_lvs_view", "verify_report",
+    "scrub_host", "terminals", "swap_reference_nets", "ref_neighbors", "error_sample", "pin_evidence",
+)
+_VERDICT = LAYOUT.replace("vss vdd x y", "vss vdd x y z")
+_VERDICT_PORTS = ["vss", "vdd", "x", "y", "z"]
+_VERDICT_CLASSES = {
+    "vdd": {"class": "logic_supply", "direction": "external_to_both"},
+    "vss": {"class": "logic_ground", "direction": "external_to_both"},
+    "x": {"class": "analog_external", "direction": "input"},
+    "y": {"class": "analog_external", "direction": "output"},
+    "z": {"class": "digital_external", "direction": "input"},
+}
+_DIGITAL_BBOX = {"macros": {"dig": {"bbox_um": {"x0": 0.0, "y0": 0.0, "x1": 100.0, "y1": 100.0}}}}
+_CLEAN_DRC = {"coverage": {"rules_checked": [], "rules_skipped": [], "layers_checked": [],
+                           "layers_in_stream_without_rules": []}}
+_CLEAN = ("extracted_pin_unique", "lvs_paired_by_name", "endpoint_multiset_equal")
+
+
+class _Inputs:
+    """A stand-in shaped like the entry point's ``Inputs``
+    (``V.InputsLike``): only ``ports``, ``port_class()``, ``iface``,
+    ``report172`` and ``hashes``, none of the committed-file reads."""
+
+    def __init__(self, ports: list[str], classes: dict[str, dict] | None = None,
+                 iface: dict | None = None, report172: dict | None = None) -> None:
+        self.ports = ports
+        self.iface = {} if iface is None else iface
+        self.report172 = _DIGITAL_BBOX if report172 is None else report172
+        self.hashes: dict[str, str] = {}
+        self._classes = {} if classes is None else classes
+
+    def port_class(self) -> dict[str, dict]:
+        return self._classes
+
+
+def _clean_run(ports: list[str]) -> dict:
+    """An LVS match, a clean canonicalisation and a 264-device extraction over
+    *ports*: what ``run_pass`` hands the verdict functions."""
+    return {
+        "lvs": {"status": "match", "error_count": 0, "category_counts": {},
+                "counts": {"pins": {"layout": len(ports), "reference": len(ports)}},
+                "net_correspondence": [{"layout": p.upper(), "reference": p.upper(), "pin": True} for p in ports]},
+        "canon": {"ports_missing": [], "ports_duplicated": [], "joined_pins": {}},
+        "extract": {"device_count": 264, "dead_metal": []},
+    }
+
+
+def _matrix(run: dict, endpoint: dict | None = None) -> dict:
+    inp = _Inputs(_VERDICT_PORTS, _VERDICT_CLASSES)
+    if endpoint is None:
+        endpoint = V.endpoint_audit(inp, _VERDICT, _VERDICT)
+    return V.coverage_matrix(inp, run, endpoint, {"power_only_instances": 0}, _CLEAN_DRC)
+
+
+def _unpaired(run: dict, port: str) -> dict:
+    return {**run, "lvs": {**run["lvs"], "net_correspondence": [
+        e for e in run["lvs"]["net_correspondence"] if e["layout"] != port.upper()]}}
+
+
+def _rows(cov: dict) -> dict[str, dict]:
+    return {r["port"]: r for r in cov["rows"]}
+
+
+def check_verdict_functions_live_in_the_library() -> None:
+    """Issue #495's seam: each verdict function is defined once, in the
+    library this file imports by name, never re-forked into the entry point."""
+    bin_dir = _HERE / "bin"
+    defined = sorted(n.name for n in ast.parse((bin_dir / "verify-whole.py").read_text()).body
+                     if isinstance(n, ast.FunctionDef))
+    _check("the entry point defines no verdict function the library owns",
+           not set(defined) & set(_VERDICT_FUNCTIONS), sorted(set(defined) & set(_VERDICT_FUNCTIONS)))
+    _check("the entry point no longer carries the caller-less scrub()",
+           "scrub" not in defined, [n for n in defined if n.startswith("scrub")])
+    defined = sorted(n.name for n in ast.parse((bin_dir / "verify_whole_lib.py").read_text()).body
+                     if isinstance(n, ast.FunctionDef))
+    _check(f"the library defines all {len(_VERDICT_FUNCTIONS)} verdict functions",
+           set(_VERDICT_FUNCTIONS) <= set(defined), sorted(set(_VERDICT_FUNCTIONS) - set(defined)))
+    vw = _load_verify_whole()
+    _check("every verdict function is the library's object",
+           all(getattr(V, n).__module__ == V.__name__ for n in _VERDICT_FUNCTIONS))
+    _check("the entry point binds the library's TOP, NOT_SIGNOFF and audit artifact names",
+           all(getattr(vw, n, None) is getattr(V, n) for n in ("TOP", "NOT_SIGNOFF", "AUDIT_JSON", "AUDIT_MD")),
+           [n for n in ("TOP", "NOT_SIGNOFF", "AUDIT_JSON", "AUDIT_MD") if getattr(vw, n, None) is not getattr(V, n)])
+    real = vw.Inputs()
+
+    class _PortsOnly:
+        ports: list[str] = []
+        iface: dict = {}
+        report172: dict = {}
+        hashes: dict[str, str] = {}
+
+    _check("the entry point's Inputs and the test stand-in satisfy InputsLike; the same attributes without port_class() do not",
+           isinstance(real, V.InputsLike) and isinstance(_Inputs([], {}), V.InputsLike)
+           and not isinstance(_PortsOnly(), V.InputsLike) and not isinstance(object(), V.InputsLike))
+
+
+def check_endpoint_audit() -> None:
+    """The per-port endpoint audit: one level above ``V.endpoints``, it decides
+    per-port equality and names what differs, on both the layout and the
+    reference side."""
+    inp = _Inputs(_VERDICT_PORTS, _VERDICT_CLASSES)
+    clean = V.endpoint_audit(inp, _VERDICT, _VERDICT)
+    rows = _rows(clean)
+    _check("endpoint audit rows follow the port list and carry class and direction",
+           [r["port"] for r in clean["rows"]] == _VERDICT_PORTS
+           and all(r["class"] == _VERDICT_CLASSES[r["port"]]["class"]
+                   and r["direction"] == _VERDICT_CLASSES[r["port"]]["direction"] for r in clean["rows"]), clean["rows"])
+    _check("endpoint counts are the cell pins and transistor terminals on each net",
+           [r["layout_endpoints"] for r in clean["rows"]] == [4, 2, 2, 3, 0]
+           and all(r["layout_endpoints"] == r["reference_endpoints"] for r in clean["rows"]), clean["rows"])
+    _check("identical multisets on every port: nothing mismatched, no stub difference",
+           clean["mismatched_ports"] == [] and clean["stub_pin_differences"] == {}
+           and clean["stub_pin_order_only_differences"] == [], clean)
+    _check("only the port with nothing attached is unloaded",
+           [r["port"] for r in clean["rows"] if r["unloaded"]] == ["z"]
+           and rows["z"]["top_endpoints"] == [] and "layout_only" not in rows["vss"], rows["z"])
+    _check("top endpoints are ranked by count then name",
+           rows["vss"]["top_endpoints"] == [["cellA.VGND", 1], ["cellB.VGND", 1], ["nfet.b", 1], ["nfet.ds", 1]],
+           rows["vss"]["top_endpoints"])
+    moved = V.endpoint_audit(inp, _VERDICT, _VERDICT.replace("Xc1 x y vdd vss cellA", "Xc1 y x vdd vss cellA"))
+    rows = _rows(moved)
+    _check("a single moved cell pin in the reference flags exactly its two nets",
+           moved["mismatched_ports"] == ["x", "y"] and not rows["x"]["endpoint_multiset_equal"]
+           and rows["vss"]["endpoint_multiset_equal"], moved["mismatched_ports"])
+    _check("each mismatched port names the endpoints only its own side has",
+           rows["x"]["layout_only"] == [["cellA.A", 1]] and rows["x"]["reference_only"] == [["cellA.B", 1]]
+           and rows["y"]["layout_only"] == [["cellA.B", 1]] and rows["y"]["reference_only"] == [["cellA.A", 1]], rows["x"])
+    stubs = V.endpoint_audit(inp, _VERDICT, _VERDICT.replace("cellB A VPWR VGND", "cellB A VPWR VGND D")
+                             .replace("Xc2 y vdd vss cellB", "Xc2 y vdd vss d_int cellB"))
+    _check("a stub declared with another pin set is a stub pin-set difference that mismatches no port",
+           stubs["stub_pin_differences"] == {"cellB": {"layout": ["A", "VPWR", "VGND"],
+                                                        "reference": ["A", "VPWR", "VGND", "D"]}}
+           and stubs["stub_pin_order_only_differences"] == [] and stubs["mismatched_ports"] == [], stubs)
+    order = V.endpoint_audit(inp, _VERDICT, _VERDICT.replace("cellA A B VPWR VGND", "cellA B A VPWR VGND")
+                             .replace("Xc1 x y vdd vss cellA", "Xc1 y x vdd vss cellA"))
+    _check("the same pins in another order, with the X cards following it, is order-only",
+           order["stub_pin_order_only_differences"] == ["cellA"] and order["stub_pin_differences"] == {}
+           and order["mismatched_ports"] == [], order)
+
+
+def check_coverage_matrix() -> None:
+    """The per-port coverage verdict: four independent columns, each flipped by
+    its own defect, and the clean count that sums them."""
+    clean = _matrix(_clean_run(_VERDICT_PORTS))
+    rows = _rows(clean)
+    _check("a clean run is 5 of 5 ports clean on all four columns",
+           clean["ports"] == clean["ports_clean"] == 5 and [r["port"] for r in clean["rows"]] == _VERDICT_PORTS
+           and all(all(r[k] for k in _CLEAN) and not r["joined_with_other_port"] for r in clean["rows"]), clean)
+    _check("the endpoint columns are the endpoint audit's",
+           [r["endpoints_layout"] for r in clean["rows"]] == [4, 2, 2, 3, 0]
+           and [r["endpoints_reference"] for r in clean["rows"]] == [4, 2, 2, 3, 0]
+           and rows["y"]["top_endpoints"] == [["cellA.B", 1], ["cellB.A", 1], ["nfet.ds", 1]], rows["y"])
+    limits = {l["id"]: l for l in clean["limitations"]}
+    _check("limitations are L1-L15, with L15 reviewed and L14's order-only list empty",
+           [l["id"] for l in clean["limitations"]]
+           == ["L1", "L2", "L3", "L4", "L5", "L6", "L7", "L8", "L9", "L10", "L11", "L13", "L14", "L15", "L12"]
+           and limits["L15"] == V.warning_review({}) and limits["L15"]["status"] == "reviewed"
+           and "pin order ()" in limits["L14"]["detail"], [l["id"] for l in clean["limitations"]])
+    _check("L13 names the unloaded ports and the supply notes attach to vss and vdd only",
+           clean["unloaded_ports"] == ["z"] and "(z .. z)" in limits["L13"]["detail"]
+           and [r["port"] for r in clean["rows"] if "supply_note" in r] == ["vss", "vdd"]
+           and [r["port"] for r in clean["rows"] if r["no_cell_or_device_loads"]] == ["z"], clean["unloaded_ports"])
+    _check("L9 names both audit artifacts and the stub tables are carried",
+           "drc_coverage_audit.md / drc_coverage_audit.json" in limits["L9"]["detail"]
+           and clean["stub_pin_differences"] == {} and clean["stub_pin_order_only_differences"] == []
+           and "NOT foundry sign-off" in clean["not_signoff"], limits["L9"]["detail"])
+    md = V.coverage_markdown(clean)
+    _check("coverage markdown renders the headline, every port row and the fifteen limitations",
+           "**5 of 5 whole-block ports are clean**" in md
+           and "| `z` | digital_external | input | yes | yes | yes | 0/0 | yes |" in md
+           and md.count("\n| L") == 15 and "## Stub pin-set differences" not in md, md)
+
+    run = _unpaired(_clean_run(_VERDICT_PORTS), "z")
+    run["canon"]["joined_pins"] = {"x|y": ["x", "y"]}
+    joined = _matrix(run)
+    rows = _rows(joined)
+    _check("a joined pin flips joined_with_other_port on both of its ports and nothing else",
+           rows["x"]["joined_with_other_port"] and rows["y"]["joined_with_other_port"]
+           and all(rows[p][k] for p in ("x", "y") for k in _CLEAN)
+           and not any(r["joined_with_other_port"] for r in joined["rows"] if r["port"] not in ("x", "y")), joined["rows"])
+    _check("a port missing from the LVS pin correspondence flips lvs_paired_by_name on exactly that port",
+           [r["port"] for r in joined["rows"] if not r["lvs_paired_by_name"]] == ["z"], joined["rows"])
+    _check("the clean count drops by exactly the three verdicts that flipped",
+           joined["ports"] == 5 and joined["ports_clean"] == 2, (joined["ports"], joined["ports_clean"]))
+    md = V.coverage_markdown(joined)
+    _check("coverage markdown marks a failed column in bold and counts the clean ports",
+           "**2 of 5 whole-block ports are clean**" in md
+           and "| `x` | analog_external | input | yes | **NO** | yes | 2/2 | yes |" in md
+           and "| `z` | digital_external | input | yes | yes | **NO** | 0/0 | yes |" in md, md)
+
+    run = _clean_run(_VERDICT_PORTS)
+    run["canon"]["ports_missing"] = ["vss"]
+    run["canon"]["ports_duplicated"] = ["vdd"]
+    rows = _rows(_matrix(run))
+    _check("a missing and a duplicated pin each flip extracted_pin_unique on their own port",
+           not rows["vss"]["extracted_pin_unique"] and not rows["vdd"]["extracted_pin_unique"]
+           and all(rows[p]["extracted_pin_unique"] for p in ("x", "y", "z")), rows["vss"])
+    moved = V.endpoint_audit(_Inputs(_VERDICT_PORTS, _VERDICT_CLASSES), _VERDICT,
+                             _VERDICT.replace("Xc1 x y vdd vss cellA", "Xc1 y x vdd vss cellA"))
+    cov = _matrix(_clean_run(_VERDICT_PORTS), moved)
+    _check("an endpoint mismatch flips endpoint_multiset_equal on its ports and carries the stub tables",
+           [r["port"] for r in cov["rows"] if not r["endpoint_multiset_equal"]] == ["x", "y"]
+           and cov["ports_clean"] == 3 and cov["stub_pin_differences"] == moved["stub_pin_differences"], cov["rows"])
+    order = V.endpoint_audit(_Inputs(_VERDICT_PORTS, _VERDICT_CLASSES), _VERDICT,
+                             _VERDICT.replace("cellA A B VPWR VGND", "cellA B A VPWR VGND")
+                             .replace("Xc1 x y vdd vss cellA", "Xc1 y x vdd vss cellA"))
+    cov = _matrix(_clean_run(_VERDICT_PORTS), order)
+    _check("an order-only stub difference is listed, not counted against a port",
+           cov["stub_pin_order_only_differences"] == ["cellA"] and cov["ports_clean"] == 5
+           and "pin order (cellA)" in next(l for l in cov["limitations"] if l["id"] == "L14")["detail"], cov)
+
+
+def check_baseline_checks() -> None:
+    """The gate behind ``verify-whole.py run``: silent on a clean run, and one
+    message per defect it watches."""
+    inp = _Inputs(_VERDICT_PORTS, _VERDICT_CLASSES)
+    clean = _clean_run(_VERDICT_PORTS)
+    endpoint = V.endpoint_audit(inp, _VERDICT, _VERDICT)
+    _check("a clean run raises no baseline complaint", V.baseline_checks(inp, clean, endpoint) == [],
+           V.baseline_checks(inp, clean, endpoint))
+
+    def messages(run: dict, ep: dict = endpoint) -> list[str]:
+        return V.baseline_checks(inp, {**clean, **run}, ep)
+
+    anchored = {"topology.top_level_pins_anchored": 1}
+    _check("the anchored-pins warning has a recorded explanation and is accepted",
+           messages({"lvs": {**clean["lvs"], "category_counts": anchored}}) == [],
+           messages({"lvs": {**clean["lvs"], "category_counts": anchored}}))
+    lvs = {**clean["lvs"], "status": "mismatch", "error_count": 1, "category_counts": {"net.other": 1},
+           "counts": {"pins": {"layout": 4, "reference": 5}}}
+    _check("LVS status, an unexplained warning category and the pin count are three separate complaints",
+           messages({"lvs": lvs}) == ["LVS status 'mismatch', error_count 1",
+                                      "LVS reports a warning category with no recorded explanation",
+                                      "LVS pin counts {'layout': 4, 'reference': 5} != 5 ports"], messages({"lvs": lvs}))
+    canon = {"ports_missing": ["vss"], "ports_duplicated": [], "joined_pins": {}}
+    _check("a missing pin is a canonicalisation complaint", messages({"canon": canon}) == [f"pin canonicalisation: {canon}"],
+           messages({"canon": canon}))
+    canon = {"ports_missing": [], "ports_duplicated": ["vdd"], "joined_pins": {}}
+    _check("a duplicated pin is a canonicalisation complaint", messages({"canon": canon}) == [f"pin canonicalisation: {canon}"],
+           messages({"canon": canon}))
+    canon = {"ports_missing": [], "ports_duplicated": [], "joined_pins": {"x|y": ["x", "y"]}}
+    _check("a joined pin is a canonicalisation complaint", messages({"canon": canon}) == [f"pin canonicalisation: {canon}"],
+           messages({"canon": canon}))
+    moved = V.endpoint_audit(inp, _VERDICT, _VERDICT.replace("Xc1 x y vdd vss cellA", "Xc1 y x vdd vss cellA"))
+    _check("an endpoint mismatch names its ports", messages({}, moved) == ["endpoint audit mismatches on ports ['x', 'y']"],
+           messages({}, moved))
+    stubs = V.endpoint_audit(inp, _VERDICT, _VERDICT.replace("cellB A VPWR VGND", "cellB A VPWR VGND D")
+                             .replace("Xc2 y vdd vss cellB", "Xc2 y vdd vss d_int cellB"))
+    _check("a stub pin-set difference is its own complaint",
+           messages({}, stubs) == ["stub pin lists differ: {'cellB': {'layout': ['A', 'VPWR', 'VGND'], "
+                                             "'reference': ['A', 'VPWR', 'VGND', 'D']}}"], messages({}, stubs))
+    _check("a device count other than 264 is a complaint",
+           messages({"extract": {"device_count": 263, "dead_metal": []}}) == ["extract device_count 263 != 264"],
+           messages({"extract": {"device_count": 263, "dead_metal": []}}))
+
+    def cluster(layer: int, left: float) -> dict:
+        return {"layer": layer, "datatype": 20,
+                "bbox_um": {"left": left, "bottom": 1.0, "right": left + 1.0, "top": 2.0}}
+
+    inside, outside, above = cluster(67, 1.0), cluster(68, -5.0), cluster(72, 1.0)
+    dead = V.dead_metal_review(inp, {"dead_metal": [inside, outside, above]})
+    _check("dead metal is sorted into the digital macro's bbox and by layer",
+           dead["clusters"] == 3 and dead["by_layer"] == {"67/20": 1, "68/20": 1, "72/20": 1}
+           and dead["inside_digital_macro_bbox"] == 2 and dead["outside_digital_macro"] == [outside]
+           and dead["on_layers_above_met1"] == [above], dead)
+    counts = [len(messages({"extract": {"device_count": 264, "dead_metal": [e]}})) for e in (inside, outside, above)]
+    _check("dead metal inside the digital macro on li1/mcon/met1 is accepted; outside it or above met1 is not",
+           counts == [0, 1, 1], counts)
+
+
+_REFERENCE = """\
+* head
+.subckt trng_whole a y vdd vss
+* ---- analog sampler_core: transistor level (flattened, every device kept)
+Xa_sr1_Misp raw_bit raw_valid vdd vss sky130_fd_pr__nfet_01v8 L=0.15u W=1.0u
+* ---- digital trng_digital: standard-cell level (pin-only black boxes)
+Xu1 a raw_bit vss vdd vdd d_n1 sky130_fd_sc_hd__inv_1
+Xu2 raw_valid raw_bitx vss vdd vdd d_n2 sky130_fd_sc_hd__buf_1
+.ends trng_whole
+* ---- pin-only standard-cell stubs (PDK pin order; VNB omitted, see header)
+.subckt sky130_fd_sc_hd__inv_1 A VGND VPB VPWR Y
+.ends sky130_fd_sc_hd__inv_1
+"""
+
+
+def check_fault_control_helpers() -> None:
+    """The text side of a fault control: the reference swap, the cards an LVS
+    error may name instead of a net, and the evidence records."""
+    swapped, count = V.swap_reference_nets(_REFERENCE, "raw_bit", "raw_valid")
+    _check("swap_reference_nets exchanges two nets on the digital cell cards only, pin by pin",
+           count == 2 and "Xu1 a raw_valid vss vdd vdd d_n1 sky130_fd_sc_hd__inv_1" in swapped
+           and "Xu2 raw_bit raw_bitx vss vdd vdd d_n2 sky130_fd_sc_hd__buf_1" in swapped, swapped)
+    _check("the analog cards and the stubs are left alone and a net that is only a prefix of another stays",
+           swapped.split("* ---- digital")[0] == _REFERENCE.split("* ---- digital")[0]
+           and swapped.split(".ends trng_whole")[1] == _REFERENCE.split(".ends trng_whole")[1]
+           and swapped.count("\n") == _REFERENCE.count("\n"), swapped)
+    _check("swapping the same pair back restores the reference byte for byte",
+           V.swap_reference_nets(swapped, "raw_bit", "raw_valid") == (_REFERENCE, 2), V.swap_reference_nets(swapped, "raw_bit", "raw_valid")[1])
+    _check("two nets the reference does not carry leave it untouched",
+           V.swap_reference_nets(_REFERENCE, "nope_a", "nope_b") == (_REFERENCE, 0), V.swap_reference_nets(_REFERENCE, "nope_a", "nope_b")[1])
+    _check("ref_neighbors names the reference cards on a net and the path prefix of its analog ones",
+           V.ref_neighbors(_REFERENCE, ["raw_bit"]) == ({"A_SR1_MISP", "U1"}, {"A_SR1_"}), V.ref_neighbors(_REFERENCE, ["raw_bit"]))
+    _check("ref_neighbors stays empty on a net no card carries",
+           V.ref_neighbors(_REFERENCE, ["nope"]) == (set(), set()), V.ref_neighbors(_REFERENCE, ["nope"]))
+    ev = V.pin_evidence({"ports_missing": ["vss", "z"], "joined_pins": {"x|y": ["x", "y"], "a|b": ["a", "b"]}}, ["y", "z"])
+    _check("pin_evidence keeps only the entries naming the control's nets",
+           ev == {"ports_missing": ["z"], "joined_pins": {"x|y": ["x", "y"]}}, ev)
+    mismatches = [{"severity": "warning", "category": "w"}] + [
+        {"severity": "error", "category": f"e{i}", "net": f"n{i}", "stray": i} for i in range(5)]
+    sample = V.error_sample({"mismatches": mismatches}, 3)
+    _check("error_sample keeps error-severity mismatches only, up to the limit, with the recorded keys",
+           [m["category"] for m in sample] == ["e0", "e1", "e2"]
+           and set(sample[0]) == {"category", "description", "side", "net", "device", "property", "instance", "subcircuit", "details"}, sample)
+    lvs = {"status": "match", "mismatch_count": 0, "error_count": 0, "category_counts": {"topology.top_level_pins_anchored": 1},
+           "counts": {"pins": {"layout": 5, "reference": 5}}, "mismatches": [{"severity": "error"}],
+           "environment": {"layout_sha256": "sha256:layout", "reference_sha256": "sha256:reference"}}
+    _check("stable_lvs_view is the report slice that must not move between two runs of one design",
+           V.stable_lvs_view(lvs) == {"status": "match", "mismatch_count": 0, "error_count": 0,
+                                      "category_counts": {"topology.top_level_pins_anchored": 1},
+                                      "counts": {"pins": {"layout": 5, "reference": 5}},
+                                      "layout_sha256": "sha256:layout", "reference_sha256": "sha256:reference"}, V.stable_lvs_view(lvs))
+    inp = _Inputs(["a", "b"], iface={
+        "whole_block_nets": [
+            {"whole_block_pin": "a", "analog_port_composed_um": {"x": 1.0, "y": 2.0}, "analog_port_layer": [69, 20],
+             "digital_port_composed_um": {"x": 3.0, "y": 4.0}, "digital_port_layer": [70, 20],
+             "boundary_pad": {"x_um": 5.0, "y_um": 6.0}},
+            {"whole_block_pin": "b", "analog_port_composed_um": {"x": 7.0, "y": 8.0}, "analog_port_layer": [69, 20]}],
+        "digital_pins": [{"pin": "clk", "composed_um": {"x": 9.0, "y": 9.0}, "layer": [72, 20]}]})
+    _check("terminals maps a shared net's analog, digital and pad points onto their metal levels",
+           V.terminals(inp, "a") == {"analog_port": (1.0, 2.0, "m2"), "digital_port": (3.0, 4.0, "m3"), "pad": (5.0, 6.0, "m5")},
+           V.terminals(inp, "a"))
+    _check("terminals leaves out the ends a net does not have and takes a digital-only pin from digital_pins",
+           V.terminals(inp, "b") == {"analog_port": (7.0, 8.0, "m2")}
+           and V.terminals(inp, "clk") == {"digital_port": (9.0, 9.0, "m5")}, (V.terminals(inp, "b"), V.terminals(inp, "clk")))
+
+
+def check_report_text_helpers() -> None:
+    """Request documents, warning bookkeeping and the host-path hygiene that
+    keeps scratch and home directories out of committed evidence."""
+    work = Path("/scratch/trng_whole/verify")
+    reqs = V.write_requests(work, Path("/scratch/trng_whole/trng_whole.gds"), work / "lvs.ref.spice", ["vdd", "vss"], "/pdk/lib.lef")
+    _check("write_requests writes the committed relative paths, the declared pins and the pin anchor",
+           reqs == {"extract": {"schema": "klt.extract.request/1", "file": "../trng_whole.gds", "deck": "sky130",
+                                "top": "trng_whole", "pins": "vdd,vss", "abstract_cells": "sky130_fd_sc_hd__*",
+                                "abstract_cell_lef": "/pdk/lib.lef", "output": "trng_whole.layout.raw.spice"},
+                    "lvs": {"layout": {"netlist": "trng_whole.layout.spice", "top": "trng_whole"},
+                            "reference": {"netlist": "lvs.ref.spice", "form": "subckt-call", "deck": "sky130", "top": "trng_whole"},
+                            "options": {"anchor_top_level_pins": True}}}, reqs)
+    pairing = V.lvs_pairing({"net_correspondence": [{"layout": "X", "reference": "X", "pin": True},
+                                                    {"layout": "y", "reference": "Y", "pin": True},
+                                                    {"layout": "Z", "reference": "Z", "pin": False},
+                                                    {"layout": "a", "reference": "a"}]}, ["x", "y", "z"])
+    _check("lvs_pairing counts a port as paired only for a same-named, pin-flagged correspondence, either case",
+           pairing == {"ports_paired_by_name": 1, "ports_not_paired": ["y", "z"]}, pairing)
+    lvs = {"category_counts": {"net.a": 2, "topology.top_level_pins_anchored": 1}, "category_error_counts": {"net.a": 1}}
+    _check("warn_summary lists each category with its count and error count",
+           V.warn_summary(lvs) == [{"category": "net.a", "count": 2, "error_count": 1},
+                                   {"category": "topology.top_level_pins_anchored", "count": 1, "error_count": 0}], V.warn_summary(lvs))
+    review = V.accepted_warnings(lvs)
+    _check("accepted_warnings explains the anchored-pins disclosure and marks every other category UNEXPLAINED",
+           [w["explanation"] == "UNEXPLAINED" for w in review] == [True, False]
+           and "anchor_top_level_pins" in review[1]["explanation"], review)
+    _check("summarise_endpoints ranks by count then name and truncates",
+           V.summarise_endpoints(Counter({"b": 2, "a": 2, "c": 1, "d": 1, "e": 1}), 3) == [["a", 2], ["b", 2], ["c", 1]],
+           V.summarise_endpoints(Counter({"b": 2, "a": 2, "c": 1, "d": 1, "e": 1}), 3))
+    home = str(Path.home())
+    text = f'{{"lef": "{home}/pdk/x.lef", "lvs": "/tmp/verify-whole-abc/x/trng_whole/verify/lvs.json", "gds": "/private/var/x.gds"}}'
+    _check("host_path_hits finds the home directory, the scratch tree and macOS-private paths",
+           V.host_path_hits(text) == [f"{home}/pdk/x.lef", "/tmp/verify-whole-abc/x/trng_whole/verify/lvs.json", "/private/var/x.gds"],
+           V.host_path_hits(text))
+    _check("host_path_hits stays silent on repo-relative and placeholder paths",
+           V.host_path_hits('{"lef": "${PDK_ROOT}/lib.lef", "gds": "../trng_whole.gds", "x": "~/.klt/x"}') == [],
+           V.host_path_hits('{"lef": "${PDK_ROOT}/lib.lef", "gds": "../trng_whole.gds", "x": "~/.klt/x"}'))
+    pdk = f"{home}/pdk/sky130A"
+    root = str(V.REPO_ROOT)
+    text = (f'{{"a": "/tmp/verify-whole-abc/x/trng_whole/verify/lvs.json", "b": "/tmp/verify-whole-abc/x/trng_whole/trng_whole.gds", '
+            f'"c": "{root}/layout/trng_whole/verify/drc.json", "d": "{root}/layout/trng_whole/README.md", "e": "{root}/tools/x.py", '
+            f'"pdk": "{pdk}", "h": "{home}/x"}}')
+    scrubbed = V.scrub_host(text, pdk)
+    _check("scrub_host turns scratch paths into the committed relative ones, repo paths repo-relative, the PDK root a placeholder and home ~",
+           scrubbed == ('{"a": "lvs.json", "b": "../trng_whole.gds", "c": "drc.json", "d": "../README.md", '
+                        '"e": "tools/x.py", "pdk": "${PDK_ROOT}", "h": "~/x"}'), scrubbed)
+    _check("scrub_host leaves nothing host_path_hits can find", V.host_path_hits(scrubbed) == [], V.host_path_hits(scrubbed))
+
+
+# --------------------------------------------------------------------------
 # committed evidence
 # --------------------------------------------------------------------------
 
@@ -276,6 +674,48 @@ def check_committed_evidence() -> None:
         _check(f"no home-directory path in {name}", "/home/" not in text and "/Users/" not in text)
 
 
+def check_committed_verdict_reproduces() -> None:
+    """The committed verdict artifacts are what the library computes from the
+    committed reports: no klt, no PDK, no GDS read. The entry point's own
+    ``Inputs`` supplies the port list and classes, so the attributes the moved
+    functions are duck-typed on are read from the real object."""
+    if not (VERIFY / "verify.json").is_file():
+        print("skip   committed verdict reproduction (layout/trng_whole/verify/verify.json absent)")
+        return
+    rep = json.loads((VERIFY / "verify.json").read_text())
+    inp = _load_verify_whole().Inputs()
+    ref_text = (VERIFY / "lvs.ref.spice").read_text()
+    endpoint = V.endpoint_audit(inp, (VERIFY / "trng_whole.layout.spice").read_text(), ref_text)
+    run = {"lvs": json.loads((VERIFY / "lvs.json").read_text()), "canon": rep["pin_canonicalisation"],
+           "extract": json.loads(gzip.decompress((VERIFY / "extract.json.gz").read_bytes())),
+           "raw_netlist_sha256": rep["extract"]["raw_netlist_sha256"]}
+    drc = json.loads((VERIFY / "drc.json").read_text())
+    cov = V.coverage_matrix(inp, run, endpoint, rep["reference"]["facts"], drc)
+    committed = json.loads((VERIFY / "coverage.json").read_text())
+    _check("committed coverage.json is what the library computes from the committed reports",
+           cov == committed, [k for k in cov if cov[k] != committed.get(k)])
+    _check("committed coverage.md is exactly what the committed coverage JSON renders to",
+           (VERIFY / "coverage.md").read_text() == V.coverage_markdown(committed))
+    b = {"inp": inp, "run": run, "drc": drc, "pins": rep["tool_pins"], "ref_text": ref_text,
+         "ref_facts": rep["reference"]["facts"], "endpoint": endpoint, "coverage": cov}
+    fresh = V.verify_report(b)
+    _check("committed verify.json is what the library computes from the committed reports",
+           fresh == rep, [k for k in fresh if fresh[k] != rep.get(k)])
+    joined = {**run["canon"], "joined_pins": {"bus_wdata[0]|bus_wdata[1]": ["bus_wdata[0]", "bus_wdata[1]"]}}
+    unpaired = _unpaired(run, "bus_wdata[2]")
+    dirty = V.coverage_matrix(inp, {**unpaired, "canon": joined}, endpoint, rep["reference"]["facts"], drc)
+    _check("a joined pair flips joined_with_other_port on both of its ports",
+           [r["port"] for r in dirty["rows"] if r["joined_with_other_port"]] == ["bus_wdata[0]", "bus_wdata[1]"],
+           [r["port"] for r in dirty["rows"] if r["joined_with_other_port"]])
+    _check("a dropped pin correspondence flips lvs_paired_by_name on exactly that port",
+           [r["port"] for r in dirty["rows"] if not r["lvs_paired_by_name"]] == ["bus_wdata[2]"],
+           [r["port"] for r in dirty["rows"] if not r["lvs_paired_by_name"]])
+    _check("the clean count falls by exactly the three flipped verdicts and nothing else in the matrix moves",
+           dirty["ports_clean"] == committed["ports_clean"] - 3
+           and [k for k in dirty if dirty[k] != committed[k]] == ["ports_clean", "rows"],
+           (committed["ports_clean"], dirty["ports_clean"], [k for k in dirty if dirty[k] != committed[k]]))
+
+
 def check_committed_controls() -> None:
     path = VERIFY / "controls" / "controls.json"
     if not path.is_file():
@@ -299,6 +739,35 @@ def check_committed_controls() -> None:
            and c["baseline_rerun_after_controls"]["stable_view"]["reference_sha256"] == rep["lvs"]["reference_sha256"])
     rr = c["baseline_rerun_after_controls"]
     _check("the untouched baseline still matches after the controls", rr["status"] == "match" and rr["error_count"] == 0 and rr["stable_fields_equal_to_first_baseline"] is True, rr)
+
+
+def check_committed_control_replays() -> None:
+    """The text side of the committed fault controls replays from the
+    committed inputs with no GDS read: the reference swap, the disconnect
+    control's probe points and the stable view of the baseline re-run."""
+    path = VERIFY / "controls" / "controls.json"
+    if not path.is_file():
+        print("skip   committed control replays (controls.json absent)")
+        return
+    c = json.loads(path.read_text())
+    inp = _load_verify_whole().Inputs()
+    ref_text = (VERIFY / "lvs.ref.spice").read_text()
+    by = {r["id"]: r for r in c["controls"]}
+    swap = by["swap-interface-reference"]
+    new_ref, count = V.swap_reference_nets(ref_text, "raw_bit", "raw_valid")
+    changed = sum(1 for x, y in zip(ref_text.split("\n"), new_ref.split("\n")) if x != y)
+    _check("the reference-swap control's variant reference replays byte for byte: four cards, four pins, analog cards untouched",
+           changed == swap["defect"]["edit"]["reference_cards_changed"] == 4
+           and count == swap["defect"]["edit"]["net_pins_exchanged"] == 4
+           and new_ref.split("* ---- digital")[0] == ref_text.split("* ---- digital")[0]
+           and sha256_text(new_ref) == swap["variant_reference_sha256"]
+           == swap["defect"]["pre_verification_proof"]["reference_sha256_after"], (changed, count))
+    proof = by["disconnect-raw-bit"]["defect"]["pre_verification_proof"]
+    _check("the disconnect control's probe points are the ones terminals() reads off the interface",
+           {k: list(v) for k, v in V.terminals(inp, "raw_bit").items()} == proof["terminals"], proof["terminals"])
+    _check("the controls' baseline re-run has the stable view of the committed LVS report",
+           V.stable_lvs_view(json.loads((VERIFY / "lvs.json").read_text())) == c["baseline_rerun_after_controls"]["stable_view"],
+           c["baseline_rerun_after_controls"]["stable_view"])
 
 
 # --------------------------------------------------------------------------
@@ -790,26 +1259,25 @@ def check_dispatcher_publication() -> None:
 
 def check_split_label_review() -> None:
     """L15 (warning review) accounts for every warning, split labels included."""
-    vw = _load_verify_whole()
     ext_path = VERIFY / "extract.json.gz"
     if not ext_path.is_file():
         print("skip   split-label review (extract.json.gz absent)")
         return
     ext = json.loads(gzip.decompress(ext_path.read_bytes()))
-    rev = vw.split_label_review(ext)
+    rev = V.split_label_review(ext)
     _check("every split-label warning is classified", rev["total"] == len(ext["split_net_labels"]) and not rev["unclassified"], rev["unclassified"])
     rail_labels = {"vddr", "g_vddr_m1", "mnt_g", "s1_vddr_m1", "s2_vddr_m1", "s3_vddr_m1", "s4_vddr_m1"}
     _check("all seven ring rail labels map one-to-one to the four ports", set(rev["rails"]) == rail_labels, rev["rails"])
-    review = vw.warning_review(ext)
+    review = V.warning_review(ext)
     _check("L15 marks the committed warning set reviewed", review["status"] == "reviewed" and "all classified" in review["detail"])
     cov = json.loads((VERIFY / "coverage.json").read_text())
     _check("published L15 reproduces from the extraction", next(row for row in cov["limitations"] if row["id"] == "L15") == review)
     bad = dict(ext)
     bad["split_net_labels"] = [*ext["split_net_labels"], {"label": "vss", "nets": [1, 2], "count": 2}]
     bad["warnings"] = [*ext["warnings"], "label 'vss' is drawn on 2 separate nets (net_id 1, 2) -- x"]
-    _check("a split vss with no matching ports is unreviewed", vw.warning_review(bad)["status"] == "UNREVIEWED")
+    _check("a split vss with no matching ports is unreviewed", V.warning_review(bad)["status"] == "UNREVIEWED")
     bad = {**ext, "warnings": [*ext["warnings"], "label 'zz' is drawn on 2 separate nets (net_id 1, 2) -- x"]}
-    _check("an unaccounted split-label warning is unreviewed", vw.warning_review(bad)["status"] == "UNREVIEWED")
+    _check("an unaccounted split-label warning is unreviewed", V.warning_review(bad)["status"] == "UNREVIEWED")
 
     # Keep the 123 declarations and split count intact. Change the ID in both
     # representations, so only looking up the physical net can catch the error.
@@ -825,10 +1293,10 @@ def check_split_label_review() -> None:
             w.replace(str(rail4), str(internal)) if w.startswith(f"label '{label}' ") else w
             for w in ext["warnings"]
         ]
-        _check(f"{label} on an internal net blocks L15 review", vw.warning_review(bad)["status"] == "UNREVIEWED")
+        _check(f"{label} on an internal net blocks L15 review", V.warning_review(bad)["status"] == "UNREVIEWED")
 
     _check("disagreement on just a warning net ID blocks L15 review",
-           vw.warning_review({**ext, "warnings": bad["warnings"]})["status"] == "UNREVIEWED")
+           V.warning_review({**ext, "warnings": bad["warnings"]})["status"] == "UNREVIEWED")
     rail = next(n for n in ext["nets"] if n["net_id"] == rail4)
     for reason, changes in (
         ("internal net carrying a port label", {"pin": False}),
@@ -836,7 +1304,7 @@ def check_split_label_review() -> None:
         ("one net joined to two ports", {"name": rail["name"] + "|vss"}),
     ):
         nets = [{**n, **changes} if n["net_id"] == rail4 else n for n in ext["nets"]]
-        _check(f"{reason} blocks L15 review", vw.warning_review({**ext, "nets": nets})["status"] == "UNREVIEWED")
+        _check(f"{reason} blocks L15 review", V.warning_review({**ext, "nets": nets})["status"] == "UNREVIEWED")
 
 
 def main() -> int:
@@ -846,8 +1314,16 @@ def main() -> int:
     check_substrate_strip_serialization()
     check_endpoints()
     check_build_reference()
+    check_verdict_functions_live_in_the_library()
+    check_endpoint_audit()
+    check_coverage_matrix()
+    check_baseline_checks()
+    check_fault_control_helpers()
+    check_report_text_helpers()
     check_committed_evidence()
+    check_committed_verdict_reproduces()
     check_committed_controls()
+    check_committed_control_replays()
     check_coverage_audit_logic()
     check_committed_coverage_audit()
     check_physical_estimates_library_seam()

@@ -20,8 +20,10 @@ The 32 definitions and their module constants moved verbatim from
 artifact bytes, error messages and the CLI contract are unchanged.
 ``BuildError`` / ``load_json`` / ``rel`` come from ``_klt_common``, the
 digest helpers from ``_hashing`` (the prefixed ``sha256_file`` /
-``sha256_text`` partials moved with the callers that record digests); no
-local forks of either.
+``sha256_text`` partials moved with the callers that record digests), and
+the ngspice ``+``-line fold from ``_pex_rewrite`` (issue #470: the whole
+text through ``join_continuations``, a ``.subckt`` header through
+``fold_header``); no local forks of any of them.
 """
 
 from __future__ import annotations
@@ -34,6 +36,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _hashing import sha256_file as _sha256_file, sha256_text as _sha256_text  # noqa: E402
 from _klt_common import BuildError, load_json, rel  # noqa: E402
+from _pex_rewrite import fold_header, join_continuations  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -246,11 +249,8 @@ def parse_spice_pins(spice_text: str, subckt: str) -> list[dict]:
             break
     if start is None:
         raise BuildError(f".subckt {subckt} not found in the analog reference")
-    header = lines[start].split()[2:]
-    index = start + 1
-    while index < len(lines) and lines[index].startswith("+"):
-        header += lines[index][1:].split()
-        index += 1
+    tokens, index = fold_header(lines, start)
+    header = tokens[2:]
     dirs = {}
     for line in lines[index:]:
         if line.startswith(".ends"):
@@ -830,14 +830,10 @@ def parse_spice_hierarchy(text: str) -> dict[str, dict]:
     hierarchy, port counts and net names -- it does not evaluate devices.
     """
     cards: list[str] = []
-    for raw in text.splitlines():
-        line = raw.rstrip()
-        if not line or line.startswith("*"):
-            continue
-        if line.startswith("+") and cards:
-            cards[-1] += " " + line[1:].strip()
-        else:
-            cards.append(line.strip())
+    for line in join_continuations(text):
+        stripped = line.strip()
+        if stripped and not stripped.startswith("*"):
+            cards.append(stripped)
     circuits: dict[str, dict] = {}
     current = None
     for card in cards:

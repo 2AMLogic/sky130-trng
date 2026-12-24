@@ -11,6 +11,19 @@ Chronological record of recently merged pull requests and closed issues.
 
 ### 2026-12-24
 
+- **PR #981**: fix(sim): report a moved GDS in the whole-block netlist --check
+- **Issue #976** (closed): make-netlist.py --check fails under its recorded producing klt build (anonymous-net numbering)
+- **PR #978**: feat: route and verify the two-word digital macro, gate and SDF replay
+- **Issue #702** (closed): Route and electrically verify the production depth-2 digital macro, including functional and SDF replay
+- **PR #975**: fix: share one SPICE + fold and keep tokens after comments
+- **PR #974**: docs(ci): move ci.yml per-suite header into test docstrings
+- **PR #972**: refactor(layout): move PDK-free verdict logic into verify_whole_lib
+- **Issue #470** (closed): Move the remaining SPICE continuation folders onto join_continuations and fix its comment-line token loss
+- **Issue #969** (closed): Move ci.yml's 506-line per-suite comment header into test docstrings, keeping a short policy header
+- **Issue #495** (closed): Continue the #173 seam: move ~500 lines of PDK-free verdict logic out of verify-whole.py into verify_whole_lib.py
+- **Issue #366** (closed): Regenerate layout cells under klayout-tools 0.8.0 and move the layout pin
+- **Issue #381** (closed): verify-whole: adapt the whole-block harness to klayout-tools 0.8.0 VNB handling
+- **Issue #371** (closed): Regenerate composite layout cells, trng_digital/trng_whole and pex libraries under klayout-tools 0.8.0
 - **PR #967**: docs(signoff): re-cite 7.analog on the 0.8.0 sampler_core PEX run
 - **Issue #952** (closed): signoff: reconcile README citation prose with the 0.8.0 manifest pins, and re-cite 7.analog against the 0.8.0 sampler_core PEX
 

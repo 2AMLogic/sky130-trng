@@ -2316,6 +2316,99 @@ unit-suffix stripping, device-card swap) applies here too, since
 the array-scale net-aliasing technique and what the parasitic model does and
 does not contain.
 
+## `layout/trng_digital_depth2/`: the production two-word digital macro (issue #702)
+
+`layout/trng_digital_depth2/` is the placed-and-routed DR-0004 digital
+section at the **two-word FIFO depth** (#610, #701): `digital/rtl/trng_digital.v`
+(sha256 `eb37fb2d…`, the two-word RTL with the `4eb71307` reset fix) mapped
+onto `sky130_fd_sc_hd` and routed through the pinned production flow with the
+electrical repair of #236 in the request. It is **not** a `compose-cell.py`
+cell; it is reproduced by
+`python3 sim/digital-pnr/harness/pnr-and-verify.py --emit-record` (the default
+target, `depth2`; request and tool pins in
+`digital/flow/place-and-route/depth2/`, klt 0.8.0 from a worktree venv). Its
+supply ERC and signoff LVS (issue #979) are reproduced by the commands in
+`trng_digital_depth2/ERC.md`. The four-word macro in the next section
+(`layout/trng_digital/`) is retired evidence, left byte-for-byte as #166
+delivered it because
+`layout/trng_whole/report.json` and the gate-model manifest pin its hashes;
+it is not the production digital partition.
+
+Record: `sim/digital-pnr/records/20261224-050637-ab12ca58.{md,json}` (minted
+2026-12-24; it names commit `ab12ca58`, which holds the harness that produced
+it, and lists a working tree that differed from it in the macro files the
+harness stages before minting and in documentation edits since committed).
+
+| Input / tool | Value |
+|---|---|
+| Mapped netlist in | `sim/digital-synthesis/runs/20261123-212218-18490379/50khz-constrained-trng_digital_synth.v`, sha256 `d7a158ae…`. Its bytes are in the artifact store (manifest `digital-synthesis-20261123-212218-18490379.manifest.json`), never in git: restore with `klt artifact get --all -o <repo> manifests/artifacts/<that manifest>` before routing |
+| Synthesis record | `sim/digital-synthesis/records/20261203-175028-5587b2ac.json` (netlist proven equivalent to the RTL above and matching the model over 4,239 cycles) |
+| Request | `digital/flow/place-and-route/depth2/pnr-trng-digital-depth2.json`: sky130hd, 40 % target utilisation, met3/met2 I/O, `clk` 20000 ns, input/output delay 4000 ns, **`max_transition_ns` 0.531** (the #236 repair), seed 20260905, post-route SPEF and SDF |
+| Tools | klt 0.8.0, OpenROAD `26Q3-1510-g6cb3f2b704` (image digest in the pins), KLayout 0.30.14, iverilog 13.0, sky130A `open_pdks f6eeac7d…` (the fleet install; the three `pdk.json` files still pin `c6d73a35…`, #314/#315) |
+
+| Check | Result | File |
+|---|---|---|
+| Die / core / utilisation / wirelength | 44569.5 um2 / 39914.5 um2 / 43.83 % / 50395 um; 6390 DEF components (1793 placed cells, 525 tap cells, 4072 fillers); route DRC 0 after 7 detailed-route iterations, 0 antenna violations | `trng_digital_depth2/pnr.json` |
+| `klt drc --deck sky130` (curated deck, no fill/density) | clean, 0 violations | `trng_digital_depth2/drc.json` |
+| LVS, cell-level vs signal-pin-only netlist | P&R harness run: match, 0 errors, with klt's `power_connectivity` reading `mismatch` on the substrate-only `VNB` pin alone. Signoff re-run (issue #979) with `VNB` removed from the stubs: **match, 0 errors, `power_connectivity` match** over `VPWR`, `VGND` and `VPB` on all 6390 instances; rail-swap and signal-swap controls detected | `trng_digital_depth2/lvs.json`, `lvs-run.json` (harness run: the record's `power_connectivity`) |
+| Supply ERC, `klt erc --findings-only --compact` (klt 0.8.0) | `VPWR`, `VGND` one island each, 0 findings; the nwell tie (37 wells) and the substrate tie (525 asserted boxes) are both checked, nothing skipped; 5/5 negative controls detected | `trng_digital_depth2/erc.json`, `erc-supply-spec.json`, `erc-negative-controls.json` |
+| Post-route STA, 16 Liberty corners, extracted SPEF | 0 setup and 0 hold violations; worst setup slack 15957.6 ns (`ss_n40C_1v28`), worst hold slack 0.285 ns (`ff_n40C_1v95`); 1792/1792 design nets annotated | `trng_digital_depth2/sta.json` |
+| Final-route max-slew / max-capacitance audit, Liberty limits, 16 corners | clean: 0 and 0 violations at every corner | record, `electrical_final_route` |
+| Routed gate co-simulation (functional / unit-delay) vs the normative model | 4239 cycles, 0 mismatches | record, `gate_cosim` |
+| Negative controls (LVS pin swap, LVS deleted instance, 1 ns clock, xor-to-and co-simulation mutant) | 4/4 detected | record, `controls` |
+| Functional verification through `klt functional-verification` (RTL and routed netlist) | routed gate-level baseline passes bit-exact; negative and mutation controls detected | `sim/digital-functional-verification/records/20261224-050913-a73c991c` |
+| SDF-annotated routed netlist through `klt functional-verification` | 20000 ns and 8 ns pass byte-exact with the SDF annotated; mistargeted, removed, exact +137 ps shift, +15000 ns shift and 3 ns clock controls all detected | `sim/digital-sdf-timed-verification/records/20261224-051210-eaaa7e59` |
+
+**The `VNB` power-connectivity finding, and the signoff LVS.** klt 0.8.0 keeps
+the substrate-only `VNB` pin on abstracted standard-cell stubs and binds it to
+whatever conductor sits at the centre of its LEF box (klayout-tools#4571,
+measured in `trng_whole/verify/README.md`). On this macro the pin reaches
+`VGND` on 4457 of its 5865 instances and unrelated nets on the other 1408, so
+the P&R harness's own compare reads `power_connectivity.status: mismatch`, with
+one finding, on `VNB` only. No rail pin carries a finding: the harness gates on
+exactly that (a finding on `VPWR`, `VGND` or `VPB` fails the run), records the
+tool's status unedited, and its record summarises it. The committed `lvs.json`
+is the signoff re-run of issue #979 (`layout/bin/lvs-digital-macro.py`): the
+same compare on the same extraction with `VNB` removed from every stub and
+instance beforehand, as the whole-block verifier does, reading `match` on both
+verdicts. The removal is counted in `lvs-run.json`, the tool's status is never
+edited, and substrate continuity is checked by neither report: the substrate
+tie is the ERC's. No klt release clears the finding without the removal (0.9.1
+and 0.10.9 were tried: `VNB` then reaches three nets, klayout-tools#10972).
+`trng_digital_depth2/ERC.md` has the full account, the reproduction and the
+limits.
+
+**What the 0.531 ns request limit means.** `repair_design` runs once, in the
+place stage, with only the `tt_025C_1v80` Liberty loaded, and the slow corners
+are analysed afterwards. The worst final-route slew is 0.53 ns at `tt` and
+3.82 ns at `ss_n40C_1v28`, where the Liberty limit is 4.96 ns: the request's
+limit is a tt-deck budget, and the gate is each corner's own Liberty limit,
+met with margin everywhere (smallest slew margin 0.30 ns at `ss_n40C_1v60`).
+
+**Where the evidence lives.** Geometry and the tool reports are committed in
+this directory: `trng_digital.gds`, `trng_digital.def`,
+`trng_digital.routed.v`, `trng_digital.spef.gz`, `trng_digital.sdf.gz`,
+`trng_digital.layout.abstract.spice` (the harness's native extraction) and
+`pnr`, `drc`, `extract`, `sta` `.json`. The signoff LVS and ERC of issue #979
+add `trng_digital.layout.lvs.spice` (that extraction minus `VNB`),
+`lvs.request.json`, `lvs.json`, `lvs-run.json`, `erc-supply-spec.json`,
+`erc.json` and `erc-negative-controls.json`. The run's negative controls,
+electrical audit with its 16 per-corner OpenSTA logs, and the co-simulation
+transcripts are one private archive in the artifact store
+(`manifests/artifacts/digital-pnr-20261224-050637-ab12ca58.manifest.json`; member digests
+in the record's `private_evidence`).
+
+**For whole-block composition (#703).** Read the digital partition from this
+directory and its record only: `trng_digital.gds` is the macro to place,
+`trng_digital.def` the placed geometry (113 pins in the record's
+`pnr.json` `pins`, with the `VPWR`/`VGND` straps on the north edge, met5),
+`trng_digital.routed.v` the as-built netlist, `trng_digital.spef.gz` and
+`trng_digital.sdf.gz` the extracted parasitics and delays of this route
+(`tt_025C_1v80`, interconnect corner `nom`), and the record's
+`geometry_sha256` binds them. `layout/trng_whole/` still composes the
+four-word `layout/trng_digital/`; recomposition is #703 and is deliberately
+not done here.
+
 ## `layout/trng_digital/` and whole-block integration status (issue #18)
 
 `layout/trng_digital/` is the placed-and-routed DR-0004 digital section
@@ -2323,8 +2416,10 @@ does not contain.
 50 kHz-constrained `sky130_fd_sc_hd` netlist. It is **not** a composed cell
 recipe like the analog cells above and is not `compose-cell.py --check`
 reproducible; it is reproduced by
-`python3 sim/digital-pnr/harness/pnr-and-verify.py --emit-record` (tool pins
-in `digital/flow/place-and-route/tool-pins.json`).
+`python3 sim/digital-pnr/harness/pnr-and-verify.py --target fourword --emit-record`
+(tool pins in `digital/flow/place-and-route/tool-pins.json`). **It is the
+pre-#701 four-word design**; the production two-word macro is
+`layout/trng_digital_depth2/` (previous section).
 
 | Check | Result | File |
 |---|---|---|
@@ -2711,6 +2806,7 @@ See [the verification report](trng_whole/verify/README.md#vnb-under-klt-080).
 `trng_digital/` is an OpenROAD
 artifact, not a `compose-cell.py` cell: its GDS is unchanged and
 `klt drc --deck sky130` on it is clean on 0.8.0, so its committed evidence
-was left as is.
+was left as is. The two-word production macro routed under 0.8.0 is
+`layout/trng_digital_depth2/` (see "`layout/trng_digital_depth2/`").
 
 Reproduce: `PATH=<0.8.0 venv>/bin:$PATH PDK_ROOT=~/.volare python3 layout/bin/compose-cell.py layout/<cell>/cell.json --check`.
