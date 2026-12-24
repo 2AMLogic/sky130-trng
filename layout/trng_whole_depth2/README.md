@@ -120,7 +120,7 @@ Comparators:
   use, and it is not in this tree.
 
 The append-only measurement record is
-`sim/post-layout-whole-block/records/20261224-125205-aa9996cb.json`, and the
+`sim/post-layout-whole-block/records/20261224-135140-ae7270a8.json`, and the
 characterization report's Area row reads it. Its producer is
 [`_mint_area_record.py`](_mint_area_record.py)
 (`python3 layout/trng_whole_depth2/_mint_area_record.py`, from the repository
@@ -128,7 +128,8 @@ root), which reads this directory's `report.json` and `verify/` and the
 four-word `report.json`. Each run writes a new timestamped record, so run it
 only when a new measurement is wanted, not to check the committed one.
 It refuses, writing nothing, if the verification or fault-control reports are
-not about the composed layout. The record supersedes `20261224-100326-8e3721e5`,
+not about the composed layout. The record supersedes `20261224-125205-aa9996cb`, which recorded the routing and
+composing PDKs as one field. That one superseded `20261224-100326-8e3721e5`,
 which called the verifying open_pdks install the pinned one.
 
 ## Reproducing
