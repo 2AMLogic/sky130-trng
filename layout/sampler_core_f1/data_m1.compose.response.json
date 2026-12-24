@@ -1,0 +1,530 @@
+{
+  "schema_version": 1,
+  "generator": "gen-compose",
+  "cell_name": "data_m1",
+  "gds_path": "data_m1.gds",
+  "pdk": {
+    "name": "sky130A",
+    "variant": "sky130A",
+    "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
+  },
+  "dbu_um": 0.001,
+  "bbox_um": {
+    "x0": -2.265,
+    "y0": -3.585,
+    "x1": 216.485,
+    "y1": 78.355
+  },
+  "ports": [],
+  "blocks": [
+    {
+      "id": "core",
+      "source": "cell",
+      "generator": null,
+      "cell_name": "place_array",
+      "source_path": "place_array.gds",
+      "source_digest": "sha256:0feda8f389b4cf97745319680bb83cbcc42a1a64afce334c21b91ad460853a57",
+      "offset_um": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bbox_um": {
+        "x0": -2.265,
+        "y0": -3.585,
+        "x1": 216.485,
+        "y1": 78.355
+      },
+      "orientation": "none",
+      "abuts": []
+    }
+  ],
+  "nets": [
+    {
+      "net": "sb_d_stub",
+      "pins": [
+        {
+          "block": "core",
+          "port": "sb_d"
+        },
+        {
+          "block": "core",
+          "port": "sb_d_m1"
+        }
+      ],
+      "routed": true,
+      "route_length_um": 4.8,
+      "status": "routed",
+      "landed_on_block": false,
+      "legs": [
+        {
+          "pins": [
+            {
+              "block": "core",
+              "port": "sb_d"
+            },
+            {
+              "block": "core",
+              "port": "sb_d_m1"
+            }
+          ],
+          "routed": true,
+          "route_length_um": 4.8,
+          "reason": null,
+          "channel_track": 0,
+          "landed_on_block": false
+        }
+      ]
+    },
+    {
+      "net": "sv_d_vdd_tie",
+      "pins": [
+        {
+          "block": "core",
+          "port": "sv_d"
+        },
+        {
+          "block": "core",
+          "port": "sv_vdd"
+        }
+      ],
+      "routed": true,
+      "route_length_um": 5.8,
+      "status": "routed",
+      "landed_on_block": true,
+      "legs": [
+        {
+          "pins": [
+            {
+              "block": "core",
+              "port": "sv_d"
+            },
+            {
+              "block": "core",
+              "port": "sv_vdd"
+            }
+          ],
+          "routed": true,
+          "route_length_um": 5.8,
+          "reason": null,
+          "channel_track": 0,
+          "landed_on_block": true
+        }
+      ]
+    },
+    {
+      "net": "sr1_d_stub",
+      "pins": [
+        {
+          "block": "core",
+          "port": "sr1_d"
+        },
+        {
+          "block": "core",
+          "port": "sr1_d_m1"
+        }
+      ],
+      "routed": true,
+      "route_length_um": 4.8,
+      "status": "routed",
+      "landed_on_block": false,
+      "legs": [
+        {
+          "pins": [
+            {
+              "block": "core",
+              "port": "sr1_d"
+            },
+            {
+              "block": "core",
+              "port": "sr1_d_m1"
+            }
+          ],
+          "routed": true,
+          "route_length_um": 4.8,
+          "reason": null,
+          "channel_track": 0,
+          "landed_on_block": false
+        }
+      ]
+    },
+    {
+      "net": "sr2_d_stub",
+      "pins": [
+        {
+          "block": "core",
+          "port": "sr2_d"
+        },
+        {
+          "block": "core",
+          "port": "sr2_d_m1"
+        }
+      ],
+      "routed": true,
+      "route_length_um": 4.800000000000001,
+      "status": "routed",
+      "landed_on_block": false,
+      "legs": [
+        {
+          "pins": [
+            {
+              "block": "core",
+              "port": "sr2_d"
+            },
+            {
+              "block": "core",
+              "port": "sr2_d_m1"
+            }
+          ],
+          "routed": true,
+          "route_length_um": 4.800000000000001,
+          "reason": null,
+          "channel_track": 0,
+          "landed_on_block": false
+        }
+      ]
+    },
+    {
+      "net": "sr3_d_stub",
+      "pins": [
+        {
+          "block": "core",
+          "port": "sr3_d"
+        },
+        {
+          "block": "core",
+          "port": "sr3_d_m1"
+        }
+      ],
+      "routed": true,
+      "route_length_um": 4.800000000000001,
+      "status": "routed",
+      "landed_on_block": false,
+      "legs": [
+        {
+          "pins": [
+            {
+              "block": "core",
+              "port": "sr3_d"
+            },
+            {
+              "block": "core",
+              "port": "sr3_d_m1"
+            }
+          ],
+          "routed": true,
+          "route_length_um": 4.800000000000001,
+          "reason": null,
+          "channel_track": 0,
+          "landed_on_block": false
+        }
+      ]
+    },
+    {
+      "net": "sr4_d_stub",
+      "pins": [
+        {
+          "block": "core",
+          "port": "sr4_d"
+        },
+        {
+          "block": "core",
+          "port": "sr4_d_m1"
+        }
+      ],
+      "routed": true,
+      "route_length_um": 4.800000000000001,
+      "status": "routed",
+      "landed_on_block": false,
+      "legs": [
+        {
+          "pins": [
+            {
+              "block": "core",
+              "port": "sr4_d"
+            },
+            {
+              "block": "core",
+              "port": "sr4_d_m1"
+            }
+          ],
+          "routed": true,
+          "route_length_um": 4.800000000000001,
+          "reason": null,
+          "channel_track": 0,
+          "landed_on_block": false
+        }
+      ]
+    },
+    {
+      "net": "ro1_esc",
+      "pins": [
+        {
+          "block": "core",
+          "port": "ro1_tap"
+        },
+        {
+          "block": "core",
+          "port": "ro1_esc_m1"
+        }
+      ],
+      "routed": true,
+      "route_length_um": 180.77,
+      "status": "routed",
+      "landed_on_block": false,
+      "legs": [
+        {
+          "pins": [
+            {
+              "block": "core",
+              "port": "ro1_tap"
+            },
+            {
+              "block": "core",
+              "port": "ro1_esc_m1"
+            }
+          ],
+          "routed": true,
+          "route_length_um": 180.77,
+          "reason": null,
+          "channel_track": 0,
+          "landed_on_block": false
+        }
+      ]
+    },
+    {
+      "net": "ro4_esc",
+      "pins": [
+        {
+          "block": "core",
+          "port": "ro4_tap"
+        },
+        {
+          "block": "core",
+          "port": "ro4_esc_m1"
+        }
+      ],
+      "routed": true,
+      "route_length_um": 16.07,
+      "status": "routed",
+      "landed_on_block": false,
+      "legs": [
+        {
+          "pins": [
+            {
+              "block": "core",
+              "port": "ro4_tap"
+            },
+            {
+              "block": "core",
+              "port": "ro4_esc_m1"
+            }
+          ],
+          "routed": true,
+          "route_length_um": 16.07,
+          "reason": null,
+          "channel_track": 0,
+          "landed_on_block": false
+        }
+      ]
+    },
+    {
+      "net": "ro2_esc",
+      "pins": [
+        {
+          "block": "core",
+          "port": "ro2_tap"
+        },
+        {
+          "block": "core",
+          "port": "ro2_esc_m1"
+        }
+      ],
+      "routed": true,
+      "route_length_um": 20.2,
+      "status": "routed",
+      "landed_on_block": false,
+      "legs": [
+        {
+          "pins": [
+            {
+              "block": "core",
+              "port": "ro2_tap"
+            },
+            {
+              "block": "core",
+              "port": "ro2_esc_m1"
+            }
+          ],
+          "routed": true,
+          "route_length_um": 20.2,
+          "reason": null,
+          "channel_track": 0,
+          "landed_on_block": false
+        }
+      ]
+    },
+    {
+      "net": "ro3_esc_e",
+      "pins": [
+        {
+          "block": "core",
+          "port": "ro3_tap"
+        },
+        {
+          "block": "core",
+          "port": "ro3_hop_e"
+        }
+      ],
+      "routed": true,
+      "route_length_um": 6.869999999999997,
+      "status": "routed",
+      "landed_on_block": false,
+      "legs": [
+        {
+          "pins": [
+            {
+              "block": "core",
+              "port": "ro3_tap"
+            },
+            {
+              "block": "core",
+              "port": "ro3_hop_e"
+            }
+          ],
+          "routed": true,
+          "route_length_um": 6.869999999999997,
+          "reason": null,
+          "channel_track": 0,
+          "landed_on_block": false
+        }
+      ]
+    },
+    {
+      "net": "ro3_esc_w",
+      "pins": [
+        {
+          "block": "core",
+          "port": "ro3_hop_w"
+        },
+        {
+          "block": "core",
+          "port": "ro3_esc_m1"
+        }
+      ],
+      "routed": true,
+      "route_length_um": 18.2,
+      "status": "routed",
+      "landed_on_block": false,
+      "legs": [
+        {
+          "pins": [
+            {
+              "block": "core",
+              "port": "ro3_hop_w"
+            },
+            {
+              "block": "core",
+              "port": "ro3_esc_m1"
+            }
+          ],
+          "routed": true,
+          "route_length_um": 18.2,
+          "reason": null,
+          "channel_track": 0,
+          "landed_on_block": false
+        }
+      ]
+    },
+    {
+      "net": "xo_stub",
+      "pins": [
+        {
+          "block": "core",
+          "port": "xo_y"
+        },
+        {
+          "block": "core",
+          "port": "xo_m1"
+        }
+      ],
+      "routed": true,
+      "route_length_um": 1.3999999999999915,
+      "status": "routed",
+      "landed_on_block": false,
+      "legs": [
+        {
+          "pins": [
+            {
+              "block": "core",
+              "port": "xo_y"
+            },
+            {
+              "block": "core",
+              "port": "xo_m1"
+            }
+          ],
+          "routed": true,
+          "route_length_um": 1.3999999999999915,
+          "reason": null,
+          "channel_track": 0,
+          "landed_on_block": false
+        }
+      ]
+    },
+    {
+      "net": "xo_dip",
+      "pins": [
+        {
+          "block": "core",
+          "port": "xo_dip_e"
+        },
+        {
+          "block": "core",
+          "port": "xo_dip_w"
+        }
+      ],
+      "routed": true,
+      "route_length_um": 1.7000000000000028,
+      "status": "routed",
+      "landed_on_block": false,
+      "legs": [
+        {
+          "pins": [
+            {
+              "block": "core",
+              "port": "xo_dip_e"
+            },
+            {
+              "block": "core",
+              "port": "xo_dip_w"
+            }
+          ],
+          "routed": true,
+          "route_length_um": 1.7000000000000028,
+          "reason": null,
+          "channel_track": 0,
+          "landed_on_block": false
+        }
+      ]
+    }
+  ],
+  "pins": [],
+  "unrouted_nets": [],
+  "drc_hints": {
+    "min_spacing_um": null,
+    "matched_groups": [],
+    "notes": []
+  },
+  "warnings": [],
+  "provenance": {
+    "klt_version": "0.8.0",
+    "klayout_version": "0.30.14",
+    "pdk": {
+      "name": "sky130A",
+      "source": "search root: ~/.ciel",
+      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
+    },
+    "deck": null,
+    "input": null
+  }
+}

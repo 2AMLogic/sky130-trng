@@ -1,0 +1,134 @@
+{
+  "schema_version": 1,
+  "generator": "gen-compose",
+  "cell_name": "riser_m2b",
+  "gds_path": "riser_m2b.gds",
+  "pdk": {
+    "name": "sky130A",
+    "variant": "sky130A",
+    "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
+  },
+  "dbu_um": 0.001,
+  "bbox_um": {
+    "x0": -2.265,
+    "y0": -3.585,
+    "x1": 161.79,
+    "y1": 30.72
+  },
+  "ports": [],
+  "blocks": [
+    {
+      "id": "core",
+      "source": "cell",
+      "generator": null,
+      "cell_name": "riser_m1b",
+      "source_path": "riser_m1b.gds",
+      "source_digest": "sha256:1866a94bb54ce173c8804a190f4f1c5ba1352e56e1f6bfc809f7dad647539757",
+      "offset_um": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bbox_um": {
+        "x0": -2.265,
+        "y0": -3.585,
+        "x1": 161.79,
+        "y1": 30.72
+      },
+      "orientation": "none",
+      "abuts": []
+    }
+  ],
+  "nets": [
+    {
+      "net": "clk",
+      "pins": [
+        {
+          "block": "core",
+          "port": "clk_ris_m2"
+        },
+        {
+          "block": "core",
+          "port": "clk_ris_top"
+        }
+      ],
+      "routed": true,
+      "route_length_um": 15.934999999999999,
+      "status": "routed",
+      "landed_on_block": true,
+      "legs": [
+        {
+          "pins": [
+            {
+              "block": "core",
+              "port": "clk_ris_m2"
+            },
+            {
+              "block": "core",
+              "port": "clk_ris_top"
+            }
+          ],
+          "routed": true,
+          "route_length_um": 15.934999999999999,
+          "reason": null,
+          "channel_track": 0,
+          "landed_on_block": true
+        }
+      ]
+    },
+    {
+      "net": "rst_n",
+      "pins": [
+        {
+          "block": "core",
+          "port": "rst_ris_m2"
+        },
+        {
+          "block": "core",
+          "port": "rst_ris_top"
+        }
+      ],
+      "routed": true,
+      "route_length_um": 5.735000000000003,
+      "status": "routed",
+      "landed_on_block": true,
+      "legs": [
+        {
+          "pins": [
+            {
+              "block": "core",
+              "port": "rst_ris_m2"
+            },
+            {
+              "block": "core",
+              "port": "rst_ris_top"
+            }
+          ],
+          "routed": true,
+          "route_length_um": 5.735000000000003,
+          "reason": null,
+          "channel_track": 0,
+          "landed_on_block": true
+        }
+      ]
+    }
+  ],
+  "pins": [],
+  "unrouted_nets": [],
+  "drc_hints": {
+    "min_spacing_um": null,
+    "matched_groups": [],
+    "notes": []
+  },
+  "warnings": [],
+  "provenance": {
+    "klt_version": "0.8.0",
+    "klayout_version": "0.30.14",
+    "pdk": {
+      "name": "sky130A",
+      "source": "search root: ~/.ciel",
+      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
+    },
+    "deck": null,
+    "input": null
+  }
+}

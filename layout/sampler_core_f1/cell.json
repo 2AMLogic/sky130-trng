@@ -1,0 +1,3168 @@
+{
+  "cell": "sampler_core_f1",
+  "_comment": [
+    "Cell descriptor for layout/bin/compose-cell.py -- see layout/README.md",
+    "and layout/sampler_core_f1/README.md.",
+    "",
+    "sampler_core_f1 (issue #609, the F1 fold of sim/area-limiter-study/",
+    "record 20261121-015523-ca0fcdc5) is design/sampler_core.spice's",
+    "top-level subckt -- one ro_array_core instance plus the six",
+    "sampler_dff instances xsb/xsv/xsr1-xsr4 -- with the six-sampler bank",
+    "folded from the committed cell's one 330.96 um row into two rows of",
+    "three at the recipe's own 55.66 um pitch:",
+    "",
+    "    row 1 (y = 0):        sb      sv      sr1      at x = 0, 55.66, 111.32",
+    "    row 2 (y = 23.635):   sr2     sr3     sr4      at x = 0, 55.66, 111.32",
+    "    array (0, 47.270):    ro_array_core, original orientation",
+    "",
+    "so sr2/sr3/sr4 are the committed instances translated by",
+    "(-166.98, +23.635) and the array by (0, +23.635). It is built BESIDE",
+    "layout/sampler_core/, which stays the ratified baseline (the",
+    "curator's 'build beside, not over' ruling on #609); same design",
+    "subckt, same child GDS files, same LVS reference. Adopting it in",
+    "layout/trng_whole/ is issue #611's.",
+    "",
+    "Every stage after 'place' that hand-declares coordinates is",
+    "re-derived for the fold; the stage comments say what moved and what",
+    "was measured. The new 'riser_m1a'..'riser_m2b' stages join the two",
+    "rows' vdd/vss/clk/rst_n chains through the inter-instance gaps."
+  ],
+  "pdk": {
+    "variant": "sky130A",
+    "deck": "sky130"
+  },
+  "stages": [
+    {
+      "name": "place",
+      "blocks": [
+        {
+          "id": "sb",
+          "orientation": "none",
+          "cell": {
+            "gds_path": "../sampler_dff/sampler_dff.gds",
+            "cell_name": "sampler_dff",
+            "ports": [
+              {
+                "name": "vdd",
+                "x_um": 0.0,
+                "y_um": 7.0,
+                "layer": {
+                  "layer": 68,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 90
+              },
+              {
+                "name": "vss",
+                "x_um": 0.0,
+                "y_um": -3.5,
+                "layer": {
+                  "layer": 68,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 270
+              }
+            ]
+          }
+        },
+        {
+          "id": "sv",
+          "orientation": "none",
+          "cell": {
+            "gds_path": "../sampler_dff/sampler_dff.gds",
+            "cell_name": "sampler_dff",
+            "ports": [
+              {
+                "name": "vdd",
+                "x_um": 0.0,
+                "y_um": 7.0,
+                "layer": {
+                  "layer": 68,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 90
+              },
+              {
+                "name": "vss",
+                "x_um": 0.0,
+                "y_um": -3.5,
+                "layer": {
+                  "layer": 68,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 270
+              }
+            ]
+          }
+        },
+        {
+          "id": "sr1",
+          "orientation": "none",
+          "cell": {
+            "gds_path": "../sampler_dff/sampler_dff.gds",
+            "cell_name": "sampler_dff",
+            "ports": [
+              {
+                "name": "vdd",
+                "x_um": 0.0,
+                "y_um": 7.0,
+                "layer": {
+                  "layer": 68,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 90
+              },
+              {
+                "name": "vss",
+                "x_um": 0.0,
+                "y_um": -3.5,
+                "layer": {
+                  "layer": 68,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 270
+              }
+            ]
+          }
+        },
+        {
+          "id": "sr2",
+          "orientation": "none",
+          "cell": {
+            "gds_path": "../sampler_dff/sampler_dff.gds",
+            "cell_name": "sampler_dff",
+            "ports": [
+              {
+                "name": "vdd",
+                "x_um": 0.0,
+                "y_um": 7.0,
+                "layer": {
+                  "layer": 68,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 90
+              },
+              {
+                "name": "vss",
+                "x_um": 0.0,
+                "y_um": -3.5,
+                "layer": {
+                  "layer": 68,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 270
+              }
+            ]
+          }
+        },
+        {
+          "id": "sr3",
+          "orientation": "none",
+          "cell": {
+            "gds_path": "../sampler_dff/sampler_dff.gds",
+            "cell_name": "sampler_dff",
+            "ports": [
+              {
+                "name": "vdd",
+                "x_um": 0.0,
+                "y_um": 7.0,
+                "layer": {
+                  "layer": 68,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 90
+              },
+              {
+                "name": "vss",
+                "x_um": 0.0,
+                "y_um": -3.5,
+                "layer": {
+                  "layer": 68,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 270
+              }
+            ]
+          }
+        },
+        {
+          "id": "sr4",
+          "orientation": "none",
+          "cell": {
+            "gds_path": "../sampler_dff/sampler_dff.gds",
+            "cell_name": "sampler_dff",
+            "ports": [
+              {
+                "name": "vdd",
+                "x_um": 0.0,
+                "y_um": 7.0,
+                "layer": {
+                  "layer": 68,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 90
+              },
+              {
+                "name": "vss",
+                "x_um": 0.0,
+                "y_um": -3.5,
+                "layer": {
+                  "layer": 68,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 270
+              }
+            ]
+          }
+        }
+      ],
+      "placement": {
+        "strategy": "explicit",
+        "order": [
+          "sb",
+          "sv",
+          "sr1",
+          "sr2",
+          "sr3",
+          "sr4"
+        ],
+        "origins_um": {
+          "sb": {
+            "x": 0.0,
+            "y": 0.0
+          },
+          "sv": {
+            "x": 55.66,
+            "y": 0.0
+          },
+          "sr1": {
+            "x": 111.32,
+            "y": 0.0
+          },
+          "sr2": {
+            "x": 0.0,
+            "y": 23.635
+          },
+          "sr3": {
+            "x": 55.66,
+            "y": 23.635
+          },
+          "sr4": {
+            "x": 111.32,
+            "y": 23.635
+          }
+        }
+      },
+      "routing": {
+        "layer_role": "metal",
+        "width_um": 0.17
+      },
+      "connectivity": [],
+      "pins": [
+        {
+          "block": "sb",
+          "port": "vdd",
+          "net": "sb_vdd"
+        },
+        {
+          "block": "sb",
+          "port": "vss",
+          "net": "sb_vss"
+        },
+        {
+          "block": "sv",
+          "port": "vdd",
+          "net": "sv_vdd"
+        },
+        {
+          "block": "sv",
+          "port": "vss",
+          "net": "sv_vss"
+        },
+        {
+          "block": "sr1",
+          "port": "vdd",
+          "net": "sr1_vdd"
+        },
+        {
+          "block": "sr1",
+          "port": "vss",
+          "net": "sr1_vss"
+        },
+        {
+          "block": "sr2",
+          "port": "vdd",
+          "net": "sr2_vdd"
+        },
+        {
+          "block": "sr2",
+          "port": "vss",
+          "net": "sr2_vss"
+        },
+        {
+          "block": "sr3",
+          "port": "vdd",
+          "net": "sr3_vdd"
+        },
+        {
+          "block": "sr3",
+          "port": "vss",
+          "net": "sr3_vss"
+        },
+        {
+          "block": "sr4",
+          "port": "vdd",
+          "net": "sr4_vdd"
+        },
+        {
+          "block": "sr4",
+          "port": "vss",
+          "net": "sr4_vss"
+        }
+      ],
+      "_comment": [
+        "Stage 'place' (issue #609, the F1 fold): the same six sampler_dff",
+        "instances, the same 55.66 um pitch and the same sb/sv/sr1/sr2/sr3/sr4",
+        "order as layout/sampler_core/cell.json, folded from one row into two",
+        "rows of three: sb/sv/sr1 stay at y=0 and sr2/sr3/sr4 move to y=23.635",
+        "at x=0/55.66/111.32 -- i.e. each of sr2..sr4 is the committed instance",
+        "translated by (-166.98, +23.635) = (-3 pitches, the recipe's own",
+        "inter-row offset). Nothing inside any instance changes."
+      ]
+    },
+    {
+      "name": "route_supplies",
+      "_comment": [
+        "Stage 'route_supplies' (met1): the shared vdd and vss chains, one",
+        "chain per row. Row 1 keeps the committed sb->sv->sr1 legs verbatim",
+        "(y=7.0 and y=-3.5); row 2 repeats them at y=30.635 and y=20.135 for",
+        "sr2->sr3->sr4. Each row-2 rail is later run east out of the row to",
+        "the array's supply straps by the strap stages themselves ('vss_strap2'",
+        "and 'vdd_strap3'), which land on sr4's own rail and draw the",
+        "extension as one L-shaped route. The rows are joined by the",
+        "'riser_*' stages, not here."
+      ],
+      "blocks": [
+        {
+          "id": "core",
+          "orientation": "none",
+          "cell": {
+            "from_stage": "place",
+            "ports": [
+              {
+                "name": "sb_vdd",
+                "x_um": 0.0,
+                "y_um": 7.0,
+                "layer": {
+                  "layer": 68,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 90
+              },
+              {
+                "name": "sb_vss",
+                "x_um": 0.0,
+                "y_um": -3.5,
+                "layer": {
+                  "layer": 68,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 270
+              },
+              {
+                "name": "sv_vdd",
+                "x_um": 55.66,
+                "y_um": 7.0,
+                "layer": {
+                  "layer": 68,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 90
+              },
+              {
+                "name": "sv_vss",
+                "x_um": 55.66,
+                "y_um": -3.5,
+                "layer": {
+                  "layer": 68,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 270
+              },
+              {
+                "name": "sr1_vdd",
+                "x_um": 111.32,
+                "y_um": 7.0,
+                "layer": {
+                  "layer": 68,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 90
+              },
+              {
+                "name": "sr1_vss",
+                "x_um": 111.32,
+                "y_um": -3.5,
+                "layer": {
+                  "layer": 68,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 270
+              },
+              {
+                "name": "sr2_vdd",
+                "x_um": 0.0,
+                "y_um": 30.635,
+                "layer": {
+                  "layer": 68,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 90
+              },
+              {
+                "name": "sr2_vss",
+                "x_um": 0.0,
+                "y_um": 20.135,
+                "layer": {
+                  "layer": 68,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 270
+              },
+              {
+                "name": "sr3_vdd",
+                "x_um": 55.66,
+                "y_um": 30.635,
+                "layer": {
+                  "layer": 68,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 90
+              },
+              {
+                "name": "sr3_vss",
+                "x_um": 55.66,
+                "y_um": 20.135,
+                "layer": {
+                  "layer": 68,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 270
+              },
+              {
+                "name": "sr4_vdd",
+                "x_um": 111.32,
+                "y_um": 30.635,
+                "layer": {
+                  "layer": 68,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 90
+              },
+              {
+                "name": "sr4_vss",
+                "x_um": 111.32,
+                "y_um": 20.135,
+                "layer": {
+                  "layer": 68,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 270
+              }
+            ]
+          }
+        }
+      ],
+      "placement": {
+        "strategy": "explicit",
+        "order": [
+          "core"
+        ],
+        "origins_um": {
+          "core": {
+            "x": 0.0,
+            "y": 0.0
+          }
+        }
+      },
+      "routing": {
+        "layer_role": "metal2",
+        "width_um": 0.17
+      },
+      "connectivity": [
+        {
+          "net": "vdd",
+          "pins": [
+            {
+              "block": "core",
+              "port": "sb_vdd"
+            },
+            {
+              "block": "core",
+              "port": "sv_vdd"
+            }
+          ],
+          "waypoints_um": [
+            [
+              0.0,
+              7.0
+            ],
+            [
+              55.66,
+              7.0
+            ]
+          ]
+        },
+        {
+          "net": "vdd",
+          "pins": [
+            {
+              "block": "core",
+              "port": "sv_vdd"
+            },
+            {
+              "block": "core",
+              "port": "sr1_vdd"
+            }
+          ],
+          "waypoints_um": [
+            [
+              55.66,
+              7.0
+            ],
+            [
+              111.32,
+              7.0
+            ]
+          ]
+        },
+        {
+          "net": "vdd",
+          "pins": [
+            {
+              "block": "core",
+              "port": "sr2_vdd"
+            },
+            {
+              "block": "core",
+              "port": "sr3_vdd"
+            }
+          ],
+          "waypoints_um": [
+            [
+              0.0,
+              30.635
+            ],
+            [
+              55.66,
+              30.635
+            ]
+          ]
+        },
+        {
+          "net": "vdd",
+          "pins": [
+            {
+              "block": "core",
+              "port": "sr3_vdd"
+            },
+            {
+              "block": "core",
+              "port": "sr4_vdd"
+            }
+          ],
+          "waypoints_um": [
+            [
+              55.66,
+              30.635
+            ],
+            [
+              111.32,
+              30.635
+            ]
+          ]
+        },
+        {
+          "net": "vss",
+          "pins": [
+            {
+              "block": "core",
+              "port": "sb_vss"
+            },
+            {
+              "block": "core",
+              "port": "sv_vss"
+            }
+          ],
+          "waypoints_um": [
+            [
+              0.0,
+              -3.5
+            ],
+            [
+              55.66,
+              -3.5
+            ]
+          ]
+        },
+        {
+          "net": "vss",
+          "pins": [
+            {
+              "block": "core",
+              "port": "sv_vss"
+            },
+            {
+              "block": "core",
+              "port": "sr1_vss"
+            }
+          ],
+          "waypoints_um": [
+            [
+              55.66,
+              -3.5
+            ],
+            [
+              111.32,
+              -3.5
+            ]
+          ]
+        },
+        {
+          "net": "vss",
+          "pins": [
+            {
+              "block": "core",
+              "port": "sr2_vss"
+            },
+            {
+              "block": "core",
+              "port": "sr3_vss"
+            }
+          ],
+          "waypoints_um": [
+            [
+              0.0,
+              20.135
+            ],
+            [
+              55.66,
+              20.135
+            ]
+          ]
+        },
+        {
+          "net": "vss",
+          "pins": [
+            {
+              "block": "core",
+              "port": "sr3_vss"
+            },
+            {
+              "block": "core",
+              "port": "sr4_vss"
+            }
+          ],
+          "waypoints_um": [
+            [
+              55.66,
+              20.135
+            ],
+            [
+              111.32,
+              20.135
+            ]
+          ]
+        }
+      ],
+      "pins": []
+    },
+    {
+      "name": "route_ctrl",
+      "_comment": [
+        "Stage 'route_ctrl' (met2): the shared clk and rst_n fan-out, one",
+        "chain per row, each leg the committed shape at its row's own height",
+        "-- clk straight at the in-cell lane (local y=-1.7, so -1.7 in row 1",
+        "and 21.935 in row 2), rst_n as the committed four-point U over the",
+        "empty in-cell band (local y 2.2 -> 5.0 -> 2.2). Anchors stay at",
+        "local x=25.0 (clk) and 27.0 (rst_n). See layout/sampler_core/",
+        "cell.json's 'route_ctrl' comment for why those anchors and that U."
+      ],
+      "blocks": [
+        {
+          "id": "core",
+          "orientation": "none",
+          "cell": {
+            "from_stage": "route_supplies",
+            "ports": [
+              {
+                "name": "sb_clk",
+                "x_um": 25.0,
+                "y_um": -1.7,
+                "layer": {
+                  "layer": 69,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 0
+              },
+              {
+                "name": "sb_rst_n",
+                "x_um": 27.0,
+                "y_um": 2.2,
+                "layer": {
+                  "layer": 69,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 90
+              },
+              {
+                "name": "sv_clk",
+                "x_um": 80.66,
+                "y_um": -1.7,
+                "layer": {
+                  "layer": 69,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 0
+              },
+              {
+                "name": "sv_rst_n",
+                "x_um": 82.66,
+                "y_um": 2.2,
+                "layer": {
+                  "layer": 69,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 90
+              },
+              {
+                "name": "sr1_clk",
+                "x_um": 136.32,
+                "y_um": -1.7,
+                "layer": {
+                  "layer": 69,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 0
+              },
+              {
+                "name": "sr1_rst_n",
+                "x_um": 138.32,
+                "y_um": 2.2,
+                "layer": {
+                  "layer": 69,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 90
+              },
+              {
+                "name": "sr2_clk",
+                "x_um": 25.0,
+                "y_um": 21.935,
+                "layer": {
+                  "layer": 69,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 0
+              },
+              {
+                "name": "sr2_rst_n",
+                "x_um": 27.0,
+                "y_um": 25.835,
+                "layer": {
+                  "layer": 69,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 90
+              },
+              {
+                "name": "sr3_clk",
+                "x_um": 80.66,
+                "y_um": 21.935,
+                "layer": {
+                  "layer": 69,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 0
+              },
+              {
+                "name": "sr3_rst_n",
+                "x_um": 82.66,
+                "y_um": 25.835,
+                "layer": {
+                  "layer": 69,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 90
+              },
+              {
+                "name": "sr4_clk",
+                "x_um": 136.32,
+                "y_um": 21.935,
+                "layer": {
+                  "layer": 69,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 0
+              },
+              {
+                "name": "sr4_rst_n",
+                "x_um": 138.32,
+                "y_um": 25.835,
+                "layer": {
+                  "layer": 69,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 90
+              }
+            ]
+          }
+        }
+      ],
+      "placement": {
+        "strategy": "explicit",
+        "order": [
+          "core"
+        ],
+        "origins_um": {
+          "core": {
+            "x": 0.0,
+            "y": 0.0
+          }
+        }
+      },
+      "routing": {
+        "layer_role": "metal3",
+        "width_um": 0.17
+      },
+      "connectivity": [
+        {
+          "net": "clk",
+          "pins": [
+            {
+              "block": "core",
+              "port": "sb_clk"
+            },
+            {
+              "block": "core",
+              "port": "sv_clk"
+            }
+          ],
+          "waypoints_um": [
+            [
+              25.0,
+              -1.7
+            ],
+            [
+              80.66,
+              -1.7
+            ]
+          ]
+        },
+        {
+          "net": "rst_n",
+          "pins": [
+            {
+              "block": "core",
+              "port": "sb_rst_n"
+            },
+            {
+              "block": "core",
+              "port": "sv_rst_n"
+            }
+          ],
+          "waypoints_um": [
+            [
+              27.0,
+              2.2
+            ],
+            [
+              27.0,
+              5.0
+            ],
+            [
+              82.66,
+              5.0
+            ],
+            [
+              82.66,
+              2.2
+            ]
+          ]
+        },
+        {
+          "net": "clk",
+          "pins": [
+            {
+              "block": "core",
+              "port": "sv_clk"
+            },
+            {
+              "block": "core",
+              "port": "sr1_clk"
+            }
+          ],
+          "waypoints_um": [
+            [
+              80.66,
+              -1.7
+            ],
+            [
+              136.32,
+              -1.7
+            ]
+          ]
+        },
+        {
+          "net": "rst_n",
+          "pins": [
+            {
+              "block": "core",
+              "port": "sv_rst_n"
+            },
+            {
+              "block": "core",
+              "port": "sr1_rst_n"
+            }
+          ],
+          "waypoints_um": [
+            [
+              82.66,
+              2.2
+            ],
+            [
+              82.66,
+              5.0
+            ],
+            [
+              138.32,
+              5.0
+            ],
+            [
+              138.32,
+              2.2
+            ]
+          ]
+        },
+        {
+          "net": "clk",
+          "pins": [
+            {
+              "block": "core",
+              "port": "sr2_clk"
+            },
+            {
+              "block": "core",
+              "port": "sr3_clk"
+            }
+          ],
+          "waypoints_um": [
+            [
+              25.0,
+              21.935
+            ],
+            [
+              80.66,
+              21.935
+            ]
+          ]
+        },
+        {
+          "net": "rst_n",
+          "pins": [
+            {
+              "block": "core",
+              "port": "sr2_rst_n"
+            },
+            {
+              "block": "core",
+              "port": "sr3_rst_n"
+            }
+          ],
+          "waypoints_um": [
+            [
+              27.0,
+              25.835
+            ],
+            [
+              27.0,
+              28.635
+            ],
+            [
+              82.66,
+              28.635
+            ],
+            [
+              82.66,
+              25.835
+            ]
+          ]
+        },
+        {
+          "net": "clk",
+          "pins": [
+            {
+              "block": "core",
+              "port": "sr3_clk"
+            },
+            {
+              "block": "core",
+              "port": "sr4_clk"
+            }
+          ],
+          "waypoints_um": [
+            [
+              80.66,
+              21.935
+            ],
+            [
+              136.32,
+              21.935
+            ]
+          ]
+        },
+        {
+          "net": "rst_n",
+          "pins": [
+            {
+              "block": "core",
+              "port": "sr3_rst_n"
+            },
+            {
+              "block": "core",
+              "port": "sr4_rst_n"
+            }
+          ],
+          "waypoints_um": [
+            [
+              82.66,
+              25.835
+            ],
+            [
+              82.66,
+              28.635
+            ],
+            [
+              138.32,
+              28.635
+            ],
+            [
+              138.32,
+              25.835
+            ]
+          ]
+        }
+      ],
+      "pins": []
+    },
+    {
+      "name": "riser_m1a",
+      "_comment": [
+        "Stage 'riser_m1a' (met1, 1 of 4): join the two rows' vss rails.",
+        "The inter-instance gap sb|sv (and sr2|sr3 directly above it) holds",
+        "only the four shared buses, so x=51.3 is a free column between them.",
+        "This leg leaves the row-1 vss chain at (51.3, -3.5) and climbs on",
+        "met1 to y=6.0, crossing the clk lane (met2, y=-1.7) and the rst_n",
+        "haul (met2, y=5.0) for free. It stops 0.915 um short of the row-1",
+        "vdd rail (y=6.915), which is met1 and must be crossed on met2."
+      ],
+      "blocks": [
+        {
+          "id": "core",
+          "orientation": "none",
+          "cell": {
+            "from_stage": "route_ctrl",
+            "ports": [
+              {
+                "name": "vss_ris_lo",
+                "x_um": 51.3,
+                "y_um": -3.5,
+                "layer": {
+                  "layer": 68,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 270
+              },
+              {
+                "name": "vss_ris_m1",
+                "x_um": 51.3,
+                "y_um": 6.0,
+                "layer": {
+                  "layer": 68,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 90
+              }
+            ]
+          }
+        }
+      ],
+      "placement": {
+        "strategy": "explicit",
+        "order": [
+          "core"
+        ],
+        "origins_um": {
+          "core": {
+            "x": 0.0,
+            "y": 0.0
+          }
+        }
+      },
+      "routing": {
+        "layer_role": "metal2",
+        "width_um": 0.17
+      },
+      "connectivity": [
+        {
+          "net": "vss",
+          "pins": [
+            {
+              "block": "core",
+              "port": "vss_ris_lo"
+            },
+            {
+              "block": "core",
+              "port": "vss_ris_m1"
+            }
+          ]
+        }
+      ],
+      "pins": []
+    },
+    {
+      "name": "riser_m2a",
+      "_comment": [
+        "Stage 'riser_m2a' (met2, 2 of 4): every stretch that has to leave",
+        "its row on the other layer.",
+        "  vss   (51.3, 6.0) -> (51.3, 8.0): over the row-1 vdd rail.",
+        "  vdd   (52.6, 7.0) -> (52.6, 21.0): leaves the row-1 vdd chain on a",
+        "        via and crosses the inter-row channel and the row-2 vss",
+        "        rail (met1) to stop 0.575 um above it.",
+        "  clk   (107.3, -1.7) -> (107.3, 4.0): leaves the row-1 clk lane and",
+        "        stops 0.705 um under the rst_n haul (met2, y=4.915).",
+        "  rst_n (108.6, 5.0) -> (108.6, 21.0): leaves the row-1 rst_n haul",
+        "        and crosses the vdd rail, the channel and the row-2 vss",
+        "        rail (all met1) to stop 0.575 um above the row-2 clk lane.",
+        "Columns: 0.8 um between vss and vdd, 1.3 um between clk and rst_n, so",
+        "no via pad (0.42 um) comes within 0.14 um of its neighbour's wire."
+      ],
+      "blocks": [
+        {
+          "id": "core",
+          "orientation": "none",
+          "cell": {
+            "from_stage": "riser_m1a",
+            "ports": [
+              {
+                "name": "vss_ris_m1",
+                "x_um": 51.3,
+                "y_um": 6.0,
+                "layer": {
+                  "layer": 68,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 90
+              },
+              {
+                "name": "vss_ris_hi",
+                "x_um": 51.3,
+                "y_um": 8.0,
+                "layer": {
+                  "layer": 69,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 90
+              },
+              {
+                "name": "vdd_ris_lo",
+                "x_um": 52.6,
+                "y_um": 7.0,
+                "layer": {
+                  "layer": 68,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 90
+              },
+              {
+                "name": "vdd_ris_m1",
+                "x_um": 52.6,
+                "y_um": 21.0,
+                "layer": {
+                  "layer": 69,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 90
+              },
+              {
+                "name": "clk_ris_lo",
+                "x_um": 107.3,
+                "y_um": -1.7,
+                "layer": {
+                  "layer": 69,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 90
+              },
+              {
+                "name": "clk_ris_m1",
+                "x_um": 107.3,
+                "y_um": 4.0,
+                "layer": {
+                  "layer": 69,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 90
+              },
+              {
+                "name": "rst_ris_lo",
+                "x_um": 108.6,
+                "y_um": 5.0,
+                "layer": {
+                  "layer": 69,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 90
+              },
+              {
+                "name": "rst_ris_m1",
+                "x_um": 108.6,
+                "y_um": 21.0,
+                "layer": {
+                  "layer": 69,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 90
+              }
+            ]
+          }
+        }
+      ],
+      "placement": {
+        "strategy": "explicit",
+        "order": [
+          "core"
+        ],
+        "origins_um": {
+          "core": {
+            "x": 0.0,
+            "y": 0.0
+          }
+        }
+      },
+      "routing": {
+        "layer_role": "metal3",
+        "width_um": 0.17
+      },
+      "connectivity": [
+        {
+          "net": "vss",
+          "pins": [
+            {
+              "block": "core",
+              "port": "vss_ris_m1"
+            },
+            {
+              "block": "core",
+              "port": "vss_ris_hi"
+            }
+          ]
+        },
+        {
+          "net": "vdd",
+          "pins": [
+            {
+              "block": "core",
+              "port": "vdd_ris_lo"
+            },
+            {
+              "block": "core",
+              "port": "vdd_ris_m1"
+            }
+          ]
+        },
+        {
+          "net": "clk",
+          "pins": [
+            {
+              "block": "core",
+              "port": "clk_ris_lo"
+            },
+            {
+              "block": "core",
+              "port": "clk_ris_m1"
+            }
+          ]
+        },
+        {
+          "net": "rst_n",
+          "pins": [
+            {
+              "block": "core",
+              "port": "rst_ris_lo"
+            },
+            {
+              "block": "core",
+              "port": "rst_ris_m1"
+            }
+          ]
+        }
+      ],
+      "pins": []
+    },
+    {
+      "name": "riser_m1b",
+      "_comment": [
+        "Stage 'riser_m1b' (met1, 3 of 4): the stretches that cross a met2",
+        "obstacle in the row-2 half of each gap.",
+        "  vss   (51.3, 8.0) -> (51.3, 20.135): lands on the row-2 vss chain.",
+        "  vdd   (52.6, 21.0) -> (52.6, 30.635): crosses the row-2 clk lane",
+        "        (met2, y=21.935) and the row-2 rst_n haul (met2, y=28.635)",
+        "        under them, and lands on the row-2 vdd chain.",
+        "  clk   (107.3, 4.0) -> (107.3, 6.0): under the row-1 rst_n haul.",
+        "  rst_n (108.6, 21.0) -> (108.6, 22.9): under the row-2 clk lane."
+      ],
+      "blocks": [
+        {
+          "id": "core",
+          "orientation": "none",
+          "cell": {
+            "from_stage": "riser_m2a",
+            "ports": [
+              {
+                "name": "vss_ris_hi",
+                "x_um": 51.3,
+                "y_um": 8.0,
+                "layer": {
+                  "layer": 69,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 90
+              },
+              {
+                "name": "vss_ris_top",
+                "x_um": 51.3,
+                "y_um": 20.135,
+                "layer": {
+                  "layer": 68,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 90
+              },
+              {
+                "name": "vdd_ris_m1",
+                "x_um": 52.6,
+                "y_um": 21.0,
+                "layer": {
+                  "layer": 69,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 90
+              },
+              {
+                "name": "vdd_ris_top",
+                "x_um": 52.6,
+                "y_um": 30.635,
+                "layer": {
+                  "layer": 68,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 90
+              },
+              {
+                "name": "clk_ris_m1",
+                "x_um": 107.3,
+                "y_um": 4.0,
+                "layer": {
+                  "layer": 69,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 90
+              },
+              {
+                "name": "clk_ris_m2",
+                "x_um": 107.3,
+                "y_um": 6.0,
+                "layer": {
+                  "layer": 69,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 90
+              },
+              {
+                "name": "rst_ris_m1",
+                "x_um": 108.6,
+                "y_um": 21.0,
+                "layer": {
+                  "layer": 69,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 90
+              },
+              {
+                "name": "rst_ris_m2",
+                "x_um": 108.6,
+                "y_um": 22.9,
+                "layer": {
+                  "layer": 69,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 90
+              }
+            ]
+          }
+        }
+      ],
+      "placement": {
+        "strategy": "explicit",
+        "order": [
+          "core"
+        ],
+        "origins_um": {
+          "core": {
+            "x": 0.0,
+            "y": 0.0
+          }
+        }
+      },
+      "routing": {
+        "layer_role": "metal2",
+        "width_um": 0.17
+      },
+      "connectivity": [
+        {
+          "net": "vss",
+          "pins": [
+            {
+              "block": "core",
+              "port": "vss_ris_hi"
+            },
+            {
+              "block": "core",
+              "port": "vss_ris_top"
+            }
+          ]
+        },
+        {
+          "net": "vdd",
+          "pins": [
+            {
+              "block": "core",
+              "port": "vdd_ris_m1"
+            },
+            {
+              "block": "core",
+              "port": "vdd_ris_top"
+            }
+          ]
+        },
+        {
+          "net": "clk",
+          "pins": [
+            {
+              "block": "core",
+              "port": "clk_ris_m1"
+            },
+            {
+              "block": "core",
+              "port": "clk_ris_m2"
+            }
+          ]
+        },
+        {
+          "net": "rst_n",
+          "pins": [
+            {
+              "block": "core",
+              "port": "rst_ris_m1"
+            },
+            {
+              "block": "core",
+              "port": "rst_ris_m2"
+            }
+          ]
+        }
+      ],
+      "pins": []
+    },
+    {
+      "name": "riser_m2b",
+      "_comment": [
+        "Stage 'riser_m2b' (met2, 4 of 4): land clk and rst_n on their row-2",
+        "chains. clk crosses the row-1 vdd rail, the channel and the row-2",
+        "vss rail (all met1) and lands on the row-2 clk lane; rst_n lands on",
+        "the row-2 rst_n haul. After this stage all six instances share vdd,",
+        "vss, clk and rst_n through metal, exactly as the one-row cell did."
+      ],
+      "blocks": [
+        {
+          "id": "core",
+          "orientation": "none",
+          "cell": {
+            "from_stage": "riser_m1b",
+            "ports": [
+              {
+                "name": "clk_ris_m2",
+                "x_um": 107.3,
+                "y_um": 6.0,
+                "layer": {
+                  "layer": 69,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 90
+              },
+              {
+                "name": "clk_ris_top",
+                "x_um": 107.3,
+                "y_um": 21.935,
+                "layer": {
+                  "layer": 69,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 90
+              },
+              {
+                "name": "rst_ris_m2",
+                "x_um": 108.6,
+                "y_um": 22.9,
+                "layer": {
+                  "layer": 69,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 90
+              },
+              {
+                "name": "rst_ris_top",
+                "x_um": 108.6,
+                "y_um": 28.635,
+                "layer": {
+                  "layer": 69,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 90
+              }
+            ]
+          }
+        }
+      ],
+      "placement": {
+        "strategy": "explicit",
+        "order": [
+          "core"
+        ],
+        "origins_um": {
+          "core": {
+            "x": 0.0,
+            "y": 0.0
+          }
+        }
+      },
+      "routing": {
+        "layer_role": "metal3",
+        "width_um": 0.17
+      },
+      "connectivity": [
+        {
+          "net": "clk",
+          "pins": [
+            {
+              "block": "core",
+              "port": "clk_ris_m2"
+            },
+            {
+              "block": "core",
+              "port": "clk_ris_top"
+            }
+          ]
+        },
+        {
+          "net": "rst_n",
+          "pins": [
+            {
+              "block": "core",
+              "port": "rst_ris_m2"
+            },
+            {
+              "block": "core",
+              "port": "rst_ris_top"
+            }
+          ]
+        }
+      ],
+      "pins": []
+    },
+    {
+      "name": "place_array",
+      "_comment": [
+        "Stage 'place_array': one ro_array_core instance at (0.0, 47.270),",
+        "original orientation, byte-identical to the committed child. That",
+        "is the committed (0.0, 23.635) offset plus one 23.635 um inter-row",
+        "offset, so the array sits above the second sampler row with the same",
+        "12.915 um routing channel the one-row cell has, and the whole",
+        "composition keeps the array's own x extent (to 216.485) as its east",
+        "edge. No routing this stage (klayout-tools #1188)."
+      ],
+      "blocks": [
+        {
+          "id": "core",
+          "orientation": "none",
+          "cell": {
+            "from_stage": "riser_m2b",
+            "ports": []
+          }
+        },
+        {
+          "id": "array",
+          "orientation": "none",
+          "cell": {
+            "gds_path": "../ro_array_core/ro_array_core.gds",
+            "cell_name": "ro_array_core",
+            "ports": []
+          }
+        }
+      ],
+      "placement": {
+        "strategy": "explicit",
+        "order": [
+          "core",
+          "array"
+        ],
+        "origins_um": {
+          "core": {
+            "x": 0.0,
+            "y": 0.0
+          },
+          "array": {
+            "x": 0.0,
+            "y": 47.27
+          }
+        }
+      },
+      "routing": {
+        "layer_role": "metal2",
+        "width_um": 0.17
+      },
+      "connectivity": [],
+      "pins": []
+    },
+    {
+      "name": "data_m1",
+      "_comment": [
+        "Stage 'data_m1' (met1): every met1 leg, i.e. the committed data_m1",
+        "and data2_m1 stages of layout/sampler_core/cell.json with the array-",
+        "side taps translated by +23.635 in y and the two escapes re-aimed.",
+        "  d stubs: all six sampler d inputs climb from their li1 pad",
+        "    (local (6.665, 1.2)) to a met1 landing 0.915 um under that",
+        "    instance's own vdd rail -- y=6.0 in row 1, y=29.635 in row 2.",
+        "    sv's climb keeps going to its vdd rail (the committed tie).",
+        "  ro2/ro3/xo: the committed escapes, taps and the xo dip, shifted",
+        "    with the array; their array-internal geometry is unchanged.",
+        "  ro1_esc: the committed west-edge escape (array-local (-0.5, 8.0))",
+        "    now runs south to y=40.0 and then EAST along the channel on",
+        "    met1 to x=165.0, clear of the second row. sr1's d input is in",
+        "    row 1 and x=117.985 is sr4's own d column in row 2, so ro1 goes",
+        "    round the east end of the rows instead of through them; on met1",
+        "    it passes under every met2 descent into row 2 for free.",
+        "  ro4_esc: the committed east-edge escape (array-local (215.4,",
+        "    10.0)), stopping at y=41.2 now that sr4 sits at x=111.32."
+      ],
+      "blocks": [
+        {
+          "id": "core",
+          "orientation": "none",
+          "cell": {
+            "from_stage": "place_array",
+            "ports": [
+              {
+                "name": "sb_d",
+                "x_um": 6.665,
+                "y_um": 1.2,
+                "layer": {
+                  "layer": 67,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 90
+              },
+              {
+                "name": "sb_d_m1",
+                "x_um": 6.665,
+                "y_um": 6.0,
+                "layer": {
+                  "layer": 68,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 90
+              },
+              {
+                "name": "sv_d",
+                "x_um": 62.325,
+                "y_um": 1.2,
+                "layer": {
+                  "layer": 67,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 90
+              },
+              {
+                "name": "sr1_d",
+                "x_um": 117.985,
+                "y_um": 1.2,
+                "layer": {
+                  "layer": 67,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 90
+              },
+              {
+                "name": "sr1_d_m1",
+                "x_um": 117.985,
+                "y_um": 6.0,
+                "layer": {
+                  "layer": 68,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 90
+              },
+              {
+                "name": "sr2_d",
+                "x_um": 6.665,
+                "y_um": 24.835,
+                "layer": {
+                  "layer": 67,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 90
+              },
+              {
+                "name": "sr2_d_m1",
+                "x_um": 6.665,
+                "y_um": 29.635,
+                "layer": {
+                  "layer": 68,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 90
+              },
+              {
+                "name": "sr3_d",
+                "x_um": 62.325,
+                "y_um": 24.835,
+                "layer": {
+                  "layer": 67,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 90
+              },
+              {
+                "name": "sr3_d_m1",
+                "x_um": 62.325,
+                "y_um": 29.635,
+                "layer": {
+                  "layer": 68,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 90
+              },
+              {
+                "name": "sr4_d",
+                "x_um": 117.985,
+                "y_um": 24.835,
+                "layer": {
+                  "layer": 67,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 90
+              },
+              {
+                "name": "sr4_d_m1",
+                "x_um": 117.985,
+                "y_um": 29.635,
+                "layer": {
+                  "layer": 68,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 90
+              },
+              {
+                "name": "sv_vdd",
+                "x_um": 62.325,
+                "y_um": 7.0,
+                "layer": {
+                  "layer": 68,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 90
+              },
+              {
+                "name": "ro1_tap",
+                "x_um": -0.5,
+                "y_um": 55.27,
+                "layer": {
+                  "layer": 68,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 270
+              },
+              {
+                "name": "ro1_esc_m1",
+                "x_um": 165.0,
+                "y_um": 40.0,
+                "layer": {
+                  "layer": 68,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 90
+              },
+              {
+                "name": "ro4_tap",
+                "x_um": 215.4,
+                "y_um": 57.27,
+                "layer": {
+                  "layer": 68,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 270
+              },
+              {
+                "name": "ro4_esc_m1",
+                "x_um": 215.4,
+                "y_um": 41.2,
+                "layer": {
+                  "layer": 68,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 270
+              },
+              {
+                "name": "ro2_tap",
+                "x_um": 20.5,
+                "y_um": 55.77,
+                "layer": {
+                  "layer": 68,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 180
+              },
+              {
+                "name": "ro2_esc_m1",
+                "x_um": 0.3,
+                "y_um": 55.77,
+                "layer": {
+                  "layer": 68,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 0
+              },
+              {
+                "name": "ro3_tap",
+                "x_um": 28.47,
+                "y_um": 56.27,
+                "layer": {
+                  "layer": 68,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 180
+              },
+              {
+                "name": "ro3_hop_e",
+                "x_um": 21.6,
+                "y_um": 56.27,
+                "layer": {
+                  "layer": 68,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 0
+              },
+              {
+                "name": "ro3_hop_w",
+                "x_um": 19.5,
+                "y_um": 56.27,
+                "layer": {
+                  "layer": 68,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 180
+              },
+              {
+                "name": "ro3_esc_m1",
+                "x_um": 1.3,
+                "y_um": 56.27,
+                "layer": {
+                  "layer": 68,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 0
+              },
+              {
+                "name": "xo_y",
+                "x_um": 66.375,
+                "y_um": 72.855,
+                "layer": {
+                  "layer": 67,
+                  "datatype": 20
+                },
+                "width_um": 0.42,
+                "direction_deg": 90
+              },
+              {
+                "name": "xo_m1",
+                "x_um": 66.375,
+                "y_um": 74.255,
+                "layer": {
+                  "layer": 68,
+                  "datatype": 20
+                },
+                "width_um": 0.42,
+                "direction_deg": 90
+              },
+              {
+                "name": "xo_dip_e",
+                "x_um": 38.2,
+                "y_um": 76.135,
+                "layer": {
+                  "layer": 68,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 0
+              },
+              {
+                "name": "xo_dip_w",
+                "x_um": 36.5,
+                "y_um": 76.135,
+                "layer": {
+                  "layer": 68,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 180
+              }
+            ]
+          }
+        }
+      ],
+      "placement": {
+        "strategy": "explicit",
+        "order": [
+          "core"
+        ],
+        "origins_um": {
+          "core": {
+            "x": 0.0,
+            "y": 0.0
+          }
+        }
+      },
+      "routing": {
+        "layer_role": "metal2",
+        "width_um": 0.17
+      },
+      "connectivity": [
+        {
+          "net": "sb_d_stub",
+          "pins": [
+            {
+              "block": "core",
+              "port": "sb_d"
+            },
+            {
+              "block": "core",
+              "port": "sb_d_m1"
+            }
+          ]
+        },
+        {
+          "net": "sv_d_vdd_tie",
+          "pins": [
+            {
+              "block": "core",
+              "port": "sv_d"
+            },
+            {
+              "block": "core",
+              "port": "sv_vdd"
+            }
+          ]
+        },
+        {
+          "net": "sr1_d_stub",
+          "pins": [
+            {
+              "block": "core",
+              "port": "sr1_d"
+            },
+            {
+              "block": "core",
+              "port": "sr1_d_m1"
+            }
+          ]
+        },
+        {
+          "net": "sr2_d_stub",
+          "pins": [
+            {
+              "block": "core",
+              "port": "sr2_d"
+            },
+            {
+              "block": "core",
+              "port": "sr2_d_m1"
+            }
+          ]
+        },
+        {
+          "net": "sr3_d_stub",
+          "pins": [
+            {
+              "block": "core",
+              "port": "sr3_d"
+            },
+            {
+              "block": "core",
+              "port": "sr3_d_m1"
+            }
+          ]
+        },
+        {
+          "net": "sr4_d_stub",
+          "pins": [
+            {
+              "block": "core",
+              "port": "sr4_d"
+            },
+            {
+              "block": "core",
+              "port": "sr4_d_m1"
+            }
+          ]
+        },
+        {
+          "net": "ro1_esc",
+          "pins": [
+            {
+              "block": "core",
+              "port": "ro1_tap"
+            },
+            {
+              "block": "core",
+              "port": "ro1_esc_m1"
+            }
+          ],
+          "waypoints_um": [
+            [
+              -0.5,
+              55.27
+            ],
+            [
+              -0.5,
+              40.0
+            ],
+            [
+              165.0,
+              40.0
+            ]
+          ]
+        },
+        {
+          "net": "ro4_esc",
+          "pins": [
+            {
+              "block": "core",
+              "port": "ro4_tap"
+            },
+            {
+              "block": "core",
+              "port": "ro4_esc_m1"
+            }
+          ]
+        },
+        {
+          "net": "ro2_esc",
+          "pins": [
+            {
+              "block": "core",
+              "port": "ro2_tap"
+            },
+            {
+              "block": "core",
+              "port": "ro2_esc_m1"
+            }
+          ]
+        },
+        {
+          "net": "ro3_esc_e",
+          "pins": [
+            {
+              "block": "core",
+              "port": "ro3_tap"
+            },
+            {
+              "block": "core",
+              "port": "ro3_hop_e"
+            }
+          ]
+        },
+        {
+          "net": "ro3_esc_w",
+          "pins": [
+            {
+              "block": "core",
+              "port": "ro3_hop_w"
+            },
+            {
+              "block": "core",
+              "port": "ro3_esc_m1"
+            }
+          ]
+        },
+        {
+          "net": "xo_stub",
+          "pins": [
+            {
+              "block": "core",
+              "port": "xo_y"
+            },
+            {
+              "block": "core",
+              "port": "xo_m1"
+            }
+          ]
+        },
+        {
+          "net": "xo_dip",
+          "pins": [
+            {
+              "block": "core",
+              "port": "xo_dip_e"
+            },
+            {
+              "block": "core",
+              "port": "xo_dip_w"
+            }
+          ]
+        }
+      ],
+      "pins": []
+    },
+    {
+      "name": "route_data",
+      "_comment": [
+        "Final data stage 'route_data' (met2): the committed route_data and",
+        "route_data2 hauls re-aimed at the folded rows. Every entry is a",
+        "two-pin connectivity[] entry with explicit waypoints_um between two",
+        "met1 landings data_m1 drew, so gen-compose drops a met1<->met2 via",
+        "at both ends and the haul itself is pure met2 (klayout-tools #1548).",
+        "",
+        "  ro3_hop  (19.5, 56.27) -> (21.6, 56.27)        [unchanged, +23.635]",
+        "  ro2      (0.3, 55.77) -> y=42.0 -> x=6.665 -> (6.665, 29.635)",
+        "  ro3      (1.3, 56.27) -> y=42.8 -> x=62.325 -> (62.325, 29.635)",
+        "  ro4      (215.4, 41.2) -> x=117.985 -> (117.985, 29.635)",
+        "  xo_hop   (66.375, 74.255) -> y=76.135 -> (38.2, 76.135)  [+23.635]",
+        "  xo       (36.5, 76.135) -> y=77.135 -> x=-1.5 -> y=13.0 ->",
+        "           x=6.665 -> (6.665, 6.0)              [xo's own west",
+        "           margin column x=-1.5 now also passes sr2's west margin,",
+        "           which is met2-free exactly as sb's is]",
+        "  ro1      (165.0, 40.0) -> y=13.0 -> x=117.985 -> (117.985, 6.0)",
+        "",
+        "Channel lanes (y 30.72..43.635): ro4 at 41.2, ro2 at 42.0, ro3 at",
+        "42.8 on met2 and ro1 at 40.0 on met1. ro2 and ro3 keep the committed",
+        "ordering -- ro3 (the further target) takes the higher lane and the",
+        "eastern of the two west-margin columns, so neither crosses the",
+        "other's descent; ro1 is on the other layer and passes under all",
+        "three. 42.8 + 0.085 leaves 0.75 um to the array's lowest met2",
+        "(the via pad at array-local (58, -3.635)). ro1's met2 leg at",
+        "x=165.0 (y 13..40) and ro4's lane at 41.2 do not meet: 0.905 um",
+        "between ro1's via pad and ro4's wire.",
+        "",
+        "The two inter-row channel lanes (y=13.0) are far apart -- xo's from",
+        "x=-1.5 to 6.665, ro1's from x=165.0 to 117.985 -- and nothing else",
+        "is in that channel except the four 'riser_*' columns at x<110."
+      ],
+      "blocks": [
+        {
+          "id": "core",
+          "orientation": "none",
+          "cell": {
+            "from_stage": "data_m1",
+            "ports": [
+              {
+                "name": "sb_d_m1",
+                "x_um": 6.665,
+                "y_um": 6.0,
+                "layer": {
+                  "layer": 68,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 90
+              },
+              {
+                "name": "sr1_d_m1",
+                "x_um": 117.985,
+                "y_um": 6.0,
+                "layer": {
+                  "layer": 68,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 90
+              },
+              {
+                "name": "sr2_d_m1",
+                "x_um": 6.665,
+                "y_um": 29.635,
+                "layer": {
+                  "layer": 68,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 90
+              },
+              {
+                "name": "sr3_d_m1",
+                "x_um": 62.325,
+                "y_um": 29.635,
+                "layer": {
+                  "layer": 68,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 90
+              },
+              {
+                "name": "sr4_d_m1",
+                "x_um": 117.985,
+                "y_um": 29.635,
+                "layer": {
+                  "layer": 68,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 90
+              },
+              {
+                "name": "ro1_esc_m1",
+                "x_um": 165.0,
+                "y_um": 40.0,
+                "layer": {
+                  "layer": 68,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 90
+              },
+              {
+                "name": "ro4_esc_m1",
+                "x_um": 215.4,
+                "y_um": 41.2,
+                "layer": {
+                  "layer": 68,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 270
+              },
+              {
+                "name": "ro2_esc_m1",
+                "x_um": 0.3,
+                "y_um": 55.77,
+                "layer": {
+                  "layer": 68,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 0
+              },
+              {
+                "name": "ro3_hop_e",
+                "x_um": 21.6,
+                "y_um": 56.27,
+                "layer": {
+                  "layer": 68,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 0
+              },
+              {
+                "name": "ro3_hop_w",
+                "x_um": 19.5,
+                "y_um": 56.27,
+                "layer": {
+                  "layer": 68,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 180
+              },
+              {
+                "name": "ro3_esc_m1",
+                "x_um": 1.3,
+                "y_um": 56.27,
+                "layer": {
+                  "layer": 68,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 0
+              },
+              {
+                "name": "xo_m1",
+                "x_um": 66.375,
+                "y_um": 74.255,
+                "layer": {
+                  "layer": 68,
+                  "datatype": 20
+                },
+                "width_um": 0.42,
+                "direction_deg": 90
+              },
+              {
+                "name": "xo_dip_e",
+                "x_um": 38.2,
+                "y_um": 76.135,
+                "layer": {
+                  "layer": 68,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 0
+              },
+              {
+                "name": "xo_dip_w",
+                "x_um": 36.5,
+                "y_um": 76.135,
+                "layer": {
+                  "layer": 68,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 180
+              }
+            ]
+          }
+        }
+      ],
+      "placement": {
+        "strategy": "explicit",
+        "order": [
+          "core"
+        ],
+        "origins_um": {
+          "core": {
+            "x": 0.0,
+            "y": 0.0
+          }
+        }
+      },
+      "routing": {
+        "layer_role": "metal3",
+        "width_um": 0.17
+      },
+      "connectivity": [
+        {
+          "net": "ro3_hop",
+          "pins": [
+            {
+              "block": "core",
+              "port": "ro3_hop_w"
+            },
+            {
+              "block": "core",
+              "port": "ro3_hop_e"
+            }
+          ],
+          "waypoints_um": [
+            [
+              19.5,
+              56.27
+            ],
+            [
+              21.6,
+              56.27
+            ]
+          ]
+        },
+        {
+          "net": "ro2",
+          "pins": [
+            {
+              "block": "core",
+              "port": "ro2_esc_m1"
+            },
+            {
+              "block": "core",
+              "port": "sr2_d_m1"
+            }
+          ],
+          "waypoints_um": [
+            [
+              0.3,
+              55.77
+            ],
+            [
+              0.3,
+              42.0
+            ],
+            [
+              6.665,
+              42.0
+            ],
+            [
+              6.665,
+              29.635
+            ]
+          ]
+        },
+        {
+          "net": "ro3",
+          "pins": [
+            {
+              "block": "core",
+              "port": "ro3_esc_m1"
+            },
+            {
+              "block": "core",
+              "port": "sr3_d_m1"
+            }
+          ],
+          "waypoints_um": [
+            [
+              1.3,
+              56.27
+            ],
+            [
+              1.3,
+              42.8
+            ],
+            [
+              62.325,
+              42.8
+            ],
+            [
+              62.325,
+              29.635
+            ]
+          ]
+        },
+        {
+          "net": "ro4",
+          "pins": [
+            {
+              "block": "core",
+              "port": "ro4_esc_m1"
+            },
+            {
+              "block": "core",
+              "port": "sr4_d_m1"
+            }
+          ],
+          "waypoints_um": [
+            [
+              215.4,
+              41.2
+            ],
+            [
+              117.985,
+              41.2
+            ],
+            [
+              117.985,
+              29.635
+            ]
+          ]
+        },
+        {
+          "net": "xo_hop",
+          "pins": [
+            {
+              "block": "core",
+              "port": "xo_m1"
+            },
+            {
+              "block": "core",
+              "port": "xo_dip_e"
+            }
+          ],
+          "waypoints_um": [
+            [
+              66.375,
+              74.255
+            ],
+            [
+              66.375,
+              76.135
+            ],
+            [
+              38.2,
+              76.135
+            ]
+          ]
+        },
+        {
+          "net": "xo",
+          "pins": [
+            {
+              "block": "core",
+              "port": "xo_dip_w"
+            },
+            {
+              "block": "core",
+              "port": "sb_d_m1"
+            }
+          ],
+          "waypoints_um": [
+            [
+              36.5,
+              76.135
+            ],
+            [
+              36.5,
+              77.135
+            ],
+            [
+              -1.5,
+              77.135
+            ],
+            [
+              -1.5,
+              13.0
+            ],
+            [
+              6.665,
+              13.0
+            ],
+            [
+              6.665,
+              6.0
+            ]
+          ]
+        },
+        {
+          "net": "ro1",
+          "pins": [
+            {
+              "block": "core",
+              "port": "ro1_esc_m1"
+            },
+            {
+              "block": "core",
+              "port": "sr1_d_m1"
+            }
+          ],
+          "waypoints_um": [
+            [
+              165.0,
+              40.0
+            ],
+            [
+              165.0,
+              13.0
+            ],
+            [
+              117.985,
+              13.0
+            ],
+            [
+              117.985,
+              6.0
+            ]
+          ]
+        }
+      ],
+      "pins": []
+    },
+    {
+      "name": "vss_strap1",
+      "_comment": [
+        "Stage 'vss_strap1' (met2): the vss half of the inter-block supply",
+        "strap. The tap (214.5, 48.635) is the committed access point -- an",
+        "interior point on the array's own east vss riser (layout/",
+        "ro_array_core/cell.json's 'vssbus' stage, local y -3.21..11.01) --",
+        "translated with the array. The committed cell ran east to x=218 and",
+        "came down the sr2->sr3 gap; here the second row's own vss rail is",
+        "directly below, so the strap just follows the riser south out of",
+        "the array to a met2 landing at y=42.5 and stays inside the array's",
+        "x extent (no protrusion past 216.485)."
+      ],
+      "blocks": [
+        {
+          "id": "core",
+          "orientation": "none",
+          "cell": {
+            "from_stage": "route_data",
+            "ports": [
+              {
+                "name": "vss_tap",
+                "x_um": 214.5,
+                "y_um": 48.635,
+                "layer": {
+                  "layer": 69,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 0
+              },
+              {
+                "name": "vss_dip",
+                "x_um": 214.5,
+                "y_um": 42.5,
+                "layer": {
+                  "layer": 69,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 270
+              }
+            ]
+          }
+        }
+      ],
+      "placement": {
+        "strategy": "explicit",
+        "order": [
+          "core"
+        ],
+        "origins_um": {
+          "core": {
+            "x": 0.0,
+            "y": 0.0
+          }
+        }
+      },
+      "routing": {
+        "layer_role": "metal3",
+        "width_um": 0.17
+      },
+      "connectivity": [
+        {
+          "net": "vss_link_dip",
+          "pins": [
+            {
+              "block": "core",
+              "port": "vss_tap"
+            },
+            {
+              "block": "core",
+              "port": "vss_dip"
+            }
+          ],
+          "waypoints_um": [
+            [
+              214.5,
+              48.635
+            ],
+            [
+              214.5,
+              42.5
+            ]
+          ]
+        }
+      ],
+      "pins": []
+    },
+    {
+      "name": "vss_strap2",
+      "_comment": [
+        "Final vss stage 'vss_strap2' (met1): one L-shaped met1 route from",
+        "the met2 landing at (214.5, 42.5) down to y=20.135 and then west",
+        "along that height to sr4's own vss rail at (111.32, 20.135) -- the",
+        "drop and the row-2 vss rail's east extension in one leg, closing",
+        "the vss strap. The committed cell needed a met2 bridge over the",
+        "sampler row's vdd rail at this column; nothing met1 crosses it here",
+        "(the vdd strap's own leg is at x=213.7 and stops at y=30.635), so",
+        "the drop is single-layer. It passes ro4's met2 lane (y=41.2) and",
+        "ro1's met2 leg (x=165.0) for free and runs 0.73 um west of ro4's",
+        "own met1 escape. East of sr4 (x > 161.79) both rows are empty, so",
+        "the 53 um extension crosses nothing."
+      ],
+      "blocks": [
+        {
+          "id": "core",
+          "orientation": "none",
+          "cell": {
+            "from_stage": "vss_strap1",
+            "ports": [
+              {
+                "name": "vss_dip",
+                "x_um": 214.5,
+                "y_um": 42.5,
+                "layer": {
+                  "layer": 69,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 270
+              },
+              {
+                "name": "sr4_vss",
+                "x_um": 111.32,
+                "y_um": 20.135,
+                "layer": {
+                  "layer": 68,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 270
+              }
+            ]
+          }
+        }
+      ],
+      "placement": {
+        "strategy": "explicit",
+        "order": [
+          "core"
+        ],
+        "origins_um": {
+          "core": {
+            "x": 0.0,
+            "y": 0.0
+          }
+        }
+      },
+      "routing": {
+        "layer_role": "metal2",
+        "width_um": 0.17
+      },
+      "connectivity": [
+        {
+          "net": "vss_link",
+          "pins": [
+            {
+              "block": "core",
+              "port": "vss_dip"
+            },
+            {
+              "block": "core",
+              "port": "sr4_vss"
+            }
+          ],
+          "waypoints_um": [
+            [
+              214.5,
+              42.5
+            ],
+            [
+              214.5,
+              20.135
+            ],
+            [
+              111.32,
+              20.135
+            ]
+          ]
+        }
+      ],
+      "pins": []
+    },
+    {
+      "name": "vdd_strap1",
+      "_comment": [
+        "Stage 'vdd_strap1' (met1, 1 of 3): the committed vdd access -- an",
+        "interior point on the array's own buf4_vdd via stack at (212.995,",
+        "local 6.0) -- jogged east to x=213.7 and taken down on met1 to",
+        "0.48 um above the array-internal met1 bar (now y=48.885..49.055).",
+        "Every coordinate is the committed stage translated by +23.635; see",
+        "layout/sampler_core/cell.json's 'vdd_strap1' comment for the three",
+        "rejected paths that fixed this column."
+      ],
+      "blocks": [
+        {
+          "id": "core",
+          "orientation": "none",
+          "cell": {
+            "from_stage": "vss_strap2",
+            "ports": [
+              {
+                "name": "vdd_tap",
+                "x_um": 212.995,
+                "y_um": 53.235,
+                "layer": {
+                  "layer": 68,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 0
+              },
+              {
+                "name": "vdd_pre_dip",
+                "x_um": 213.7,
+                "y_um": 49.535,
+                "layer": {
+                  "layer": 68,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 270
+              }
+            ]
+          }
+        }
+      ],
+      "placement": {
+        "strategy": "explicit",
+        "order": [
+          "core"
+        ],
+        "origins_um": {
+          "core": {
+            "x": 0.0,
+            "y": 0.0
+          }
+        }
+      },
+      "routing": {
+        "layer_role": "metal2",
+        "width_um": 0.17
+      },
+      "connectivity": [
+        {
+          "net": "vdd_link",
+          "pins": [
+            {
+              "block": "core",
+              "port": "vdd_tap"
+            },
+            {
+              "block": "core",
+              "port": "vdd_pre_dip"
+            }
+          ],
+          "waypoints_um": [
+            [
+              212.995,
+              53.235
+            ],
+            [
+              213.7,
+              53.235
+            ],
+            [
+              213.7,
+              49.535
+            ]
+          ]
+        }
+      ],
+      "pins": []
+    },
+    {
+      "name": "vdd_strap2",
+      "_comment": [
+        "Stage 'vdd_strap2' (met2, 2 of 3): the committed 1.1 um met2 bridge",
+        "past the array-internal bar, on the same x=213.7 column and with",
+        "the same clearances (0.27 um above the bar, 0.24 um below it,",
+        "0.38 um west of the array's east vss riser)."
+      ],
+      "blocks": [
+        {
+          "id": "core",
+          "orientation": "none",
+          "cell": {
+            "from_stage": "vdd_strap1",
+            "ports": [
+              {
+                "name": "vdd_pre_dip",
+                "x_um": 213.7,
+                "y_um": 49.535,
+                "layer": {
+                  "layer": 68,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 270
+              },
+              {
+                "name": "vdd_post_dip",
+                "x_um": 213.7,
+                "y_um": 48.435,
+                "layer": {
+                  "layer": 69,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 270
+              }
+            ]
+          }
+        }
+      ],
+      "placement": {
+        "strategy": "explicit",
+        "order": [
+          "core"
+        ],
+        "origins_um": {
+          "core": {
+            "x": 0.0,
+            "y": 0.0
+          }
+        }
+      },
+      "routing": {
+        "layer_role": "metal3",
+        "width_um": 0.17
+      },
+      "connectivity": [
+        {
+          "net": "vdd_link_dip",
+          "pins": [
+            {
+              "block": "core",
+              "port": "vdd_pre_dip"
+            },
+            {
+              "block": "core",
+              "port": "vdd_post_dip"
+            }
+          ]
+        }
+      ],
+      "pins": []
+    },
+    {
+      "name": "vdd_strap3",
+      "_comment": [
+        "Final stage 'vdd_strap3' (met1, 3 of 3): from just under the bar",
+        "down to y=30.635 and then west along that height to sr4's own vdd",
+        "rail at (111.32, 30.635) -- the drop and the row-2 vdd rail's east",
+        "extension in one leg, closing the vdd strap. The column is the",
+        "committed one below the bar (met1-free from local y 1.165 to the",
+        "array's south edge, then the empty channel, then the empty area",
+        "east of sr4). The drop is the committed 17.8 um: the rail it lands",
+        "on is the top of the second row, which moved up with the array, so",
+        "the leg only stops there on its way to sr4's own rail. It passes",
+        "ro4's met2 lane (y=41.2) and ro1's met2 leg (x=165.0) for free, and",
+        "stays 0.8 um west of the vss strap's drop at x=214.5."
+      ],
+      "blocks": [
+        {
+          "id": "core",
+          "orientation": "none",
+          "cell": {
+            "from_stage": "vdd_strap2",
+            "ports": [
+              {
+                "name": "vdd_post_dip",
+                "x_um": 213.7,
+                "y_um": 48.435,
+                "layer": {
+                  "layer": 69,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 270
+              },
+              {
+                "name": "sr4_vdd",
+                "x_um": 111.32,
+                "y_um": 30.635,
+                "layer": {
+                  "layer": 68,
+                  "datatype": 20
+                },
+                "width_um": 0.17,
+                "direction_deg": 90
+              }
+            ]
+          }
+        }
+      ],
+      "placement": {
+        "strategy": "explicit",
+        "order": [
+          "core"
+        ],
+        "origins_um": {
+          "core": {
+            "x": 0.0,
+            "y": 0.0
+          }
+        }
+      },
+      "routing": {
+        "layer_role": "metal2",
+        "width_um": 0.17
+      },
+      "connectivity": [
+        {
+          "net": "vdd_link",
+          "pins": [
+            {
+              "block": "core",
+              "port": "vdd_post_dip"
+            },
+            {
+              "block": "core",
+              "port": "sr4_vdd"
+            }
+          ],
+          "waypoints_um": [
+            [
+              213.7,
+              48.435
+            ],
+            [
+              213.7,
+              30.635
+            ],
+            [
+              111.32,
+              30.635
+            ]
+          ]
+        }
+      ],
+      "pins": []
+    }
+  ],
+  "lvs": {
+    "reference": "design/sampler_core.spice",
+    "subckt": "sampler_core",
+    "reference_top": "SAMPLER_CORE",
+    "flatten_reference": true,
+    "flatten_layout": true,
+    "drop_prefixes": [
+      "Cld"
+    ],
+    "drop_kwargs": [
+      "cld"
+    ],
+    "dependencies": [
+      "sampler_dff",
+      "ro_array_core",
+      "ro_buf",
+      "xor2"
+    ],
+    "dependency_variants": [
+      {
+        "subckt": "ro_ring5",
+        "nested": [
+          "ro_nand2",
+          "ro_stage"
+        ],
+        "drop_prefixes": [
+          "Cld"
+        ],
+        "drop_kwargs": [
+          "cld"
+        ],
+        "instances": [
+          {
+            "rename": "_r1",
+            "top_instance_pattern": "^xr1\\b",
+            "params": {
+              "wstv": 0.42,
+              "lstv": 2
+            }
+          },
+          {
+            "rename": "_r2",
+            "top_instance_pattern": "^xr2\\b",
+            "params": {
+              "wstv": 0.44,
+              "lstv": 2
+            }
+          },
+          {
+            "rename": "_r3",
+            "top_instance_pattern": "^xr3\\b",
+            "params": {
+              "wstv": 0.46,
+              "lstv": 2
+            }
+          },
+          {
+            "rename": "_r4",
+            "top_instance_pattern": "^xr4\\b",
+            "params": {
+              "wstv": 0.48,
+              "lstv": 2
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -34,6 +34,27 @@ awaits the measured result (`sim/sampler-core-sizing-study/records/`).
 Whole-block verification (`layout/trng_whole/`) still composes the
 committed `sampler_core`.
 
+**Status (issue #609, the F1 fold): a two-row `sampler_core` is laid out
+beside the committed cell, DRC-clean, LVS-clean and `klt erc`-clean, inside
+the fold's placement envelope.** [`layout/sampler_core_f1/`](sampler_core_f1/README.md)
+is the committed descriptor with the six-sampler bank folded from one row
+into two rows of three (sb/sv/sr1 at y = 0, sr2/sr3/sr4 at y = 23.635, the
+55.66 um pitch) and the ring array one inter-row offset higher; four new
+`riser_*` stages join the rows' supply, clock and reset chains and every
+hand-declared route downstream is re-derived. Composed frame 218.750 x
+81.940 um = 17,924.4 um2, the child-bbox envelope with no route protruding:
+**-7.1 % macro area** against the committed cell's 19,301 um2. On klt 0.8.0
+it is **`klt drc` clean (0 violations, the committed cell's 62-rule
+coverage)**, **`klt lvs` match (264/264 devices, 152/152 nets, 0 errors)**
+against the same `design/sampler_core.spice`, and **`klt erc` clean** with
+every supply in one island and all six tie declarations checked.
+`layout/test_sampler_core_f1.py` pins the descriptor, the verdicts, the
+bbox and the 18 analog access points #611 consumes. This is a floorplan
+candidate, not a design change: `layout/sampler_core/` and
+`layout/trng_whole/` are untouched, no PEX or post-layout simulation of
+this geometry exists yet, and the Area target's verdict does not move on a
+macro-only number.
+
 **Whole-block physical verification (issue #173, regenerated under klt 0.8.0).** `layout/trng_whole/verify/`
 runs DRC, extraction and a **mixed-level LVS** over the composed
 `trng_whole.gds` (`sha256:6738c0eb…`): **`klt drc`
