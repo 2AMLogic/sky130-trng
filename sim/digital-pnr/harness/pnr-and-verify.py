@@ -227,6 +227,33 @@ def mutate_delete_instance(text: str) -> tuple[str, str]:
     return text[:m.start()] + text[m.end():], f"deleted nor2_1 instance {m.group(1)}"
 
 
+SUBSTRATE_PIN = "VNB"   # substrate-only pin klt 0.8.0 keeps on abstracted standard-cell stubs
+
+
+def rail_connectivity(lvs: dict) -> dict:
+    """Reduce klt's ``power_connectivity`` block of an abstract-cell LVS run
+    over the supply rails; returns the tool's own status, the findings that
+    are not about the substrate pin, and ``ok``.
+
+    klt 0.8.0 keeps the substrate-only ``VNB`` pin on every abstracted
+    standard cell and binds it to whatever conductor sits at the centre of
+    its LEF box (klayout-tools#4571; measured in
+    ``layout/trng_whole/verify/README.md``), so ``status`` reads ``mismatch``
+    whatever the rails do. The rails are what this flow routes and what an
+    abstract-cell extraction can see: a finding on any other pin fails, and
+    so does a status that is neither ``match`` nor a ``mismatch`` explained
+    entirely by ``VNB`` findings. Those are counted and disclosed here, in
+    the record and in the report; the tool's block is never edited.
+    """
+    pc = lvs.get("power_connectivity") or {}
+    findings = pc.get("findings") or []
+    rails = [str(f.get("description", f))[:300] for f in findings if f.get("pin") != SUBSTRATE_PIN]
+    status = pc.get("status")
+    return {"status": status, "power_pins": pc.get("power_pins"),
+            "rail_findings": rails, "substrate_pin_findings": len(findings) - len(rails),
+            "ok": status == "match" or (status == "mismatch" and bool(findings) and not rails)}
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--klt", default=os.environ.get("KLT", "klt"))
@@ -389,7 +416,8 @@ def main(argv=None) -> int:
         return run_klt_cwd(args.klt, ["lvs", str(p)], env)
 
     lvs = lvs_request(routed_v, "lvs-request.json")
-    lvs_ok = lvs["status"] == "match" and lvs["error_count"] == 0
+    rails = rail_connectivity(lvs)
+    lvs_ok = lvs["status"] == "match" and lvs["error_count"] == 0 and rails["ok"]
     all_ok &= lvs_ok
 
     # 5. STA ----------------------------------------------------------------
@@ -490,7 +518,12 @@ def main(argv=None) -> int:
       f"antenna violations {pnr['antenna_violation_count']}")
     a(f"- DRC (`klt drc --deck sky130`): **{drc['status']}**, {drc['violation_count']} violations")
     a(f"- LVS (`gate-level-verilog` reference, cell-abstracted layout): **{lvs['status']}**, "
-      f"{lvs['error_count']} errors, power_connectivity `{lvs.get('power_connectivity', {}).get('status')}`")
+      f"{lvs['error_count']} errors")
+    a(f"- Supply rails, klt `power_connectivity` over {rails['power_pins']}: tool status "
+      f"`{rails['status']}`, findings on a rail pin {len(rails['rail_findings'])}, on the "
+      f"substrate-only pin `{SUBSTRATE_PIN}` {rails['substrate_pin_findings']} -> rails each one "
+      f"net: **{rails['ok']}** (the `{SUBSTRATE_PIN}` finding is the abstract-stub artefact of "
+      "klayout-tools#4571; substrate continuity is not checked)")
     a(f"- Functional co-sim of the routed netlist: **{'PASS' if cosim['ok'] else 'FAIL'}** "
       f"({cosim['cycles']} cycles, {cosim['mismatches']} mismatches)")
     a("")
@@ -621,7 +654,8 @@ def main(argv=None) -> int:
         claim=(f"digital/rtl/trng_digital.v at the {tgt.fifo_depth_words}-word FIFO depth "
                "(50 kHz-constrained sky130_fd_sc_hd netlist) places "
                f"and routes at {pnr['utilization_pct']}% utilisation; the routed GDS is DRC-clean "
-               "(sky130 klt deck), cell-level LVS-clean against the as-built netlist, meets the "
+               "(sky130 klt deck), cell-level LVS-clean against the as-built netlist with every "
+               "supply rail one net, meets the "
                f"{cons['clock_period_ns']} ns clock at all {len(corners)} shipped Liberty corners with "
                "extracted SPEF parasitics, the final-route max-slew / max-capacitance audit is clean "
                "at every one of those corners, and the routed netlist reproduces the normative model "
@@ -653,6 +687,7 @@ def main(argv=None) -> int:
                                       "netlist_sha256": synth_netlist_hash},
                  "gate_cosim": {k: v for k, v in cosim.items()
                                 if k not in ("stimulus_path", "observations_path")},
+                 "power_connectivity": rails,
                  "private_evidence": {"archive": PRIVATE_EVIDENCE, "members": members},
                  "pdk": sanitize_paths(pdk_info), "tool_drift": drift},
         level="gate (post-route: placed-and-routed as-built netlist, extracted parasitics)",
@@ -678,7 +713,11 @@ COVERAGE = [
     "LVS is **cell-level**: layout is extracted with standard cells as opaque black boxes "
     "(`--abstract-cells`), reference is the as-built Verilog, which carries **signal pins only** -- "
     "intra-cell transistors are not compared (cell internals are the PDK's), and a power-net defect is "
-    "invisible to the Verilog-derived compare except for klt's own `power_connectivity` check. "
+    "invisible to the Verilog-derived compare except for klt's own `power_connectivity` check, "
+    "which gates here over the supply rails (a finding on VPWR, VGND or VPB fails the run): the "
+    "substrate-only `VNB` pin that klt 0.8.0 keeps on abstracted stubs is bound to whatever "
+    "conductor sits at its LEF-box centre (klayout-tools#4571), so the tool's own status can read "
+    "`mismatch` while every rail is one net; substrate continuity is not checked. "
     "Filler/tap cells inserted by the flow are pruned from the compare (`topology.power_only_pruned`), "
     "not matched. The top-level `VPWR`/`VGND` supply ports exist only as layout pins/labels.",
     "Timing is `klt sta` (OpenSTA) on the routed DEF with SPEF extracted from the routed GDS, at every "

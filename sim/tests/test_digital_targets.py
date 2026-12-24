@@ -217,6 +217,30 @@ class PnrHarness(unittest.TestCase):
                 self.h.main(["--target", "eightword"])
         self.assertEqual(cm.exception.code, 2)
 
+    def test_power_connectivity_gates_over_the_supply_rails(self):
+        rail = self.h.rail_connectivity
+        vnb = {"rule": "power.inconsistent_pin_net", "pin": "VNB", "description": "x" * 400}
+        vpwr = {"rule": "power.inconsistent_pin_net", "pin": "VPWR", "description": "split rail"}
+        pins = ["VGND", "VNB", "VPB", "VPWR"]
+        clean = {"status": "match", "power_pins": pins, "findings": []}
+        self.assertTrue(rail({"power_connectivity": clean})["ok"])
+        # klt 0.8.0 on abstracted stubs: the tool says mismatch, every finding is VNB
+        stub = rail({"power_connectivity": {**clean, "status": "mismatch", "findings": [vnb]}})
+        self.assertTrue(stub["ok"])
+        self.assertEqual((stub["status"], stub["substrate_pin_findings"], stub["rail_findings"]),
+                         ("mismatch", 1, []), "the tool's own status is kept, not rewritten")
+        split = rail({"power_connectivity": {**clean, "status": "mismatch", "findings": [vnb, vpwr]}})
+        self.assertFalse(split["ok"], "a finding on a rail pin fails the run")
+        self.assertEqual(split["rail_findings"], ["split rail"])
+        for bad, why in (({}, "no block"), ({"power_connectivity": None}, "null block"),
+                         ({"power_connectivity": {**clean, "status": "mismatch", "findings": []}},
+                          "mismatch without findings"),
+                         ({"power_connectivity": {**clean, "status": "unchecked"}}, "not run"),
+                         ({"power_connectivity": {**clean, "status": "mismatch", "findings": [vpwr]}},
+                          "rail only")):
+            with self.subTest(why=why):
+                self.assertFalse(rail(bad)["ok"])
+
     def test_annotation_summary_is_read_from_the_sta_rows(self):
         row = lambda a, n: {"corner": "c", "spef_annotation": {"design_nets_annotated": a,  # noqa: E731
                                                                "design_nets_total": n}}
