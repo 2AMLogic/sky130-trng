@@ -2,11 +2,10 @@
 """Mint the #703 drawn-area measurement record from the committed evidence.
 
 Every number is read from layout/trng_whole_depth2/{report,verify} and the
-four-word layout/trng_whole/report.json; nothing is typed here. Run once from
-the worktree root; the record is append-only afterwards.
+four-word layout/trng_whole/report.json; measured values are not typed here
+(the study-projection comparator is a quoted constant). Run from the repository
+root. Each run writes a new record; committed records are append-only.
 """
-import datetime as dt  # noqa: F401
-import hashlib
 import json
 import subprocess
 import sys
@@ -15,6 +14,8 @@ from pathlib import Path
 ROOT = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else Path.cwd()
 sys.path.insert(0, str(ROOT / "sim/bin"))
 sys.path.insert(0, str(ROOT / "design"))
+sys.path.insert(0, str(ROOT / "layout/bin"))
+from _hashing import sha256_file  # noqa: E402
 import evidence_record as er  # noqa: E402
 
 D2 = ROOT / "layout/trng_whole_depth2"
@@ -102,7 +103,7 @@ record = {
             "block": "four-word layout/trng_whole (issue #172)",
             "area_mm2": a4["area_mm2"], "bbox_um": a4["bbox_um"],
             "width_um": a4["width_um"], "height_um": a4["height_um"],
-            "source": "layout/trng_whole/report.json (sha256:" + hashlib.sha256((D4 / "report.json").read_bytes()).hexdigest() + ")",
+            "source": "layout/trng_whole/report.json (sha256:" + sha256_file(D4 / "report.json") + ")",
             "two_word_change_pct": change_pct,
             "note": "the four-word composition as regenerated on klt 0.8.0; the same recipe's vertical "
                     "spacings, only the die-forced coordinates changed. Its README, the ROADMAP and the "
