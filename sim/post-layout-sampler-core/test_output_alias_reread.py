@@ -7,6 +7,19 @@ mapping it derives, so this pins that the mapping is the LVS record's, that it
 is derived from committed inputs and refused when any of them is not what the
 re-read requires, that the committed records replay, and that the append-only
 loader of sim/post-layout-sampler-core/records still skips the new record.
+
+The mapping is derived from three committed inputs: layout/sampler_core/lvs.json's
+net correspondence, the sizing study's hashed snapshot of the stale alias table
+and the corrected descriptor, and the corrected library, traced by its own
+connectivity. The refusal paths, each pinned: a descriptor that disagrees with
+the LVS record, a non-matching LVS record, a stale snapshot digest, a library
+that traces wrong, a report measured on another library, a deck the report was
+not run on, a report without its snapshots. The re-read facts: raw_valid reads
+high in every committed report under the design's names; every recorded
+x_snap_valid failure is the xo sampler's raw_bit reading; the 2026-09-08
+historical records were not measured on the misnamed library; and the #597
+formal-PEX rows do not move. Both committed re-read records (one per slug)
+replay through --check.
 No klt, no PDK, no ngspice.
 """
 from __future__ import annotations

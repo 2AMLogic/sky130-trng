@@ -20,11 +20,15 @@ Three kinds of check, in order of strength:
    the refusal paths: an unknown cell, an output pin with neither a Liberty
    ``function`` nor an ``ff`` group, a multiply-driven net, a net that is read
    but never driven, and a falling-edge flop. The generator must exit non-zero
-   and leave **no** output directory behind.
+   and leave **no** output directory behind -- one refusal is driven through
+   the real CLI as a subprocess, with a passing positive control beside it.
 3. **Unit behaviour of the two reductions.** The Liberty-function to
    ``d_genlut`` truth-table mapping (including the measured index ordering) and
    the NLDM bilinear interpolation with clamping, both on hand-computable
-   inputs.
+   inputs. Two facts about ngspice's digital primitives are MEASURED and pinned
+   here so a refactor cannot drift off them: ``d_genlut``'s table index puts
+   the first connected input in the LSB, and ``d_dff``'s set/reset are active
+   high (an active-low clear needs a polarity inverter).
 
 A fourth group regenerates the model from the **real** Liberty deck and
 compares it with the committed manifest; it is skipped when the PDK install is

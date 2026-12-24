@@ -6,8 +6,10 @@ Standard library only, no simulator::
     python3 sim/tests/test_conditioned_output.py
 
 Pins the word serialization order (MSB-first), block/partial-block handling,
-the conditioned segment policy, the input/output accounting flags, and that
-the committed record's first stream still reproduces from the committed inputs.
+the conditioned segment policy (16 segments of 1024 conditioned bits), the
+input/output accounting flags (raw H per 256-bit conditioned block against the
+32-bit output word), and that the committed record's first stream still
+reproduces from the committed inputs.
 """
 
 from __future__ import annotations

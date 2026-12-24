@@ -9,6 +9,12 @@ Standard library only, no simulator::
 Synthetic streams: ideal (seeded PRNG), biased, serially correlated,
 periodic.  Each battery test must reject its targeted defect and pass ideal
 input at alpha = 0.01; short input must be INSUFFICIENT, never PASS.
+
+The only conditional case in the three issue #190 suites (this file,
+`test_raw_bit_entropy.py` and `test_digital_section.py`) is
+`test_report_on_real_record_is_insufficient`: with no campaign record on the
+tree it reports an explicit "no campaign record" skip -- a skip, not a silent
+pass.
 """
 
 from __future__ import annotations
