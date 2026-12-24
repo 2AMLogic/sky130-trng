@@ -26,8 +26,9 @@ The graded verdict is the `klt signoff` 0.8.0 render of `signoff/block-manifest.
 [`signoff/README.md`](../signoff/README.md) records that the four-word route's digital DRC, LVS,
 power-delivery and SDF citations were retired when the RTL changed, and digital items 1 and 2 fail because
 the synthesis and place-and-route inventories describe the older RTL. Items 5, 6 and 8 stay unmet on both
-partitions, and neither item-7 row has an active citation: `7.analog` was retired by the 0.8.0 layout
-regeneration (#952) and `7.digital` waits on the two-word route (#702). Tracker: #3.
+partitions. Item 7 is cited on the analog partition, on a `fail` report (active power above 500 µW at two
+ff/high-Vdd corners, #604; re-cited on the 0.8.0 layout by #952), and `7.digital` waits on the two-word route
+(#702). Tracker: #3.
 
 [`signoff/characterization-report.md`](../signoff/characterization-report.md) (T1 item 8) reads overall
 **fail: 5 met, 3 unmet, 2 not measured of 10 targets.**
@@ -100,12 +101,10 @@ Tool pins: grader and layout are both on klayout-tools 0.8.0 (`layout/pdk.json`;
   SDF) need on the current RTL.
 - **Recompose the whole block with that macro and measure its drawn area** (#703), which closes the adoption
   tracker #610 and gives the Area row a measurement. After #702.
-- **Re-cite `7.analog` against a PEX run on the 0.8.0 `sampler_core`** (#952, `loom:important`). After fleet
-  batch access ([2am#9353](https://github.com/2AMLogic/2am/issues/9353)): the 12-corner run needs a worker
-  that can submit to the batch fleet, and the attempts so far launched no job. Merged PR #953 already
-  reconciled the README citation prose with the retired citation. What remains is the run, its append-only
-  record, the manifest citation and the README update that matches it. The digital SDF re-mint (#771) is
-  operator-held; `7.digital` stays uncited until the SDF-timed run is repeated on the two-word route (#702).
+- **Repeat the SDF-timed run on the two-word route so `7.digital` can be cited** (#771, operator-held; after
+  #702). The analog half of item 7 is cited again (#952): run `20261210-222652-f69cdf6d` is measured,
+  recorded and pinned to the committed 0.8.0 `sampler_core` GDS, and the milestone gate's analog check
+  passes on it. `7.digital` stays uncited until the SDF-timed run is repeated on the two-word route.
 - **Measured per-supply currents for static IR and digital dynamic power** (#308, `loom:important`), replacing
   the assumed ring loads. After #307; it also supplies the whole-block active-power record the Power row and
   #921 wait on.
