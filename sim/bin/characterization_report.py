@@ -58,6 +58,9 @@ SPEC_HEADING = "## Target specification"
 MET, UNMET, NOT_MEASURED = "met", "unmet", "not measured"
 
 STREAM_RECEIVER = "sim/digital-rtl-equivalence/records/20261204-045649-e555dda8.json"
+# The routed two-word netlist's native functional-verification record (#702); the
+# four-word record 20261009-120511-d9f51a4 is history and is never read here.
+FV_ROUTED = "sim/digital-functional-verification/records/20261224-050913-a73c991c.json"
 FIFO_REPLAY = "sim/digital-synthesis/records/20261203-175028-5587b2ac.json"
 RAW_ACCESS = {
     "record": FIFO_REPLAY,
@@ -273,11 +276,9 @@ EVIDENCE: dict[str, list[dict]] = {
             "field": "configs[].gate_cosim.mismatches", "op": "eq", "value": 0, "pvt": "pvt",
         },
         {
-            "record": "sim/digital-functional-verification/records/<pending-702>.json",
-            "check": "routed gate-level netlist passes the directed suite -- NOT MEASURED at FIFO "
-                     "depth two. The committed routed record (20261009-120511-d9f51a4) is the "
-                     "four-word route and mismatches the two-word model (1,108 of 4,239 cycles); "
-                     "#702 must re-route at depth two and land a record. Re-point this entry then.",
+            "record": FV_ROUTED,
+            "check": "routed two-word gate-level netlist passes the directed suite bit-exact through "
+                     "`klt functional-verification` against the independent model (route of #702)",
             "field": "verdict.routed_gate_baseline", "op": "eq", "value": True, "pvt": None,
         },
         {
