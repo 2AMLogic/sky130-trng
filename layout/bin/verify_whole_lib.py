@@ -77,6 +77,13 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 TOP = "trng_whole"
 AUDIT_JSON = "drc_coverage_audit.json"
 AUDIT_MD = "drc_coverage_audit.md"
+#: Where the composition under verification lives, repo-relative. The entry
+#: point re-points these for a sibling composition (issue #703:
+#: ``layout/trng_whole_depth2``); every committed path string and the
+#: host-path scrub below are derived from them, so the four-word evidence
+#: (the defaults) keeps its exact bytes.
+SPEC_REL = "layout/trng_whole"
+VERIFY_REL = SPEC_REL + "/verify"
 NOT_SIGNOFF = (
     "Whole-block project verification on klt's curated sky130 decks and the open_pdks "
     "install pinned in layout/pdk.json. NOT foundry sign-off: no foundry DRC/LVS/antenna/"
@@ -500,6 +507,35 @@ class InputsLike(Protocol):
     def port_class(self) -> dict[str, dict]: ...
 
 
+#: Limitation L12's text for the four-word block, as its committed
+#: coverage.json carries it. It names 0.126116 mm2, the four-word
+#: composition's area before its klt 0.8.0 regeneration; the live
+#: layout/trng_whole/report.json has read 0.126141 mm2 since (378.235 x
+#: 333.5 um). Kept verbatim so that evidence keeps reproducing unchanged
+#: -- re-minting it, and refreshing the four-word README / ROADMAP figures,
+#: is a deliberate regeneration, not a side effect of another block.
+FOUR_WORD_AREA_DETAIL = (
+    "0.126116 mm2 against the unchanged < 0.05 mm2 target (layout/trng_whole/README.md). Not "
+    "touched by this increment."
+)
+
+
+def area_limitation_detail(inp: InputsLike) -> str:
+    """L12's text: the composition's own area verdict against the target.
+
+    Read from the composition report (``report172['area']``) for every
+    composition but the four-word one, whose committed text is the
+    :data:`FOUR_WORD_AREA_DETAIL` literal (see there for why).
+    """
+    if getattr(inp, "spec_dir_rel", SPEC_REL) == "layout/trng_whole":
+        return FOUR_WORD_AREA_DETAIL
+    area = inp.report172["area"]
+    return (
+        f"{area['area_mm2']} mm2 against the unchanged < {area['target_mm2']} mm2 target "
+        f"({inp.spec_dir_rel}/README.md). Not touched by this increment."
+    )
+
+
 def host_path_hits(text: str) -> list[str]:
     home = str(Path.home())
     hits = []
@@ -629,7 +665,7 @@ def coverage_matrix(inp: InputsLike, run: dict, endpoint: dict, ref_facts: dict,
             "status": "not checked",
             "detail": "Every sky130_fd_sc_hd cell is an opaque pin-only black box on both sides "
             "(klt extract --abstract-cells). Transistor-level LVS of the cell internals is not done; the cells "
-            "are the PDK's own, and the macro-level digital LVS (layout/trng_digital/lvs.json) is cell level too. "
+            f"are the PDK's own, and the macro-level digital LVS ({getattr(inp, 'digital_dir_rel', 'layout/trng_digital')}/lvs.json) is cell level too. "
             "What IS checked: every cell's signal and power pin lands on the same net as in the as-built netlist.",
         },
         {
@@ -752,8 +788,7 @@ def coverage_matrix(inp: InputsLike, run: dict, endpoint: dict, ref_facts: dict,
             "id": "L12",
             "item": "area target",
             "status": "Unmet (unchanged)",
-            "detail": "0.126116 mm2 against the unchanged < 0.05 mm2 target (layout/trng_whole/README.md). Not "
-            "touched by this increment.",
+            "detail": area_limitation_detail(inp),
         },
     ]
     return {
@@ -988,15 +1023,15 @@ def verify_report(b: dict) -> dict:
         "named limitations in coverage.md; no foundry sign-off",
         "inputs_sha256": b["inp"].hashes,
         "reference": {
-            "path": "layout/trng_whole/verify/lvs.ref.spice",
+            "path": f"{VERIFY_REL}/lvs.ref.spice",
             "sha256": sha256_text(b["ref_text"]),
             "facts": b["ref_facts"],
             "generator": "layout/bin/verify-whole.py (build_reference_text) + layout/bin/verify_whole_lib.py",
         },
         "tool_pins": pins,
         "drc": {
-            "request": "layout/trng_whole/verify/drc.request.json",
-            "report": "layout/trng_whole/verify/drc.json",
+            "request": f"{VERIFY_REL}/drc.request.json",
+            "report": f"{VERIFY_REL}/drc.json",
             "status": drc["status"],
             "violation_count": drc["violation_count"],
             "deck": drc["provenance"]["deck"],
@@ -1004,8 +1039,8 @@ def verify_report(b: dict) -> dict:
             "rules_checked": len(drc["coverage"]["rules_checked"]),
         },
         "extract": {
-            "request": "layout/trng_whole/verify/extract.request.json",
-            "report": "layout/trng_whole/verify/extract.json.gz",
+            "request": f"{VERIFY_REL}/extract.request.json",
+            "report": f"{VERIFY_REL}/extract.json.gz",
             "status": ext["status"],
             "device_count": ext["device_count"],
             "device_counts": ext["device_counts"],
@@ -1022,9 +1057,9 @@ def verify_report(b: dict) -> dict:
         },
         "pin_canonicalisation": run["canon"],
         "lvs": {
-            "request": "layout/trng_whole/verify/lvs.request.json",
-            "report": "layout/trng_whole/verify/lvs.json",
-            "layout_netlist": "layout/trng_whole/verify/trng_whole.layout.spice",
+            "request": f"{VERIFY_REL}/lvs.request.json",
+            "report": f"{VERIFY_REL}/lvs.json",
+            "layout_netlist": f"{VERIFY_REL}/trng_whole.layout.spice",
             "layout_netlist_sha256": lvs["environment"]["layout_sha256"],
             "reference_sha256": lvs["environment"]["reference_sha256"],
             "status": lvs["status"],
@@ -1040,7 +1075,7 @@ def verify_report(b: dict) -> dict:
             "mismatched_ports": b["endpoint"]["mismatched_ports"],
             "stub_pin_differences": b["endpoint"]["stub_pin_differences"],
         },
-        "coverage": {"matrix": "layout/trng_whole/verify/coverage.json", "ports_clean": b["coverage"]["ports_clean"], "ports": b["coverage"]["ports"]},
+        "coverage": {"matrix": f"{VERIFY_REL}/coverage.json", "ports_clean": b["coverage"]["ports_clean"], "ports": b["coverage"]["ports"]},
     }
 
 
@@ -1053,6 +1088,8 @@ def scrub_host(text: str, pdk_root: str) -> str:
     text = re.sub(r"/tmp/verify-whole-[^/\"]+/(?:[^/\"]+/)*?trng_whole/", "../", text)
     text = text.replace(str(REPO_ROOT) + "/layout/trng_whole/verify/", "")
     text = text.replace(str(REPO_ROOT) + "/layout/trng_whole/", "../")
+    text = text.replace(str(REPO_ROOT) + "/" + VERIFY_REL + "/", "")
+    text = text.replace(str(REPO_ROOT) + "/" + SPEC_REL + "/", "../")
     text = text.replace(str(REPO_ROOT) + "/", "")
     text = text.replace(pdk_root, "${PDK_ROOT}")
     text = text.replace(str(Path.home()), "~")

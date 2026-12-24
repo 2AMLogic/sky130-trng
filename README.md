@@ -12,8 +12,11 @@ and its digital macro is routed and physically verified**
 [#702](https://github.com/2AMLogic/sky130-trng/issues/702)): DRC-clean on the
 curated deck, cell-level LVS-matched, 16-corner post-route STA and the
 final-route electrical audit clean, with functional and SDF-annotated replay of
-the routed netlist. Whole-block composition and drawn-area measurement follow in
-[#703](https://github.com/2AMLogic/sky130-trng/issues/703).
+the routed netlist. Composed with the analog macro as the two-word whole block
+([`layout/trng_whole_depth2/`](layout/trng_whole_depth2/README.md),
+[#703](https://github.com/2AMLogic/sky130-trng/issues/703)), it passes the same
+whole-block DRC, mixed-level LVS and fault controls on the coverage stated
+below, and draws 0.103 mm² against the < 0.05 mm² area target (unmet).
 The analog chain has transistor-level PVT and post-layout evidence, and the
 earlier four-word digital macro was placed, routed and composed with it in
 [`layout/trng_whole/`](layout/trng_whole/). That layout passed whole-block DRC and

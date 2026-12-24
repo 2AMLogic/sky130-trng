@@ -222,10 +222,17 @@ class Committed(unittest.TestCase):
         self.assertEqual([r["parameter"] for r in rep["rows"]], spec)
         self.assertEqual(cr.main(["--check"]), 0)
         area = next(r for r in rep["rows"] if r["parameter"] == "Area")
-        self.assertEqual(area["verdict"], "not measured")
-        self.assertTrue(all(e["record_id"] is None for e in area["evidence"]))
-        self.assertIn("0.126116 mm2", area["evidence"][0]["check"])
-        self.assertIn("#703", area["evidence"][0]["check"])
+        # issue #703: the two-word whole block is composed and measured; the
+        # row grades its append-only record (unmet), the four-word baseline
+        # stays cited as the comparator.
+        self.assertEqual(area["verdict"], "unmet")
+        (evidence,) = area["evidence"]
+        self.assertEqual(evidence["record_id"], "20261224-100326-8e3721e5")
+        self.assertEqual(evidence["detail"], "observed 0.10314")
+        self.assertTrue((REPO / evidence["record_path"]).is_file())
+        self.assertIn("0.126116 mm2", evidence["check"])
+        self.assertIn("#703", evidence["check"])
+        self.assertIn("0.063871 mm2", evidence["check"])
         # DR-0010 row 3 is open on #221: the failing tt mismatch record keeps it unmet
         self.assertEqual(verdicts(rep)["Raw min-entropy per bit"], "unmet")
         ent = {e["record_id"]: e["verdict"] for e in rep["rows"][2]["evidence"]}

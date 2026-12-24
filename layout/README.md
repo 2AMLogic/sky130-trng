@@ -2398,16 +2398,18 @@ transcripts are one private archive in the artifact store
 (`manifests/artifacts/digital-pnr-20261224-050637-ab12ca58.manifest.json`; member digests
 in the record's `private_evidence`).
 
-**For whole-block composition (#703).** Read the digital partition from this
-directory and its record only: `trng_digital.gds` is the macro to place,
-`trng_digital.def` the placed geometry (113 pins in the record's
-`pnr.json` `pins`, with the `VPWR`/`VGND` straps on the north edge, met5),
-`trng_digital.routed.v` the as-built netlist, `trng_digital.spef.gz` and
-`trng_digital.sdf.gz` the extracted parasitics and delays of this route
-(`tt_025C_1v80`, interconnect corner `nom`), and the record's
-`geometry_sha256` binds them. `layout/trng_whole/` still composes the
-four-word `layout/trng_digital/`; recomposition is #703 and is deliberately
-not done here.
+**For whole-block composition (#703).** The two-word whole block is
+[`layout/trng_whole_depth2/`](trng_whole_depth2/README.md) (issue #703): this
+directory's `trng_digital.gds` is the macro it places, bound to the record
+above by hash (`floorplan.json` `macros.digital.pnr_record`, enforced by
+`compose-whole.py`), `trng_digital.def` the placed geometry (113 pins, with
+the `VPWR`/`VGND` straps on met5), `trng_digital.routed.v` the as-built
+netlist. The digital macro is placed `rotate_180` there: its shared pins sit
+on its west edge in the reverse y order, and the rotation is what keeps the
+four inter-macro nets a single-layer non-crossing matching (see that
+directory's README). [`layout/trng_whole/`](trng_whole/README.md) stays the
+four-word composition, unmodified, as historical evidence and as the
+hash-pinned input of `sim/post-layout-whole-block/`.
 
 ## `layout/trng_digital/` and whole-block integration status (issue #18)
 
@@ -2463,6 +2465,37 @@ klt drc layout/sampler_core/sampler_core.gds --deck sky130 --format json      # 
 ```
 
 Graded in `docs/chipalooza/challenge-4-proposal.md` ("Sign-off scorecard").
+
+## `layout/trng_whole_depth2/`: the two-word whole block (issue #703)
+
+**The production two-word digital macro of #702 composed with the same
+`sampler_core`, routed, verified and measured (2026-12-24).** It is the
+sibling of `layout/trng_whole/` above, which is left unmodified as the
+four-word record: its `report.json` and `trng_whole.gds` are hash-pinned
+inputs of `sim/digital-floorplan-compaction/` and of the committed
+`sim/post-layout-whole-block/` netlist, so the two-word block was published
+to a new directory rather than recomposed in place. Both directories run the
+same `layout/bin/compose-whole.py` / `verify-whole.py`
+(`verify-whole.py --spec-dir layout/trng_whole_depth2`) and the same two
+contract tests, and both `--check`s are on the nightly.
+[`trng_whole_depth2/README.md`](trng_whole_depth2/README.md) has the full
+account; [`trng_whole_depth2/verify/README.md`](trng_whole_depth2/verify/README.md)
+the coverage.
+
+| Whole-block check | Status | Evidence / tracker |
+|---|---|---|
+| Digital macro identity | GDS `2280d211…`, DEF `a694df6e…`, routed Verilog `14abf932…`, RTL `eb37fb2d…` are the files P&R record `20261224-050637-ab12ca58` (#702) minted; `compose-whole.py` refuses any other | `trng_whole_depth2/report.json` `audits.pnr_record_binding` |
+| Composition: 18/18 nets, 22/22 legs routed, `unrouted_nets: []`, 18 distinct extracted clusters, `vddr1`-`vddr4` distinct | done; digital macro placed `rotate_180` (its shared pins descend in y, so the four-word `mirror_x` recipe would cross all four inter-macro nets) | `trng_whole_depth2/report.json`, `floorplan.json` `_comment` |
+| Block DRC | **clean, 0 violations**, klt 0.8.0, curated deck `sha256:ba0f9788…` (102 rules / 20 layers; 48 deck rules inapplicable, 19 stream layers without rules: not foundry DRC) | `trng_whole_depth2/verify/drc.json` |
+| Block LVS (mixed transistor/cell-level) | **match, 0 error mismatches**: analog transistor level (264/264 devices), digital standard-cell level (6390 abstracted instances, 67 cell types), 1983/1983 nets, 123/123 anchored pins | `trng_whole_depth2/verify/lvs.json`, `coverage.md` |
+| Whole-block fault controls | **5/5 detected**; the baseline re-run afterwards matches | `trng_whole_depth2/verify/controls/` |
+| Area vs `< 0.05 mm2` | **Unmet**: **0.10314 mm2** (344.3 x 299.565 um, 2.06x), 18.2 % below the four-word block's 0.126141 mm2 (`layout/trng_whole/report.json`; cited as 0.126116 mm2 before that block's klt 0.8.0 regeneration); the two macro bboxes sum to 0.063871 mm2, so no placement of these unchanged macros meets the target | `trng_whole_depth2/report.json` `area`, `sim/post-layout-whole-block/records/20261224-100326-8e3721e5.json` |
+
+Not done for this block: post-layout PVT characterization, dynamic power and
+IR (#174 / #307 / #308 have run on the four-word `layout/trng_whole/` only),
+and the analog half is still the unfolded `sampler_core` (#609, #611). The
+open_pdks pin mismatch (`layout/pdk.json` `c6d73a35…` vs the macro's and this
+block's `f6eeac7d…`, #314) is recorded in `report.json` `tool`.
 
 ## Regeneration on the cut-size/grid fix (issue #181)
 

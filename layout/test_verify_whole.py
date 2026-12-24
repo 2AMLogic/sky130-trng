@@ -47,6 +47,7 @@ What these guard, because a verdict string alone is not evidence:
 from __future__ import annotations
 
 import ast
+import contextlib
 import gzip
 import importlib.util
 import json
@@ -68,10 +69,46 @@ import physical_estimates_lib as PEL  # noqa: E402
 import _pex_rewrite as rw  # noqa: E402
 import verify_whole_lib as V  # noqa: E402
 
-_checker = Checker()
+#: Every committed whole-block verification, checked against the same
+#: contract: the four-word block (issue #173) and the two-word one (issue
+#: #703, composed from the #702 macro). The committed-evidence groups run
+#: once per variant; the library-logic groups are variant-independent.
+VARIANTS = (("trng_whole", _HERE / "trng_whole"),
+            ("trng_whole_depth2", _HERE / "trng_whole_depth2"))
+
+
+class _VariantChecker(Checker):
+    """The shared harness with the composition's name prefixed to each label.
+
+    No harness logic lives here: every result still goes through
+    ``Checker.check`` / ``Checker.raises`` (issue #845's no-fork rule).
+    """
+
+    def check(self, label: str, condition: bool, detail: object = "") -> None:
+        super().check(f"[{_VARIANT}] {label}" if _VARIANT else label, condition, detail)
+
+
+_VARIANT: str | None = None
+VERIFY = VARIANTS[0][1] / "verify"
+GDS_REL = "layout/trng_whole/trng_whole.gds"
+
+_checker = _VariantChecker()
 _check = _checker.check
 _raises = _checker.raises
-VERIFY = _HERE / "trng_whole" / "verify"
+
+
+@contextlib.contextmanager
+def _use_variant(name: str, spec_dir: Path):
+    """Point VERIFY / GDS_REL at one composition's verification evidence."""
+    global _VARIANT, VERIFY, GDS_REL
+    saved = _VARIANT, VERIFY, GDS_REL
+    _VARIANT = name
+    VERIFY = spec_dir / "verify"
+    GDS_REL = f"layout/{spec_dir.name}/trng_whole.gds"
+    try:
+        yield
+    finally:
+        _VARIANT, VERIFY, GDS_REL = saved
 
 
 sha = sha256_file
@@ -256,7 +293,9 @@ _VERDICT_CLASSES = {
     "y": {"class": "analog_external", "direction": "output"},
     "z": {"class": "digital_external", "direction": "input"},
 }
-_DIGITAL_BBOX = {"macros": {"dig": {"bbox_um": {"x0": 0.0, "y0": 0.0, "x1": 100.0, "y1": 100.0}}}}
+_DIGITAL_BBOX = {"macros": {"dig": {"bbox_um": {"x0": 0.0, "y0": 0.0, "x1": 100.0, "y1": 100.0}}},
+                 # the composition report's area verdict (coverage limitation L12 reads it)
+                 "area": {"area_mm2": 0.01, "target_mm2": 0.05}}
 _CLEAN_DRC = {"coverage": {"rules_checked": [], "rules_skipped": [], "layers_checked": [],
                            "layers_in_stream_without_rules": []}}
 _CLEAN = ("extracted_pin_unique", "lvs_paired_by_name", "endpoint_multiset_equal")
@@ -648,7 +687,7 @@ def check_committed_evidence() -> None:
     _check("DRC is clean with zero violations", drc["status"] == "clean" and drc["violation_count"] == 0 and rep["drc"]["violation_count"] == 0)
     _check("the licon1.ongrid.1 rule that failed in #172 is enforced", "licon1.ongrid.1" in drc["coverage"]["rules_checked"])
     _check("DRC ran on the committed composed GDS",
-           drc["provenance"]["input"]["content_hash"].split(":")[-1] == rep["inputs_sha256"]["layout/trng_whole/trng_whole.gds"] or
+           drc["provenance"]["input"]["content_hash"].split(":")[-1] == rep["inputs_sha256"][GDS_REL] or
            drc["provenance"]["input"]["content_hash"] == rep["drc"]["input_content_hash"])
     _check("LVS is a match with zero error mismatches", lvs["status"] == "match" and lvs["error_count"] == 0 and rep["lvs"]["error_count"] == 0)
     _check("the LVS report pins the committed canonical netlist and reference",
@@ -683,7 +722,7 @@ def check_committed_verdict_reproduces() -> None:
         print("skip   committed verdict reproduction (layout/trng_whole/verify/verify.json absent)")
         return
     rep = json.loads((VERIFY / "verify.json").read_text())
-    inp = _load_verify_whole().Inputs()
+    inp = _load_verify_whole(VERIFY.parent).Inputs()
     ref_text = (VERIFY / "lvs.ref.spice").read_text()
     endpoint = V.endpoint_audit(inp, (VERIFY / "trng_whole.layout.spice").read_text(), ref_text)
     run = {"lvs": json.loads((VERIFY / "lvs.json").read_text()), "canon": rep["pin_canonicalisation"],
@@ -723,7 +762,7 @@ def check_committed_controls() -> None:
         return
     c = json.loads(path.read_text())
     rep = json.loads((VERIFY / "verify.json").read_text())
-    _check("controls ran against the committed golden GDS", c["golden_gds_sha256"] == rep["inputs_sha256"]["layout/trng_whole/trng_whole.gds"])
+    _check("controls ran against the committed golden GDS", c["golden_gds_sha256"] == rep["inputs_sha256"][GDS_REL])
     _check("golden inputs were unchanged by the controls", c["golden_gds_unchanged"] is True and c["reference_sha256"] == rep["reference"]["sha256"])
     kinds = {r["kind"] for r in c["controls"]}
     _check("swapped signal, disconnected interface and supply short are all covered", {"swap_labels", "swap_reference", "disconnect", "supply_short"} <= kinds, kinds)
@@ -750,7 +789,7 @@ def check_committed_control_replays() -> None:
         print("skip   committed control replays (controls.json absent)")
         return
     c = json.loads(path.read_text())
-    inp = _load_verify_whole().Inputs()
+    inp = _load_verify_whole(VERIFY.parent).Inputs()
     ref_text = (VERIFY / "lvs.ref.spice").read_text()
     by = {r["id"]: r for r in c["controls"]}
     swap = by["swap-interface-reference"]
@@ -820,7 +859,7 @@ def check_committed_coverage_audit() -> None:
     _check("audit is labelled evidence, not sign-off", "not sign-off" in doc["not_signoff"] and "antenna" in doc["not_signoff"])
     _check("audit is pinned to drc.json's deck hash", doc["inputs"]["deck"]["content_hash"] == drc["provenance"]["deck"]["content_hash"])
     _check("audit describes the committed composed GDS",
-           doc["inputs"]["gds_sha256"] == rep["inputs_sha256"]["layout/trng_whole/trng_whole.gds"] and doc["inputs"]["drc_report_input_matches_gds"])
+           doc["inputs"]["gds_sha256"] == rep["inputs_sha256"][GDS_REL] and doc["inputs"]["drc_report_input_matches_gds"])
     want = {e["id"] for e in cov["inapplicable"]} | set(cov["rules_skipped"]) | {e["id"] if isinstance(e, dict) else e for e in cov["skipped"]}
     got = [r["rule"] for r in doc["rules"]]
     _check(f"every not-run rule is classified exactly once ({len(want)})", sorted(got) == sorted(want), sorted(want ^ set(got)))
@@ -1039,7 +1078,7 @@ def check_committed_physical_estimates() -> None:
            and "ARBITRARY" in doc["definitions"]["density"]["window_provenance"])
     _check("the window grid is validated by definition",
            "window_um <= 0" in doc["definitions"]["density"]["grid_validation"])
-    gds = _REPO_ROOT / "layout" / "trng_whole" / "trng_whole.gds"
+    gds = _REPO_ROOT / GDS_REL
     ext = VERIFY / "extract.json.gz"
     _check("committed hashes still describe the committed inputs",
            doc["inputs"]["gds_sha256"] == sha(gds) and doc["inputs"]["gate_source_sha256"] == sha(ext))
@@ -1160,10 +1199,14 @@ def check_physical_estimate_geometry() -> None:
 # --------------------------------------------------------------------------
 
 
-def _load_verify_whole():
+def _load_verify_whole(spec_dir: Path | None = None):
+    """The entry point as a fresh module, pointed at *spec_dir*'s composition
+    when one is given (its default is the four-word layout/trng_whole)."""
     spec = importlib.util.spec_from_file_location("verify_whole_entry", _HERE / "bin" / "verify-whole.py")
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
+    if spec_dir is not None:
+        mod.use_spec_dir(spec_dir)
     return mod
 
 
@@ -1320,15 +1363,20 @@ def main() -> int:
     check_baseline_checks()
     check_fault_control_helpers()
     check_report_text_helpers()
-    check_committed_evidence()
-    check_committed_verdict_reproduces()
-    check_committed_controls()
-    check_committed_control_replays()
+    for variant, spec_dir in VARIANTS:
+        if not (spec_dir / "verify" / "verify.json").is_file():
+            _check(f"{variant}: committed verification present", False, spec_dir / "verify")
+            continue
+        with _use_variant(variant, spec_dir):
+            check_committed_evidence()
+            check_committed_verdict_reproduces()
+            check_committed_controls()
+            check_committed_control_replays()
+            check_committed_coverage_audit()
+            check_committed_physical_estimates()
     check_coverage_audit_logic()
-    check_committed_coverage_audit()
     check_physical_estimates_library_seam()
     check_physical_estimate_logic()
-    check_committed_physical_estimates()
     check_physical_estimate_geometry()
     check_dispatcher_publication()
     check_split_label_review()

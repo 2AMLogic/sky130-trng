@@ -437,6 +437,21 @@ jobs:
           set -euo pipefail
           python3 layout/bin/compose-whole.py layout/trng_whole/floorplan.json --check
 
+      # Two-word whole block (issue #703): the same reproduction against
+      # layout/trng_whole_depth2/, composed from the #702 macro
+      # (layout/trng_digital_depth2). The four-word directory above stays
+      # the historical evidence: layout/trng_whole/report.json is a
+      # hash-pinned input of the floorplan studies and of
+      # sim/post-layout-whole-block, so it is not recomposed in place. This
+      # evidence was minted on open_pdks f6eeac7d (the macro's PDK) while
+      # this job installs the c6d73a35 pin (#314); the four-word composition,
+      # minted on c6d73a35, rebuilds byte-identically on f6eeac7d, so the
+      # compose step is not sensitive to that difference.
+      - name: compose-whole.py --check (two-word whole-block geometry, issue #703)
+        run: |
+          set -euo pipefail
+          python3 layout/bin/compose-whole.py layout/trng_whole_depth2/floorplan.json --check
+
       # Informational density + naive antenna estimates (issue #283): the
       # full `check` below already covers their drift gate; this step runs
       # the calculator's real-geometry controls (union, hierarchy, clipping,
@@ -452,6 +467,13 @@ jobs:
         run: |
           set -euo pipefail
           python3 layout/bin/verify-whole.py check --klt "$(command -v klt)"
+
+      # The two-word block's verification chain (issue #703): audit, estimates
+      # and baseline reproduction against layout/trng_whole_depth2/verify/.
+      - name: verify-whole.py check (two-word whole block, issue #703)
+        run: |
+          set -euo pipefail
+          python3 layout/bin/verify-whole.py check --spec-dir layout/trng_whole_depth2 --klt "$(command -v klt)"
 
       - name: Committed artifacts unchanged
         run: |

@@ -80,15 +80,19 @@ def require_file(path: Path) -> Path:
 def mirror_point(orientation: str, origin: dict, x: float, y: float):
     """Macro-local (x, y) -> composed frame, per klt gen-compose semantics.
 
-    ``mirror_x`` is (x, y) -> (-x, y) about the block's own local origin,
-    applied BEFORE the block is translated by ``origin``; ``none`` is the
-    identity. Only these two orientations are used by this floorplan.
+    The orientation is applied about the block's own local origin, BEFORE
+    the block is translated by ``origin``: ``mirror_x`` is (x, y) -> (-x, y),
+    ``mirror_y`` is (x, y) -> (x, -y), ``rotate_180`` is (x, y) -> (-x, -y)
+    and ``none`` is the identity. The four-word floorplan uses ``none`` and
+    ``mirror_x``; the two-word one (layout/trng_whole_depth2) also uses
+    ``rotate_180`` for the digital macro, whose shared pins sit on its west
+    edge in the reverse y order.
     """
-    if orientation == "mirror_x":
-        return round(origin["x"] - x, 6), round(origin["y"] + y, 6)
-    if orientation == "none":
-        return round(origin["x"] + x, 6), round(origin["y"] + y, 6)
-    raise BuildError(f"unsupported orientation {orientation!r} in floorplan")
+    if orientation not in ("none", "mirror_x", "mirror_y", "rotate_180"):
+        raise BuildError(f"unsupported orientation {orientation!r} in floorplan")
+    sx = -1 if orientation in ("mirror_x", "rotate_180") else 1
+    sy = -1 if orientation in ("mirror_y", "rotate_180") else 1
+    return round(origin["x"] + sx * x, 6), round(origin["y"] + sy * y, 6)
 
 
 # --------------------------------------------------------------------------
@@ -299,6 +303,15 @@ class Model:
                         read_text(self.path["dig_def"]))
         units = int(_DEF_UNITS.search(read_text(self.path["dig_def"])).group(1))
         self.die_um = (int(die.group(1)) / units, int(die.group(2)) / units)
+        # Tool pins of the flow that routed THIS digital macro, and (two-word
+        # floorplan, issue #703) the P&R record that minted it. The four-word
+        # floorplan predates both keys; its defaults are the four-word pins.
+        self.dig_tool_pins = require_file(
+            spec_dir / self.dig.get("tool_pins", "../../digital/flow/place-and-route/tool-pins.json")
+        )
+        self.dig_record = (
+            require_file(spec_dir / self.dig["pnr_record"]) if self.dig.get("pnr_record") else None
+        )
         self.dig_by_name = {pin["name"]: pin for pin in self.pins}
         self.net_by_name = {net["name"]: net for net in fp["nets"]}
         self.shared_digital = {
@@ -787,7 +800,7 @@ def build_reference(model: Model) -> str:
         "* instantiates both and names every shared net.",
         "*",
         "* STANDARD-CELL ABSTRACTION. trng_digital is a placed-and-routed",
-        "* sky130_fd_sc_hd macro (layout/trng_digital/); its committed layout",
+        f"* sky130_fd_sc_hd macro ({rel(model.path['dig_gds']).rsplit('/', 1)[0]}/); its committed layout",
         "* abstract netlist has 0 devices (the standard cells are black boxes to",
         "* klt extract), so the body below is EMPTY. Whole-block LVS (#173) must",
         "* either supply a cell-level digital reference or compare the digital",
@@ -1060,6 +1073,15 @@ def area_verdict(model: Model, bbox: dict, ana_bbox: dict, dig_bbox: dict) -> di
     def mm2(box: dict) -> float:
         return round((box["x1"] - box["x0"]) * (box["y1"] - box["y0"]) / 1e6, 6)
 
+    dig_mm2, ana_mm2 = mm2(dig_bbox), mm2(ana_bbox)
+    if dig_mm2 >= target:
+        note = (f"trng_digital alone is already {dig_mm2} mm2 (target {target} mm2): no placement "
+                "of these two unchanged macros can meet the target.")
+    else:
+        note = (f"trng_digital alone ({dig_mm2} mm2) is under the target ({target} mm2), but the two "
+                f"macro bboxes sum to {round(dig_mm2 + ana_mm2, 6)} mm2: no placement of these two "
+                "unchanged macros can meet the target.")
+
     return {
         "basis": "axis-aligned bounding box of all drawn (non-text) geometry of the composed top "
                  "cell, routing and pads included, no keep-out/halo/seal ring, vs the README "
@@ -1072,11 +1094,9 @@ def area_verdict(model: Model, bbox: dict, ana_bbox: dict, dig_bbox: dict) -> di
         "target_mm2": target,
         "ratio_to_target": round(area_mm2 / target, 3),
         "result": "Met" if area_mm2 < target else "Unmet",
-        "macro_bbox_mm2": {"trng_digital": mm2(dig_bbox), "sampler_core": mm2(ana_bbox),
-                           "sum": round(mm2(dig_bbox) + mm2(ana_bbox), 6)},
-        "note": "trng_digital alone is already "
-                f"{mm2(dig_bbox)} mm2 (target {target} mm2): no placement of these two unchanged "
-                "macros can meet the target.",
+        "macro_bbox_mm2": {"trng_digital": dig_mm2, "sampler_core": ana_mm2,
+                           "sum": round(dig_mm2 + ana_mm2, 6)},
+        "note": note,
     }
 
 
@@ -1106,7 +1126,7 @@ def input_hashes(model: Model) -> dict[str, str]:
         "floorplan": model.spec_dir / "floorplan.json",
         **{key: path for key, path in model.path.items()},
         "design_trng_top_sch": REPO_ROOT / "design/xschem/trng_top.sch",
-        "digital_tool_pins": REPO_ROOT / "digital/flow/place-and-route/tool-pins.json",
+        "digital_tool_pins": model.dig_tool_pins,
         "layout_pdk": REPO_ROOT / "layout/pdk.json",
     }
     return {rel(p): sha256_file(require_file(p)) for p in paths.values()}
