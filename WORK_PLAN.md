@@ -3,7 +3,7 @@
 This backlog snapshot is generated from GitHub labels.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-24T07:05:21Z (snapshot; compare against live labels)_
+_Generated: 2026-12-24T12:47:00Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -52,14 +52,12 @@ Issues currently being built (`loom:building`).
 - **#749**: ro_array_core recipe no longer rebuilds: 0.8.0 leaf regens moved the taps its declared ports name (compose-cell --check red)
 - **#767**: Remove the unconditional equivalence claim from RTL-cosim reports
 - **#909**: Always-ready streaming receiver loses words when the selected FIFO starts empty
-- **#979**: Digital signoff: re-run ERC on the two-word macro and resolve the 4.digital VNB LVS finding
-- **#982**: make-requests.py stamps the current GDS hash beside a netlist derived from a different GDS
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
-- **#983**: feat(signoff): run ERC and VNB-free signoff LVS on the two-word macro
+_None._
 
 ## Approved (Awaiting Merge)
 
@@ -88,8 +86,6 @@ Issues carrying `loom:curated`.
 - **#862**: Re-realise the gate model so a d_genlut cannot lose a transition under the coupled solver (follow-up of #853) *(curated)*
 - **#909**: Always-ready streaming receiver loses words when the selected FIFO starts empty *(curated)*
 - **#921**: Sampler core power: sizing study to meet the <500 µW whole-block target at ff / 1.98 V *(curated)* *(held)*
-- **#979**: Digital signoff: re-run ERC on the two-word macro and resolve the 4.digital VNB LVS finding *(curated)*
-- **#982**: make-requests.py stamps the current GDS hash beside a netlist derived from a different GDS *(curated)*
 
 ## Proposed (Architect / Hermit)
 
@@ -108,11 +104,11 @@ _None._
 | Very important | 2 |
 | Important | 4 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 1 |
-| In Progress (`loom:building`) | 11 |
+| In Progress (`loom:building`) | 9 |
 | Held, no other bucket | 8 |
-| PRs awaiting review | 1 |
+| PRs awaiting review | 0 |
 | Approved PRs awaiting merge | 2 |
-| Curated | 18 |
+| Curated | 16 |
 | Architect / Hermit proposals | 0 |
 | Active epics | 2 |
 <!-- guide:plan-body:end -->
