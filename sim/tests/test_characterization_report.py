@@ -227,7 +227,7 @@ class Committed(unittest.TestCase):
         # stays cited as the comparator.
         self.assertEqual(area["verdict"], "unmet")
         (evidence,) = area["evidence"]
-        self.assertEqual(evidence["record_id"], "20261224-135140-ae7270a8")
+        self.assertEqual(evidence["record_id"], "20261224-155234-0fa2c697")
         self.assertEqual(evidence["detail"], "observed 0.10314")
         self.assertTrue((REPO / evidence["record_path"]).is_file())
         self.assertIn("0.126116 mm2", evidence["check"])

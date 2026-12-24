@@ -2489,7 +2489,7 @@ the coverage.
 | Block DRC | **clean, 0 violations**, klt 0.8.0, curated deck `sha256:ba0f9788…` (102 rules / 20 layers; 48 deck rules inapplicable, 19 stream layers without rules: not foundry DRC) | `trng_whole_depth2/verify/drc.json` |
 | Block LVS (mixed transistor/cell-level) | **match, 0 error mismatches**: analog transistor level (264/264 devices), digital standard-cell level (6390 abstracted instances, 67 cell types), 1983/1983 nets, 123/123 anchored pins | `trng_whole_depth2/verify/lvs.json`, `coverage.md` |
 | Whole-block fault controls | **5/5 detected**; the baseline re-run afterwards matches | `trng_whole_depth2/verify/controls/` |
-| Area vs `< 0.05 mm2` | **Unmet**: **0.10314 mm2** (344.3 x 299.565 um, 2.06x), 18.2 % below the four-word block's 0.126141 mm2 (`layout/trng_whole/report.json`; cited as 0.126116 mm2 before that block's klt 0.8.0 regeneration); the two macro bboxes sum to 0.063871 mm2, so no placement of these unchanged macros meets the target | `trng_whole_depth2/report.json` `area`, `sim/post-layout-whole-block/records/20261224-135140-ae7270a8.json` |
+| Area vs `< 0.05 mm2` | **Unmet**: **0.10314 mm2** (344.3 x 299.565 um, 2.06x), 18.2 % below the four-word block's 0.126141 mm2 (`layout/trng_whole/report.json`; cited as 0.126116 mm2 before that block's klt 0.8.0 regeneration); the two macro bboxes sum to 0.063871 mm2, so no placement of these unchanged macros meets the target | `trng_whole_depth2/report.json` `area`, `sim/post-layout-whole-block/records/20261224-155234-0fa2c697.json` |
 
 Not done for this block: post-layout PVT characterization, dynamic power and
 IR. On the four-word `layout/trng_whole/` only, the coupled PVT matrix (#307)

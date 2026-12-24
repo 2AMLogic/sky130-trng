@@ -416,9 +416,9 @@
           "detail": "observed 0.10314",
           "level": "layout: drawn bounding box of the composed, routed two-word whole block (geometry only; no PVT dependence)",
           "pvt": [],
-          "record_id": "20261224-135140-ae7270a8",
-          "record_path": "sim/post-layout-whole-block/records/20261224-135140-ae7270a8.json",
-          "sha256": "ad4ccbc8b76bdf1c0829f0d4b5e6f51e0eedee5c05b58143e8923296a83681b2",
+          "record_id": "20261224-155234-0fa2c697",
+          "record_path": "sim/post-layout-whole-block/records/20261224-155234-0fa2c697.json",
+          "sha256": "e3256bd1394259a54217259eeb2bb5950191d70c99a44da0e68d4198a3546d2e",
           "verdict": "unmet"
         }
       ],

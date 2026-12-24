@@ -173,7 +173,7 @@ EVIDENCE: dict[str, list[dict]] = {
         },
     ],
     "Area": [{
-        "record": "sim/post-layout-whole-block/records/20261224-135140-ae7270a8.json",
+        "record": "sim/post-layout-whole-block/records/20261224-155234-0fa2c697.json",
         "check": "two-word whole-block drawn area < 0.05 mm2: 0.10314 mm2 measured (#703, "
                  "layout/trng_whole_depth2, bound to the #702 macro record), unmet. 18.2 % below "
                  "the four-word block, 0.126141 mm2 in layout/trng_whole/report.json (0.126116 mm2 "
