@@ -6,10 +6,13 @@ open PDK — designed by AI agents driving
 [klayout-tools](https://github.com/2AMLogic/klayout-tools) and the
 open-source xschem + ngspice flow.
 
-**The two-word FIFO design has passed RTL and mapped-netlist equivalence checks.**
-Routing and electrical verification of the two-word digital macro are tracked in
-[#702](https://github.com/2AMLogic/sky130-trng/issues/702). Whole-block
-composition and drawn-area measurement follow in
+**The two-word FIFO design has passed RTL and mapped-netlist equivalence checks,
+and its digital macro is routed and physically verified**
+([`layout/trng_digital_depth2/`](layout/README.md),
+[#702](https://github.com/2AMLogic/sky130-trng/issues/702)): DRC-clean on the
+curated deck, cell-level LVS-matched, 16-corner post-route STA and the
+final-route electrical audit clean, with functional and SDF-annotated replay of
+the routed netlist. Whole-block composition and drawn-area measurement follow in
 [#703](https://github.com/2AMLogic/sky130-trng/issues/703).
 The analog chain has transistor-level PVT and post-layout evidence, and the
 earlier four-word digital macro was placed, routed and composed with it in
