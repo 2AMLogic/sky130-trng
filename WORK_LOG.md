@@ -11,6 +11,12 @@ Chronological record of recently merged pull requests and closed issues.
 
 ### 2026-12-24
 
+- **PR #987**: docs(signoff): quote the two-word 3.digital DRC coverage from its own envelope
+- **PR #986**: fix(sim): stamp whole-block plans with the netlist's producing GDS
+- **PR #983**: feat(signoff): run ERC and VNB-free signoff LVS on the two-word macro
+- **Issue #985** (closed): signoff/README.md: the two-word 3.digital row discloses the four-word macro's DRC coverage
+- **Issue #982** (closed): make-requests.py stamps the current GDS hash beside a netlist derived from a different GDS
+- **Issue #979** (closed): Digital signoff: re-run ERC on the two-word macro and resolve the 4.digital VNB LVS finding
 - **PR #981**: fix(sim): report a moved GDS in the whole-block netlist --check
 - **Issue #976** (closed): make-netlist.py --check fails under its recorded producing klt build (anonymous-net numbering)
 - **PR #978**: feat: route and verify the two-word digital macro, gate and SDF replay
