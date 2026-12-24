@@ -729,7 +729,7 @@ def check_committed_verdict_reproduces() -> None:
            "extract": json.loads(gzip.decompress((VERIFY / "extract.json.gz").read_bytes())),
            "raw_netlist_sha256": rep["extract"]["raw_netlist_sha256"]}
     drc = json.loads((VERIFY / "drc.json").read_text())
-    cov = V.coverage_matrix(inp, run, endpoint, rep["reference"]["facts"], drc)
+    cov = V.coverage_matrix(inp, run, endpoint, rep["reference"]["facts"], drc, rep["tool_pins"])
     committed = json.loads((VERIFY / "coverage.json").read_text())
     _check("committed coverage.json is what the library computes from the committed reports",
            cov == committed, [k for k in cov if cov[k] != committed.get(k)])
@@ -742,7 +742,7 @@ def check_committed_verdict_reproduces() -> None:
            fresh == rep, [k for k in fresh if fresh[k] != rep.get(k)])
     joined = {**run["canon"], "joined_pins": {"bus_wdata[0]|bus_wdata[1]": ["bus_wdata[0]", "bus_wdata[1]"]}}
     unpaired = _unpaired(run, "bus_wdata[2]")
-    dirty = V.coverage_matrix(inp, {**unpaired, "canon": joined}, endpoint, rep["reference"]["facts"], drc)
+    dirty = V.coverage_matrix(inp, {**unpaired, "canon": joined}, endpoint, rep["reference"]["facts"], drc, rep["tool_pins"])
     _check("a joined pair flips joined_with_other_port on both of its ports",
            [r["port"] for r in dirty["rows"] if r["joined_with_other_port"]] == ["bus_wdata[0]", "bus_wdata[1]"],
            [r["port"] for r in dirty["rows"] if r["joined_with_other_port"]])

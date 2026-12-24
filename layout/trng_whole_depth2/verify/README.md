@@ -62,6 +62,12 @@ the install the #702 macro was routed on, while `layout/pdk.json` pins
 LEF and SPICE actually read; both digests equal the four-word evidence's, so
 the standard-cell side of this comparison read the same files.
 
+`verify.json` `tool_pins.open_pdks_commit_installed` and the descriptions in
+`verify.json`, `coverage.*` and `controls/` name the install that ran, with the
+pin stated separately. The `controls/` results come from the earlier run on the
+same install and klt 0.8.0, on the same GDS and LVS reference; only their
+`not_signoff` sentence was rewritten to match, and the controls were not re-run.
+
 ## Reproducing
 
 ```bash

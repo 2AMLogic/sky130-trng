@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "not_signoff": "Whole-block project verification on klt's curated sky130 decks and the open_pdks install pinned in layout/pdk.json. NOT foundry sign-off: no foundry DRC/LVS/antenna/density runset, no parasitic extraction, no electrical or entropy characterisation. Provisional until silicon.",
+  "not_signoff": "Whole-block project verification on klt's curated sky130 decks (klt 0.8.0) and open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7 (layout/pdk.json pins c6d73a35f524070e85faff4a6a9eef49553ebc2b). NOT foundry sign-off: no foundry DRC/LVS/antenna/density runset, no parasitic extraction, no electrical or entropy characterisation. Provisional until silicon.",
   "ports": 123,
   "ports_clean": 123,
   "rows": [
@@ -2583,7 +2583,7 @@
       "id": "L10",
       "item": "analog-origin DRC history",
       "status": "resolved upstream, re-verified",
-      "detail": "The 5664 licon1.ongrid.1 findings #172 reported on sampler_core came from klayout-tools#2648 (cut centres off the 0.005 um grid). Issue #181 regenerated sampler_core on the fixed generator (klt 0.6.0+g5edb557f91d0) with new provenance; this run re-verifies the composed stream on that build with the rule still enabled (licon1.ongrid.1 is in rules_checked) and finds 0 violations. No rule was waived, relaxed or removed."
+      "detail": "The 5664 licon1.ongrid.1 findings #172 reported on sampler_core came from klayout-tools#2648 (cut centres off the 0.005 um grid). Issue #181 regenerated sampler_core on the fixed generator (klt 0.6.0+g5edb557f91d0, the build that generated that macro) with new provenance; this run (klt 0.8.0) re-verifies the composed stream containing it with the rule still enabled (licon1.ongrid.1 is in rules_checked) and finds 0 violations. No rule was waived, relaxed or removed."
     },
     {
       "id": "L11",

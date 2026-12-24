@@ -3,36 +3,35 @@
 
 Every number is read from layout/trng_whole_depth2/{report,verify} and the
 four-word layout/trng_whole/report.json; measured values are not typed here
-(the study-projection comparator is a quoted constant). Run from the repository
-root. Each run writes a new record; committed records are append-only.
+(the study-projection comparator is a quoted constant). Before anything is
+written, the verification and fault-control reports are checked to be about the
+same layout as the composition report (``layout/bin/area_record_lib.py``). Run from the
+repository root; ``--supersedes <record id>`` names a record this one corrects.
+Each run writes a new record; committed records are append-only.
 """
-import json
-import subprocess
+import argparse
 import sys
 from pathlib import Path
 
-ROOT = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else Path.cwd()
-sys.path.insert(0, str(ROOT / "sim/bin"))
-sys.path.insert(0, str(ROOT / "design"))
-sys.path.insert(0, str(ROOT / "layout/bin"))
+REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO / "sim/bin"))
+sys.path.insert(0, str(REPO / "design"))
+sys.path.insert(0, str(REPO / "layout/bin"))
 from _hashing import sha256_file  # noqa: E402
+from area_record_lib import SPEC_REL, load_evidence  # noqa: E402
 import evidence_record as er  # noqa: E402
 
-D2 = ROOT / "layout/trng_whole_depth2"
+ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+ap.add_argument("--supersedes", default="(none)")
+args = ap.parse_args()
+ROOT = Path.cwd()
+D2 = ROOT / SPEC_REL
 D4 = ROOT / "layout/trng_whole"
 rec_dir = ROOT / "sim/post-layout-whole-block/records"
-load = lambda p: json.loads((ROOT / p).read_text())  # noqa: E731
-
-rep = load(D2 / "report.json")
-ver = load(D2 / "verify/verify.json")
-ctl = load(D2 / "verify/controls/controls.json")
-four = load(D4 / "report.json")
+rep, ver, ctl, four = load_evidence(ROOT)
 area = rep["area"]
-assert area["area_mm2"] == 0.10314 and ver["lvs"]["error_count"] == 0 and ctl["all_detected"] is True
 
 now, sha, rid = er.new_record_id(ROOT)
-status = subprocess.run(["git", "status", "--porcelain"], cwd=ROOT, capture_output=True, text=True, check=True).stdout
-dirty = sorted(line[3:] for line in status.splitlines() if line.strip())
 
 dig, ana = rep["macros"]["dig"], rep["macros"]["ana"]
 inputs = rep["inputs_sha256"]
@@ -40,7 +39,6 @@ a4 = four["area"]
 change_pct = round((area["area_mm2"] / a4["area_mm2"] - 1) * 100, 1)
 
 record = {
-    "record_id": rid,
     "slug": "post-layout-whole-block",
     "level": "layout: drawn bounding box of the composed, routed two-word whole block (geometry only; no PVT dependence)",
     "claim": (
@@ -50,11 +48,6 @@ record = {
     ),
     "issue": 703,
     "parent": 610,
-    "author": "loom-builder@sky130-trng",
-    "timestamp_utc": now.isoformat(),
-    "repo_sha": sha,
-    "repo_dirty": bool(dirty),
-    "repo_dirty_paths": dirty,
     "area_mm2": area["area_mm2"],
     "area_um2": area["area_um2"],
     "bbox_um": area["bbox_um"],
@@ -139,12 +132,14 @@ record = {
         "composing_klayout": rep["tool"]["klayout_via_klt"],
         "digital_macro_route": {k: rep["tool"]["macro_tool_pins"]["trng_digital"][k] for k in ("klt", "openroad", "klayout")},
         "open_pdks_pin": rep["tool"]["open_pdks_commit"],
+        "verification_klt": ver["tool_pins"]["klt_version"],
+        "open_pdks_verification": ver["tool_pins"]["open_pdks_commit_installed"],
         "open_pdks_macro_and_composition": rep["tool"]["composing_open_pdks"]["version"],
         "open_pdks_reconciliation": rep["tool"]["open_pdks_reconciliation"],
     },
     "limits": [
         "Drawn bounding box of the composed top cell, routing and pads included; no halo, keep-out or seal ring.",
-        "Curated-deck project verification only (klt 0.8.0): not foundry DRC/LVS; no antenna, density or latch-up.",
+        f"Curated-deck project verification only (klt {ver['tool_pins']['klt_version']}): not foundry DRC/LVS; no antenna, density or latch-up.",
         "Mixed-level LVS at a declared boundary: analog at transistor level, digital at standard-cell level; cell internals, "
         "substrate/VNB and device bodies are not compared (layout/trng_whole_depth2/verify/coverage.md).",
         "The analog half is the committed, unfolded sampler_core; the rep65 + F1 configuration (#609, #611) is not measured here.",
@@ -152,11 +147,6 @@ record = {
         "Provisional until silicon.",
     ],
 }
-
-out_json = rec_dir / f"{rid}.json"
-out_md = rec_dir / f"{rid}.md"
-assert not out_json.exists() and not out_md.exists()
-out_json.write_text(json.dumps(record, indent=2) + "\n")
 
 md = f"""# Two-word whole block: drawn area {area['area_mm2']} mm2 against < {area['target_mm2']} mm2 (unmet)
 
@@ -195,6 +185,7 @@ GDS `{inputs['layout/sampler_core/sampler_core.gds']}`.
 {ver['verdict']}. DRC {ver['drc']['status']} ({ver['drc']['violation_count']} violations); LVS {ver['lvs']['status']} ({ver['lvs']['error_count']} errors);
 {ver['coverage']['ports_clean']}/{ver['coverage']['ports']} ports clean; fault controls {record['verification']['fault_controls']['detected']}/{record['verification']['fault_controls']['run']} detected.
 
+Verification tools: klt {ver['tool_pins']['klt_version']}, open_pdks `{ver['tool_pins']['open_pdks_commit_installed']}`.
 Composing tools: klt {rep['tool']['klt']}, KLayout {rep['tool']['klayout_via_klt']}, open_pdks `{rep['tool']['composing_open_pdks']['version']}`
 (`layout/pdk.json` pins `{rep['tool']['open_pdks_commit']}`; re-pin tracked in #314).
 
@@ -202,10 +193,8 @@ Composing tools: klt {rep['tool']['klt']}, KLayout {rep['tool']['klayout_via_klt
 
 {chr(10).join('- ' + l for l in record['limits'])}
 """
-md += "\n".join(er.record_footer(
-    author=record["author"], now=now, sha=sha,
-    worktree_line=f"- Worktree: differed from `{sha}` in {len(dirty)} path(s) (the composition scripts, tests and this "
-                  "block's new evidence directory), listed in the JSON's `repo_dirty_paths`.",
-)) + "\n"
-out_md.write_text(md)
+if er.mint_record(rec_dir, ROOT, rid, md.split("\n"), "", record,
+                  author="loom-builder@sky130-trng", now=now, sha=sha,
+                  supersedes=args.supersedes) is None:
+    raise SystemExit(1)
 print(rid)

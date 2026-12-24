@@ -1,6 +1,6 @@
 # Fault controls (issue #173)
 
-Whole-block project verification on klt's curated sky130 decks and the open_pdks install pinned in layout/pdk.json. NOT foundry sign-off: no foundry DRC/LVS/antenna/density runset, no parasitic extraction, no electrical or entropy characterisation. Provisional until silicon.
+Whole-block project verification on klt's curated sky130 decks (klt 0.8.0) and open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7 (layout/pdk.json pins c6d73a35f524070e85faff4a6a9eef49553ebc2b). NOT foundry sign-off: no foundry DRC/LVS/antenna/density runset, no parasitic extraction, no electrical or entropy characterisation. Provisional until silicon.
 
 Each control is a disposable copy of the composed GDS (or of the LVS reference, where stated) run through the SAME extract -> pin canonicalisation -> mixed-level LVS pipeline as the baseline. The defect is proven present by an independent metal-level probe (klayout.db) *before* verification; the golden `trng_whole.gds` and `verify/lvs.ref.spice` hashes are re-checked after each control, and the unmodified baseline is re-run at the end.
 

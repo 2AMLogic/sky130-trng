@@ -48,6 +48,7 @@ import functools
 import importlib.util
 import json
 import os
+import shutil
 import stat
 import sys
 import tempfile
@@ -60,6 +61,7 @@ sys.path.insert(0, str(_HERE / "bin"))
 from _gds_geometry import canonical_geometry_hash  # noqa: E402
 from _klt_common import BuildError, load_json, run_klt  # noqa: E402
 from _test_check import Checker  # noqa: E402
+import area_record_lib  # noqa: E402
 import compose_whole_lib as cw  # noqa: E402
 
 _MODULE_PATH = _HERE / "bin" / "compose-whole.py"
@@ -511,7 +513,7 @@ def check_committed_evidence() -> None:
     _check("informational DRC is labelled not-sign-off and attributes everything to a macro",
            drc["informational_only"] is True and set(drc["violations_by_origin"]) <= {"ana", "dig"},
            drc["violations_by_origin"])
-    if "pnr_record" in FP["macros"]["digital"]:
+    if _VARIANT != VARIANTS[0][0]:
         binding = audits["pnr_record_binding"]
         _check("the composition is bound to the P&R record that minted its digital macro",
                binding["record_id"] == "20261224-050637-ab12ca58" and binding["target"] == "depth2"
@@ -587,7 +589,10 @@ def check_geometry_audits() -> None:
     _check("the committed composed GDS passes the connectivity audit", audit["nets_checked"] == 18, audit)
     bbox = entry.drawn_bbox_um(committed)
     _check("recomputed drawn bbox matches the report", bbox == report["area"]["bbox_um"], bbox)
-    if "pnr_record" in FP["macros"]["digital"]:
+    if _VARIANT != VARIANTS[0][0]:
+        for key in ("pnr_record", "tool_pins"):
+            _raises(f"a two-word floorplan without {key} is rejected",
+                    lambda key=key: _model(lambda fp: fp["macros"]["digital"].pop(key)), "must name")
         binding = entry.audit_pnr_record(model)
         _check("the digital inputs on disk are the ones the P&R record minted",
                binding["pnr_record_binding"]["record_id"] == "20261224-050637-ab12ca58"
@@ -606,8 +611,33 @@ def check_geometry_audits() -> None:
                 lambda: entry.audit_pnr_record(_model(four_word_record)), "is not the file")
 
 
+def check_area_record_binding() -> None:
+    """The area record's producer publishes only mutually consistent evidence."""
+    root = _HERE.parent
+    four = "layout/trng_whole"
+    two = area_record_lib.SPEC_REL
+    rep, ver, ctl, _ = area_record_lib.load_evidence(root)
+    _check("the committed two-word evidence is bound to one layout",
+           ver["inputs_sha256"][f"{two}/trng_whole.gds"] == ctl["golden_gds_sha256"]
+           == rep["outputs"]["trng_whole.gds"]["sha256"].removeprefix("sha256:"))
+    files = {f"{two}/report.json", f"{four}/report.json", f"{two}/verify/verify.json",
+             f"{two}/verify/controls/controls.json", f"{two}/verify/lvs.ref.spice",
+             *ver["inputs_sha256"], *(f"{two}/{name}" for name in rep["outputs"])}
+    for label, target in (("verification report", "verify/verify.json"),
+                          ("fault-control report", "verify/controls/controls.json")):
+        with tempfile.TemporaryDirectory() as tmp:
+            for name in files:
+                (Path(tmp) / name).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(root / name, Path(tmp) / name)
+            shutil.copyfile(root / four / target, Path(tmp) / two / target)
+            _raises(f"a four-word {label} beside the two-word composition is rejected",
+                    lambda tmp=tmp: area_record_lib.load_evidence(Path(tmp)), "no record written",
+                    exc_type=SystemExit)
+
+
 def main() -> int:
     check_mirror_transform()
+    check_area_record_binding()
     for variant, spec_dir in VARIANTS:
         if not (spec_dir / "report.json").is_file():
             _check(f"{variant}: committed composition present", False, spec_dir)

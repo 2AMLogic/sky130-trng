@@ -58,7 +58,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from _gds_geometry import flat_extract, net_labels, probe  # noqa: E402
 from _hashing import sha256_file, sha256_text  # noqa: E402
-from _klt_common import (BuildError, dumps, klt_env, klayout_db as _klayout,  # noqa: E402
+from _klt_common import (pdk_find, BuildError, dumps, klt_env, klayout_db as _klayout,  # noqa: E402
                          klt_version, load_json, pdk_root as klt_pdk_root, rel,
                          run_klt, write_json)
 import drc_coverage_audit as A  # noqa: E402
@@ -100,6 +100,15 @@ def resolve_pdk_root(klt: str, env: dict[str, str]) -> str:
     return klt_pdk_root("sky130A", env=env, klt=klt)
 
 
+def installed_open_pdks(klt: str, env: dict[str, str], pdk_root: str) -> str:
+    """The open_pdks commit of the install at *pdk_root*, as klt reports it."""
+    version = pdk_find("sky130A", env={**env, "PDK_ROOT": pdk_root}, klt=klt, warn=False).get("version")
+    match = re.search(r"\b[0-9a-f]{40}\b", str(version))
+    if not match:
+        raise BuildError(f"cannot read the installed open_pdks commit from klt pdk find: {version!r}")
+    return match.group(0)
+
+
 def tool_pins(klt: str, env: dict[str, str], pdk_root: str) -> dict:
     pdk_json = load_json(REPO_ROOT / "layout" / "pdk.json")
     lef = Path(pdk_root) / LEF_REL
@@ -109,6 +118,7 @@ def tool_pins(klt: str, env: dict[str, str], pdk_root: str) -> dict:
         "klt_pin_expected": pdk_json["klt_version_pin"],
         "klt_pin_source": pdk_json["ci_klt_install"],
         "open_pdks_commit_expected": pdk_json["open_pdks_commit"],
+        "open_pdks_commit_installed": installed_open_pdks(klt, env, pdk_root),
         "pdk_variant": pdk_json["variant"],
         "deck": pdk_json["klt_deck"],
         "std_cell_lef_sha256": sha256_file(lef),
@@ -372,7 +382,7 @@ def build_baseline(args, workdir: Path) -> dict:
     errs = V.baseline_checks(inp, run, endpoint)
     if errs:
         raise BuildError("baseline verification failed:\n  " + "\n  ".join(errs))
-    cov = V.coverage_matrix(inp, run, endpoint, ref_facts, drc)
+    cov = V.coverage_matrix(inp, run, endpoint, ref_facts, drc, pins)
     if sha256_file(inp.gds) != gds_before:
         raise BuildError("trng_whole.gds changed during verification")
     return {
@@ -837,7 +847,7 @@ def run_controls(args, b: dict) -> dict:
     return {
         "schema_version": 1,
         "issue": 173,
-        "not_signoff": NOT_SIGNOFF,
+        "not_signoff": V.not_signoff(b["pins"]),
         "golden_gds_sha256": gds_before,
         "golden_gds_unchanged": sha256_file(inp.gds) == gds_before,
         "reference_sha256": sha256_text(b["ref_text"]),
@@ -854,7 +864,7 @@ def publish_controls(summary: dict, pdk_root: str) -> None:
     md = [
         "# Fault controls (issue #173)",
         "",
-        NOT_SIGNOFF,
+        summary.get("not_signoff", NOT_SIGNOFF),
         "",
         "Each control is a disposable copy of the composed GDS (or of the LVS reference, where stated) run through the "
         "SAME extract -> pin canonicalisation -> mixed-level LVS pipeline as the baseline. The defect is proven present "
@@ -1084,7 +1094,8 @@ def check(args) -> int:
         if committed["coverage"] != fresh["coverage"]:
             drifts.append("coverage")
         cov_committed = load_json(VERIFY_DIR / "coverage.json")
-        if cov_committed != b["coverage"]:
+        # not_signoff names the install that ran, which is provenance, not a result
+        if {**cov_committed, "not_signoff": None} != {**b["coverage"], "not_signoff": None}:
             drifts.append("coverage.json")
         if (VERIFY_DIR / "lvs.ref.spice").read_text() != b["ref_text"]:
             drifts.append("lvs.ref.spice")

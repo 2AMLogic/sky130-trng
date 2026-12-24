@@ -274,6 +274,18 @@ def parse_spice_pins(spice_text: str, subckt: str) -> list[dict]:
 # --------------------------------------------------------------------------
 
 
+LEGACY_FOUR_WORD_SPEC = REPO_ROOT / "layout" / "trng_whole"
+
+
+def is_legacy_four_word(spec_dir: Path, dig: dict) -> bool:
+    """True for layout/trng_whole composing layout/trng_digital (issue #172)."""
+    macro = (REPO_ROOT / "layout" / "trng_digital").resolve()
+    return spec_dir.resolve() == LEGACY_FOUR_WORD_SPEC.resolve() and all(
+        (spec_dir / dig[key]).resolve().parent == macro
+        for key in ("gds", "def", "routed_verilog", "abstract_spice")
+    )
+
+
 class Model:
     """Everything derived from floorplan.json + the committed macro artifacts."""
 
@@ -303,6 +315,12 @@ class Model:
                         read_text(self.path["dig_def"]))
         units = int(_DEF_UNITS.search(read_text(self.path["dig_def"])).group(1))
         self.die_um = (int(die.group(1)) / units, int(die.group(2)) / units)
+        # Only the historical four-word configuration predates ``tool_pins``
+        # and ``pnr_record``; every other composition must name both.
+        if not is_legacy_four_word(spec_dir, self.dig):
+            missing = [key for key in ("tool_pins", "pnr_record") if not self.dig.get(key)]
+            if missing:
+                raise BuildError(f"floorplan macros.digital must name {missing} (issue #703)")
         # Tool pins of the flow that routed THIS digital macro, and (two-word
         # floorplan, issue #703) the P&R record that minted it. The four-word
         # floorplan predates both keys; its defaults are the four-word pins.
