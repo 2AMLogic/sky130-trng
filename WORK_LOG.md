@@ -11,6 +11,8 @@ Chronological record of recently merged pull requests and closed issues.
 
 ### 2026-12-24
 
+- **PR #981**: fix(sim): report a moved GDS in the whole-block netlist --check
+- **Issue #976** (closed): make-netlist.py --check fails under its recorded producing klt build (anonymous-net numbering)
 - **PR #978**: feat: route and verify the two-word digital macro, gate and SDF replay
 - **Issue #702** (closed): Route and electrically verify the production depth-2 digital macro, including functional and SDF replay
 - **PR #975**: fix: share one SPICE + fold and keep tokens after comments
