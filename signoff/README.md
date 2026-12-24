@@ -453,7 +453,7 @@ cited first; the four-word rows below are history:
 
 | Row | Decision | Why |
 |---|---|---|
-| `3.digital` (two-word) | **cited** `layout/trng_digital_depth2/drc.json`, pin `sha256:2280d211…` | `klt drc` `status: clean`, 0 violations, deck `sky130` (`sha256:ba0f9788…`). The pin is `provenance.input.content_hash`, the sha256 of the committed `trng_digital_depth2/trng_digital.gds`. Curated-deck limits as below. |
+| `3.digital` (two-word) | **cited** `layout/trng_digital_depth2/drc.json`, pin `sha256:2280d211…` | `klt drc` `status: clean`, 0 violations, deck `sky130` (`sha256:ba0f9788…`). The pin is `provenance.input.content_hash`, the sha256 of the committed `trng_digital_depth2/trng_digital.gds`. Curated-deck limits: the item 3 bullet under "Coverage of the two-word DRC, ERC and signoff-LVS citations" below (issue #985), not the four-word section. |
 | `4.digital` (two-word) | **cited** `layout/trng_digital_depth2/lvs.json`, pin `sha256:50476676…` (issue #979) | `status: match`, 0 errors, engine `klayout` 0.30.14, vs the signal-pin-only routed gate-level Verilog; the pin is the sha256 of `trng_digital.layout.lvs.spice`, the layout-side netlist compared. `power_connectivity.status: match` over `VPWR`, `VGND` and `VPB` on all 6390 instances, no finding. That netlist is the P&R harness's abstract-cell extraction with the substrate-only `VNB` pin removed from every standard-cell stub and instance before the compare (the whole-block verifier's `strip_substrate_pins`): under 0.8.0 the pin is bound by a LEF-box-centre probe and reaches `VGND` on 4457 instances and unrelated nets on 1408 (klayout-tools#4571), so the harness's own report reads `mismatch` on `VNB` alone, and re-extracting on 0.9.1 or 0.10.9 still leaves the pin on three nets (klayout-tools#10972). The removal is counted in `lvs-run.json` and disclosed here; the tool's status is never edited; substrate continuity is unchecked either way and `body_verification` is `unchecked`. Rail-swap and signal-swap controls on the compared netlist are both detected. |
 | `3.digital` | **four-word citation retired** `drc.json`, historical pin `sha256:c65e1581…` | `klt drc` `status: clean`, 0 violations, deck `sky130` (`sha256:ef7800eb…`). The pin is `provenance.input.content_hash`, the sha256 of the committed `trng_digital.gds`. |
 | `4.digital` | **four-word citation retired** `lvs.json`, historical pin `sha256:93fdea04…` | `status: match`, engine `klayout` 0.30.12, `power_connectivity.status: match`. The pin is the sha256 of the extracted `trng_digital.layout.abstract.spice` that was compared (`environment.layout_sha256`). |
@@ -489,8 +489,49 @@ or the decompressed SDF pin disagrees with the contents of the pinned archive.
 Milestone signoff requires a current citation and fails on live input drift.
 Records retain the hashes of their original inputs.
 
-**Coverage of the two-word ERC and signoff-LVS citations (issue #979)**
+**Coverage of the two-word DRC, ERC and signoff-LVS citations (issues #979, #985)**
 
+- *Item 3 digital.* Quoted from the envelope's own `coverage` and
+  `provenance` blocks (`layout/trng_digital_depth2/drc.json`). Curated
+  deck, not the foundry DRC: `deck_scope` is 23 rule families, `cap2m,
+  capm, ct, difftap, li, licon, m1, m2, m3, m4, m5, npc, nsdm, nwell,
+  poly, psdm, rpm, urpm, via, via2, via3, via4, x` (the four-word 18 plus
+  `npc`, `nsdm`, `psdm`, `rpm`, `urpm`). The deck carries 150 rules: 102
+  checked (the four-word 91 plus `poly.endcap.diff.1`, the `npc`/`nsdm`/
+  `psdm` space and width rules and the `met1`–`met3` `enclosing_adjacent`
+  via rules) and 48 skipped (the four-word 45 plus
+  `nwell.enclosed.hvi.1`, `rpm.width.1`, `urpm.width.1`). Every skipped
+  rule is in `coverage.inapplicable` with reason `no_applicable_geometry`:
+  a layer it reads is absent from this stream, so it constrains nothing
+  here. They are the `capm.*`/`capm2.*` and
+  `met3.enclosing.capm.1`/`met4.enclosing.capm2.1` MiM-cap rules,
+  `dnwell.*`, `nwell.enclosed.hvi.1`, the `hvi`, `hvntm`, `hvtr`, `lvtn`,
+  `uhvi` and `vhvi` marker `angle`/`ongrid` rules, `mf.*`, `ncm.*`,
+  `nsm.*`, `pad.*`, `pwbm.*`, `pwde.*`, `pwell_rs.*`, `tunm.*`, `vpp.*`,
+  `areaid_re.ongrid.1`, `rpm.*` and `urpm.width.1`. A further 33 foundry
+  rule ids that the deck does not transcribe are listed, not checked
+  (`coverage.unmodeled_rules`): `difftap.8`, `difftap.9`, `difftap.10`,
+  `difftap.11`, `n/psdm.5a`, `n/psdm.5b`, `n/psdm.6`, `n/psdm.7`,
+  `n/psdm.8`, `n/psdm.10a`, `n/psdm.10b`, `npc.4`, `hvi.1`, `hvi.2a`,
+  `hvntm.1`, `hvntm.2`, `hvtp.1`, `hvtp.2`, `hvtr.1`, `hvtr.2`,
+  `hvtr.2_a`, `pad.2`, `rdl.1`, `rdl.2`, `m1.3ab`, `m1.5`, `m2.3ab`,
+  `m2.5`, `m3.3ab`, `m4.5ab`, `via.5a`, `via2.5`, `via3.5`. Drawn layers
+  with no deck rule: the same 19 as the four-word run, `64/5, 64/16,
+  64/59, 67/5, 67/16, 68/5, 68/16, 69/5, 69/16, 70/5, 70/16, 72/5,
+  72/16, 81/4, 81/23, 83/44, 122/16, 235/4, 236/0`. `unchecked_rules`,
+  `voltage_domain_warnings` and `marker_blind_layers_in_stream` are
+  empty. Producer and grader are both klt 0.8.0, but the engine that ran
+  was KLayout 0.30.14, not the 0.30.12 that build was tested against
+  (`provenance.klayout_version_mismatch: true`; `klt version --format
+  json` on 0.8.0 reports `klayout_version_expected` 0.30.12). The deck is
+  `released: true`. As in the four-word run, there is no fill/density,
+  antenna, seal-ring or latch-up check in this deck: all 150 rules are
+  `width`, `space`, `separation`, `area`, `enclosing`, `enclosed`,
+  `enclosing_adjacent`, `isolated`, `angle` or `ongrid` checks
+  (`klt drc --deck sky130 --list-rules` on 0.8.0), the deck leaves the
+  density check out of scope, and it records that the open foundry deck
+  defines no latch-up or ESD rule for it to list. The run covers the
+  two-word macro `trng_digital` alone, not the whole block.
 - *Item 4 digital.* The reference is the signal-pin-only routed gate-level
   Verilog, compared at standard-cell (black-box) level: `devices` counts are
   0, 1837 layout nets vs 1823 reference nets, cell internals are not
@@ -524,9 +565,10 @@ Records retain the hashes of their original inputs.
   cell-internal rails are not modeled. `pnr.json` records no GDS hash (link
   is by identical tapcell count/DEF layers and the shared input hash). Full
   list and cold-start reproduction: `layout/trng_digital_depth2/ERC.md`.
-- *Both rows* describe the two-word macro `trng_digital` alone. The grader
-  reports `input_verified: true` for the ERC and LVS parts and `null` for
-  `pnr.json`, whose input netlist lives in the artifact store, not the tree.
+- *The ERC and LVS rows* describe the two-word macro `trng_digital` alone.
+  The grader reports `input_verified: true` for the ERC and LVS parts and
+  `null` for `pnr.json`, whose input netlist lives in the artifact store,
+  not the tree.
 
 **Coverage of the retired four-word DRC and LVS citations**
 
