@@ -124,6 +124,11 @@ flow/build/
 
 # issue #250: transient scratch of the final-route electrical audit
 .audit-tmp-*/
+# issue #702: the two-word synthesis run's outputs are artifact-store bytes
+# (manifests/artifacts/digital-synthesis-20261123-212218-18490379.manifest.json),
+# restored before P&R with `klt artifact get --all -o <repo> <that manifest>`;
+# committing a stored object fails sim/bin/check_artifact_manifests.py.
+sim/digital-synthesis/runs/20261123-212218-18490379/
 
 # issue #174: the 15 MB plain netlist and the per-request inlined decks are
 # regenerated deterministically (make-netlist.py / make-requests.py); the

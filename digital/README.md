@@ -155,7 +155,15 @@ PDK=sky130A klt synthesize digital/flow/constrained-50khz/synthesize-trng-digita
 python3 sim/digital-synthesis/harness/synthesize-and-verify.py
 ```
 
-## Place and route (issue #166)
+## Place and route (issues #166, #702)
+
+Two designs of the section are named targets of the one physical chain
+(`sim/bin/digital_targets.py`): `depth2`, the production two-word FIFO
+design, and `fourword`, the pre-#701 design. Each has its own request,
+tool pins and committed macro directory; every harness
+(`sim/digital-pnr/`, `sim/digital-functional-verification/`,
+`sim/digital-sdf-timed-verification/`) takes `--target` and defaults to
+`depth2`. What follows describes `fourword`, the original route.
 
 `digital/flow/place-and-route/pnr-trng-digital-50khz.json` is a committed
 `klt place-and-route` request (sky130hd, 40 % target utilisation, met3/met2
@@ -190,9 +198,29 @@ routed DEF plus extracted SPEF meets setup and hold at all 16 shipped
 `sky130_fd_sc_hd` Liberty corners at 20000 ns; the routed netlist
 reproduces the four-word normative model over the existing directed program
 (gate co-sim; the committed route is the pre-#701 four-word design and does
-**not** match the two-word model, 1,108 of 4,239 cycles differ, so depth-two
-routed verification is pending #702); and four negative controls (LVS pin swap, LVS deleted instance, a
+**not** match the two-word model, 1,108 of 4,239 cycles differ); and four negative controls (LVS pin swap, LVS deleted instance, a
 1 ns clock, an xor-to-and mutant in co-sim) are detected.
+
+**The production two-word macro (`--target depth2`, issue #702).**
+`digital/flow/place-and-route/depth2/` holds the request (the same flow
+plus `max_transition_ns: 0.531`, the electrical repair of #236) and the
+pins of the two-word route: klt 0.8.0, the netlist digest of the December
+synthesis record (`sim/digital-synthesis/records/20261203-175028-5587b2ac.json`)
+and the RTL digest it proves. The netlist itself is artifact-stored
+(`manifests/artifacts/digital-synthesis-20261123-212218-18490379.manifest.json`)
+and is restored with `klt artifact get --all -o <repo> <that manifest>`,
+never committed. The macro and its klt reports are committed under
+`layout/trng_digital_depth2/`; the record is
+`sim/digital-pnr/records/20261224-050637-ab12ca58.json`: DRC clean, cell-level LVS match
+with every supply rail one net, 16-corner post-route STA with 0 setup and
+0 hold violations, the final-route Liberty max-slew / max-capacitance audit
+clean at all 16 corners, the routed netlist bit-exact against the
+two-word model over the 4,239-cycle directed program, and the four
+negative controls detected. The same netlist then passes the native
+`klt functional-verification` suite functionally
+(`sim/digital-functional-verification/records/20261224-050913-a73c991c`) and with the
+post-route SDF back-annotated (`sim/digital-sdf-timed-verification/records/20261224-051210-eaaa7e59`).
+Layout detail: `layout/README.md`, "`layout/trng_digital_depth2/`".
 
 What it does **not** establish: the DRC deck is klt's curated `sky130` deck,
 not the foundry deck, with no metal-fill/density coverage; LVS compares
