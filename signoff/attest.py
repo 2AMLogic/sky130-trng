@@ -78,6 +78,10 @@ ROWS = {
 }
 TRACKED_ROWS = tuple(key for key in ROWS if key != GENERATED)
 
+# The production two-word digital macro (issue #702): the committed directory
+# the digital partition's P&R row inventories, and the macro_dir its record names.
+DIGITAL_MACRO = "layout/trng_digital_depth2"
+
 # Selectors: repo-relative file or fnmatch glob on the posix relpath; a leading
 # "!" removes matches (unit tests are not testbenches).
 SELECTORS = {
@@ -102,12 +106,13 @@ SELECTORS = {
         "layout/bin/_klt_common.py",
     ],
     "2.digital": [
-        "layout/trng_digital/trng_digital.gds",
-        "layout/trng_digital/trng_digital.def",
-        "layout/trng_digital/trng_digital.routed.v",
-        "digital/flow/place-and-route/pnr-trng-digital-50khz.json",
-        "digital/flow/place-and-route/tool-pins.json",
+        f"{DIGITAL_MACRO}/trng_digital.gds",
+        f"{DIGITAL_MACRO}/trng_digital.def",
+        f"{DIGITAL_MACRO}/trng_digital.routed.v",
+        "digital/flow/place-and-route/depth2/pnr-trng-digital-depth2.json",
+        "digital/flow/place-and-route/depth2/tool-pins.json",
         "sim/digital-pnr/harness/pnr-and-verify.py",
+        "sim/bin/digital_targets.py",
         "layout/bin/_hashing.py",
         "layout/bin/_klt_common.py",
         "sim/digital-pnr/records/*.json",
@@ -244,13 +249,27 @@ def check_2_analog(root, members):
 
 
 def check_2_digital(root, members):
+    """The two-word macro's row (issue #702): the committed GDS is the one the
+    newest digital-pnr record naming this macro directory hashed, that record
+    was routed from the netlist the pins name and that netlist from the
+    committed RTL, and the DRC citation pins the same GDS."""
     fails = []
-    gds = sha256_file(checkout_path(root, "layout/trng_digital/trng_digital.gds"))
+    gds = sha256_file(checkout_path(root, f"{DIGITAL_MACRO}/trng_digital.gds"))
     if _manifest_pin(root, "3.digital") != gds:
         fails.append("GDS sha256 != the content_hash the manifest pins for 3.digital")
-    pins = load_json(root, "digital/flow/place-and-route/tool-pins.json")
+    pins = load_json(root, "digital/flow/place-and-route/depth2/tool-pins.json")
     rtl = sha256_file(checkout_path(root, "digital/rtl/trng_digital.v"))
-    rec = load_json(root, "sim/digital-pnr/records/20261003-212010-fa76b17.json").get("input_hashes", {})
+    records = [m["path"] for m in members
+               if m["path"].startswith("sim/digital-pnr/records/")
+               and load_json(root, m["path"]).get("macro_dir") == DIGITAL_MACRO]
+    if not records:
+        return fails + [f"no digital-pnr record names {DIGITAL_MACRO} as its macro_dir"]
+    record = load_json(root, records[-1])
+    rec = record.get("input_hashes", {})
+    geo = record.get("geometry_sha256", {})
+    for name in ("trng_digital.gds", "trng_digital.routed.v"):
+        if geo.get(name) != sha256_file(checkout_path(root, f"{DIGITAL_MACRO}/{name}")):
+            fails.append(f"{records[-1]} geometry_sha256[{name!r}] != the committed {DIGITAL_MACRO}/{name}")
     if rec.get("rtl") != rtl:
         fails.append("P&R record input_hashes.rtl != current RTL sha256 (P&R stale vs RTL)")
     if rec.get("netlist") != pins.get("input_netlist_sha256"):

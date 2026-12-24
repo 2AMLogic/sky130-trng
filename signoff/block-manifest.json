@@ -28,14 +28,33 @@
     "                    deliberately: a kind-independent item is graded",
     "                    only for the partition whose evidence actually",
     "                    backs it, so `3.analog` does not paint a `met` on",
-    "                    the digital partition. The four-word digital DRC/LVS/ERC",
-    "                    citations are retired pending the #702 two-word route.",
+    "                    the digital partition. `3.digital`/`4.digital` cite the",
+    "                    two-word macro of issue #702; its ERC citation (11.digital) is still retired.",
     "  generated_evidence item id -> producer, for a row derived from the tree",
     "                    instead of pinned (issue #900). The fleet roll-up and",
     "                    `python3 signoff/attest.py --render` run the producer",
     "                    against the checkout being graded and add the entry to",
     "                    a temporary copy of this file; the tracked copy never",
     "                    carries evidence[\"9\"].",
+    "",
+    "Cited for the digital partition (issue #702, 2026-12-24; the two-word P&R macro",
+    "layout/trng_digital_depth2/, record sim/digital-pnr/records/20261224-050637-ab12ca58):",
+    "  3.digital          layout/trng_digital_depth2/drc.json: `klt drc` status clean,",
+    "                    0 violations, curated sky130 deck (klt 0.8.0), pinned to",
+    "                    provenance.input.content_hash (sha256 of the committed",
+    "                    trng_digital.gds). Curated-deck limits are disclosed in",
+    "                    signoff/README.md from the envelope's coverage block",
+    "                    (not foundry DRC; rule-free layers and skipped rules).",
+    "  4.digital          layout/trng_digital_depth2/lvs.json: status match, engine",
+    "                    klayout, 0 errors, vs the signal-pin-only routed gate-level",
+    "                    Verilog; pinned to provenance.input.content_hash (sha256 of",
+    "                    the extracted trng_digital.layout.abstract.spice it compared).",
+    "                    The supply rails VPWR/VGND/VPB are each one net; klt's",
+    "                    power_connectivity.status reads `mismatch` on the",
+    "                    substrate-only VNB pin alone (klayout-tools#4571, disclosed",
+    "                    in signoff/README.md and the P&R record); body_verification",
+    "                    is `unchecked`. 11.digital (ERC, #223) stays retired until",
+    "                    the ERC flow is re-run on this macro.",
     "",
     "Historical four-word digital evidence (#211, #223), retired by #701:",
     "#166 delivered the layout/trng_digital/ macro these checks used.",
@@ -257,8 +276,8 @@
     "                    pairing gap is filed upstream (friction protocol;",
     "                    see signoff/README.md's item-11 section for the",
     "                    issue link and the local follow-up).",
-    "                    The four-word digital citation for",
-    "                    11.digital (#223) is retired pending #702.",
+    "                    The digital citation for",
+    "                    11.digital (ERC, #223) is retired: the two-word macro is routed (#702), but its ERC run is not repeated yet.",
     "",
     "Freshness pinning (`content_hash`): pinned wherever the cited",
     "envelope's own shape records one. `layout/sampler_core/drc.json`",
@@ -298,6 +317,14 @@
       "file": "layout/sampler_core/lvs.json",
       "content_hash": "sha256:97815c6681244b7dd63a353a2fca139b69b562b68ba5e4661027f73b9435e426"
     },
+    "3.digital": {
+      "file": "layout/trng_digital_depth2/drc.json",
+      "content_hash": "sha256:2280d2111189174a648799d1a8e472ed10379489badeb6c04ef0ffba345a3118"
+    },
+    "4.digital": {
+      "file": "layout/trng_digital_depth2/lvs.json",
+      "content_hash": "sha256:b7a0118cec65b416751c88c07ca8711a45153f69876470c63ece9235a2b20c5f"
+    },
     "11.analog": [
       {
         "file": "layout/sampler_core/erc.json",
@@ -322,11 +349,11 @@
     },
     "2.digital": {
       "file": "signoff/attest/2.digital.json",
-      "content_hash": "sha256:67f3502031f7fdb03c31fdfbab2e4edf3343e2ebc4dd5e83df8fda59e7d7be45"
+      "content_hash": "sha256:9aeec1b8a2604e07f0c7d6c54c649e1cc4b8f50f66a0add53f2a12fbd4f3bfd0"
     },
     "10": {
       "file": "signoff/attest/10.json",
-      "content_hash": "sha256:69dbeeba9a6649b5f0495364780aae9e10a1b13e8d63a45a83a3daa31c0e00b1"
+      "content_hash": "sha256:75ba094225d63a4e76465491ab9effbaf2ce36b5d78fa72d13427c0bd4f03c8f"
     },
     "8.analog": {
       "file": "signoff/characterization-envelope.json"

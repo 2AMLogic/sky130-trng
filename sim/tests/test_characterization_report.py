@@ -8,6 +8,7 @@ the committed report is current (same as the CI staleness gate).
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import sys
 import tempfile
@@ -234,9 +235,10 @@ class Committed(unittest.TestCase):
         self.assertEqual(len(health["evidence"]), 3)
         self.assertTrue(all("#221" in e["check"] for e in health["evidence"][:2]))
 
-    def test_interface_row_does_not_grade_historical_route_as_current(self):
-        # The committed routed record is the four-word route; it mismatches the
-        # two-word model (#701), so the routed check stays pending #702.
+    def test_interface_row_grades_the_two_word_route_from_its_own_record(self):
+        # The routed check rests on the two-word route's record (#702). The
+        # four-word record is history: it mismatches the two-word model (#701)
+        # and is never read. The row stays unmet on the #909 receiver entries.
         rep = cr.build_report(REPO)
         row = next(r for r in rep["rows"] if r["parameter"] == "Interface")
         self.assertEqual(row["verdict"], "unmet")
@@ -265,8 +267,14 @@ class Committed(unittest.TestCase):
         self.assertNotIn(
             "sim/digital-functional-verification/records/20261009-120511-d9f51a4.json", paths)
         routed = next(e for e in row["evidence"] if "functional-verification" in e["record_path"])
-        self.assertEqual(routed["verdict"], "not measured")
-        self.assertIn("#702", routed["check"])
+        self.assertEqual((routed["record_path"], routed["verdict"]), (cr.FV_ROUTED, "met"))
+        record = json.loads((REPO / cr.FV_ROUTED).read_text())
+        # the record is the two-word macro's: bound by hash to the committed netlist
+        self.assertEqual(record["target"]["fifo_depth_words"], 2)
+        self.assertTrue(record["verdict"]["routed_gate_baseline"])
+        routed_v = REPO / "layout/trng_digital_depth2/trng_digital.routed.v"
+        self.assertEqual(record["input_hashes"]["layout/trng_digital_depth2/trng_digital.routed.v"],
+                         "sha256:" + hashlib.sha256(routed_v.read_bytes()).hexdigest())
 
     def test_interface_uses_corrected_rtl_and_both_mappings(self):
         entries = cr.EVIDENCE["Interface"]

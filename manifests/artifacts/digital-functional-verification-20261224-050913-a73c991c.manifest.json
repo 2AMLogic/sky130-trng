@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "kind": "evidence",
+      "media_type": "application/x-tar",
+      "name": "sim/digital-functional-verification/runs/20261224-050913-a73c991c/private-evidence.tar.gz",
+      "producer": {
+        "commit": "a73c991cb1ca7df909e1c67e5810a5e0d6847449",
+        "loom.repo": "2AMLogic/sky130-trng",
+        "tool": "klt",
+        "version": "0.10.11.dev996+gb83f9a0a2bd5"
+      },
+      "sha256": "04364adc187e62c6eb0c53b89ed50da31387dfd5d0acb4b88b132fd561fb84c8",
+      "size": 17460,
+      "uri": "artifact:evidence/2AMLogic__sky130-trng/04/04364adc187e62c6eb0c53b89ed50da31387dfd5d0acb4b88b132fd561fb84c8"
+    }
+  ],
+  "schema_version": 1
+}

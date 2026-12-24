@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
 """Run the bit-exact directed `trng_digital` suite through the pinned
 `klt functional-verification` interface (klayout-tools 0.8.0) and preserve
-the tool's NATIVE report -- issue #222.
+the tool's NATIVE report -- issues #222 and #702.
+
+`--target` (default `depth2`, the two-word production macro; `fourword` is
+the retired one) selects the routed netlist and STA report under test
+(`sim/bin/digital_targets.py`).
 
 What runs (every run is `klt functional-verification <request> --format json`,
 Icarus engine, cocotb 2.0.1; the testbench is
@@ -10,7 +14,7 @@ Icarus engine, cocotb 2.0.1; the testbench is
 1. `rtl`            -- digital/rtl/trng_digital.v, the same directed program and
                        the same independent oracle (digital/model, via
                        rtl-cosim.py) as sim/digital-rtl-equivalence.
-2. `routed-gate`    -- layout/trng_digital/trng_digital.routed.v (the netlist
+2. `routed-gate`    -- the target's `layout/<macro dir>/trng_digital.routed.v` (the netlist
                        the committed STA/SPEF belong to) against the sky130_fd_sc_hd
                        Verilog cell models with FUNCTIONAL + UNIT_DELAY #1.
                        FUNCTIONAL / UNIT-DELAY ONLY: no `options.sdf`, so this is
@@ -65,6 +69,14 @@ from _hashing import sha256_file  # noqa: E402
 
 from evidence_record import mint_behavioral_record  # noqa: E402
 from loadmod import load_module  # noqa: E402
+from digital_targets import (  # noqa: E402
+    PRIVATE_EVIDENCE,
+    ROUTED_V,
+    add_target_argument,
+    archive_files,
+    latest_pnr_record,
+    target as resolve_target,
+)
 
 sha256 = partial(sha256_file, prefix=True)
 
@@ -76,9 +88,15 @@ TB_DIR = REPO_ROOT / "digital" / "tb" / "cocotb"
 TB_MODULE = "test_trng_digital_fv"
 DEFINES_V = TB_DIR / "sky130_fd_sc_hd_sim_defines.v"
 RTL = REPO_ROOT / "digital" / "rtl" / "trng_digital.v"
-ROUTED = REPO_ROOT / "layout" / "trng_digital" / "trng_digital.routed.v"
-STA_JSON = REPO_ROOT / "layout" / "trng_digital" / "sta.json"
-PNR_RECORD_GLOB = "sim/digital-pnr/records/*.json"
+# The DUT of the RETIRED four-word macro, kept as module constants for the
+# importers that work on the committed whole block built from it
+# (sim/post-layout-whole-block/analysis/cross-check-icarus-sdf.py reads
+# fv-sdf-cosim.py's ROUTED / SDF_GZ, which alias these). main() resolves the
+# DUT from --target; the default is the two-word production macro.
+_LEGACY = resolve_target("fourword")
+ROUTED = _LEGACY.routed_v
+STA_JSON = _LEGACY.sta_json
+PNR_RECORDS = REPO_ROOT / "sim" / "digital-pnr" / "records"
 DR0004 = (REPO_ROOT / "spec" / "decision-records"
           / "DR-0004-sky130-digital-section-architecture.md")
 MODEL_FILES = sorted((REPO_ROOT / "digital" / "model").glob("*.py"))
@@ -174,7 +192,10 @@ def main(argv=None) -> int:
     ap.add_argument("--pdk", default="sky130A")
     ap.add_argument("--seed", type=int, default=DEFAULT_SEED)
     ap.add_argument("--emit-record", action="store_true")
+    add_target_argument(ap)
     args = ap.parse_args(argv)
+    tgt = resolve_target(args.target)
+    routed, sta_json, macro_dir = tgt.routed_v, tgt.sta_json, tgt.layout_dir
 
     for tool in (args.klt, "iverilog"):
         if shutil.which(tool) is None:
@@ -206,6 +227,11 @@ def main(argv=None) -> int:
     for f in (prim, cells):
         if not f.exists():
             print(f"error: PDK Verilog source missing: {f}", file=sys.stderr)
+            return 2
+    for needed in (routed, sta_json):
+        if not needed.is_file():
+            print(f"error: {rel(needed)} is absent -- route the `{tgt.name}` target first "
+                  "(sim/digital-pnr/harness/pnr-and-verify.py); nothing is minted", file=sys.stderr)
             return 2
 
     work = Path(tempfile.mkdtemp(prefix="digital-fv-"))
@@ -254,7 +280,7 @@ def main(argv=None) -> int:
                 "traces": obs_dir}
 
     rtl = baseline("rtl", [RTL])
-    gate_sources = [DEFINES_V, prim, cells, ROUTED]
+    gate_sources = [DEFINES_V, prim, cells, routed]
     gate = baseline("routed-gate", gate_sources)
 
     # -- negative controls on the routed-gate path -------------------------
@@ -279,7 +305,7 @@ def main(argv=None) -> int:
         if not detected:
             problems.append(f"control {label}: NOT detected ({s})")
 
-    routed_text = ROUTED.read_text()
+    routed_text = routed.read_text()
     n_xor = routed_text.count(XOR + " ")
     mut_netlist = work / "mutants" / "trng_digital.routed.xor2_to_and2.v"
     mut_netlist.parent.mkdir(parents=True)
@@ -341,7 +367,7 @@ def main(argv=None) -> int:
     mut_runs["routed-gate"] = run_fv(
         args.klt, request_for(gate_sources, work / "mut-routed"),
         work / "mut-routed", env_extra=base_env,
-        mutations=proposals(ROUTED, str(ROUTED), gate_items))
+        mutations=proposals(routed, str(routed), gate_items))
     mutation = {}
     for k_, run in mut_runs.items():
         mt = (run["report"] or {}).get("mutation_testing")
@@ -357,7 +383,7 @@ def main(argv=None) -> int:
             problems.append(f"mutation run {k_}: rejected={mt['rejected_count']} killed={mt['killed_count']}")
 
     # -- item-5 condition review (read from the committed artifacts) -------
-    sta = json.loads(STA_JSON.read_text())
+    sta = json.loads(sta_json.read_text())
     sta_ok = (sta.get("status") is not None and len(sta["corners"]) > 0 and all(
         c["timing_status"] == "constrained" and c["setup_violation_count"] == 0
         and c["hold_violation_count"] == 0 and c["worst_slack_ns"] >= 0
@@ -366,18 +392,17 @@ def main(argv=None) -> int:
     m = re.search(r"^status:\s*(\S+)", dr_text, re.M)
     dr_status = m.group(1) if m else "unknown"
     ratified = dr_status.lower() in ("ratified", "accepted")
-    pnr_rec = None
-    for pth in sorted(REPO_ROOT.glob(PNR_RECORD_GLOB)):
-        pnr_rec = json.loads(pth.read_text())
-    routed_hash = sha256(ROUTED)
+    pnr_rec = latest_pnr_record(PNR_RECORDS, macro_dir)
+    routed_hash = sha256(routed)
     pnr_bound = bool(pnr_rec) and \
-        pnr_rec.get("geometry_sha256", {}).get("trng_digital.routed.v") == routed_hash
+        pnr_rec.get("geometry_sha256", {}).get(ROUTED_V) == routed_hash
     if not pnr_bound:
-        problems.append("routed netlist sha256 != latest digital-pnr record's geometry hash")
+        problems.append(f"routed netlist sha256 != the newest digital-pnr record's geometry "
+                        f"hash for {macro_dir}")
 
     item5 = {
         "sta_half": {"met": sta_ok, "corners": len(sta["corners"]),
-                     "evidence": "layout/trng_digital/sta.json"},
+                     "evidence": rel(sta_json)},
         "functional_half": {"met": gate["ok"] and rtl["ok"],
                             "evidence": "this record (native klt functional-verification reports)"},
         "spec_ratification": {"met": ratified, "dr_0004_status": dr_status},
@@ -386,7 +411,7 @@ def main(argv=None) -> int:
 
     # -- hashes / pins ------------------------------------------------------
     input_hashes = {rel(p): sha256(p) for p in
-                    [RTL, ROUTED, STA_JSON, DEFINES_V, TB_DIR / f"{TB_MODULE}.py",
+                    [RTL, routed, sta_json, DEFINES_V, TB_DIR / f"{TB_MODULE}.py",
                      RTL_COSIM, *MODEL_FILES]}
     input_hashes["$PDK_LIBS_REF/sky130_fd_sc_hd/verilog/primitives.v"] = sha256(prim)
     input_hashes["$PDK_LIBS_REF/sky130_fd_sc_hd/verilog/sky130_fd_sc_hd.v"] = sha256(cells)
@@ -419,6 +444,8 @@ def main(argv=None) -> int:
       f"`icarus` {PINS['icarus']}, cocotb {PINS['cocotb']}; every number below is read "
       "from the tool's own JSON report (`report.json` per run, preserved), whose "
       "verdict is derived by the tool from cocotb's `results.xml` (preserved).")
+    a(f"- target: `{tgt.name}` ({tgt.fifo_depth_words}-word FIFO design); routed DUT "
+      f"`{rel(routed)}`, macro directory `{macro_dir}`")
     a(f"- testbench: `digital/tb/cocotb/{TB_MODULE}.py` -- the SAME directed program "
       f"(`rtl-cosim.py::build_program`, seed {args.seed}, {n_cycles} cycles, {n_phases} phases) "
       "and the SAME independent oracle (`digital/model`, via `rtl-cosim.py::model_trace`) as "
@@ -433,7 +460,7 @@ def main(argv=None) -> int:
     a("| Run | DUT | status | tests | stimulus / observed / model lines | observed == model (bytes) |")
     a("|---|---|---|---|---|---|")
     for lab, b, dut in (("rtl", rtl, "digital/rtl/trng_digital.v"),
-                        ("routed-gate", gate, "layout/trng_digital/trng_digital.routed.v + sky130_fd_sc_hd FUNCTIONAL/UNIT_DELAY #1")):
+                        ("routed-gate", gate, f"`{rel(routed)}` + sky130_fd_sc_hd FUNCTIONAL/UNIT_DELAY #1")):
         s = b["summary"]
         ln = b["lens"]
         a(f"| {lab} | `{dut}` | **{s['status']}** | {s['passed']}/{s['test_count']} passed | "
@@ -460,7 +487,7 @@ def main(argv=None) -> int:
     a("")
     a("## T1 item 5 (digital) condition review")
     a("")
-    a(f"- multi-corner STA half: `layout/trng_digital/sta.json`, {item5['sta_half']['corners']} corners, "
+    a(f"- multi-corner STA half: `{rel(sta_json)}`, {item5['sta_half']['corners']} corners, "
       f"all constrained with non-negative setup/hold: **{sta_ok}**.")
     a(f"- bit-exact functional half: native reports above, RTL and routed netlist: "
       f"**{item5['functional_half']['met']}**.")
@@ -471,7 +498,8 @@ def main(argv=None) -> int:
          "**NOT made** and `signoff/block-manifest.json` keeps `5.digital` uncited/unmet.")
       )
     a(f"- routed netlist bound to the committed P&R record: sha256 `{routed_hash}` equals the "
-      f"`geometry_sha256` of `{pnr_rec and pnr_rec.get('record_id')}`: **{pnr_bound}**.")
+      f"`geometry_sha256` of `{pnr_rec and pnr_rec.get('record_id')}` (the newest digital-pnr "
+      f"record for `{macro_dir}`): **{pnr_bound}**.")
     a("")
     a("## What this record does and does not establish")
     a("")
@@ -492,12 +520,10 @@ def main(argv=None) -> int:
     # -- stage + mint -------------------------------------------------------
     stage = work / "stage"
     stage.mkdir()
-    arts: list[Path] = []
 
     def stage_text(name: str, text: str) -> None:
         p = stage / name
         p.write_text(san(text))
-        arts.append(p)
 
     def stage_run(label: str, run: dict, xml: bool = True) -> None:
         d = run["dir"]
@@ -518,11 +544,18 @@ def main(argv=None) -> int:
     for lab, b in (("rtl", rtl), ("routed-gate", gate)):
         for nm in ("stimulus", "observations", "model-observations"):
             shutil.copy2(b["traces"] / f"{nm}.txt", stage / f"{lab}.{nm}.txt")
-            arts.append(stage / f"{lab}.{nm}.txt")
     stage_text("input-hashes.json", json.dumps(input_hashes, indent=2) + "\n")
+    # One private archive, not one stored object per file: the directed
+    # program's stimulus is byte-identical to the blob committed for the
+    # four-word macro, and sim/bin/check_artifact_manifests.py fails a tree
+    # that tracks the bytes of a stored object (issue #347).
+    archive = work / PRIVATE_EVIDENCE
+    members = archive_files(stage, archive)
+    arts = [archive]
 
     summary = {
         "verdict": verdict,
+        "target": {"name": tgt.name, "fifo_depth_words": tgt.fifo_depth_words, "macro_dir": macro_dir},
         "native_report": "klt functional-verification --format json; one report.json per run, preserved verbatim (paths sanitised)",
         "coverage_class": "functional / unit-delay (FUNCTIONAL + UNIT_DELAY #1); NOT SDF-timed; NOT item-7 evidence",
         "baselines": {k_: {**b["summary"], "trace_lines": b["lens"]}
@@ -532,6 +565,7 @@ def main(argv=None) -> int:
         "mutation_testing": mutation,
         "item5_review": item5,
         "input_hashes": input_hashes,
+        "private_evidence": {"archive": PRIVATE_EVIDENCE, "members": members},
         "pins": {**PINS, "klt_version_reported": sim_version,
                  "pdk": {"variant": pdk_info.get("variant"), "version": pdk_info.get("version")}},
         "program": {"seed": args.seed, "cycles": n_cycles,
@@ -575,7 +609,7 @@ COVERAGE = [
     "(`TRNG_FV_FAULT`), a test-of-the-test hook that is unset in every baseline.",
     "The pinned tool derives pass/fail from cocotb's `results.xml`; this harness additionally checks "
     "trace line counts and byte-equality of the preserved traces itself.",
-    "**Item 5 (digital) is NOT claimed.** The STA half (`layout/trng_digital/sta.json`) and the "
+    "**Item 5 (digital) is NOT claimed.** The STA half (the target's committed `sta.json`) and the "
     "functional half now both exist as evidence, but the item's own note requires a ratified "
     "specification and the digital section (DR-0004) is still `Proposed`; the manifest citation stays "
     "withheld and the item stays unmet.",

@@ -29,8 +29,11 @@ def live_rid(src):
 
 
 def fixture_rid(src):
-    """Follow the active citation, or use the latest retained report in this fixture."""
-    return live_rid(src) or max((src / SLUG / "runs").glob("*/timed-declared.report.json")).parent.name
+    """Follow the active citation, or use the latest retained report in this fixture
+    that publishes the whole public subset (#771). A run whose oracle trace
+    reproduces bytes already in the artifact store keeps that file private
+    and cannot be cited (issue #702), so it is no fixture."""
+    return live_rid(src) or max((src / SLUG / "runs").glob(f"*/{chk.ORACLE_FILE}")).parent.name
 
 
 RID = fixture_rid(REPO)
