@@ -3,6 +3,14 @@
 
     python3 sim/tests/test_artifact_store.py
 
+New run output is stored through ``klt artifact put``; git keeps only
+``manifests/artifacts/*.manifest.json``. The writer tests drive the store
+against the fake ``klt``, the fail-closed paths included (no broker URL, no
+``klt`` on PATH, a ``put`` that fails part-way); the checker tests validate the
+manifests (schema, ``artifact:`` URIs only, no bucket or account text) and
+that a stored object's bytes are not also tracked. The live ``klt artifact
+verify`` needs the broker and is an out-of-band step.
+
 Stdlib only; uses a fake ``klt`` (sim/tests/fake_klt.py) so no broker is needed.
 Everything runs in temporary directories.
 """
