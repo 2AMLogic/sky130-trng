@@ -22,13 +22,15 @@ Stdlib only. No klt, no PDK.
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
+import sys
 import tarfile
 from dataclasses import dataclass
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO_ROOT / "layout" / "bin"))
+from _hashing import sha256_file  # noqa: E402
 FLOW_DIR = "digital/flow/place-and-route"
 MANIFEST_DIR = "manifests/artifacts"
 ROUTED_V = "trng_digital.routed.v"
@@ -172,6 +174,11 @@ def stored_objects(manifest_dir: Path) -> set[tuple[str, int]]:
     return out
 
 
+def members_of(stage: Path) -> list[str]:
+    """Basenames of the files directly under ``stage``, sorted."""
+    return sorted(p.name for p in stage.iterdir() if p.is_file())
+
+
 def archive_files(stage: Path, archive: Path) -> dict[str, str]:
     """Bundle every file under ``stage`` (flat, by basename) into the gzip
     tarball ``archive`` and return ``{basename: hex sha256}`` of the members.
@@ -184,8 +191,7 @@ def archive_files(stage: Path, archive: Path) -> dict[str, str]:
     so it stores such a file without the committed copy becoming a
     violation; the returned digests pin each member by name.
     """
-    members = {p.name: hashlib.sha256(p.read_bytes()).hexdigest()
-                for p in sorted(stage.iterdir()) if p.is_file()}
+    members = {name: sha256_file(stage / name) for name in members_of(stage)}
     with tarfile.open(archive, "w:gz") as tar:
         for name in members:
             tar.add(stage / name, arcname=name)
