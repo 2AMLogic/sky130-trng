@@ -375,6 +375,7 @@ def main(argv=None) -> int:
     routed_text = routed.read_text()
     census = sdf_census(sdf_src, routed_text)
     pnr_req = json.loads(pnr_req_path.read_text())
+    corner = pnr_req["pdk"]["corner"]
     if not pnr_req.get("post_route_sdf"):
         problems.append("P&R request does not declare post_route_sdf")
     try:
@@ -683,7 +684,7 @@ def main(argv=None) -> int:
       "`timed-declared.report.json` is such a report: "
       f"annotated={item7['report_has_annotated_sdf_object']}, partial={item7['annotation_partial']}.")
     a("- Eligibility caveats that travel with any citation: the report is `partial` (no TIMINGCHECK, "
-      "derived SDF with 39 zero-delay entries removed); one SDF corner only (tt_025C_1v80); the SDF "
+      f"derived SDF with {len(dropped)} zero-delay entries removed); one SDF corner only ({corner}); the SDF "
       "carries no wire delay; DR-0004 (digital section) is "
       f"`status: {dr_status}`, so the verdict is against a Proposed specification and provisional. "
       "See `signoff/README.md` for the resulting citation decision.")
@@ -765,7 +766,6 @@ def main(argv=None) -> int:
          "cited for `7.digital` until a public reference is published for this DUT"))
     body = san("\n".join(L))
     writer_version = _klt_common.klt_version()
-    corner = pnr_req["pdk"]["corner"]
     summary = {
         "verdict": verdict,
         "target": {"name": tgt.name, "fifo_depth_words": tgt.fifo_depth_words,
