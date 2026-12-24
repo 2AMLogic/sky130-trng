@@ -3,12 +3,12 @@
 This backlog snapshot is generated from GitHub labels.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-24T01:20:50Z (snapshot; compare against live labels)_
+_Generated: 2026-12-24T02:53:39Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
-- **#620**: feat(sim): raw-rate row options evidence -- sample-before-combine and 3-inversion ring study *(held: champion ratification hold)*
+- **#620**: feat(sim): raw-rate row options evidence -- sample-before-combine and 3-inversion ring study *(held: champion merge-risk hold)*
 - **#878**: fix(gate-model): emit one delay per primitive so a gate cannot lose a transition under the coupled solver *(held)*
 
 ## Very Important
@@ -25,8 +25,7 @@ Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human 
 - **#174**: Whole-block characterization: post-layout PVT, dynamic power and IR evidence *(held)*
 - **#308**: Whole-block static IR and digital dynamic power: replace assumed loads with measured per-supply currents (follow-up of #174) *(held)*
 - **#314**: Re-pin open_pdks to f6eeac7 (ciel) — fleet retires volare c6d73a3
-- **#381**: verify-whole: adapt the whole-block harness to klayout-tools 0.8.0 VNB handling
-- **#702**: Route and electrically verify the production depth-2 digital macro, including functional and SDF replay *(held)*
+- **#702**: Route and electrically verify the production depth-2 digital macro, including functional and SDF replay
 - **#703**: Recompose the whole block with the verified two-word FIFO macro and measure its drawn area *(held)*
 
 ## Ready
@@ -48,8 +47,6 @@ Issues currently being built (`loom:building`).
 - **#221**: Decision record request: local mismatch can cap tt raw-bit H below DR-0004's 0.5 floor; adjacent rings approach 1:1
 - **#230**: CI: guard that every test_*.py is wired into a CI workflow and path filter
 - **#314**: Re-pin open_pdks to f6eeac7 (ciel) — fleet retires volare c6d73a3
-- **#371**: Regenerate composite layout cells, trng_digital/trng_whole and pex libraries under klayout-tools 0.8.0
-- **#381**: verify-whole: adapt the whole-block harness to klayout-tools 0.8.0 VNB handling
 - **#599**: Area row (< 0.05 mm2): measure each structural option DR-0010 names, starting from the repaired 65 % floorplan, and find what limits the layout
 - **#600**: Raw rate row (> 1 Mbps): evidence study of sample-before-combine and higher-jitter ring options against the rate, power and area rows
 - **#749**: ro_array_core recipe no longer rebuilds: 0.8.0 leaf regens moved the taps its declared ports name (compose-cell --check red)
@@ -66,8 +63,7 @@ _None._
 
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
-- **#388**: fix(verify): strip klt 0.8.0 VNB from abstracted stubs, regenerate whole-block evidence
-- **#620**: feat(sim): raw-rate row options evidence -- sample-before-combine and 3-inversion ring study *(held: champion ratification hold)*
+- **#620**: feat(sim): raw-rate row options evidence -- sample-before-combine and 3-inversion ring study *(held: champion merge-risk hold)*
 - **#878**: fix(gate-model): emit one delay per primitive so a gate cannot lose a transition under the coupled solver — closes #862 *(held)*
 
 ## Proposed
@@ -80,8 +76,6 @@ Issues carrying `loom:curated`.
 - **#307**: Run and record the 12-point coupled whole-block PVT matrix on the klt batch fleet *(curated)* *(held)*
 - **#314**: Re-pin open_pdks to f6eeac7 (ciel) — fleet retires volare c6d73a3 *(curated)*
 - **#347**: Adopt the common artifact store for sim evidence (manifests in git, bytes via klt artifact) *(curated)* *(held)*
-- **#371**: Regenerate composite layout cells, trng_digital/trng_whole and pex libraries under klayout-tools 0.8.0 *(curated)*
-- **#381**: verify-whole: adapt the whole-block harness to klayout-tools 0.8.0 VNB handling *(curated)*
 - **#599**: Area row (< 0.05 mm2): measure each structural option DR-0010 names, starting from the repaired 65 % floorplan, and find what limits the layout *(curated)*
 - **#600**: Raw rate row (> 1 Mbps): evidence study of sample-before-combine and higher-jitter ring options against the rate, power and area rows *(curated)*
 - **#749**: ro_array_core recipe no longer rebuilds: 0.8.0 leaf regens moved the taps its declared ports name (compose-cell --check red) *(curated)*
@@ -93,8 +87,9 @@ Issues carrying `loom:curated`.
 
 ## Proposed (Architect / Hermit)
 
-- **#470**: Consolidate the eight hand-rolled SPICE continuation-line folders: three behaviours for the same input across layout and sim scripts *(hermit)* *(held)*
-- **#495**: Continue the #173 seam: move ~500 lines of PDK-free verdict logic out of verify-whole.py into verify_whole_lib.py *(hermit)* *(held)*
+- **#470**: Consolidate the eight hand-rolled SPICE continuation-line folders: three behaviours for the same input across layout and sim scripts *(hermit)*
+- **#495**: Continue the #173 seam: move ~500 lines of PDK-free verdict logic out of verify-whole.py into verify_whole_lib.py *(hermit)*
+- **#969**: Move ci.yml's 506-line per-suite comment header into test docstrings, keeping a short policy header *(hermit)*
 
 ## Epics
 
@@ -107,13 +102,13 @@ Issues carrying `loom:curated`.
 |------|-------|
 | Operator merge-risk holds | 2 |
 | Very important | 2 |
-| Important | 6 |
+| Important | 5 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 10 |
-| Held, no other bucket | 10 |
+| In Progress (`loom:building`) | 8 |
+| Held, no other bucket | 8 |
 | PRs awaiting review | 0 |
-| Approved PRs awaiting merge | 3 |
-| Curated | 16 |
-| Architect / Hermit proposals | 2 |
+| Approved PRs awaiting merge | 2 |
+| Curated | 14 |
+| Architect / Hermit proposals | 3 |
 | Active epics | 2 |
 <!-- guide:plan-body:end -->
