@@ -11,6 +11,8 @@ Chronological record of recently merged pull requests and closed issues.
 
 ### 2026-12-24
 
+- **PR #990**: feat(layout): fold sampler_core's sampler bank into two rows (F1), issue #609
+- **Issue #609** (closed): Fold sampler_core's sampler bank into two rows of three (F1) and re-verify the cell
 - **PR #987**: docs(signoff): quote the two-word 3.digital DRC coverage from its own envelope
 - **PR #986**: fix(sim): stamp whole-block plans with the netlist's producing GDS
 - **PR #983**: feat(signoff): run ERC and VNB-free signoff LVS on the two-word macro
