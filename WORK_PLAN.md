@@ -3,7 +3,7 @@
 This backlog snapshot is generated from GitHub labels.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-24T12:47:00Z (snapshot; compare against live labels)_
+_Generated: 2026-12-24T17:02:38Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -31,7 +31,7 @@ Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human 
 
 Human-approved issues (`loom:issue`) ready for implementation — excluding held (`loom:blocked`/`loom:operator`/`loom:frozen`), `loom:building`, and issues with an open linked PR (native admission `OPEN_PR`; listed under Issues with Open PRs).
 
-- **#609**: Fold sampler_core's sampler bank into two rows of three (F1) and re-verify the cell
+_None._
 
 ## Issues with Open PRs (Not Dispatchable)
 
@@ -78,7 +78,6 @@ Issues carrying `loom:curated`.
 - **#347**: Adopt the common artifact store for sim evidence (manifests in git, bytes via klt artifact) *(curated)* *(held)*
 - **#599**: Area row (< 0.05 mm2): measure each structural option DR-0010 names, starting from the repaired 65 % floorplan, and find what limits the layout *(curated)*
 - **#600**: Raw rate row (> 1 Mbps): evidence study of sample-before-combine and higher-jitter ring options against the rate, power and area rows *(curated)*
-- **#609**: Fold sampler_core's sampler bank into two rows of three (F1) and re-verify the cell *(curated)*
 - **#703**: Recompose the whole block with the verified two-word FIFO macro and measure its drawn area *(curated)*
 - **#749**: ro_array_core recipe no longer rebuilds: 0.8.0 leaf regens moved the taps its declared ports name (compose-cell --check red) *(curated)*
 - **#767**: Remove the unconditional equivalence claim from RTL-cosim reports *(curated)*
@@ -103,12 +102,12 @@ _None._
 | Operator merge-risk holds | 2 |
 | Very important | 2 |
 | Important | 4 |
-| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 1 |
+| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
 | In Progress (`loom:building`) | 9 |
-| Held, no other bucket | 8 |
+| Held, no other bucket | 7 |
 | PRs awaiting review | 0 |
 | Approved PRs awaiting merge | 2 |
-| Curated | 16 |
+| Curated | 15 |
 | Architect / Hermit proposals | 0 |
 | Active epics | 2 |
 <!-- guide:plan-body:end -->
