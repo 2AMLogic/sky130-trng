@@ -88,6 +88,7 @@ REPO = HERE.parents[1]
 sys.path.insert(0, str(REPO / "layout" / "bin"))
 from _hashing import sha256_file  # noqa: E402
 from _klt_common import klt_version  # noqa: E402
+from _pex_rewrite import fold_header  # noqa: E402
 GDS = REPO / "layout" / "trng_whole" / "trng_whole.gds"
 EXTRACT_REQUEST = REPO / "layout" / "trng_whole" / "verify" / "extract.request.json"
 DEFAULT_OUT = HERE / "trng_whole.sim.spice"
@@ -241,17 +242,12 @@ def canonicalise(text: str) -> tuple[str, dict[str, str]]:
     pins = json.loads(EXTRACT_REQUEST.read_text())["pins"].split(",")
 
     # The .SUBCKT trng_whole port list spans several `+`-continuation lines;
-    # absorb them into one logical line first.
+    # read it as the one card it is (the shared fold, layout/bin/_pex_rewrite).
+    # Only that header is rewritten below; the body is lines[end:], as extracted.
     lines = text.splitlines()
     start = next(i for i, ln in enumerate(lines) if ln.startswith(".SUBCKT trng_whole"))
-    logical, end = [lines[start]], start + 1
-    while end < len(lines) and lines[end].startswith("+"):
-        logical.append(lines[end])
-        end += 1
-    clusters = " ".join(ln[2:] if ln.startswith("+") else ln[18:] + " "
-                        for ln in logical).split()
-    # first line: strip the leading ".SUBCKT trng_whole " (18 chars); the rest
-    # are "+ "-prefixed continuation bodies, already space-joined above.
+    tokens, end = fold_header(lines, start)
+    clusters = tokens[2:]
 
     mapping: dict[str, str] = {}
     for cluster in clusters:
@@ -364,7 +360,7 @@ def check() -> int:
         return 1
     # the committed copy itself must connect every port (issue #435)
     cl = committed.split("\n")
-    hl = next(i for i, ln in enumerate(cl) if i and not ln.startswith("+"))
+    _, hl = fold_header(cl, 0)
     check_port_coverage(committed, hl, list(mapping.values()))
     dev = len(re.findall(r"^X\S+", re.sub(r"\n\+", " ", text), re.M))
     print(f"check OK: byte-identical, {len(mapping)} ports, {dev} devices")
