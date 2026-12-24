@@ -69,11 +69,9 @@ placeholder rows for T2/T3/T4 render `unmet / tier_not_supported` after
 the 22 T1 rows (25 rows total). Read the *report*, not this summary — it
 is the mechanical ground truth.
 
-**Update 2026-11-21 (issue #597).** The original `7.analog` citation was a
-native `klt pex` report with 130/132 passing delta rows. `active_power_uw`
-exceeded the 500 µW bound at two ff/high-Vdd corners on both legs
-(design-iteration follow-up is issue #604). The 0.8.0 layout regeneration
-later retired the citation. See the item 7 analog section below.
+**Update 2026-12-24 (issue #952): 7.analog cited again, on the 0.8.0 layout.** The klayout-tools 0.8.0 layout regeneration (PR #951) had retired the #597 citation rather than re-pin a report measured on the earlier GDS. `7.analog` now cites run `20261210-222652-f69cdf6d` (`sim/pex-sampler-core/`), measured on the committed `sampler_core.gds` (`sha256:76d3f856…`) and pinned to it. The row renders `unmet / check_failed` on the report's own `fail` status: 130/132 delta rows pass, `active_power_uw` fails the 500 µW bound at the two ff/high-Vdd corners **on both legs** (571.4 and 595.3 µW extracted; 519.2 and 567.2 µW schematic; design-iteration follow-up is issue #604). The met total is unchanged (9/22). See the item 7 analog section below.
+
+**Update 2026-11-21 (issue #597): 7.analog cited on a `fail` report.** The original `7.analog` citation was a native `klt pex` report with 130/132 passing delta rows. `active_power_uw` exceeded the 500 µW bound at two ff/high-Vdd corners on both legs. The 0.8.0 layout regeneration later retired that citation; the run it named was measured on the earlier GDS. See the item 7 analog section below.
 
 **Update 2026-10-09 (issue #227): 7.digital cited, 7/22 met** (see the digital-partition table below). The line that follows is the issue #211 state.
 
@@ -351,35 +349,52 @@ form does not apply that check, as item 4 states), and
 The LVS half cites the same file and pins the same extracted netlist
 digest (`sha256:97815c66…`) as item 4.
 
-## Item 7 analog: citation retired pending re-simulation (issue #952)
+## Item 7 analog: cited on the report's own `fail` status (issues #597, #952)
 
-`7.analog` has no active citation. The `_comment` block in
-[`block-manifest.json`](block-manifest.json) records why PR #951 retired the
-citation. Milestone signoff requires a fresh PEX report on the committed
-0.8.0 `sampler_core` GDS (`sha256:76d3f856…`).
-
-The historical [issue #597 PEX report](../sim/pex-sampler-core/runs/20261121-001303-7330672/pex-report.json)
-measured the pre-0.8.0 `sampler_core` GDS (`sha256:e3ff54a9…`) across 11
-spec rows × 12 PVT corners (tt/ss/ff × the post-layout four-point grid).
-It used `--measure-command` mode because the spec rows read DUT-internal nets whose
+`7.analog` cites `sim/pex-sampler-core/runs/20261210-222652-f69cdf6d/pex-report.json`
+— a native `klt pex` schematic-vs-extracted delta report over the whole
+composed `sampler_core` GDS, 11 spec rows × 12 PVT corners (tt/ss/ff ×
+the post-layout four-point grid). The manifest citation pins the report's
+`provenance.input.content_hash`, `sha256:76d3f856…` — the committed
+`sampler_core.gds` of the klayout-tools 0.8.0 layout regeneration (PR
+#951), the same pin `3.analog` and the ERC half of `11.analog` carry. It is
+`--measure-command` mode: the spec rows read DUT-internal nets whose
 extracted-leg names are joined multi-label spellings no `.meas` card can
 quote on both legs, so the committed harness (`sim/pex-sampler-core/`)
 measured each leg through `klt sim` batch corner requests and `klt pex`
 computed every delta row itself. Both legs ran on the same batch-fleet
 model library (`models_lib_sha256 48de7c67…` in every committed
-`resp-*.json`; 8 job ids recorded in the record and responses).
+`resp-*.json`; 8 job ids recorded in the record and responses, and read
+back from the fleet's job bucket when the run was cited).
 
-**The historical report recorded `status: fail`.** Of the 132 delta rows,
-130 passed. `active_power_uw` exceeded the README Power target's 500 µW
-active bound on both legs (`schematic_failed: 2`) at `ff/-40C/1.98V`
-(519.2 → 585.3 µW) and `ff/125C/1.98V` (567.2 → 602.6 µW). The extracted
-leg drew 6–13 % more power at those corners. Issue #604 tracks the design
-follow-up. The other rows state measurements without limits. Ring periods
-increased 116–150 % post-layout (consistent with the same-deck control in
-`sim/post-layout-sampler-core/`, ~2.2× at −40 C/1.62 V). The raw tap rate
-fell 44–58 %, and the reset-held outputs stayed rail-clean on both legs.
+**The row grades `unmet / check_failed` on the report's own status, not
+`unmet / no_evidence`**:
+`status: fail` — 130/132 delta rows pass; `active_power_uw` exceeds the
+README Power target's 500 µW active bound at `ff/-40C/1.98V`
+(519.2 → 571.4 µW) and `ff/125C/1.98V` (567.2 → 595.3 µW), and fails on
+**both** legs (`schematic_failed: 2`) — a pre-layout design condition the
+parasitics add 5–10 % to, not a parasitic-induced regression. Issue #604
+tracks the design follow-up. The other rows state measurements without
+limits. Ring periods increased 121–158 % post-layout (consistent with the
+same-deck control in `sim/post-layout-sampler-core/`, ~2.2× at −40 C/1.62
+V; 2.3× here). The raw tap rate fell 51–61 %, and the reset-held outputs
+stayed rail-clean on both legs.
 
-**Disclosures from the historical report**
+*History:* the row cited run `20261121-001303-7330672` from #597 until the
+0.8.0 layout regeneration retired that citation (PR #951) rather than
+re-pin a report measured on the earlier GDS (`sha256:e3ff54a9…`). That run
+and its corrected summary (`records/20261121-041842-fa7dd286`) stay in
+`sim/` unedited. The cited run's schematic leg reproduces it value for
+value (same flat schematic, fleet model library and ngspice), so everything
+that moved is the extracted leg: rings 2.3–3.1 % slower, and the two
+failing extracted power readings at 571.4 / 595.3 µW (were 585.3 / 602.6
+µW). The cited run was measured on 2026-12-10 and committed on 2026-12-24
+with every pinned input equal to the tree it was cited on; its record
+(`sim/pex-sampler-core/records/20261210-222652-f69cdf6d.md`) states the
+run history and why it was cited rather than re-run.
+
+**Disclosures that travel with the citation (the grader does not grade
+them):**
 
 - **`extraction.model` limits** (envelope-verbatim in
   `pex-report.json`): first-order lumped-RC — one series R per net
@@ -393,13 +408,14 @@ fell 44–58 %, and the reset-held outputs stayed rail-clean on both legs.
 - **`body_bias`: `biased`** — every device body in the extracted netlist
   has a DC path (`unbiased_device_count: 0`); no `--tie-net` was needed,
   so the extracted-side numbers carry no synthesized body tie.
-- **PDK/deck provenance**: extraction resolved sky130A via the host
-  search root (open_pdks `f6eeac7…`), not the volare install
-  `sim/pdk.json`/`design/pdk.json` pin (`c6d73a35…`); deck
-  `sha256:f78d2c3c…` (`released: false`) on klt
-  `0.9.3.dev2575+g6bd18bbc8637` (dev build). Each delta is
-  self-consistent (same library both legs); absolute values carry the
-  fleet library pin.
+- **Tool and PDK provenance**: extraction and report on klt `0.8.0`
+  (KLayout 0.30.12, `layout/pdk.json`'s `klt_version_pin`, the build that
+  regenerated this GDS), curated sky130 deck `sha256:ba0f9788…`
+  (`released: true`), sky130A from `PDK_ROOT` (open_pdks `c6d73a35…`, the
+  `sim/pdk.json`/`design/pdk.json` pin). The harness's `klt sim` batch
+  client and the fleet runner are klt `0.10.0`, and the runner's sky130A
+  is open_pdks `f6eeac7…`. Each delta is self-consistent (same library
+  both legs); absolute values carry the fleet library pin.
 - **Provisional**: simulation-derived, provisional until measured on
   silicon; the entropy/health verdicts of the rows that support them
   live in `signoff/characterization-report.md` (item 8), not here.
@@ -643,9 +659,9 @@ post-layout campaigns under `sim/` are real measurements, and the
 `post-layout-*` ones are minted evidence records driven from `klt
 extract --parasitics` netlists — no `klt sim`/`klt pex`/`klt yield`/`klt
 sta` envelope grades *those*, and item 7 exists precisely to refuse a
-pre-layout sim or clean DRC as post-layout evidence. The historical
-`7.analog` PEX report used the required envelope. Its citation was retired
-pending re-simulation on the 0.8.0 layout (see the item 7 analog section).
+pre-layout sim or clean DRC as post-layout evidence. The `7.analog` PEX
+report uses the required envelope and is cited on the 0.8.0 layout (see
+the item 7 analog section).
 The manifest's `_comment` block explains which artifacts are available
 for each item. The report shows the resulting grades. As evidence lands
 for an item, its citation is added to the manifest and the report
@@ -678,11 +694,12 @@ tape-out candidate ref. Its dispatch-only `signoff-milestone` job:
    with all entries.
    The analog check verifies the `design/sampler_core.spice` reference,
    matches each measurement side to its digest-checked netlist, and
-   reconciles the PEX totals and verdict with the measurement rows. At this
-   revision there is no active `7.analog` citation, so the analog half of the
-   gate has nothing to check and `--require` fails until a fresh record is
-   minted and cited. The historical report passed this replay with 130 passes
-   and two disclosed power failures. For the historical harness exemption, the replay
+   reconciles the PEX totals and verdict with the measurement rows. The
+   cited analog report (run `20261210-222652-f69cdf6d`, issue #952) passes
+   this check with 130 passes and two disclosed power failures, so
+   `--require` now fails only on `7.digital`, which has no active citation
+   until its SDF-timed run is repeated (#771). For the historical harness
+   exemption (run `20261121-001303-7330672`, no longer cited), the replay
    verifies each request and response against the testbench for that side,
    temperature and voltage. It rehashes the testbench and its included DUT
    before comparing the measurements with every reported delta. A failed
