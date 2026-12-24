@@ -4,6 +4,18 @@ Native `klt erc` evidence that the routed digital macro's two supplies are each
 one connected island and that its well/substrate ties are real. Structural
 only; not a foundry LVS/ERC/latch-up signoff, and not IR-drop/EM (#174).
 
+This is the **four-word** macro's evidence (issue #223). The two-word production
+macro (`layout/trng_digital_depth2/`) has its own, re-derived from its geometry
+in `layout/trng_digital_depth2/ERC.md` (issue #979): the same generator and
+controls scripts take `--macro layout/trng_digital_depth2`, and this directory's
+artifacts are what they still write by default. Two later changes to the
+controls script show only on a re-run of this macro, so the committed files
+here stay as they are: it refuses a klt other than the build `erc.json` names
+(here 0.7.0, `--allow-tool-drift` overrides), and it writes the mutated GDS
+copies without timestamp stamps, so their `input_sha256` values are now
+reproducible across runs; they do not equal the committed ones here, which
+klayout wrote with its default timestamp stamps.
+
 | File | What it is |
 |---|---|
 | `erc-gen-supply-spec.py` | Derives the spec from `trng_digital.gds` + `pnr.json` (and cross-checks `trng_digital.def`). |
