@@ -25,6 +25,9 @@ related: "#239 (this record), #18 (Chipalooza sign-off epic), #221 (min-entropy 
 - 2026-12-20: the [operator ruling on PR #620](https://github.com/2AMLogic/sky130-trng/pull/620#issuecomment-7902480091)
   rejects rate option R-A (50 kbps). R-B retains the >1 Mbps row as unmet.
   The other dispositions remain subject to the decisions recorded below.
+- 2026-12-23: the [operator ruling on PR #620](https://github.com/2AMLogic/sky130-trng/pull/620#issuecomment-8016366728)
+  (`r48-p11`) carries the >1 Mbps raw-rate target forward as unmet, as ruled
+  on 2026-12-20 (`r46-m15`). Landing DR-0010 does not claim it is met.
 
 ## Context
 

@@ -4,3 +4,9 @@ This repository uses [Loom](https://github.com/rjwalters/loom) for AI-powered de
 
 Hermit and Auditor share one open freshness tracker for this repository.
 Follow the signoff evidence cadence and filing instructions in [CLAUDE.md](CLAUDE.md).
+
+## Direction
+
+Where this project is going, and what is next, is in [`docs/ROADMAP.md`](docs/ROADMAP.md).
+Read it before proposing or planning work. `WORK_PLAN.md` is a generated
+snapshot of the tracker, not direction.

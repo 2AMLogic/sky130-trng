@@ -2,6 +2,33 @@
 
 Sections moved byte-for-byte from [WORK_LOG.md](../WORK_LOG.md) by `loom-daemon work-docs archive`.
 
+### 2026-10-24
+
+- **PR #357**: docs: scope manifest URI grep claim to manifest files
+- **Issue #350** (closed): Live-verify klt artifact verify on first real sim campaign (follow-up of #347 / PR #349)
+
+### 2026-10-23
+
+- **PR #353**: docs(sim): record ngspice-46 reproduction of ro-ring timestep-convergence points 0 and 4
+- **PR #351**: feat(sim): add timestep-convergence harness so T1 item 9 attests
+- **PR #349**: feat(sim): store new run evidence in the artifact store, commit only manifests
+- **Issue #348** (closed): T1 item 9: commit the testbench for sim/ro-ring-timestep-convergence (or declare it unclaimed) and re-attest
+
+### 2026-10-21
+
+- **PR #339**: ci: remove report-loom-ui job and OIDC permission from pdk-nightly
+- **Issue #338** (closed): Drop the report-loom-ui job from pdk-nightly (CI pushes nothing; no OIDC)
+
+### 2026-10-20
+
+- **PR #343**: refactor(sim): share one importlib path loader across sim scripts
+- **Issue #342** (closed): Consolidate 11 copy-pasted importlib _load helpers into one shared loader
+
+### 2026-10-19
+
+- **PR #336**: refactor: remove unused tautological family_false_alarm_bound
+- **Issue #335** (closed): Remove family_false_alarm_bound: unused tautology (always returns 2**-alpha)
+
 ### 2026-10-18
 
 - **PR #329**: sim(whole-block): record fleet startup probe that failed at ngspice parse

@@ -69,11 +69,9 @@ placeholder rows for T2/T3/T4 render `unmet / tier_not_supported` after
 the 22 T1 rows (25 rows total). Read the *report*, not this summary — it
 is the mechanical ground truth.
 
-**Update 2026-11-21 (issue #597).** The original `7.analog` citation was a
-native `klt pex` report with 130/132 passing delta rows. `active_power_uw`
-exceeded the 500 µW bound at two ff/high-Vdd corners on both legs
-(design-iteration follow-up is issue #604). The 0.8.0 layout regeneration
-later retired the citation. See the item 7 analog section below.
+**Update 2026-12-24 (issue #952): 7.analog cited again, on the 0.8.0 layout.** The klayout-tools 0.8.0 layout regeneration (PR #951) had retired the #597 citation rather than re-pin a report measured on the earlier GDS. `7.analog` now cites run `20261210-222652-f69cdf6d` (`sim/pex-sampler-core/`), measured on the committed `sampler_core.gds` (`sha256:76d3f856…`) and pinned to it. The row renders `unmet / check_failed` on the report's own `fail` status: 130/132 delta rows pass, `active_power_uw` fails the 500 µW bound at the two ff/high-Vdd corners **on both legs** (571.4 and 595.3 µW extracted; 519.2 and 567.2 µW schematic; design-iteration follow-up is issue #604). The met total is unchanged (9/22). See the item 7 analog section below.
+
+**Update 2026-11-21 (issue #597): 7.analog cited on a `fail` report.** The original `7.analog` citation was a native `klt pex` report with 130/132 passing delta rows. `active_power_uw` exceeded the 500 µW bound at two ff/high-Vdd corners on both legs. The 0.8.0 layout regeneration later retired that citation; the run it named was measured on the earlier GDS. See the item 7 analog section below.
 
 **Update 2026-10-09 (issue #227): 7.digital cited, 7/22 met** (see the digital-partition table below). The line that follows is the issue #211 state.
 
@@ -351,35 +349,52 @@ form does not apply that check, as item 4 states), and
 The LVS half cites the same file and pins the same extracted netlist
 digest (`sha256:97815c66…`) as item 4.
 
-## Item 7 analog: citation retired pending re-simulation (issue #952)
+## Item 7 analog: cited on the report's own `fail` status (issues #597, #952)
 
-`7.analog` has no active citation. The `_comment` block in
-[`block-manifest.json`](block-manifest.json) records why PR #951 retired the
-citation. Milestone signoff requires a fresh PEX report on the committed
-0.8.0 `sampler_core` GDS (`sha256:76d3f856…`).
-
-The historical [issue #597 PEX report](../sim/pex-sampler-core/runs/20261121-001303-7330672/pex-report.json)
-measured the pre-0.8.0 `sampler_core` GDS (`sha256:e3ff54a9…`) across 11
-spec rows × 12 PVT corners (tt/ss/ff × the post-layout four-point grid).
-It used `--measure-command` mode because the spec rows read DUT-internal nets whose
+`7.analog` cites `sim/pex-sampler-core/runs/20261210-222652-f69cdf6d/pex-report.json`
+— a native `klt pex` schematic-vs-extracted delta report over the whole
+composed `sampler_core` GDS, 11 spec rows × 12 PVT corners (tt/ss/ff ×
+the post-layout four-point grid). The manifest citation pins the report's
+`provenance.input.content_hash`, `sha256:76d3f856…` — the committed
+`sampler_core.gds` of the klayout-tools 0.8.0 layout regeneration (PR
+#951), the same pin `3.analog` and the ERC half of `11.analog` carry. It is
+`--measure-command` mode: the spec rows read DUT-internal nets whose
 extracted-leg names are joined multi-label spellings no `.meas` card can
 quote on both legs, so the committed harness (`sim/pex-sampler-core/`)
 measured each leg through `klt sim` batch corner requests and `klt pex`
 computed every delta row itself. Both legs ran on the same batch-fleet
 model library (`models_lib_sha256 48de7c67…` in every committed
-`resp-*.json`; 8 job ids recorded in the record and responses).
+`resp-*.json`; 8 job ids recorded in the record and responses, and read
+back from the fleet's job bucket when the run was cited).
 
-**The historical report recorded `status: fail`.** Of the 132 delta rows,
-130 passed. `active_power_uw` exceeded the README Power target's 500 µW
-active bound on both legs (`schematic_failed: 2`) at `ff/-40C/1.98V`
-(519.2 → 585.3 µW) and `ff/125C/1.98V` (567.2 → 602.6 µW). The extracted
-leg drew 6–13 % more power at those corners. Issue #604 tracks the design
-follow-up. The other rows state measurements without limits. Ring periods
-increased 116–150 % post-layout (consistent with the same-deck control in
-`sim/post-layout-sampler-core/`, ~2.2× at −40 C/1.62 V). The raw tap rate
-fell 44–58 %, and the reset-held outputs stayed rail-clean on both legs.
+**The row grades `unmet / check_failed` on the report's own status, not
+`unmet / no_evidence`**:
+`status: fail` — 130/132 delta rows pass; `active_power_uw` exceeds the
+README Power target's 500 µW active bound at `ff/-40C/1.98V`
+(519.2 → 571.4 µW) and `ff/125C/1.98V` (567.2 → 595.3 µW), and fails on
+**both** legs (`schematic_failed: 2`) — a pre-layout design condition the
+parasitics add 5–10 % to, not a parasitic-induced regression. Issue #604
+tracks the design follow-up. The other rows state measurements without
+limits. Ring periods increased 121–158 % post-layout (consistent with the
+same-deck control in `sim/post-layout-sampler-core/`, ~2.2× at −40 C/1.62
+V; 2.3× here). The raw tap rate fell 51–61 %, and the reset-held outputs
+stayed rail-clean on both legs.
 
-**Disclosures from the historical report**
+*History:* the row cited run `20261121-001303-7330672` from #597 until the
+0.8.0 layout regeneration retired that citation (PR #951) rather than
+re-pin a report measured on the earlier GDS (`sha256:e3ff54a9…`). That run
+and its corrected summary (`records/20261121-041842-fa7dd286`) stay in
+`sim/` unedited. The cited run's schematic leg reproduces it value for
+value (same flat schematic, fleet model library and ngspice), so everything
+that moved is the extracted leg: rings 2.3–3.1 % slower, and the two
+failing extracted power readings at 571.4 / 595.3 µW (were 585.3 / 602.6
+µW). The cited run was measured on 2026-12-10 and committed on 2026-12-24
+with every pinned input equal to the tree it was cited on; its record
+(`sim/pex-sampler-core/records/20261210-222652-f69cdf6d.md`) states the
+run history and why it was cited rather than re-run.
+
+**Disclosures that travel with the citation (the grader does not grade
+them):**
 
 - **`extraction.model` limits** (envelope-verbatim in
   `pex-report.json`): first-order lumped-RC — one series R per net
@@ -393,19 +408,23 @@ fell 44–58 %, and the reset-held outputs stayed rail-clean on both legs.
 - **`body_bias`: `biased`** — every device body in the extracted netlist
   has a DC path (`unbiased_device_count: 0`); no `--tie-net` was needed,
   so the extracted-side numbers carry no synthesized body tie.
-- **PDK/deck provenance**: extraction resolved sky130A via the host
-  search root (open_pdks `f6eeac7…`), not the volare install
-  `sim/pdk.json`/`design/pdk.json` pin (`c6d73a35…`); deck
-  `sha256:f78d2c3c…` (`released: false`) on klt
-  `0.9.3.dev2575+g6bd18bbc8637` (dev build). Each delta is
-  self-consistent (same library both legs); absolute values carry the
-  fleet library pin.
+- **Tool and PDK provenance**: extraction and report on klt `0.8.0`
+  (KLayout 0.30.12, `layout/pdk.json`'s `klt_version_pin`, the build that
+  regenerated this GDS), curated sky130 deck `sha256:ba0f9788…`
+  (`released: true`), sky130A from `PDK_ROOT` (open_pdks `c6d73a35…`, the
+  `sim/pdk.json`/`design/pdk.json` pin). The harness's `klt sim` batch
+  client and the fleet runner are klt `0.10.0`, and the runner's sky130A
+  is open_pdks `f6eeac7…`. Each delta is self-consistent (same library
+  both legs); absolute values carry the fleet library pin.
 - **Provisional**: simulation-derived, provisional until measured on
   silicon; the entropy/health verdicts of the rows that support them
   live in `signoff/characterization-report.md` (item 8), not here.
-- **Freshness**. The signoff CI check compares the current `sampler_core`
-  GDS with the cited PEX input digest and manifest pin even when the report
-  fails. The milestone check requires an active citation.
+- **Freshness**. For an active citation, CI compares the current `sampler_core`
+  GDS with the pinned PEX input, even when the report records a failure. The
+  inventory must agree with the report on the GDS and all three netlist digests.
+  A change to either netlist retained in the run fails routine CI. A change to
+  the live GDS raises an advisory warning. Milestone signoff requires an active
+  citation and blocks on either change.
 
 ## Digital-partition citations (issue #211) and what stays omitted
 
@@ -427,9 +446,8 @@ artifacts only):
 retired at depth two. Ordinary CI reports no active digital item 7 evidence.
 Milestone signoff needs a two-word routed record from #702. When a citation
 is active, `sim/bin/check_signoff_sim_freshness.py` follows it to the run
-directory, requires the
-matching `sim/<slug>/records/<id>.json`, and re-hashes the local inputs in the
-run's `input-hashes.json` (routed netlist, SDF and its decompressed form,
+directory, requires the matching `sim/<slug>/records/<id>.json`, and re-hashes
+the local inputs in the run's `input-hashes.json` (routed netlist, SDF and its decompressed form,
 STA report, P&R request, cocotb testbench, timing harness, shared simulator runner,
 RTL-cosim oracle, the signed-off digital models, the retained baseline SDF and oracle trace).
 The declared report, input hashes, compressed baseline SDF and oracle trace are
@@ -442,8 +460,11 @@ record share the run ID. [DR-0016](../spec/decision-records/DR-0016-evidence-byt
 
 Pins for the PDK Verilog and the three fault-injected derived SDFs cannot be
 revalidated from the public checkout; they are checked for
-presence and digest shape only and printed as `note:` lines. Ordinary CI reports input drift. At a milestone, a required row needs
-a current citation. Records retain the hashes of their original inputs.
+presence and digest shape only and printed as `note:` lines. Ordinary CI warns
+when a pinned live input changes. It fails if a retained run artifact changes
+or the decompressed SDF pin disagrees with the contents of the pinned archive.
+Milestone signoff requires a current citation and fails on live input drift.
+Records retain the hashes of their original inputs.
 
 **Coverage of the retired four-word DRC and LVS citations**
 
@@ -638,9 +659,9 @@ post-layout campaigns under `sim/` are real measurements, and the
 `post-layout-*` ones are minted evidence records driven from `klt
 extract --parasitics` netlists — no `klt sim`/`klt pex`/`klt yield`/`klt
 sta` envelope grades *those*, and item 7 exists precisely to refuse a
-pre-layout sim or clean DRC as post-layout evidence. The historical
-`7.analog` PEX report used the required envelope. Its citation was retired
-pending re-simulation on the 0.8.0 layout (see the item 7 analog section).
+pre-layout sim or clean DRC as post-layout evidence. The `7.analog` PEX
+report uses the required envelope and is cited on the 0.8.0 layout (see
+the item 7 analog section).
 The manifest's `_comment` block explains which artifacts are available
 for each item. The report shows the resulting grades. As evidence lands
 for an item, its citation is added to the manifest and the report
@@ -658,17 +679,13 @@ tape-out candidate ref. Its dispatch-only `signoff-milestone` job:
 
 1. checks out the run's immutable `github.sha` — the commit the dispatch
    named, never a branch tip that may have moved since;
-2. runs `sim/bin/check_signoff_sim_freshness.py --require` on both required
-   item-7 rows, `7.digital` and `7.analog`. The rows are declared in
-   `signoff/milestone.py` (`MILESTONE_ITEMS`), not read from the manifest,
-   and `--require` turns a missing citation into a failure that names the
-   row. The routine freshness step in `signoff-check` still passes an
-   uncited row as "nothing to revalidate"; that recovery path is unchanged
-   between milestones;
-3. mints the **item-7 signoff record** (`signoff/milestone.py`) only after
-   both strict checks pass. The script confirms the candidate SHA and runs
-   both checks on a private checkout of that commit. It reads the committed
-   manifest and accepts a `--manifest` override only if its bytes match.
+2. runs `signoff/milestone.py` to verify the candidate SHA and mint the
+   **item-7 signoff record**. The producer declares both required rows
+   (`7.digital` and `7.analog`) in `MILESTONE_ITEMS` and checks them in
+   a private checkout of that commit. A missing citation fails the check
+   and names the row. The producer writes the record only after both checks
+   pass. It reads the committed manifest and accepts a `--manifest`
+   override only if its bytes match.
    The digital check verifies that the citation, results and annotated SDF
    match the recorded `timed-declared` baseline. Both the request and the
    report must name `trng_digital` and its `test_trng_digital_fv` testbench.
@@ -677,11 +694,12 @@ tape-out candidate ref. Its dispatch-only `signoff-milestone` job:
    with all entries.
    The analog check verifies the `design/sampler_core.spice` reference,
    matches each measurement side to its digest-checked netlist, and
-   reconciles the PEX totals and verdict with the measurement rows. At this
-   revision there is no active `7.analog` citation, so the analog half of the
-   gate has nothing to check and `--require` fails until a fresh record is
-   minted and cited. The historical report passed this replay with 130 passes
-   and two disclosed power failures. For the historical harness exemption, the replay
+   reconciles the PEX totals and verdict with the measurement rows. The
+   cited analog report (run `20261210-222652-f69cdf6d`, issue #952) passes
+   this check with 130 passes and two disclosed power failures, so
+   `--require` now fails only on `7.digital`, which has no active citation
+   until its SDF-timed run is repeated (#771). For the historical harness
+   exemption (run `20261121-001303-7330672`, no longer cited), the replay
    verifies each request and response against the testbench for that side,
    temperature and voltage. It rehashes the testbench and its included DUT
    before comparing the measurements with every reported delta. A failed
@@ -718,14 +736,12 @@ in the tier report.
 | A cited RTL, layout, stimulus or oracle change that affects a claim, or a changed grading verdict | Name the claim and the input. Fresh evidence is required before the claim is used for the changed design, and a failed check is surfaced immediately. |
 | Release or tape-out gate | Dispatch on the candidate. Reuse valid evidence and refresh what is due; missing, corrupt or stale required evidence blocks the signoff. |
 
-**Rollout order.** The strict gate lands first and is exercised on two test
-refs with otherwise matching inputs: one with `evidence["7.digital"]`
-deleted from the manifest and its artifact left on disk, which must fail
-naming the row and mint nothing, and one with the citation restored, which
-must pass and name the restored commit. Routine freshness drift becomes
-advisory only after that gate is operational on `main`; until then
-`signoff-check` keeps failing on it. The dispatched pair, on the gate as it
-landed:
+**Rollout order.** The strict gate landed first ([PR #897](https://github.com/2AMLogic/sky130-trng/pull/897))
+and was exercised on two test refs with otherwise matching inputs, before any
+routine check was relaxed: one with `evidence["7.digital"]` deleted from the
+manifest and its artifact left on disk, which failed naming the row and minted
+nothing, and one with the citation restored, which passed and named the
+restored commit. The dispatched pair, on the gate as it landed:
 
 - Negative control: [run 47009020255](https://github.com/2AMLogic/sky130-trng/actions/runs/47009020255)
   on commit `73596e3c` checked out that commit, passed its self-test, and
@@ -737,6 +753,40 @@ landed:
   `item-7-signoff-817992dd10de4ab5d9e5b382dedc7c1a5a6e9f57`, whose
   `candidate_sha` is `817992dd`. That record authorizes `817992dd` and no
   other commit, so it does not sign `73596e3c`.
+
+**Routine drift is advisory.** The two item-7 freshness steps in `signoff-check` run
+`sim/bin/check_signoff_sim_freshness.py --advisory`: a **drift** (a pinned
+repository input changed while the record itself is intact) is a
+`::warning::` naming the input and the step stays green, so a
+behaviour-preserving change owes no re-mint. Only drift is advisory. A
+missing record or artifact, an unreadable input, a malformed digest, an
+absent mandatory pin or a pin outside the contract still fails the step, and
+`continue-on-error` is deliberately not used so a hard failure can never hide
+behind a drift. The checker's own test suites follow the same contract: their
+live-tree cases fail only on problems that are not drift, and their fixtures
+re-pin the files they copy, so a drifted `main` does not turn them red
+either. `sim/tests/test_signoff_milestone.py` checks the routine
+`--advisory` invocations, exercises the producer's strict checks on both
+rows and verifies that the milestone job runs the producer before upload.
+The 2026-12-03 pilot exercised both checks ([run 47094292955](https://github.com/2AMLogic/sky130-trng/actions/runs/47094292955),
+on `731b2cd2`: a comment-only edit to `digital/model/params.py`, a pinned
+oracle input no attestation inventory lists):
+
+- `signoff-check` passed. Its `7.digital` step printed `warning: record
+  20261009-172301-8cbd26a: DRIFT digital/model/params.py`, the annotation was
+  raised, and it exited 0; the rest of the job, including `attest.py --check`
+  and the report byte-diff, was green.
+- `signoff-milestone` on the same commit failed the strict check on the same
+  line (`FAIL: record 20261009-172301-8cbd26a: DRIFT
+  digital/model/params.py`), skipped mint and upload, and left no record
+  artifact. A release or tape-out dispatch on this tree would be blocked
+  until the record is re-minted.
+
+**Scope of the pilot.** The rule here covers the two item-7 rows, which are
+the rows the milestone gate verifies. Items 1, 2, 9 and 10 keep their routine
+checks. Item 9 is generated from the checkout on each render. Item 10 pins
+`ci.yml`, so this workflow change refreshes its committed inventory, envelope
+and manifest pin.
 
 ## CI
 

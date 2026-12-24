@@ -150,27 +150,35 @@
     "                     >= 0.8.0 `not_applicable` entry is written down ready",
     "                     in issue #598's PR description and deliberately NOT",
     "                     applied while the spec records are Proposed.",
-    "  7.analog           (issue #597) RETIRED on #371/#372/#383 (citation removed; the record below is kept as append-only history and was measured on the pre-0.8.0 e3ff54a9... sampler_core.gds). Was CITED: a native `klt pex` report",
-    "                    (sim/pex-sampler-core/runs/20261121-001303-7330672/",
+    "  7.analog           (issues #597, #952) CITED: a native `klt pex` report",
+    "                    (sim/pex-sampler-core/runs/20261210-222652-f69cdf6d/",
     "                    pex-report.json), --measure-command mode: 11 spec",
     "                    rows x 12 PVT corners (tt/ss/ff x the post-layout",
-    "                    four-point grid) over the same committed GDS 3/11",
-    "                    cite, pinned to its content hash. Grades on the",
-    "                    report's OWN status: `fail` -- 130/132 rows pass;",
-    "                    active_power_uw exceeds the README 500 uW bound at",
-    "                    ff/-40C/1.98V and ff/125C/1.98V on BOTH legs",
-    "                    (schematic 519/567 uW already; parasitics add",
-    "                    6-13%), so the row is a pre-layout design",
-    "                    condition, not a parasitic regression. Failing rows",
-    "                    stay failing; bounded design-iteration follow-up is",
-    "                    issue #604. Disclosures in signoff/README.md:",
-    "                    extraction.model limits (lumped star R, ground +",
-    "                    vertical-overlap C only, quasi-static; no lateral",
-    "                    coupling, no distributed RC) and body_bias",
-    "                    (biased, 0 unbiased devices, no --tie-net). The",
-    "                    layout-regeneration chain (#371/#372) changes the",
-    "                    GDS. Signoff CI compares the working GDS digest with",
-    "                    the cited PEX input even for a failing report.",
+    "                    four-point grid), measured on the sampler_core.gds",
+    "                    the 0.8.0 layout regeneration committed (PR #951) and",
+    "                    pinned to that GDS's content hash -- the same pin",
+    "                    3.analog and the ERC half of 11.analog carry. Grades",
+    "                    on the report's OWN status: `fail` -- 130/132 rows",
+    "                    pass; active_power_uw exceeds the README 500 uW bound",
+    "                    at ff/-40C/1.98V and ff/125C/1.98V on BOTH legs",
+    "                    (schematic 519/567 uW already; parasitics add 5-10%),",
+    "                    so the row is a pre-layout design condition, not a",
+    "                    parasitic regression. Failing rows stay failing;",
+    "                    bounded design-iteration follow-up is issue #604.",
+    "                    Disclosures in signoff/README.md: extraction.model",
+    "                    limits (lumped star R, ground + vertical-overlap C",
+    "                    only, quasi-static; no lateral coupling, no",
+    "                    distributed RC), body_bias (biased, 0 unbiased",
+    "                    devices, no --tie-net), and the two klt builds and",
+    "                    the PDK split the record states (extraction on the",
+    "                    layout pin; both legs simulated on the fleet's one",
+    "                    model library). sim/bin/check_signoff_sim_freshness.py",
+    "                    --item 7.analog re-hashes the run's inputs against",
+    "                    the working tree, even for a failing report.",
+    "                    History: run 20261121-001303-7330672 was cited from",
+    "                    #597 until #383 retired it; it was measured on the",
+    "                    pre-0.8.0 e3ff54a9... sampler_core.gds and stays in",
+    "                    sim/ unedited.",
     "  7.digital          (issue #227) RETIRED by #701 (citation removed; the record below is kept as append-only history and describes the pre-#701 four-word-FIFO design). Was CITED: a native, SDF-annotated `klt",
     "                    functional-verification` report",
     "                    (sim/digital-sdf-timed-verification/runs/20261203-173259-cf660393/timed-declared.report.json):",
@@ -318,7 +326,7 @@
     },
     "10": {
       "file": "signoff/attest/10.json",
-      "content_hash": "sha256:ee950f056f934c80f5becacbd8b22ff08567455dc494f5ca7632064ac0458ced"
+      "content_hash": "sha256:93c1146c83c6d8922fd7ba22863fa881550d074594484f3b221ef0fe99e840e5"
     },
     "8.analog": {
       "file": "signoff/characterization-envelope.json"
@@ -348,7 +356,11 @@
         ],
         "content_hash": "sha256:e0e57a2bea8e140e0b866ca6e38b4c95a5c4683be74b0601ac7bfc45f0d76846"
       }
-    ]
+    ],
+    "7.analog": {
+      "file": "sim/pex-sampler-core/runs/20261210-222652-f69cdf6d/pex-report.json",
+      "content_hash": "sha256:76d3f856930a1350efcd1357dc2d70191f6779f51f7a96121ec79aef676c347e"
+    }
   },
   "spec_rows": {
     "6.analog": [
