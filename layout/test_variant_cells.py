@@ -6,11 +6,13 @@ convention -- there is no pytest suite in this repository:
 
     python3 layout/test_variant_cells.py
 
-Pure Python: no ``klt``, no KLayout, no PDK install, no GDS read. The real
-composition, DRC, extraction and LVS run under the pinned build in the PDK
-nightly (``compose-cell.py --check`` over every ``layout/*/cell.json``, the
-candidate directories included); what runs here is everything that can rot
-without any of those noticing.
+Pure Python: no ``klt``, no KLayout, no PDK install, no GDS read -- except that
+the one klayout-dependent extent check (``xor2_min.gds`` against ``xor2.gds``)
+skips itself, reported as ``skip``, where python ``klayout`` is not importable
+(a bare PR runner). The real composition, DRC, extraction and LVS run under the
+pinned build in the PDK nightly (``compose-cell.py --check`` over every
+``layout/*/cell.json``, the candidate directories included); what runs here is
+everything that can rot without any of those noticing.
 
 The candidate is built beside the committed cells precisely so that nothing
 committed moves. That only holds if the candidate files really are "the base

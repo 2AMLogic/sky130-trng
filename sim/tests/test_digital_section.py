@@ -8,9 +8,11 @@ Runs with the standard library only, no simulator and no PDK::
 These are the fast, always-runnable checks. The evidence records under
 ``sim/digital-*/`` are the slower campaign runs that produce citable
 numbers; this file is what keeps a refactor from silently breaking the
-model those records describe. Following ``design/test_netlist_erc.py``'s
-convention, it is a standalone script rather than part of a pytest suite --
-this repository has no pytest configuration.
+model those records describe -- the health-test and raw-path invariants
+that DR-0004 (the digital section architecture) depends on. Following
+``design/test_netlist_erc.py``'s convention, it is a standalone script
+rather than part of a pytest suite -- this repository has no pytest
+configuration.
 """
 
 from __future__ import annotations
