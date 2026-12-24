@@ -9,6 +9,11 @@ Chronological record of recently merged pull requests and closed issues.
 
 ## Entries
 
+### 2026-12-24
+
+- **PR #967**: docs(signoff): re-cite 7.analog on the 0.8.0 sampler_core PEX run
+- **Issue #952** (closed): signoff: reconcile README citation prose with the 0.8.0 manifest pins, and re-cite 7.analog against the 0.8.0 sampler_core PEX
+
 ### 2026-12-23
 
 - **PR #963**: Bump Repo Skills 0.29.20 -> 0.29.29
@@ -603,9 +608,4 @@ Chronological record of recently merged pull requests and closed issues.
 - **Issue #364** (closed): Nightly compose-cell --check does not reproduce the nineteen cells under klt 0.8.0
 - **PR #367**: docs(layout): classify klayout-tools 0.8.0 drift across layout cells
 - **PR #365**: ci: move signoff grader pin to klayout-tools 0.8.0
-
-### 2026-10-24
-
-- **PR #357**: docs: scope manifest URI grep claim to manifest files
-- **Issue #350** (closed): Live-verify klt artifact verify on first real sim campaign (follow-up of #347 / PR #349)
 
