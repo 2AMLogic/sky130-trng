@@ -3,7 +3,7 @@
 This backlog snapshot is generated from GitHub labels.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-23T20:50:47Z (snapshot; compare against live labels)_
+_Generated: 2026-12-24T01:20:50Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -28,7 +28,6 @@ Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human 
 - **#381**: verify-whole: adapt the whole-block harness to klayout-tools 0.8.0 VNB handling
 - **#702**: Route and electrically verify the production depth-2 digital macro, including functional and SDF replay *(held)*
 - **#703**: Recompose the whole block with the verified two-word FIFO macro and measure its drawn area *(held)*
-- **#952**: signoff: reconcile README citation prose with the 0.8.0 manifest pins, and re-cite 7.analog against the 0.8.0 sampler_core PEX *(held)*
 
 ## Ready
 
@@ -91,7 +90,6 @@ Issues carrying `loom:curated`.
 - **#862**: Re-realise the gate model so a d_genlut cannot lose a transition under the coupled solver (follow-up of #853) *(curated)*
 - **#909**: Always-ready streaming receiver loses words when the selected FIFO starts empty *(curated)*
 - **#921**: Sampler core power: sizing study to meet the <500 µW whole-block target at ff / 1.98 V *(curated)* *(held)*
-- **#952**: signoff: reconcile README citation prose with the 0.8.0 manifest pins, and re-cite 7.analog against the 0.8.0 sampler_core PEX *(curated)* *(held)*
 
 ## Proposed (Architect / Hermit)
 
@@ -109,13 +107,13 @@ Issues carrying `loom:curated`.
 |------|-------|
 | Operator merge-risk holds | 2 |
 | Very important | 2 |
-| Important | 7 |
+| Important | 6 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
 | In Progress (`loom:building`) | 10 |
 | Held, no other bucket | 10 |
 | PRs awaiting review | 0 |
 | Approved PRs awaiting merge | 3 |
-| Curated | 17 |
+| Curated | 16 |
 | Architect / Hermit proposals | 2 |
 | Active epics | 2 |
 <!-- guide:plan-body:end -->
