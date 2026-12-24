@@ -618,6 +618,9 @@ jobs:
       - name: sim/tests/test_electrical_final_route_gate.py (issue #250 final-route electrical verdict gates digital P&R; replays recorded sessions)
         run: python3 sim/tests/test_electrical_final_route_gate.py
 
+      - name: sim/tests/test_digital_targets.py (issue #702 target registry of the digital physical chain -- four-word file set unchanged, depth-2 pins vs the synthesis record, P&R record binding per macro dir, derived SDF shift instance, stored bytes never committed)
+        run: python3 sim/tests/test_digital_targets.py
+
       - name: sim/tests/test_characterization_report.py (issue #291 aggregation + negative controls)
         run: python3 sim/tests/test_characterization_report.py
 

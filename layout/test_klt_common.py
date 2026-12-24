@@ -650,8 +650,9 @@ def check_sdf_record_names_each_klt_by_its_own_version() -> None:
     stubbed, so a record that takes the simulator's version for both, or the
     writer's for both, cannot pass -- and neither can a writer read routed
     through the simulator, which the simulator stub's call log would show.
-    The harness runs its real assembly path over the committed inputs, so
-    its own request-digest gate (``DECLARED_REQUEST``) is live here as well."""
+    The harness runs its real assembly path over the committed inputs of the
+    retired four-word macro (``--target fourword``: the one with a published
+    request reference), so its own request-digest gate is live here as well."""
     repo = Path(__file__).resolve().parent.parent
     sdf = load_entry_point(repo / _FV_SDF_RUNNER, "fv_sdf_cosim_502")
     cycles, phases = sdf.rtl_cosim.build_program(sdf.DEFAULT_SEED)
@@ -730,7 +731,7 @@ def check_sdf_record_names_each_klt_by_its_own_version() -> None:
                   mock.patch.object(sdf, "mint_behavioral_record", fake_mint),
                   contextlib.redirect_stdout(io.StringIO()),
                   contextlib.redirect_stderr(io.StringIO())):
-                rc = sdf.main(["--klt", sim_klt, "--emit-record"])
+                rc = sdf.main(["--klt", sim_klt, "--target", "fourword", "--emit-record"])
         except Exception as exc:
             rc = exc
         _check("the SDF harness assembles a record from a clean stubbed campaign",

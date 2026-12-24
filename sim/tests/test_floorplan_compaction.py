@@ -36,8 +36,9 @@ class HarnessGuard(unittest.TestCase):
             rc = h.main(["--request", str(STUDY / "requests" / "util55.json"), "--emit-record"])
         self.assertEqual(rc, 2)
         self.assertIn("refused", err.getvalue())
-        # default target unchanged
-        self.assertEqual(h.REQUEST, ROOT / "digital" / "flow" / "place-and-route" / "pnr-trng-digital-50khz.json")
+        # a study --request never replaces the default target's request
+        from digital_targets import DEFAULT_TARGET, target
+        self.assertEqual(h.REQUEST, target(DEFAULT_TARGET).request_path)
 
 
 class AreaModel(unittest.TestCase):
