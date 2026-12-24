@@ -11,6 +11,8 @@ Chronological record of recently merged pull requests and closed issues.
 
 ### 2026-12-24
 
+- **PR #978**: feat: route and verify the two-word digital macro, gate and SDF replay
+- **Issue #702** (closed): Route and electrically verify the production depth-2 digital macro, including functional and SDF replay
 - **PR #975**: fix: share one SPICE + fold and keep tokens after comments
 - **PR #974**: docs(ci): move ci.yml per-suite header into test docstrings
 - **PR #972**: refactor(layout): move PDK-free verdict logic into verify_whole_lib

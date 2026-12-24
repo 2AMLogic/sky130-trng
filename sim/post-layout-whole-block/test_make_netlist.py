@@ -13,14 +13,21 @@ no PDK and no GDS to verify:
   committed ``trng_whole.sim.ports.json``;
 * the committed ``trng_whole.sim.spice.gz`` header port order still equals
   the committed ``trng_whole.sim.ports.json`` order (the map's own comment
-  declares that it does).
+  declares that it does);
+* (issue #976) ``--check``'s failure diagnosis, with the extractor stubbed:
+  a differing netlist is reported as a layout change -- both GDS hashes
+  named, exit 1 -- when the GDS on disk is not the one the committed netlist
+  came from, and as the klt-build difference it always was when it is.
 
-The generator's own ``--check`` is deliberately NOT exercised here. It shells
+The generator's own ``--check`` is deliberately NOT run against a real
+extraction here (with the extractor stubbed, its klt-free half is: the
+``test_check_*`` functions). It shells
 out to ``klt extract`` over the PDK and the committed GDS, and it is a BYTE
 compare whose result is specific to the klt build that produced the committed
 netlist -- the top-level ``.SUBCKT`` port order is not reproducible across klt
 builds (klayout-tools#5534,
-``records/20261113-ports-order-klt-build.md``) -- so running it here would be
+``records/20261113-ports-order-klt-build.md``) -- and to the GDS that netlist
+came from (#976), so running it here would be
 red by construction on whatever klt a runner installs. What IS checkable with
 nothing installed is the half that actually rotted: an ``-o``-directed run
 wrote its port map over the committed ``trng_whole.sim.ports.json`` instead of
@@ -173,41 +180,126 @@ def test_ports_path_follows_output() -> None:
         "(restored)")
 
 
+CHECK_FRESH = ".SUBCKT trng_whole clk\nX1 clk 0 nfet\n.ENDS trng_whole\n"
+CHECK_STALE = CHECK_FRESH.replace("nfet", "pfet")
+# what only the klt-build diagnosis says (issue #478)
+KLT_BUILD_CASE = ("A DIFFERENT klt build is the expected cause",
+                  "Reproduce the committed bytes with",
+                  "re-run make-netlist.py -o and re-pin")
+# what only the layout-change diagnosis says (issue #976)
+LAYOUT_CHANGED = "the layout changed"
+
+
+def _check_tree(root: Path, raw: str, committed: str | None) -> dict:
+    """``patch.multiple`` targets for a ``--check`` over a stand-in tree.
+
+    The extractor is stubbed to return ``raw`` and the GDS is a stand-in
+    file (nothing but ``sha256_file`` reads it), so no klt, PDK or layout
+    is touched. ``committed`` is the text in the archive; ``None`` leaves
+    the archive absent.
+    """
+    request = root / "extract.request.json"
+    request.write_text(json.dumps({"pins": "clk"}))
+    gds = root / "stand-in.gds"
+    gds.write_bytes(b"not a GDS: only sha256_file reads it")
+    archive = root / "trng_whole.sim.spice.gz"
+    if committed is not None:
+        archive.write_bytes(gzip.compress(committed.encode()))
+    return {
+        "REPO": root,
+        "DEFAULT_OUT": root / "trng_whole.sim.spice",
+        "COMMITTED_GZ": archive,
+        "EXTRACT_REQUEST": request,
+        "GDS": gds,
+        "run_extract": _stub_extract(raw),
+        "klt_version": lambda: "test-klt",
+    }
+
+
+def _run_check(tree: dict) -> tuple[int, str]:
+    """``main(["--check"])`` under the ``_check_tree`` targets: (exit, stderr)."""
+    buf = io.StringIO()
+    with patch.multiple(mn, **tree), contextlib.redirect_stderr(buf):
+        rc = mn.main(["--check"])
+    return rc, buf.getvalue()
+
+
 def test_check_uses_committed_archive() -> None:
     """A leftover plain-text netlist must never affect the freshness result."""
-    fresh = ".SUBCKT trng_whole clk\nX1 clk 0 nfet\n.ENDS trng_whole\n"
-    stale = fresh.replace("nfet", "pfet")
     with tempfile.TemporaryDirectory() as td:
         root = Path(td)
-        local = root / "trng_whole.sim.spice"
-        archive = root / "trng_whole.sim.spice.gz"
-        request = root / "extract.request.json"
-        request.write_text(json.dumps({"pins": "clk"}))
-        with patch.multiple(
-            mn,
-            REPO=root,
-            DEFAULT_OUT=local,
-            COMMITTED_GZ=archive,
-            EXTRACT_REQUEST=request,
-            run_extract=_stub_extract(fresh),
-            klt_version=lambda: "test-klt",
-        ):
-            local.write_text(fresh)
-            archive.write_bytes(gzip.compress(stale.encode()))
-            with contextlib.redirect_stderr(io.StringIO()) as err:
-                assert mn.main(["--check"]) == 1, "local netlist masked a stale archive"
-            assert archive.name in err.getvalue()
-            assert "test-klt" in err.getvalue()
-            assert mn.PRODUCING_KLT_VERSION in err.getvalue()
+        # the producing GDS: a differing netlist is the klt-build case
+        tree = _check_tree(root, CHECK_FRESH, CHECK_STALE)
+        tree["PRODUCING_GDS_SHA256"] = mn.sha256_file(tree["GDS"])
+        local, archive = tree["DEFAULT_OUT"], tree["COMMITTED_GZ"]
+        local.write_text(CHECK_FRESH)
+        rc, err = _run_check(tree)
+        assert rc == 1, "local netlist masked a stale archive"
+        assert archive.name in err
+        assert "test-klt" in err
+        assert mn.PRODUCING_KLT_VERSION in err
 
-            archive.unlink()
-            with contextlib.redirect_stderr(io.StringIO()) as err:
-                assert mn.main(["--check"]) == 1, "missing archive passed verification"
-            assert archive.name in err.getvalue()
+        archive.unlink()
+        rc, err = _run_check(tree)
+        assert rc == 1, "missing archive passed verification"
+        assert archive.name in err
 
-            local.write_text(stale)
-            archive.write_bytes(gzip.compress(fresh.encode()))
-            assert mn.main(["--check"]) == 0, "stale local netlist hid a matching archive"
+        local.write_text(CHECK_STALE)
+        archive.write_bytes(gzip.compress(CHECK_FRESH.encode()))
+        assert _run_check(tree)[0] == 0, "stale local netlist hid a matching archive"
+
+
+def test_check_names_moved_gds() -> None:
+    """Issue #976: on another GDS, a differing netlist is a layout change.
+
+    The committed netlist was extracted from one GDS. Once the layout is
+    regenerated without re-deriving the netlist, ``--check`` differs on
+    every klt build -- and the message blamed the build and sent the
+    reader to re-run under the producing build, which differs too. A byte
+    compare is defined only for the input it was produced from, so with a
+    GDS sha other than the recorded one the message names the layout
+    change and both hashes, stays exit 1, and neither blames the klt
+    build nor tells the reader to re-run ``-o`` and re-pin.
+    """
+    with tempfile.TemporaryDirectory() as td:
+        root = Path(td)
+        tree = _check_tree(root, CHECK_FRESH, CHECK_STALE)
+        on_disk = mn.sha256_file(tree["GDS"])
+        assert on_disk != mn.PRODUCING_GDS_SHA256, "stand-in GDS collides with the pin"
+        rc, err = _run_check(tree)
+        assert rc == 1, "a moved GDS passed verification"
+        assert tree["COMMITTED_GZ"].name in err
+        assert tree["GDS"].name in err
+        assert LAYOUT_CHANGED in err
+        # both hashes: the GDS this run extracted, and the recorded one
+        assert on_disk in err
+        assert mn.PRODUCING_GDS_SHA256 in err
+        # this run's klt build is reported as context only
+        assert "test-klt" in err
+        for blamed in (*KLT_BUILD_CASE, mn.PRODUCING_KLT_VERSION,
+                       mn.PRODUCING_KLT_COMMIT, "uvx --from"):
+            assert blamed not in err, blamed
+
+
+def test_check_keeps_klt_build_diagnosis_on_producing_gds() -> None:
+    """Issue #976: on the producing GDS the klt-build diagnosis is unchanged."""
+    with tempfile.TemporaryDirectory() as td:
+        root = Path(td)
+        tree = _check_tree(root, CHECK_FRESH, CHECK_STALE)
+        tree["PRODUCING_GDS_SHA256"] = mn.sha256_file(tree["GDS"])
+        rc, err = _run_check(tree)
+        assert rc == 1
+        assert tree["COMMITTED_GZ"].name in err
+        assert "test-klt" in err and mn.PRODUCING_KLT_VERSION in err
+        assert f"@{mn.PRODUCING_KLT_COMMIT}" in err  # the uvx command
+        for said in KLT_BUILD_CASE:
+            assert said in err, said
+        assert LAYOUT_CHANGED not in err
+        # a GDS that cannot be read is not a GDS shown to have moved
+        tree["GDS"] = root / "absent.gds"
+        rc, err = _run_check(tree)
+        assert rc == 1
+        assert KLT_BUILD_CASE[0] in err and LAYOUT_CHANGED not in err
 
 
 def _committed_header_ports() -> list:
@@ -293,6 +385,8 @@ def main() -> int:
     test_body_rename()
     test_ports_path_follows_output()
     test_check_uses_committed_archive()
+    test_check_names_moved_gds()
+    test_check_keeps_klt_build_diagnosis_on_producing_gds()
     test_committed_header_matches_ports_json()
     print("test_make_netlist OK")
     return 0
