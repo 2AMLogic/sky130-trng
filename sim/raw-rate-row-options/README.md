@@ -33,11 +33,13 @@ rate across the 12 matched jitter and loaded-period points for option S.
 The [December 7 record](records/20261207-035302-4edc145d.md) compares both five-stage jitter baselines
 and distinguishes historical ss sizing from the 12-point minimum. It qualifies
 both analog XOR rate estimates and records the hot extracted raw_valid voltage
-alongside the 20 µs sampler-core power. The [current EE-review replay](records/20261221-053028-f83fecc8.md)
+alongside the 20 µs sampler-core power. The [EE-review replay](records/20261221-053028-f83fecc8.md)
 records the operator's rejection of the 50 kbps amendment, evaluates the historical
 accumulation ratios and the two-sided jitter sensitivity, and withholds a usable
 three-stage rate ceiling pending electrical and long-window evidence. It uses
-the same 39 archived units. The [December 21 local EE probes](records/20261221-055902-16d5a0f9.md)
+the same 39 archived units. The [port-rename correction](records/20261224-092826-7e6e5043.md)
+is the current interpretation: it supersedes that replay's reading of the hot
+extracted `raw_valid` port. The [December 21 local EE probes](records/20261221-055902-16d5a0f9.md)
 add 20 new schematic-level single-corner runs, including the two historical
 per-corner controls, the clocked-DFF buffer/load sweep and matched long/short
 jitter draws. All earlier records and their raw bundles are preserved.
@@ -114,10 +116,12 @@ pending the complete matched PVT grid and a decision record.
 - At the committed four-ring operating point (20 µs), the sampler core alone
   fails the retained < 500 µW whole-block target. At ff / 1.98 V on open_pdks
   `f6eeac7d`, schematic/extracted totals are 519.1/577.2 µW at −40 °C and
-  569.1/599.6 µW at +125 °C. These totals include the rings. In the hot
-  extracted run, `raw_valid` was 0.397 mV after capture with its D input
-  tied high. Each of the other three legs independently exceeds 500 µW.
-  [DR-0021](../../spec/decision-records/DR-0021-analog-active-power-budget.md)
+  569.1/599.6 µW at +125 °C. These totals include the rings, and all four
+  legs exceed 500 µW and count as failures. In the hot extracted run the port
+  named `raw_valid` read 0.397 mV: the committed PEX library puts that name on
+  the sampler whose D is `xo` (a captured LOW), and the `vdd`-tied sampler
+  drives `ring_bit1`, which read 1.98 V.
+  [DR-0021](../../spec/decision-records/DR-0021-analog-active-power-budget.md) records that decision.
 - For J, the lowest modeled Q among the 12 ring3 points occurs at ss / −40 °C / 1.62 V.
   All 12 gain ratios compare three-stage draws on open_pdks `f6eeac7d` with
   historical five-stage jitter and loaded periods on `c6d73a35`. At this corner

@@ -107,8 +107,9 @@
   — **Proposed**. Issue #239's ratification packet for `README.md`'s
   "Target specification (DRAFT)" table: every row, with the current README
   value, the measured/derived sky130 value cited to a committed file, and a
-  proposed disposition. Carries DR-0003's 50 kbps / ~78 kbps rate amendment
-  with its cost stated. Two-word drawn area awaits #702/#703, whole-block
+  proposed disposition. The operator rejected the 50 kbps amendment (R-A):
+  `> 1 Mbps` is retained, unmet. Two-word drawn area awaits #702/#703,
+  DR-0021 records the sampler-core active-power failure, whole-block
   active power awaits #308 under #174, and DR-0018 sets the standby limit.
   Routes min-entropy to #221 and the unmet streaming requirement to #909.
   Does not edit the README table.
