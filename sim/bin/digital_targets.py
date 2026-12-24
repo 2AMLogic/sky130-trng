@@ -48,6 +48,10 @@ class Target:
     repository-relative POSIX paths. ``declared_request`` is the public copy
     of the sanitized SDF request a new run must be byte-identical to, or
     None when no such copy has been published for this DUT yet.
+    ``clock_fail_ns`` is the clock period of the SDF harness's fast-clock
+    control: short enough that the SDF-annotated routed netlist fails the
+    oracle while the same run without the SDF passes. It is a property of
+    the routed design (its longest annotated path), measured per target.
     """
 
     name: str
@@ -56,6 +60,7 @@ class Target:
     tool_pins: str
     layout_dir: str
     declared_request: str | None = None
+    clock_fail_ns: int = 5
 
     @property
     def request_path(self) -> Path:
@@ -107,7 +112,10 @@ TARGETS = {
         request=f"{FLOW_DIR}/depth2/pnr-trng-digital-depth2.json",
         tool_pins=f"{FLOW_DIR}/depth2/tool-pins.json",
         layout_dir="layout/trng_digital_depth2",
-        declared_request=None),
+        declared_request=None,
+        # measured on the route of record: the annotated run passes 13/13 at
+        # 4 and 5 ns and fails 8/13 at 3 ns; the unannotated run passes at each
+        clock_fail_ns=3),
 }
 
 DEFAULT_TARGET = "depth2"

@@ -86,6 +86,10 @@ class Registry(unittest.TestCase):
         self.assertEqual(t.sdf_gz, t.layout_path / "trng_digital.sdf.gz")
         self.assertEqual(t.sta_json, t.layout_path / "sta.json")
         self.assertEqual(t.klt_out, t.request_path.parent / ".klt" / "place-and-route")
+        # the SDF harness's fast-clock control period is a property of the
+        # routed design: the four-word macro fails at 5 ns, depth-2 only below 4
+        self.assertEqual(dt.target("fourword").clock_fail_ns, 5)
+        self.assertEqual(t.clock_fail_ns, 3)
 
     def test_unknown_target_is_refused(self):
         with self.assertRaises(ValueError):

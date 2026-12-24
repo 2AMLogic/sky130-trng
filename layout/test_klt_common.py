@@ -678,7 +678,8 @@ def check_sdf_record_names_each_klt_by_its_own_version() -> None:
             return run
         annotated = sdf_opt is not None
         failing = variant == "delay-fail" or (
-            variant == "baseline" and env_extra["TRNG_FV_CLK_NS"] == str(sdf.CLK_FAIL_NS))
+            variant == "baseline" and env_extra["TRNG_FV_CLK_NS"] == str(
+                sdf.resolve_target("fourword").clock_fail_ns))
         status = "failed" if failing else "passed"
         report = {"status": "fail" if failing else "pass", "test_count": n_tests,
                   "passed_count": 0 if failing else n_tests,

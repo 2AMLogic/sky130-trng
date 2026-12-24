@@ -33,9 +33,11 @@ Runs (every one is a native `klt functional-verification` run, sequential):
                       every observed edge (proves the annotation reached that
                       instance/arc and nothing masks a changed SDF).
   ctl-delay-fail      +15000 ns on the same arc: the oracle MUST fail.
-  ctl-clock-5ns       SDF at 5 ns period MUST fail while the identical run
-                      WITHOUT the SDF (ctl-clock-5ns-unannotated) passes: the
-                      failure is caused by the back-annotated delays.
+  ctl-clock-<n>ns     SDF at the target's `clock_fail_ns` period MUST fail while
+                      the identical run WITHOUT the SDF
+                      (ctl-clock-<n>ns-unannotated) passes: the failure is
+                      caused by the back-annotated delays (5 ns for the
+                      four-word macro, 3 ns for depth-2).
 
 Fail-closed: a pin mismatch, missing tool, unclean baseline or an undetected
 control refuses to mint a record. Nothing here changes the ratified spec;
@@ -118,7 +120,8 @@ PNR_REQ = resolve_target("fourword").request_path
 
 CLK_DECLARED_NS = 20000       # = constraints.clock_period_ns of the P&R request
 CLK_FAST_NS = 8
-CLK_FAIL_NS = 5
+CLK_FAIL_NS = 5               # the four-word macro's fast-clock control period;
+                              # each target carries its own (Target.clock_fail_ns)
 SDF_CORNER = "typ"            # the SDF carries a single value per arc (min=typ=max)
 SHIFT_PS = 137
 SHIFT_FAIL_NS = 15000
@@ -323,6 +326,7 @@ def main(argv=None) -> int:
     args = ap.parse_args(argv)
     tgt = resolve_target(args.target)
     routed, sta_json, sdf_gz, pnr_req_path = tgt.routed_v, tgt.sta_json, tgt.sdf_gz, tgt.request_path
+    clk_fail, clk_fail_label = tgt.clock_fail_ns, f"clock-{tgt.clock_fail_ns}ns"
 
     for tool in (args.klt, "iverilog"):
         if shutil.which(tool) is None:
@@ -532,10 +536,10 @@ def main(argv=None) -> int:
            f"{fail['summary']['test_count']} tests failed: "
            f"{fail['summary']['failed_tests']}")
 
-    f5 = go("ctl-clock-5ns", "baseline", CLK_FAIL_NS)
-    f5n = go("ctl-clock-5ns-unannotated", None, CLK_FAIL_NS)
-    record("clock-5ns",
-           f"Compare annotated and unannotated runs at {CLK_FAIL_NS} ns; the failing path is unlocalized",
+    f5 = go(f"ctl-{clk_fail_label}", "baseline", clk_fail)
+    f5n = go(f"ctl-{clk_fail_label}-unannotated", None, clk_fail)
+    record(clk_fail_label,
+           f"Compare annotated and unannotated runs at {clk_fail} ns; the failing path is unlocalized",
            f5, f5["run"]["rc"] == 3 and f5["summary"]["failed"] > 0
            and (f5["sdf"] or {}).get("annotated") is True
            and f5n["run"]["rc"] == 0 and f5n["summary"]["status"] == "pass"
@@ -687,7 +691,7 @@ def main(argv=None) -> int:
     a("## What this record does and does not establish")
     a("")
     for line in COVERAGE:
-        a(f"- {line}")
+        a(f"- {line.replace('{clk_fail}', str(clk_fail))}")
     body = san("\n".join(L))
     print(body)
     print("\nverdict:", verdict, file=sys.stderr)
@@ -795,9 +799,9 @@ def main(argv=None) -> int:
                "{}-word FIFO design with the post-route SDF back-annotated (Icarus 13.0, single corner {}, "
                "20000 ns and 8 ns periods; annotation partial: no TIMINGCHECK), with a mistargeted SDF, an "
                "unannotated run, an exact +{} ps instance-level delay shift, a +{} ns delay shift and a "
-               "5 ns clock all behaving as controls. Not a PVT sweep; simulation-derived and provisional; "
+               "{} ns clock all behaving as controls. Not a PVT sweep; simulation-derived and provisional; "
                "DR-0004 remains Proposed."
-               ).format(n_cycles, n_phases, tgt.fifo_depth_words, corner, SHIFT_PS, SHIFT_FAIL_NS),
+               ).format(n_cycles, n_phases, tgt.fifo_depth_words, corner, SHIFT_PS, SHIFT_FAIL_NS, clk_fail),
         body_md=body, summary=summary,
         level="gate-simulation", supersedes=args.supersedes,
         seeds={"cosim_stimulus_seed": args.seed, "cocotb_random_seed": 1},
@@ -818,7 +822,7 @@ COVERAGE = [
     "+137 ps shift on one named flop's CLK->Q arc that moves exactly that output's latency by 137 ps while "
     "leaving the other probed outputs untouched. The latency probe covers registered outputs only: with "
     "SDF module paths active, cocotb value-change callbacks do not fire on the combinational outputs "
-    "(out_valid, alarm, gated); those are covered by the oracle comparison, the 5 ns clock control and "
+    "(out_valid, alarm, gated); those are covered by the oracle comparison, the {clk_fail} ns clock control and "
     "the delay-fail control, not by the probe.",
     "**Not a PVT sweep.** One SDF, one corner (the P&R request's), typ selector; nothing here "
     "says anything about ss/ff, voltage or temperature. The 16-corner STA remains the multi-corner timing "
@@ -826,12 +830,14 @@ COVERAGE = [
     "for it.",
     "**Setup/hold are not simulated.** Icarus 13.0 does not implement SDF TIMINGCHECK (all sections "
     "dropped; reported by the tool as `partial: true`). Metastability/violations of the characterised "
-    "limits are therefore invisible here; only the delay arcs (IOPATH) are exercised. The 8 ns pass and "
-    "5 ns fail points exercise successive falling-edge drive and observation with rising-edge capture.",
+        "limits are therefore invisible here; only the delay arcs (IOPATH) are exercised. The 8 ns pass and "
+    "{clk_fail} ns fail points exercise successive falling-edge drive and observation with rising-edge capture.",
     "The SDF carries zero INTERCONNECT (wire) delay at the committed corner: only cell arcs are timed. "
     "The independent census and the tool report above account for the removed zero-delay entries.",
-    "The directed program passes with annotation at 20000 ns and 8 ns. At 5 ns the annotated run "
-    "fails and its unannotated counterpart passes. The probes do not identify the failing path.",
+    "The directed program passes with annotation at 20000 ns and 8 ns. At {clk_fail} ns the annotated run "
+    "fails and its unannotated counterpart passes (the period is the target's `clock_fail_ns`: a property "
+    "of the routed design, since the two-word route still passes at 4 and 5 ns). The probes do not "
+    "identify the failing path.",
     "Functional / unit-delay records (#222) are untouched and remain the functional baseline.",
     "Simulation-derived; provisional until silicon. DR-0004 (digital section) is still Proposed, so no "
     "ratification-dependent claim (item 5) is made. No entropy claim.",
