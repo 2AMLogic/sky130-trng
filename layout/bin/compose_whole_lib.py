@@ -1124,6 +1124,40 @@ def area_verdict(model: Model, bbox: dict, ana_bbox: dict, dig_bbox: dict) -> di
 ANALOG_EVIDENCE = ("compose.response.json", "drc.json", "extract.json", "lvs.json", "erc.json")
 
 
+def klt_reconciliation(digital_klt: str, analog_klts: set[str]) -> str:
+    """Describe the macro builds as their committed records name them."""
+    if analog_klts == {digital_klt}:
+        lead = f"the committed records of both macros name klt {digital_klt}"
+    else:
+        lead = "the two macros were produced by different klt builds"
+    return (
+        lead + "; this composition only places and wires their committed GDS and re-extracts metal "
+        "connectivity, so it pins the composing klt rather than assuming the macro environments are identical."
+    )
+
+
+def pdk_reconciliation(macro_pdk: str, composing_pdk: str) -> str:
+    """Name where the routing and composing installs stand relative to the pin."""
+    if macro_pdk == composing_pdk:
+        ran = "the digital macro was routed, and this composition ran, on the install above"
+    else:
+        ran = (f"the digital macro was routed on {macro_pdk} while this composition ran on "
+               f"{composing_pdk}")
+    return (
+        f"layout/pdk.json pins open_pdks_commit while {ran}. The re-pin is tracked in #314; this "
+        "composition only places and wires the committed GDS, so the mismatch is recorded, not resolved."
+    )
+
+
+def analog_macro_klt_builds() -> set[str]:
+    """The distinct klt builds layout/sampler_core's committed evidence names."""
+    macro_dir = REPO_ROOT / "layout/sampler_core"
+    return {
+        (load_json(require_file(macro_dir / name)).get("provenance") or {}).get("klt_version", "unrecorded")
+        for name in ANALOG_EVIDENCE
+    }
+
+
 def analog_macro_klt() -> str:
     """Per-artifact klt builds recorded in layout/sampler_core/*.json.
 

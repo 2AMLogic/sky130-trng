@@ -64,6 +64,7 @@ artifacts from both files.
 
 from __future__ import annotations
 
+import json
 import os
 import re
 from collections import Counter, defaultdict
@@ -640,15 +641,18 @@ def lvs_pairing(lvs: dict, ports: list[str]) -> dict:
 
 
 def ongrid_resolution_detail(inp: InputsLike, pins: dict | None) -> str:
-    """L10's text. The build that generated ``sampler_core`` is not the build
-    that verified it; the four-word block keeps its committed wording."""
+    """L10's text. #181 is the historical grid fix; the placed ``sampler_core``
+    is attributed from its own committed provenance. The four-word block keeps
+    its committed wording."""
     if getattr(inp, "spec_dir_rel", SPEC_REL) == "layout/trng_whole" or not pins:
         build = (
             "(klt 0.6.0+g5edb557f91d0) with new provenance; this run re-verifies the composed stream on that build "
         )
     else:
+        macro = json.loads((REPO_ROOT / "layout/sampler_core/compose.response.json").read_text())
         build = (
-            "(klt 0.6.0+g5edb557f91d0, the build that generated that macro) with new provenance; this run "
+            "(klt 0.6.0+g5edb557f91d0). The sampler_core placed here is a later regeneration, whose committed "
+            f"layout/sampler_core/compose.response.json records klt {macro['provenance']['klt_version']}; this run "
             f"(klt {pins['klt_version']}) re-verifies the composed stream containing it "
         )
     return (

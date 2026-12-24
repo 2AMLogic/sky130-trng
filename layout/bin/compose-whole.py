@@ -85,6 +85,9 @@ from compose_whole_lib import (  # noqa: E402
     Model,
     _LAYER_KEY,
     analog_macro_klt,
+    analog_macro_klt_builds,
+    klt_reconciliation,
+    pdk_reconciliation,
     area_verdict,
     audit_interface,
     build_reference,
@@ -461,10 +464,7 @@ def compose_whole(fp: dict, spec_dir: Path, out_dir: Path, *, runner=run_klt) ->
             "sampler_core": {"klt": analog_macro_klt(),
                              "source": "layout/sampler_core/*.json provenance.klt_version"},
         },
-        "reconciliation": "the two macros were produced by different klt builds; this composition "
-                          "only places and wires their committed GDS and re-extracts metal "
-                          "connectivity, so it pins the composing klt rather than assuming the "
-                          "macro environments are identical.",
+        "reconciliation": klt_reconciliation(digital_pins["klt_version"], analog_macro_klt_builds()),
     }
     # issue #703: the two-word macro was routed on a newer open_pdks than
     # layout/pdk.json pins (#314). Recorded only when the two disagree, so the
@@ -480,11 +480,7 @@ def compose_whole(fp: dict, spec_dir: Path, out_dir: Path, *, runner=run_klt) ->
             "resolved_via": found.get("resolved_via"),
             "compatibility": compat.get("status") if isinstance(compat, dict) else compat,
         }
-        tool["open_pdks_reconciliation"] = (
-            "layout/pdk.json pins open_pdks_commit while the digital macro was routed, and this "
-            "composition ran, on the install above. The re-pin is tracked in #314; this composition "
-            "only places and wires the committed GDS, so the mismatch is recorded, not resolved."
-        )
+        tool["open_pdks_reconciliation"] = pdk_reconciliation(macro_pdk, found.get("version"))
     report = {
         "schema_version": 1,
         "top_cell": top,

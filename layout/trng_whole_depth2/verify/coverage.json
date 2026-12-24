@@ -2583,7 +2583,7 @@
       "id": "L10",
       "item": "analog-origin DRC history",
       "status": "resolved upstream, re-verified",
-      "detail": "The 5664 licon1.ongrid.1 findings #172 reported on sampler_core came from klayout-tools#2648 (cut centres off the 0.005 um grid). Issue #181 regenerated sampler_core on the fixed generator (klt 0.6.0+g5edb557f91d0, the build that generated that macro) with new provenance; this run (klt 0.8.0) re-verifies the composed stream containing it with the rule still enabled (licon1.ongrid.1 is in rules_checked) and finds 0 violations. No rule was waived, relaxed or removed."
+      "detail": "The 5664 licon1.ongrid.1 findings #172 reported on sampler_core came from klayout-tools#2648 (cut centres off the 0.005 um grid). Issue #181 regenerated sampler_core on the fixed generator (klt 0.6.0+g5edb557f91d0). The sampler_core placed here is a later regeneration, whose committed layout/sampler_core/compose.response.json records klt 0.8.0; this run (klt 0.8.0) re-verifies the composed stream containing it with the rule still enabled (licon1.ongrid.1 is in rules_checked) and finds 0 violations. No rule was waived, relaxed or removed."
     },
     {
       "id": "L11",

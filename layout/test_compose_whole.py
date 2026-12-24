@@ -47,6 +47,7 @@ import copy
 import functools
 import importlib.util
 import json
+import re
 import os
 import shutil
 import stat
@@ -528,7 +529,9 @@ def check_committed_evidence() -> None:
         _check("the macro-vs-pin open_pdks mismatch is recorded, naming the composing install",
                "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7" in tool["macro_open_pdks"]["trng_digital"]
                and "c6d73a35f524070e85faff4a6a9eef49553ebc2b" == tool["open_pdks_commit"]
-               and "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7" in tool["composing_open_pdks"]["version"]
+               and re.fullmatch(r"open_pdks [0-9a-f]{40}", tool["composing_open_pdks"]["version"])
+               and tool["open_pdks_reconciliation"] == cw.pdk_reconciliation(
+                   tool["macro_open_pdks"]["trng_digital"], tool["composing_open_pdks"]["version"])
                and "root" not in tool["composing_open_pdks"]
                and "/home/" not in json.dumps(tool["composing_open_pdks"]), tool["composing_open_pdks"])
     else:
@@ -633,11 +636,43 @@ def check_area_record_binding() -> None:
             _raises(f"a four-word {label} beside the two-word composition is rejected",
                     lambda tmp=tmp: area_record_lib.load_evidence(Path(tmp)), "no record written",
                     exc_type=SystemExit)
+    controls = f"{two}/verify/controls/controls.json"
+    for label, mutate in (
+        ("a duplicated fault control", lambda c: c.__setitem__(1, c[0])),
+        ("a missing fault control", lambda c: c.pop()),
+        ("an undetected fault control", lambda c: c[1].update(detected=False)),
+    ):
+        with tempfile.TemporaryDirectory() as tmp:
+            for name in files:
+                (Path(tmp) / name).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(root / name, Path(tmp) / name)
+            doc = json.loads((root / controls).read_text())
+            mutate(doc["controls"])
+            (Path(tmp) / controls).write_text(json.dumps(doc))
+            _raises(f"{label} is rejected", lambda tmp=tmp: area_record_lib.load_evidence(Path(tmp)),
+                    "no record written", exc_type=SystemExit)
+
+
+def check_tool_identities() -> None:
+    """Routing and composing PDKs stay separate; klt builds are not invented."""
+    routed, composed = "open_pdks " + "a" * 40, "open_pdks " + "b" * 40
+    ids = area_record_lib.pdk_identities({"macro_open_pdks": {"trng_digital": routed},
+                                          "composing_open_pdks": {"version": composed}})
+    _check("differing routing and composing PDKs are both carried into the record",
+           ids == {"open_pdks_digital_macro_route": routed, "open_pdks_composition": composed}, ids)
+    text = cw.pdk_reconciliation(routed, composed)
+    _check("the reconciliation names both differing installs",
+           f"routed on {routed}" in text and f"ran on {composed}" in text, text)
+    _check("equal macro builds are not called different",
+           "different klt builds" not in cw.klt_reconciliation("0.8.0", {"0.8.0"}))
+    _check("differing macro builds are called different",
+           "different klt builds" in cw.klt_reconciliation("0.8.0", {"0.8.0", "0.6.0"}))
 
 
 def main() -> int:
     check_mirror_transform()
     check_area_record_binding()
+    check_tool_identities()
     for variant, spec_dir in VARIANTS:
         if not (spec_dir / "report.json").is_file():
             _check(f"{variant}: committed composition present", False, spec_dir)

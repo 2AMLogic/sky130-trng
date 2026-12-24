@@ -18,7 +18,7 @@ sys.path.insert(0, str(REPO / "sim/bin"))
 sys.path.insert(0, str(REPO / "design"))
 sys.path.insert(0, str(REPO / "layout/bin"))
 from _hashing import sha256_file  # noqa: E402
-from area_record_lib import SPEC_REL, load_evidence  # noqa: E402
+from area_record_lib import SPEC_REL, load_evidence, pdk_identities  # noqa: E402
 import evidence_record as er  # noqa: E402
 
 ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
@@ -134,7 +134,7 @@ record = {
         "open_pdks_pin": rep["tool"]["open_pdks_commit"],
         "verification_klt": ver["tool_pins"]["klt_version"],
         "open_pdks_verification": ver["tool_pins"]["open_pdks_commit_installed"],
-        "open_pdks_macro_and_composition": rep["tool"]["composing_open_pdks"]["version"],
+        **pdk_identities(rep["tool"]),
         "open_pdks_reconciliation": rep["tool"]["open_pdks_reconciliation"],
     },
     "limits": [
@@ -186,6 +186,7 @@ GDS `{inputs['layout/sampler_core/sampler_core.gds']}`.
 {ver['coverage']['ports_clean']}/{ver['coverage']['ports']} ports clean; fault controls {record['verification']['fault_controls']['detected']}/{record['verification']['fault_controls']['run']} detected.
 
 Verification tools: klt {ver['tool_pins']['klt_version']}, open_pdks `{ver['tool_pins']['open_pdks_commit_installed']}`.
+Digital macro routed on `{rep['tool']['macro_open_pdks']['trng_digital']}`.
 Composing tools: klt {rep['tool']['klt']}, KLayout {rep['tool']['klayout_via_klt']}, open_pdks `{rep['tool']['composing_open_pdks']['version']}`
 (`layout/pdk.json` pins `{rep['tool']['open_pdks_commit']}`; re-pin tracked in #314).
 

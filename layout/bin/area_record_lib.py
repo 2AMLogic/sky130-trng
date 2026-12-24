@@ -7,6 +7,22 @@ from pathlib import Path
 from _hashing import sha256_file
 
 SPEC_REL = "layout/trng_whole_depth2"
+#: The fault controls ``verify-whole.py`` defines, each required exactly once.
+CONTROL_IDS = (
+    "swap-analog-ring-bits",
+    "swap-digital-bus-bits",
+    "swap-interface-reference",
+    "disconnect-raw-bit",
+    "short-ring-supply-to-logic-supply",
+)
+
+
+def pdk_identities(tool: dict) -> dict:
+    """The PDK the digital macro was routed on and the one that composed it."""
+    return {
+        "open_pdks_digital_macro_route": tool["macro_open_pdks"]["trng_digital"],
+        "open_pdks_composition": tool["composing_open_pdks"]["version"],
+    }
 
 
 def load_evidence(root: Path) -> tuple[dict, dict, dict, dict]:
@@ -45,6 +61,11 @@ def load_evidence(root: Path) -> tuple[dict, dict, dict, dict]:
          "verify.json used a different LVS reference")
     need(ctl["golden_gds_sha256"] == gds, "the fault controls ran on a different GDS")
     need(ctl["reference_sha256"] == reference, "the fault controls ran on a different LVS reference")
+    need(sorted(c["id"] for c in ctl["controls"]) == sorted(CONTROL_IDS),
+         "the fault-control report does not hold each expected control exactly once")
+    for control in ctl["controls"]:
+        need(control["detected"] is True and control["golden_unchanged"] is True,
+             f"fault control {control['id']} did not pass")
     need(ctl["all_detected"] is True and ctl["golden_gds_unchanged"] is True
          and ctl["baseline_rerun_after_controls"]["status"] == "match", "the fault controls did not pass")
     need(rep["area"]["area_mm2"] == 0.10314 and rep["area"]["result"] == "Unmet",

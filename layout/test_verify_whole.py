@@ -67,6 +67,7 @@ import drc_coverage_audit as A  # noqa: E402
 import physical_estimates as PE  # noqa: E402
 import physical_estimates_lib as PEL  # noqa: E402
 import _pex_rewrite as rw  # noqa: E402
+import area_record_lib  # noqa: E402
 import verify_whole_lib as V  # noqa: E402
 
 #: Every committed whole-block verification, checked against the same
@@ -1350,6 +1351,14 @@ def check_split_label_review() -> None:
         _check(f"{reason} blocks L15 review", V.warning_review({**ext, "nets": nets})["status"] == "UNREVIEWED")
 
 
+def check_area_record_control_ids() -> None:
+    """The area record requires exactly the controls this script defines."""
+    vw = _load_verify_whole(VERIFY.parent)
+    ids = [spec["id"] for spec in vw.control_specs(vw.Inputs())]
+    _check("area_record_lib.CONTROL_IDS matches verify-whole.py control_specs",
+           ids == list(area_record_lib.CONTROL_IDS), ids)
+
+
 def main() -> int:
     check_flatten()
     check_parse_subckts_folds_continuations()
@@ -1371,6 +1380,7 @@ def main() -> int:
             check_committed_evidence()
             check_committed_verdict_reproduces()
             check_committed_controls()
+            check_area_record_control_ids()
             check_committed_control_replays()
             check_committed_coverage_audit()
             check_committed_physical_estimates()

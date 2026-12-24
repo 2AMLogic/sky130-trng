@@ -43,7 +43,7 @@
         "source": "layout/sampler_core/*.json provenance.klt_version"
       }
     },
-    "reconciliation": "the two macros were produced by different klt builds; this composition only places and wires their committed GDS and re-extracts metal connectivity, so it pins the composing klt rather than assuming the macro environments are identical.",
+    "reconciliation": "the committed records of both macros name klt 0.8.0; this composition only places and wires their committed GDS and re-extracts metal connectivity, so it pins the composing klt rather than assuming the macro environments are identical.",
     "macro_open_pdks": {
       "trng_digital": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
     },
