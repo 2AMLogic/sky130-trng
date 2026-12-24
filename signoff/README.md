@@ -49,20 +49,28 @@ no_evidence`) and stays that way until every row is met. The citation is
 unpinned (no provenance block); the `characterization-report-check` CI job
 guards freshness by byte-diffing the envelope with the report.
 
-**Two-word FIFO status (#701, #702).** The four-word route supplied the digital
-DRC, LVS, power-delivery and SDF results. Those four citations are retired. The
-two-word macro is now routed and physically verified (#702: record
-`sim/digital-pnr/records/20261224-050637-ab12ca58`, geometry under
-`layout/trng_digital_depth2/`). `2.digital` (layout) and `3.digital` (DRC) cite
-it and are met. `4.digital` (LVS) cites it and renders **unmet / check_failed**:
-the signal compare matches with 0 errors, but klt 0.8.0's
-`power_connectivity.status` reads `mismatch` because the substrate-only `VNB`
-pin it keeps on abstracted stubs lands on unrelated conductors
-(klayout-tools#4571); `VPWR`, `VGND` and `VPB` carry no finding. Power delivery
-(`11.digital`) stays retired until the ERC flow is re-run on this macro, and
-`7.digital` until the two-word SDF record has a public request reference.
-Digital item 1 still fails: its synthesis inventory describes four-word
-netlists. The pinned 0.8.0 grader reports **11 of 22 T1 rows met**.
+**Two-word FIFO status (#701, #702; digital items 4 and 11 cited by #979).**
+The four-word route supplied the digital DRC, LVS, power-delivery and SDF
+results. Those four citations are retired. The two-word macro is routed and
+physically verified (#702: record `sim/digital-pnr/records/20261224-050637-ab12ca58`,
+geometry under `layout/trng_digital_depth2/`). `2.digital` (layout), `3.digital`
+(DRC), `4.digital` (LVS) and `11.digital` (power delivery) cite it and are met.
+`4.digital` cites the signoff LVS of #979: `status: match` and
+`power_connectivity.status: match` over `VPWR`, `VGND` and `VPB` on all 6390
+instances, run with klt 0.8.0 on the P&R harness's own abstract-cell
+extraction with the substrate-only `VNB` pin removed from the standard-cell
+stubs first. Under 0.8.0 that pin is bound to whatever conductor sits at the
+centre of its LEF box and lands on unrelated nets (klayout-tools#4571), so the
+harness's unedited report reads `mismatch` on `VNB` alone, and no klt release
+to date changes that (0.9.1 and 0.10.9 were tried: klayout-tools#10972). The
+removal is counted in `layout/trng_digital_depth2/lvs-run.json`; substrate
+continuity is checked by neither report. `11.digital` cites the native
+`klt erc` run on the committed
+two-word GDS (VPWR and VGND one island each, zero findings, both ties
+checked), `pnr.json` and the same `lvs.json`. `7.digital` stays uncited until
+the two-word SDF record has a public request reference (#771). Digital item 1
+still fails: its synthesis inventory describes four-word netlists. The pinned
+0.8.0 grader reports **13 of 22 T1 rows met**.
 
 **Four-word baseline (measured 2026-11-23 off the then-committed
 `t1-report.json`; the report is rendered on demand since issue #900, so
@@ -440,17 +448,19 @@ them):**
 Audit of the `layout/trng_digital/` envelopes against the 0.7.0 grader
 then in force and the vendored item rules (no new simulation; existing
 artifacts only). The two-word macro's envelopes (`layout/trng_digital_depth2/`,
-klt 0.8.0, issue #702) are cited first; the four-word rows below are history:
+klt 0.8.0; routed by #702, its supply ERC and signoff LVS added by #979) are
+cited first; the four-word rows below are history:
 
 | Row | Decision | Why |
 |---|---|---|
 | `3.digital` (two-word) | **cited** `layout/trng_digital_depth2/drc.json`, pin `sha256:2280d211…` | `klt drc` `status: clean`, 0 violations, deck `sky130` (`sha256:ba0f9788…`). The pin is `provenance.input.content_hash`, the sha256 of the committed `trng_digital_depth2/trng_digital.gds`. Curated-deck limits as below. |
-| `4.digital` (two-word) | **cited; renders `unmet` / `check_failed`** `layout/trng_digital_depth2/lvs.json`, pin `sha256:b7a0118c…` | `status: match`, 0 errors, engine `klayout` 0.30.14, vs the signal-pin-only routed gate-level Verilog; the pin is the sha256 of the extracted `trng_digital.layout.abstract.spice` that was compared. `power_connectivity.status: mismatch`: one finding, on the substrate-only `VNB` pin over 5865 instances, none on `VPWR`, `VGND` or `VPB`. Item 4 grades both verdicts, and this one is the honest mechanical result of abstract-cell extraction under 0.8.0 (klayout-tools#4571: fixed upstream in 0.9.0, past the 0.8.0 pin; the whole-block verifier strips the pin, see `layout/trng_whole/verify/README.md`). Not a rail defect; substrate continuity is unchecked either way. |
+| `4.digital` (two-word) | **cited** `layout/trng_digital_depth2/lvs.json`, pin `sha256:50476676…` (issue #979) | `status: match`, 0 errors, engine `klayout` 0.30.14, vs the signal-pin-only routed gate-level Verilog; the pin is the sha256 of `trng_digital.layout.lvs.spice`, the layout-side netlist compared. `power_connectivity.status: match` over `VPWR`, `VGND` and `VPB` on all 6390 instances, no finding. That netlist is the P&R harness's abstract-cell extraction with the substrate-only `VNB` pin removed from every standard-cell stub and instance before the compare (the whole-block verifier's `strip_substrate_pins`): under 0.8.0 the pin is bound by a LEF-box-centre probe and reaches `VGND` on 4457 instances and unrelated nets on 1408 (klayout-tools#4571), so the harness's own report reads `mismatch` on `VNB` alone, and re-extracting on 0.9.1 or 0.10.9 still leaves the pin on three nets (klayout-tools#10972). The removal is counted in `lvs-run.json` and disclosed here; the tool's status is never edited; substrate continuity is unchecked either way and `body_verification` is `unchecked`. Rail-swap and signal-swap controls on the compared netlist are both detected. |
 | `3.digital` | **four-word citation retired** `drc.json`, historical pin `sha256:c65e1581…` | `klt drc` `status: clean`, 0 violations, deck `sky130` (`sha256:ef7800eb…`). The pin is `provenance.input.content_hash`, the sha256 of the committed `trng_digital.gds`. |
 | `4.digital` | **four-word citation retired** `lvs.json`, historical pin `sha256:93fdea04…` | `status: match`, engine `klayout` 0.30.12, `power_connectivity.status: match`. The pin is the sha256 of the extracted `trng_digital.layout.abstract.spice` that was compared (`environment.layout_sha256`). |
 | `5.digital` | **not cited** | `sta.json` (16 Liberty corners, all `constrained`, non-negative setup/hold, SPEF-annotated) would grade `met` on its own, but item 5's digital rule is multi-corner STA *plus* a bit-exact functional suite. Native `klt functional-verification` reports now exist (issue #222, `sim/digital-functional-verification/records/20261009-120511-d9f51a4`; functional/unit-delay on the RTL and the routed netlist, not SDF-timed), so both halves were measured for the four-word RTL and four-word route, and again at depth two (#702: 16-corner STA in `layout/trng_digital_depth2/sta.json`; native functional-verification record `sim/digital-functional-verification/records/20261224-050913-a73c991c`, routed gate-level baseline pass). The row is **still not cited**: item 5's note requires a ratified specification and DR-0004 (the digital section) is `Proposed`; that condition is unmet and stays explicitly unmet. |
 | `7.digital` | **not cited** (retired by #701) | The #227 run and its #771 successor (`sim/digital-sdf-timed-verification/runs/20261203-173259-cf660393`) were measured on the routed netlist and oracle of the pre-#701 four-word-FIFO design. #701 changed `FIFO_DEPTH` to 2 (`digital/model/params.py`) and the RTL memories (`digital/rtl/trng_digital.v`) without re-running place-and-route, so that record no longer describes the current design and is **not re-pinned**: re-pinning would claim a 13/13 SDF-timed result that was never measured at depth 2. The record stays in `sim/` unedited (append-only history). Place-and-route and the SDF-timed run are now repeated on the two-word design (#702: `sim/digital-sdf-timed-verification/records/20261224-051210-eaaa7e59`, 13/13 at 20000 ns and 8 ns with the SDF annotated, five controls detected), but that record publishes no public sanitized request reference, because its oracle trace reproduces bytes already in the artifact store and stays private. The row therefore renders `unmet`/`no_evidence` until a request reference for the two-word netlist is published. |
-| `11.digital` | **four-word citations retired** `[erc.json, pnr.json, lvs.json]`, historical pins; the two-word macro's ERC has not been run `sha256:c65e1581…` (GDS) / `9d2b8aed…` (P&R input netlist) / `93fdea04…` | Native `klt erc --findings-only` (klt 0.7.0 at audit time) on the committed routed GDS: VPWR and VGND one island each, zero findings, stackup covers every PDN strap layer (met1/met4/met5) and DEF special-net layer (met1–met5), drawn-nwell tie (43 wells, 704 tapcells) and a 704-box native-substrate tie both `checked`, nothing `skipped`; `pnr.json` `power.pdn` true with tapcell `sky130_fd_sc_hd__tapvpwrvgnd_1`; `lvs.json` `power_connectivity: match`. Five isolated negative controls plus a clean baseline (disconnection, short, missing well tie, missing substrate tie, wrong-net tie) are all detected. Spec, generator, controls, reproduction and limits: `layout/trng_digital/ERC.md`. |
+| `11.digital` (two-word) | **cited** `[layout/trng_digital_depth2/erc.json, pnr.json, lvs.json]`, pins `sha256:2280d211…` (GDS) / `d7a158ae…` (P&R input netlist) / `50476676…` (LVS layout netlist) (issue #979) | Native `klt erc --findings-only --compact` (klt 0.8.0, the grading pin) on the committed two-word GDS: VPWR and VGND one island each, zero findings, stackup covers every PDN strap layer (met1/met4/met5) and DEF special-net layer (met1–met5), drawn-nwell tie (37 wells, 525 tapcells) and a 525-box native-substrate tie both `checked`, nothing `skipped`; `pnr.json` `power.pdn` true with tapcell `sky130_fd_sc_hd__tapvpwrvgnd_1`; `lvs.json` `power_connectivity: match` (the `4.digital` report, `VNB` removed). Five isolated negative controls plus a clean baseline (disconnection, short, missing well tie, missing substrate tie, wrong-net tie) are all detected. Spec, generator, controls, reproduction and limits: `layout/trng_digital_depth2/ERC.md`. |
+| `11.digital` | **four-word citations retired** `[layout/trng_digital/erc.json, pnr.json, lvs.json]`, historical pins `sha256:c65e1581…` (GDS) / `9d2b8aed…` (P&R input netlist) / `93fdea04…` | Native `klt erc --findings-only` (klt 0.7.0 at audit time) on the committed routed GDS: VPWR and VGND one island each, zero findings, stackup covers every PDN strap layer (met1/met4/met5) and DEF special-net layer (met1–met5), drawn-nwell tie (43 wells, 704 tapcells) and a 704-box native-substrate tie both `checked`, nothing `skipped`; `pnr.json` `power.pdn` true with tapcell `sky130_fd_sc_hd__tapvpwrvgnd_1`; `lvs.json` `power_connectivity: match`. Five isolated negative controls plus a clean baseline (disconnection, short, missing well tie, missing substrate tie, wrong-net tie) are all detected. Spec, generator, controls, reproduction and limits: `layout/trng_digital/ERC.md`. |
 | `pnr.json` | not a citation | No T1 row grades a `place-and-route` envelope by itself; it is the PDN provenance for 11.digital and the layout provenance for item 2. |
 | `1, 2, 6, 8, 9, 10` | unchanged | No klt verb / no aggregated artifact, as before. |
 
@@ -478,6 +488,45 @@ when a pinned live input changes. It fails if a retained run artifact changes
 or the decompressed SDF pin disagrees with the contents of the pinned archive.
 Milestone signoff requires a current citation and fails on live input drift.
 Records retain the hashes of their original inputs.
+
+**Coverage of the two-word ERC and signoff-LVS citations (issue #979)**
+
+- *Item 4 digital.* The reference is the signal-pin-only routed gate-level
+  Verilog, compared at standard-cell (black-box) level: `devices` counts are
+  0, 1837 layout nets vs 1823 reference nets, cell internals are not
+  compared. Warnings-only mismatches (35, `error_count: 0`):
+  `topology.power_only_pruned` (1; the fill and tap circuits removed),
+  `topology.reference_port_alias_joined` (33) and
+  `topology.top_level_pins_anchored` (1). `power_connectivity: match` is
+  per-instance pin-to-net correctness over `VPWR`, `VGND` and `VPB` on all
+  6390 instances, not rail/grid continuity or IR drop. **`VNB` is not
+  compared**: `layout/bin/lvs-digital-macro.py` removes it from the layout-side
+  stubs before the compare (5865 instances of 66 cell types; on 4457 it had
+  reached `VGND`, on 1408 an unrelated net: `rst_n` 315, `VPWR` 94, the rest
+  internal nets), because klt 0.8.0 binds that pin by a LEF-box-centre probe
+  (klayout-tools#4571). Substrate continuity is therefore unchecked, on the
+  P&R harness's unedited report as on this one; the substrate tie is the
+  ERC's. `body_verification` is `unchecked` (pre-extracted-netlist form). The
+  tool's report is never edited, the removal is counted in
+  `layout/trng_digital_depth2/lvs-run.json`, and two controls show what
+  remains is live: a `VPWR`/`VGND` swap on one instance fails
+  `power_connectivity`, an `A_N`/`B` swap on one `and3b_1` fails the signal
+  compare.
+- *Item 11 digital.* Producer and grader are both klt 0.8.0. The substrate tie
+  is a caller-asserted region (`checked_by_well_assertion`: sky130 has no
+  drawn p-well; 525 boxes derived from the GDS p-taps, each falsified by the
+  run; klt's `well_assertion_coverage` records that the boxes cover about
+  0.1 % of the top cell, far from a degenerate whole-extent assertion). The
+  ERC is `--findings-only`, so the antenna half did not run (`status:
+  not_checked`) and no gate-area claim is made; the committed report is the
+  native `--compact` output, not hand-pruned. Supply matching is by labels on
+  a flattened layout; VPB/VNB, latch-up and tap-spacing rules, fill rails and
+  cell-internal rails are not modeled. `pnr.json` records no GDS hash (link
+  is by identical tapcell count/DEF layers and the shared input hash). Full
+  list and cold-start reproduction: `layout/trng_digital_depth2/ERC.md`.
+- *Both rows* describe the two-word macro `trng_digital` alone. The grader
+  reports `input_verified: true` for the ERC and LVS parts and `null` for
+  `pnr.json`, whose input netlist lives in the artifact store, not the tree.
 
 **Coverage of the retired four-word DRC and LVS citations**
 

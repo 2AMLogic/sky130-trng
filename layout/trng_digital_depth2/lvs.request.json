@@ -1,0 +1,13 @@
+{
+  "layout": {
+    "netlist": "trng_digital.layout.lvs.spice",
+    "top": "trng_digital"
+  },
+  "reference": {
+    "netlist": "trng_digital.routed.v",
+    "form": "gate-level-verilog",
+    "library": "sky130_fd_sc_hd",
+    "top": "trng_digital",
+    "deck": "sky130"
+  }
+}

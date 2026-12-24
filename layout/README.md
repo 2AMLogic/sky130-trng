@@ -2326,9 +2326,11 @@ electrical repair of #236 in the request. It is **not** a `compose-cell.py`
 cell; it is reproduced by
 `python3 sim/digital-pnr/harness/pnr-and-verify.py --emit-record` (the default
 target, `depth2`; request and tool pins in
-`digital/flow/place-and-route/depth2/`, klt 0.8.0 from a worktree venv). The
-four-word macro in the next section (`layout/trng_digital/`) is retired
-evidence, left byte-for-byte as #166 delivered it because
+`digital/flow/place-and-route/depth2/`, klt 0.8.0 from a worktree venv). Its
+supply ERC and signoff LVS (issue #979) are reproduced by the commands in
+`trng_digital_depth2/ERC.md`. The four-word macro in the next section
+(`layout/trng_digital/`) is retired evidence, left byte-for-byte as #166
+delivered it because
 `layout/trng_whole/report.json` and the gate-model manifest pin its hashes;
 it is not the production digital partition.
 
@@ -2348,7 +2350,8 @@ harness stages before minting and in documentation edits since committed).
 |---|---|---|
 | Die / core / utilisation / wirelength | 44569.5 um2 / 39914.5 um2 / 43.83 % / 50395 um; 6390 DEF components (1793 placed cells, 525 tap cells, 4072 fillers); route DRC 0 after 7 detailed-route iterations, 0 antenna violations | `trng_digital_depth2/pnr.json` |
 | `klt drc --deck sky130` (curated deck, no fill/density) | clean, 0 violations | `trng_digital_depth2/drc.json` |
-| LVS, cell-level vs signal-pin-only netlist | match, 0 errors; `VPWR`, `VGND` and `VPB` each one net (klt's `power_connectivity` reads `mismatch` on the substrate-only `VNB` pin alone, see below) | `trng_digital_depth2/lvs.json` |
+| LVS, cell-level vs signal-pin-only netlist | P&R harness run: match, 0 errors, with klt's `power_connectivity` reading `mismatch` on the substrate-only `VNB` pin alone. Signoff re-run (issue #979) with `VNB` removed from the stubs: **match, 0 errors, `power_connectivity` match** over `VPWR`, `VGND` and `VPB` on all 6390 instances; rail-swap and signal-swap controls detected | `trng_digital_depth2/lvs.json`, `lvs-run.json` (harness run: the record's `power_connectivity`) |
+| Supply ERC, `klt erc --findings-only --compact` (klt 0.8.0) | `VPWR`, `VGND` one island each, 0 findings; the nwell tie (37 wells) and the substrate tie (525 asserted boxes) are both checked, nothing skipped; 5/5 negative controls detected | `trng_digital_depth2/erc.json`, `erc-supply-spec.json`, `erc-negative-controls.json` |
 | Post-route STA, 16 Liberty corners, extracted SPEF | 0 setup and 0 hold violations; worst setup slack 15957.6 ns (`ss_n40C_1v28`), worst hold slack 0.285 ns (`ff_n40C_1v95`); 1792/1792 design nets annotated | `trng_digital_depth2/sta.json` |
 | Final-route max-slew / max-capacitance audit, Liberty limits, 16 corners | clean: 0 and 0 violations at every corner | record, `electrical_final_route` |
 | Routed gate co-simulation (functional / unit-delay) vs the normative model | 4239 cycles, 0 mismatches | record, `gate_cosim` |
@@ -2356,14 +2359,24 @@ harness stages before minting and in documentation edits since committed).
 | Functional verification through `klt functional-verification` (RTL and routed netlist) | routed gate-level baseline passes bit-exact; negative and mutation controls detected | `sim/digital-functional-verification/records/20261224-050913-a73c991c` |
 | SDF-annotated routed netlist through `klt functional-verification` | 20000 ns and 8 ns pass byte-exact with the SDF annotated; mistargeted, removed, exact +137 ps shift, +15000 ns shift and 3 ns clock controls all detected | `sim/digital-sdf-timed-verification/records/20261224-051210-eaaa7e59` |
 
-**The `VNB` power-connectivity finding.** klt 0.8.0 keeps the substrate-only
-`VNB` pin on abstracted standard-cell stubs and binds it to whatever conductor
-sits at the centre of its LEF box (klayout-tools#4571, measured in
-`trng_whole/verify/README.md`). Its `power_connectivity.status` therefore reads
-`mismatch`, with one finding, on `VNB` only, over 5865 instances. No rail pin
-carries a finding: the harness gates on exactly that (a finding on `VPWR`,
-`VGND` or `VPB` fails the run) and records the tool's status unedited.
-Substrate continuity is not checked by this flow.
+**The `VNB` power-connectivity finding, and the signoff LVS.** klt 0.8.0 keeps
+the substrate-only `VNB` pin on abstracted standard-cell stubs and binds it to
+whatever conductor sits at the centre of its LEF box (klayout-tools#4571,
+measured in `trng_whole/verify/README.md`). On this macro the pin reaches
+`VGND` on 4457 of its 5865 instances and unrelated nets on the other 1408, so
+the P&R harness's own compare reads `power_connectivity.status: mismatch`, with
+one finding, on `VNB` only. No rail pin carries a finding: the harness gates on
+exactly that (a finding on `VPWR`, `VGND` or `VPB` fails the run), records the
+tool's status unedited, and its record summarises it. The committed `lvs.json`
+is the signoff re-run of issue #979 (`layout/bin/lvs-digital-macro.py`): the
+same compare on the same extraction with `VNB` removed from every stub and
+instance beforehand, as the whole-block verifier does, reading `match` on both
+verdicts. The removal is counted in `lvs-run.json`, the tool's status is never
+edited, and substrate continuity is checked by neither report: the substrate
+tie is the ERC's. No klt release clears the finding without the removal (0.9.1
+and 0.10.9 were tried: `VNB` then reaches three nets, klayout-tools#10972).
+`trng_digital_depth2/ERC.md` has the full account, the reproduction and the
+limits.
 
 **What the 0.531 ns request limit means.** `repair_design` runs once, in the
 place stage, with only the `tt_025C_1v80` Liberty loaded, and the slow corners
@@ -2375,10 +2388,13 @@ met with margin everywhere (smallest slew margin 0.30 ns at `ss_n40C_1v60`).
 **Where the evidence lives.** Geometry and the tool reports are committed in
 this directory: `trng_digital.gds`, `trng_digital.def`,
 `trng_digital.routed.v`, `trng_digital.spef.gz`, `trng_digital.sdf.gz`,
-`trng_digital.layout.abstract.spice` and `pnr`, `drc`, `extract`, `lvs`,
-`sta` `.json`. The run's negative controls, electrical audit with its 16
-per-corner OpenSTA logs, and the co-simulation transcripts are one private
-archive in the artifact store
+`trng_digital.layout.abstract.spice` (the harness's native extraction) and
+`pnr`, `drc`, `extract`, `sta` `.json`. The signoff LVS and ERC of issue #979
+add `trng_digital.layout.lvs.spice` (that extraction minus `VNB`),
+`lvs.request.json`, `lvs.json`, `lvs-run.json`, `erc-supply-spec.json`,
+`erc.json` and `erc-negative-controls.json`. The run's negative controls,
+electrical audit with its 16 per-corner OpenSTA logs, and the co-simulation
+transcripts are one private archive in the artifact store
 (`manifests/artifacts/digital-pnr-20261224-050637-ab12ca58.manifest.json`; member digests
 in the record's `private_evidence`).
 
