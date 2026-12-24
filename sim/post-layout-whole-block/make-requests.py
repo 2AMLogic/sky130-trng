@@ -67,12 +67,21 @@ The deck body is::
 generates the corner ``.meas`` cards from the request's ``measurements[]``
 -- which this script fills from ``program.py``.
 
+Every ``plan.json`` names two GDS, each under its own key (issue #982).
+``trng_whole_gds_sha256`` is the GDS the inlined netlist body was extracted
+from -- ``make-netlist.py``'s ``PRODUCING_GDS_SHA256`` -- and
+``trng_whole_layout_gds_sha256`` is ``layout/trng_whole/trng_whole.gds`` as
+it sits on disk when the plan is written. They differ once the layout is
+regenerated without re-deriving the netlist; the stamp a reader reconciles
+a run's netlist against is the first.
+
 Nothing here simulates anything.
 """
 from __future__ import annotations
 
 import argparse
 import gzip
+import importlib.util
 import json
 import math
 import re
@@ -114,6 +123,12 @@ from program import (  # noqa: E402
 
 NETLIST_BODY = HERE / "trng_whole.sim.spice"
 NETLIST_GZ = HERE / "trng_whole.sim.spice.gz"
+
+_mn_spec = importlib.util.spec_from_file_location("make_netlist", HERE / "make-netlist.py")
+MN = importlib.util.module_from_spec(_mn_spec)
+_mn_spec.loader.exec_module(MN)
+GDS = MN.GDS
+PRODUCING_GDS_SHA256 = MN.PRODUCING_GDS_SHA256
 
 LIB = "libs.tech/combined/sky130.lib.spice"
 PDK = "sky130A"
@@ -208,11 +223,34 @@ def grid_name(proc: str, temp_c: float, supply_v: float) -> str:
 EDGE_NS = P.PWL_EDGE_NS
 
 
+_NETLIST_TEXT: str | None = None
+
+
 def _netlist_text() -> str:
-    """The committed netlist body (gzip is the committed form; a plain copy wins if present)."""
-    if NETLIST_BODY.exists():
-        return NETLIST_BODY.read_text()
-    return gzip.decompress(NETLIST_GZ.read_bytes()).decode()
+    """The netlist body every deck inlines: the committed archive, which
+    ``make-netlist.py`` extracted from the GDS pinned as
+    ``PRODUCING_GDS_SHA256`` -- the hash a plan records as its source.
+
+    gzip is the committed form. A plain ``trng_whole.sim.spice`` next to it
+    is accepted only if it is byte-identical to the archive, in which case
+    it is the committed netlist and the pin describes it. Any other plain
+    copy comes from an extraction whose GDS is recorded nowhere, so no plan
+    could name its source: that raises ``ValueError`` before a request is
+    written (#982). Read once per process.
+    """
+    global _NETLIST_TEXT
+    if _NETLIST_TEXT is None:
+        committed = gzip.decompress(NETLIST_GZ.read_bytes())
+        if NETLIST_BODY.exists() and NETLIST_BODY.read_bytes() != committed:
+            raise ValueError(
+                f"{NETLIST_BODY.name} differs from the committed {NETLIST_GZ.name}: it is a "
+                f"netlist from another extraction, and the GDS the committed netlist was "
+                f"extracted from (sha256 {PRODUCING_GDS_SHA256}) does not describe it, so no "
+                f"plan could name its source. Remove it to generate from the archive, or "
+                f"commit it as {NETLIST_GZ.name} with make-netlist.py's "
+                f"PRODUCING_GDS_SHA256 re-pinned to the GDS it was extracted from")
+        _NETLIST_TEXT = committed.decode()
+    return _NETLIST_TEXT
 
 
 #: analog-chain probe (issue #431): the extract's device comments carry the
@@ -660,7 +698,8 @@ def make_request(name: str, outdir: Path, *, processes: list[str], temp_c: float
     plan = {
         "name": name,
         "netlist_sha256": sha256_file(outdir / "netlist.cir"),
-        "trng_whole_gds_sha256": sha256_file(REPO / "layout" / "trng_whole" / "trng_whole.gds"),
+        "trng_whole_gds_sha256": PRODUCING_GDS_SHA256,
+        "trng_whole_layout_gds_sha256": sha256_file(GDS),
         "program": {"t0_ns": P.T0_NS, "ts_ns": P.TS_NS, "cycles": len(cycles),
                     "t_stop_ns": P.t_stop_ns(cycles)},
         "analysis": request["analysis"],
@@ -749,6 +788,10 @@ def main(argv: list[str] | None = None) -> int:
     reqdir: Path = args.reqdir
     if reqdir.exists() and any(reqdir.iterdir()):
         ap.error(f"{reqdir} exists and is not empty; refusing to mix sets")
+    try:
+        _netlist_text()
+    except ValueError as exc:
+        ap.error(str(exc))
     if args.which in ("coupled-probe", "coupled-full"):
         cycles, _ = P.build_program()
         probe = args.which == "coupled-probe"

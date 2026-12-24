@@ -91,6 +91,18 @@ real install, ``TestAgainstRealPdk`` (skipped without it) checks every
 point names its pinned deck on disk and that the nominal point's model is
 the committed, measured gate model byte for byte.
 
+Issue #982: a plan names two GDS, each under its own key.
+``trng_whole_gds_sha256`` is the GDS the inlined netlist was extracted from
+(``make-netlist.py``'s ``PRODUCING_GDS_SHA256``) and
+``trng_whole_layout_gds_sha256`` is the composed layout on disk when the
+plan is written. The generator used to stamp the latter under the former's
+key, so a layout regenerated without re-deriving the netlist put one GDS's
+hash beside another GDS's netlist. The divergence is forced with a stand-in
+GDS rather than borrowed from the tree, where it lasts only until the
+netlist is re-derived; and a plain ``trng_whole.sim.spice`` that is not
+byte-identical to the committed archive refuses generation instead of
+inheriting the archive's pin.
+
 Pure Python: no klt, no PDK, no ngspice.
 """
 from __future__ import annotations
@@ -1180,26 +1192,34 @@ def test_coupled_request() -> None:
 def test_committed_coupled_artifacts_match_generator() -> None:
     """The committed coupled-probe request.json/plan.json must equal what the
     generator emits today (a freshly generated plan cannot detect a stale
-    committed one)."""
+    committed one).
+
+    The committed plans predate the layout GDS stamp (#982): the expected
+    plan gains it from the GDS on disk, while ``trng_whole_gds_sha256`` is
+    compared as committed -- it names the GDS the committed netlist came
+    from, the pin -- and is no longer overwritten with the layout's hash.
+    """
     committed = HERE / "runs/20261121-coupled-probe/requests/coupled-probe"
+    layout_gds_sha = sha256_file_text(mr.GDS)
     with tempfile.TemporaryDirectory(prefix="test-make-requests-coupled-") as tmp:
         with contextlib.redirect_stdout(io.StringIO()):
             assert mr.main([str(Path(tmp) / "c"), "--set", "coupled-probe"]) == 0
         fresh = Path(tmp) / "c" / "coupled-probe"
         assert json.loads((fresh / "request.json").read_text()) == json.loads((committed / "request.json").read_text())
         # plan.json is historical evidence (byte-stable): the current plan differs
-        # by intentional metadata/pin updates (#682 boundary_load_option; #383 0.8.0 trng_whole.gds sha256).
-        whole_gds_sha = hashlib.sha256((mr.REPO / "layout" / "trng_whole" / "trng_whole.gds").read_bytes()).hexdigest()
+        # by intentional metadata updates (#682 boundary_load_option) and by the
+        # layout GDS stamp the committed plans predate (#982).
         expected = json.loads((committed / "plan.json").read_text())
         expected["reductions"]["input_load"] = (
             "Liberty input-pin capacitance per d_genlut input; the DR-0017 "
             "boundary-load choice is settled as option 2 (#595, see boundary_load_option)")
         expected["boundary_load_option"] = mr.PVT.boundary_load_block()
-        expected["trng_whole_gds_sha256"] = whole_gds_sha
+        expected["trng_whole_layout_gds_sha256"] = layout_gds_sha
+        assert expected["trng_whole_gds_sha256"] == mr.PRODUCING_GDS_SHA256
         assert json.loads((fresh / "plan.json").read_text()) == expected
         # the runs measured on the fleet on 2026-11-28: request and deck are
-        # what the generator emits today, plan differs only by the 0.8.0
-        # trng_whole.gds sha256 metadata stamp, and the committed report ran that deck
+        # what the generator emits today, plan differs only by the layout GDS
+        # stamp, and the committed report ran that deck
         for mode in ("coupled-probe", "coupled-full"):
             out = Path(tmp) / mode
             with contextlib.redirect_stdout(io.StringIO()):
@@ -1207,13 +1227,121 @@ def test_committed_coupled_artifacts_match_generator() -> None:
             fresh, run = out / mode, HERE / f"runs/20261128-{mode}/requests" / mode
             assert json.loads((fresh / "request.json").read_text()) == json.loads((run / "request.json").read_text()), (mode, "request.json")
             expected_plan = json.loads((run / "plan.json").read_text())
-            expected_plan["trng_whole_gds_sha256"] = whole_gds_sha
+            expected_plan["trng_whole_layout_gds_sha256"] = layout_gds_sha
+            assert expected_plan["trng_whole_gds_sha256"] == mr.PRODUCING_GDS_SHA256, (mode, "plan.json")
             assert json.loads((fresh / "plan.json").read_text()) == expected_plan, (mode, "plan.json")
             plan = json.loads((fresh / "plan.json").read_text())
             deck = hashlib.sha256((fresh / "netlist.cir").read_bytes()).hexdigest()
             report = json.loads((HERE / f"runs/20261128-{mode}/report.json").read_text())
             assert report["environment"]["netlist_sha256"] == plan["netlist_sha256"] == deck, mode
             assert report["environment"]["remote"]["state"] == "done"
+
+
+def _rate_probe_plan(out: Path, gds: Path) -> dict:
+    """A freshly generated ``rate-probe`` plan, with ``gds`` as the layout on disk."""
+    with mock.patch.object(mr, "GDS", gds), contextlib.redirect_stdout(io.StringIO()):
+        assert mr.main([str(out), "--set", "rate-probe"]) == 0
+    return json.loads((out / "rate-probe-batch" / "plan.json").read_text())
+
+
+def test_plan_names_the_netlists_producing_gds() -> None:
+    """Issue #982: the two GDS stamps of a plan each name their own GDS.
+
+    ``trng_whole_gds_sha256`` is the provenance of the netlist the deck
+    inlines: the GDS ``make-netlist.py`` extracted the committed archive
+    from (``PRODUCING_GDS_SHA256``). ``trng_whole_layout_gds_sha256`` is
+    ``layout/trng_whole/trng_whole.gds`` as it sits on disk. The generator
+    used to hash the file on disk under the provenance key, so once the
+    layout was regenerated without re-deriving the netlist a fresh plan
+    paired one GDS's hash with another GDS's netlist. The divergence is
+    forced with a stand-in GDS: on the tree it lasts only until the netlist
+    is re-derived, and the test must not go quiet that day. Three requests
+    are generated: on the tree as it stands; with the stand-in as the layout,
+    where only the layout stamp may differ from the first; and with the pin
+    moved to the stand-in, where the two stamps agree.
+    """
+    pin = mr.PRODUCING_GDS_SHA256
+    with tempfile.TemporaryDirectory(prefix="test-gds-stamps-") as tmp:
+        root = Path(tmp)
+        stand_in = root / "stand-in.gds"
+        stand_in.write_bytes(b"not a GDS: only sha256_file reads it")
+        moved = sha256_file_text(stand_in)
+        assert moved != pin, "stand-in GDS collides with the pin"
+
+        tree = _rate_probe_plan(root / "tree", mr.GDS)
+        assert tree["trng_whole_gds_sha256"] == pin, (
+            "the plan does not name the committed netlist's producing GDS")
+        assert tree["trng_whole_layout_gds_sha256"] == sha256_file_text(mr.GDS)
+
+        plan = _rate_probe_plan(root / "moved", stand_in)
+        assert plan["trng_whole_gds_sha256"] == pin != moved, (
+            "the plan names the layout on disk as the source of a netlist "
+            "extracted from another GDS")
+        assert plan["trng_whole_layout_gds_sha256"] == moved
+        flat = gzip.decompress(mr.NETLIST_GZ.read_bytes()).decode()
+        assert plan["flat_whole_netlist_sha256"] == sha256_text(flat), (
+            "the pin does not describe the netlist the deck inlined")
+        del tree["trng_whole_layout_gds_sha256"], plan["trng_whole_layout_gds_sha256"]
+        assert plan == tree, "a layout change moved more than the layout stamp"
+
+        with mock.patch.object(mr, "PRODUCING_GDS_SHA256", moved):
+            agree = _rate_probe_plan(root / "agree", stand_in)
+        assert agree["trng_whole_gds_sha256"] == agree["trng_whole_layout_gds_sha256"] == moved
+
+
+def test_override_netlist_does_not_inherit_the_committed_pin() -> None:
+    """Issue #982: a plain ``trng_whole.sim.spice`` is inlined in place of the
+    archive, and must not carry the archive's producing GDS with it.
+
+    ``_netlist_text()`` prefers the plain copy -- ``make-netlist.py -o``'s
+    default output, gitignored -- so a locally regenerated netlist was
+    inlined while the plan named the committed netlist's GDS as its source.
+    The plain copy is the committed netlist only if it is byte-identical to
+    the archive, and only then does ``PRODUCING_GDS_SHA256`` describe it. Any
+    other plain copy comes from an extraction whose GDS is recorded nowhere:
+    generation refuses, naming the file, and writes nothing -- through
+    ``main()`` before any set writes, and through a direct ``make_request()``
+    before its directory exists.
+    """
+    archive = gzip.decompress(mr.NETLIST_GZ.read_bytes())
+    with tempfile.TemporaryDirectory(prefix="test-override-netlist-") as tmp:
+        root = Path(tmp)
+        plain = root / mr.NETLIST_BODY.name
+        saved = mr._NETLIST_TEXT
+        try:
+            with mock.patch.object(mr, "NETLIST_BODY", plain):
+                plain.write_bytes(archive)
+                mr._NETLIST_TEXT = None
+                same = _rate_probe_plan(root / "same", mr.GDS)
+                assert same["trng_whole_gds_sha256"] == mr.PRODUCING_GDS_SHA256, (
+                    "a byte-identical plain copy is the committed netlist, and the pin names it")
+                assert same["flat_whole_netlist_sha256"] == sha256_text(archive.decode())
+                plain.write_bytes(archive + b"* device instance re-extracted\n")
+                mr._NETLIST_TEXT = None
+                out, err = root / "other", io.StringIO()
+                rc: object = None
+                with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+                    try:
+                        rc = mr.main([str(out), "--set", "rate-probe"])
+                    except SystemExit as exc:
+                        rc = exc
+                assert isinstance(rc, SystemExit) and rc.code == 2, (rc, err.getvalue())
+                assert (f"{plain.name} differs from the committed {mr.NETLIST_GZ.name}"
+                        in err.getvalue()), err.getvalue()
+                assert mr.PRODUCING_GDS_SHA256 in err.getvalue(), err.getvalue()
+                assert not out.exists(), "a request was written for an unattributed netlist"
+                mr._NETLIST_TEXT = None
+                try:
+                    mr.make_request("direct", root / "direct", processes=["tt"], temp_c=27.0,
+                                    supply=1.8, backend="batch", analysis_args="1n", header=[],
+                                    cycles=P.build_program(6)[0])
+                except ValueError as exc:
+                    assert plain.name in str(exc) and mr.NETLIST_GZ.name in str(exc), exc
+                else:
+                    raise AssertionError("a plain netlist that is not the archive was inlined")
+                assert not (root / "direct").exists()
+        finally:
+            mr._NETLIST_TEXT = saved
 
 
 # ---------------------------------------------------------------------------
@@ -2306,6 +2434,8 @@ def sha256_file_text(path: Path) -> str:
 def main() -> int:
     test_coupled_request()
     test_committed_coupled_artifacts_match_generator()
+    test_plan_names_the_netlists_producing_gds()
+    test_override_netlist_does_not_inherit_the_committed_pin()
     test_standalone_waveform_bytes()
     test_capture_points_sit_at_a_rail()
     test_change_emits_hold_then_edge()
