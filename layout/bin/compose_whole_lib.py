@@ -1136,8 +1136,40 @@ def klt_reconciliation(digital_klt: str, analog_klts: set[str]) -> str:
     )
 
 
-def pdk_reconciliation(macro_pdk: str, composing_pdk: str) -> str:
+def pdk_tool_entries(legacy: bool, macro_pdk, pinned: str, find) -> dict:
+    """The open_pdks identity keys of a composition report's ``tool`` subtree.
+
+    Every composition but the historical four-word one records both observed
+    identities, whether or not they match the ``layout/pdk.json`` pin (the
+    area record reads them). The four-word report gains them only on a
+    mismatch, so its committed bytes are unchanged. ``find`` returns the
+    ``klt pdk find`` report and is called only when the keys are recorded.
+    The composing install is named by version and resolution source, never by
+    its path.
+    """
+    known = isinstance(macro_pdk, str)
+    if legacy and (not known or pinned in macro_pdk):
+        return {}
+    if not known:
+        raise BuildError("the digital tool pins must name open_pdks (issue #703)")
+    found = find()
+    compat = found.get("compatibility")
+    return {
+        "macro_open_pdks": {"trng_digital": macro_pdk},
+        "composing_open_pdks": {
+            "version": found.get("version"),
+            "resolved_via": found.get("resolved_via"),
+            "compatibility": compat.get("status") if isinstance(compat, dict) else compat,
+        },
+        "open_pdks_reconciliation": pdk_reconciliation(macro_pdk, found.get("version"), pinned),
+    }
+
+
+def pdk_reconciliation(macro_pdk: str, composing_pdk: str, pinned: str) -> str:
     """Name where the routing and composing installs stand relative to the pin."""
+    if pinned in macro_pdk and pinned in str(composing_pdk):
+        return ("the digital macro was routed, and this composition ran, on the open_pdks_commit "
+                "layout/pdk.json pins.")
     if macro_pdk == composing_pdk:
         ran = "the digital macro was routed, and this composition ran, on the install above"
     else:

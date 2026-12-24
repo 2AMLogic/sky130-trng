@@ -39,8 +39,11 @@ under klt 0.8.0:
   instances after extraction (5410 of them had it on `VGND`, 455 on another
   net: `rst_n` 317, `vdd` 95 and a handful of others), so substrate
   continuity of the digital cells is checked by neither side here, exactly as
-  on the four-word block; the macro's supply ERC
-  (`layout/trng_digital_depth2/erc.json`) is where it is checked.
+  on the four-word block. The macro's supply ERC
+  (`layout/trng_digital_depth2/erc.json`) verifies only the declared ties:
+  `substrate_vgnd` checks that the 525 declared p-tap boxes (a caller-asserted
+  region) reach `VGND`. It models no `VNB` pin labels or per-cell internal
+  rails, so per-cell `VNB` continuity remains unverified.
 - **The disconnect control's cut** is on this block's `raw_bit` row
   (composed y = 51.655; 69.7 on the four-word block). The point is read from
   the interface table, not typed in.

@@ -526,12 +526,13 @@ def check_committed_evidence() -> None:
                    or "depth2/tool-pins.json" in path},
                binding)
         tool = report["tool"]
-        _check("the macro-vs-pin open_pdks mismatch is recorded, naming the composing install",
+        _check("both open_pdks identities are recorded, naming the composing install",
                "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7" in tool["macro_open_pdks"]["trng_digital"]
-               and "c6d73a35f524070e85faff4a6a9eef49553ebc2b" == tool["open_pdks_commit"]
+               and re.fullmatch(r"[0-9a-f]{40}", tool["open_pdks_commit"])
                and re.fullmatch(r"open_pdks [0-9a-f]{40}", tool["composing_open_pdks"]["version"])
                and tool["open_pdks_reconciliation"] == cw.pdk_reconciliation(
-                   tool["macro_open_pdks"]["trng_digital"], tool["composing_open_pdks"]["version"])
+                   tool["macro_open_pdks"]["trng_digital"], tool["composing_open_pdks"]["version"],
+                   tool["open_pdks_commit"])
                and "root" not in tool["composing_open_pdks"]
                and "/home/" not in json.dumps(tool["composing_open_pdks"]), tool["composing_open_pdks"])
     else:
@@ -656,13 +657,24 @@ def check_area_record_binding() -> None:
 def check_tool_identities() -> None:
     """Routing and composing PDKs stay separate; klt builds are not invented."""
     routed, composed = "open_pdks " + "a" * 40, "open_pdks " + "b" * 40
-    ids = area_record_lib.pdk_identities({"macro_open_pdks": {"trng_digital": routed},
-                                          "composing_open_pdks": {"version": composed}})
-    _check("differing routing and composing PDKs are both carried into the record",
-           ids == {"open_pdks_digital_macro_route": routed, "open_pdks_composition": composed}, ids)
-    text = cw.pdk_reconciliation(routed, composed)
+    # composer -> record, with the pin differing from and matching the macro
+    for label, pinned, run in (("differing from the pin", "c" * 40, composed),
+                               ("matching the pin", "a" * 40, routed),
+                               ("macro on the pin, composed elsewhere", "a" * 40, composed)):
+        tool = cw.pdk_tool_entries(False, routed, pinned, lambda run=run: {"version": run})
+        ids = area_record_lib.pdk_identities(tool)
+        _check(f"both PDK identities reach the record: {label}",
+               ids == {"open_pdks_digital_macro_route": routed, "open_pdks_composition": run}
+               and tool["open_pdks_reconciliation"] == cw.pdk_reconciliation(routed, run, pinned), tool)
+    _check("the four-word report gains no PDK keys when its macro matches the pin",
+           cw.pdk_tool_entries(True, routed, "a" * 40, lambda: {}) == {})
+    _raises("a two-word macro without an open_pdks identity is rejected",
+            lambda: cw.pdk_tool_entries(False, None, "a" * 40, lambda: {}), "open_pdks")
+    text = cw.pdk_reconciliation(routed, composed, "c" * 40)
     _check("the reconciliation names both differing installs",
            f"routed on {routed}" in text and f"ran on {composed}" in text, text)
+    text = cw.pdk_reconciliation(routed, routed, "a" * 40)
+    _check("matching installs are not called a mismatch", "mismatch" not in text and "#314" not in text, text)
     _check("equal macro builds are not called different",
            "different klt builds" not in cw.klt_reconciliation("0.8.0", {"0.8.0"}))
     _check("differing macro builds are called different",

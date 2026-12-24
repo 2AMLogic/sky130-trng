@@ -2492,8 +2492,9 @@ the coverage.
 | Area vs `< 0.05 mm2` | **Unmet**: **0.10314 mm2** (344.3 x 299.565 um, 2.06x), 18.2 % below the four-word block's 0.126141 mm2 (`layout/trng_whole/report.json`; cited as 0.126116 mm2 before that block's klt 0.8.0 regeneration); the two macro bboxes sum to 0.063871 mm2, so no placement of these unchanged macros meets the target | `trng_whole_depth2/report.json` `area`, `sim/post-layout-whole-block/records/20261224-135140-ae7270a8.json` |
 
 Not done for this block: post-layout PVT characterization, dynamic power and
-IR (#174 / #307 / #308 have run on the four-word `layout/trng_whole/` only),
-and the analog half is still the unfolded `sampler_core` (#609, #611). The
+IR. On the four-word `layout/trng_whole/` only, the coupled PVT matrix (#307)
+and a partial static IR run (#174, assumed ring loads, no digital load) have
+run; measured-current IR and dynamic power (#308) are outstanding on both. Also, the analog half is still the unfolded `sampler_core` (#609, #611). The
 open_pdks pin mismatch (`layout/pdk.json` `c6d73a35…` vs the macro's and this
 block's `f6eeac7d…`, #314) is recorded in `report.json` `tool`.
 

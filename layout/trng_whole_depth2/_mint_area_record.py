@@ -143,7 +143,9 @@ record = {
         "Mixed-level LVS at a declared boundary: analog at transistor level, digital at standard-cell level; cell internals, "
         "substrate/VNB and device bodies are not compared (layout/trng_whole_depth2/verify/coverage.md).",
         "The analog half is the committed, unfolded sampler_core; the rep65 + F1 configuration (#609, #611) is not measured here.",
-        "No post-layout PVT, power or IR characterization of this block exists; #174 / #307 / #308 ran on the four-word layout/trng_whole.",
+        "No post-layout PVT, power or IR characterization of this block exists. On the four-word layout/trng_whole only: the coupled "
+        "PVT matrix (#307) and a partial static IR run (#174) with assumed ring loads and no digital load. Measured-current IR "
+        "and dynamic power (#308) are outstanding on both blocks.",
         "Provisional until silicon.",
     ],
 }
@@ -188,7 +190,8 @@ GDS `{inputs['layout/sampler_core/sampler_core.gds']}`.
 Verification tools: klt {ver['tool_pins']['klt_version']}, open_pdks `{ver['tool_pins']['open_pdks_commit_installed']}`.
 Digital macro routed on `{rep['tool']['macro_open_pdks']['trng_digital']}`.
 Composing tools: klt {rep['tool']['klt']}, KLayout {rep['tool']['klayout_via_klt']}, open_pdks `{rep['tool']['composing_open_pdks']['version']}`
-(`layout/pdk.json` pins `{rep['tool']['open_pdks_commit']}`; re-pin tracked in #314).
+(`layout/pdk.json` pins `{rep['tool']['open_pdks_commit']}`).
+{rep['tool']['open_pdks_reconciliation']}
 
 ## Limits
 

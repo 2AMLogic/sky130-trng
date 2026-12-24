@@ -87,7 +87,8 @@ from compose_whole_lib import (  # noqa: E402
     analog_macro_klt,
     analog_macro_klt_builds,
     klt_reconciliation,
-    pdk_reconciliation,
+    pdk_tool_entries,
+    is_legacy_four_word,
     area_verdict,
     audit_interface,
     build_reference,
@@ -466,21 +467,10 @@ def compose_whole(fp: dict, spec_dir: Path, out_dir: Path, *, runner=run_klt) ->
         },
         "reconciliation": klt_reconciliation(digital_pins["klt_version"], analog_macro_klt_builds()),
     }
-    # issue #703: the two-word macro was routed on a newer open_pdks than
-    # layout/pdk.json pins (#314). Recorded only when the two disagree, so the
-    # four-word report (whose macro and pin agree) is unchanged. The composing
-    # install is named by version and resolution source, never by its path.
-    macro_pdk = digital_pins.get("open_pdks")
-    if isinstance(macro_pdk, str) and pdk["open_pdks_commit"] not in macro_pdk:
-        found = pdk_find("sky130A", env=env, warn=False)
-        compat = found.get("compatibility")
-        tool["macro_open_pdks"] = {"trng_digital": macro_pdk}
-        tool["composing_open_pdks"] = {
-            "version": found.get("version"),
-            "resolved_via": found.get("resolved_via"),
-            "compatibility": compat.get("status") if isinstance(compat, dict) else compat,
-        }
-        tool["open_pdks_reconciliation"] = pdk_reconciliation(macro_pdk, found.get("version"))
+    # issue #703: routing and composing open_pdks identities (#314).
+    tool.update(pdk_tool_entries(
+        is_legacy_four_word(model.spec_dir, model.dig), digital_pins.get("open_pdks"),
+        pdk["open_pdks_commit"], lambda: pdk_find("sky130A", env=env, warn=False)))
     report = {
         "schema_version": 1,
         "top_cell": top,
