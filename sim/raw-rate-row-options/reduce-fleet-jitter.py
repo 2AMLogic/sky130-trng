@@ -6,9 +6,12 @@
 
 REQDIR holds the 21 requests of make-ee-jitter-requests.py plus the exact
 committed control deck in ``baseline-ctrl5/`` (``--prepare-baseline REQDIR``).
-A slot's response is ``report.json`` (``klt sim --batch-set``) or
-``resp.json`` (single ``klt sim``). A slot with no usable response is listed
-with its error; a failed baseline control withholds every conclusion.
+``klt sim --batch-set`` responses are located through the aggregate envelopes
+saved as ``REQDIR/set-*.json`` (``requests[].report``; run from REQDIR); a
+single ``klt sim`` response is ``<slot>/resp.json`` or ``<slot>/report.json``.
+A slot with no usable response is listed with its error; a failed baseline
+control withholds every conclusion. No record is minted when a slot has neither
+a response nor a recorded error, or when no slot has a usable response.
 """
 from __future__ import annotations
 
@@ -85,7 +88,8 @@ def verify(name, plan, resp, deck: Path, request_path: Path):
         expected, _ = RD.MR.request_for("ctrl5", -40.0, 1.62)
         require(deck.read_text() == RD.MR.build_deck("ctrl5", 1.62), f"{name}: deck is not the control deck")
     else:
-        vehicle, run = name[:len("ctrl5-ss")], name[len("ctrl5-ss-"):]
+        vehicle = next(v for v in VEHICLES if name.startswith(f"{v}-"))
+        run = name[len(vehicle) + 1:]
         config, proc = vehicle.split("-")
         noise_on = not run.endswith("-off")
         stop = "25u" if run.startswith("long") else "160n"
@@ -137,6 +141,7 @@ def long_pair(on_times, off_times):
     lags = sorted({*LAGS, lag20})
     on, off = EE.accumulation(on_times, lags), EE.accumulation(off_times, lags)
     require(min(on["span_s"], off["span_s"]) >= 20e-6, "long pair did not span 20 us")
+    require(on["lags"]["1"]["sigma_s"] > 0, "noise-on long draw has zero sigma_1")
     var1 = on["lags"]["1"]["sigma_s"] ** 2 - off["lags"]["1"]["sigma_s"] ** 2
     rows = {}
     for k in lags:
@@ -162,6 +167,7 @@ def vehicle_summary(vehicle, measured):
     if len(on) >= 2:
         sigma = [d["sigma_1_s"] for d in on]
         ratio = [d["ratio_8"] for d in on]
+        require(None not in ratio, f"{vehicle}: a noise-on short draw has zero sigma_1")
         spread = {"draws": len(on), "sigma_1_mean_s": statistics.mean(sigma),
                   "sigma_1_stdev_s": statistics.stdev(sigma), "sigma_1_min_s": min(sigma),
                   "sigma_1_max_s": max(sigma), "ratio_8_min": min(ratio), "ratio_8_max": max(ratio)}
@@ -299,18 +305,44 @@ def check_record(path, *, corners_dir=None):
     return 0
 
 
-def load_response(slot: Path):
-    for name in ("report.json", "resp.json"):
-        path = slot / name
-        if path.is_file() and path.stat().st_size:
-            return json.loads(path.read_text())
-    return {"error": {"code": "no_response", "message": "no response retained"}}
+def read_json(path: Path):
+    return json.loads(path.read_text()) if path.is_file() and path.stat().st_size else None
+
+
+def load_responses(reqdir: Path):
+    """Each slot's response, or ``None`` when REQDIR holds no trace of the slot."""
+    reports = {n: [read_json(reqdir / n / f) for f in ("report.json", "resp.json")] for n in SLOTS}
+    errors = {}
+    for envelope in sorted(reqdir.glob("set-*.json")):
+        for entry in (read_json(envelope) or {}).get("requests", []):
+            slot = Path(entry["request"]).parent.name
+            if slot not in reports:
+                continue
+            if entry.get("report"):
+                report = read_json(reqdir / entry["report"])
+                require(report is not None, f"{slot}: {envelope.name} names a missing report {entry['report']}")
+                reports[slot].append(report)
+            elif entry.get("error"):
+                errors[slot] = {"error": entry["error"]}
+    responses = {}
+    for slot, found in reports.items():
+        found = [r for r in found if r is not None]
+        usable = {json.dumps(r, sort_keys=True): r for r in found if response_error(r) is None}
+        require(len(usable) <= 1, f"{slot}: several different usable responses")
+        responses[slot] = next(iter(usable.values())) if usable else (
+            found[-1] if found else errors.get(slot))
+    return responses
 
 
 def emit(reqdir: Path):
-    chunks = [(n, json.loads((reqdir / n / "plan.json").read_text()), load_response(reqdir / n))
+    responses = load_responses(reqdir)
+    untraced = sorted(n for n, r in responses.items() if r is None)
+    require(not untraced, f"no record minted; no response or recorded error under {reqdir} for: "
+                          f"{', '.join(untraced)}")
+    chunks = [(n, json.loads((reqdir / n / "plan.json").read_text()), responses[n])
               for n in sorted(SLOTS)]
     result = reduce(chunks, lambda n: reqdir / n / "netlist.cir", lambda n: reqdir / n / "request.json")
+    require(len(result["missing"]) < len(SLOTS), "no record minted; no slot has a usable response")
     now, sha, rid = new_record_id(REPO)
     cdir = HERE / "corners" / rid
     write_corner_bundle(cdir, reqdir, chunks, records_dir=HERE / "records", rid=rid)

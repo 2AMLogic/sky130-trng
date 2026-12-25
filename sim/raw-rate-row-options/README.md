@@ -291,16 +291,22 @@ No grid was run locally.
 `reduce-fleet-jitter.py` reduces and replays the campaign once responses
 exist. It has been exercised on fabricated responses only, so check it
 against the first real ones. It lists each missing slot with its error, and
-draws no conclusion unless the control passes. Its conclusion text is written
+draws no conclusion unless the control passes. It mints nothing if a slot has
+neither a response nor a recorded error, or if no slot has a usable response.
+Its conclusion text is written
 for the one-long-draw campaign; re-read it against the data before publishing.
-Run when the fleet has capacity, control first:
+Run when the fleet has capacity, control first. Member directories are named
+`request`, `request-1`, … (every request file has the same stem), so the
+reducer finds each report through the saved `set-*.json` envelopes. Run `klt
+sim` from inside `EE_REQDIR`, and give any resubmission a new `set-*.json` name
+and `-o` directory:
 
 ```bash
 python3 sim/raw-rate-row-options/make-ee-jitter-requests.py EE_REQDIR
 python3 sim/raw-rate-row-options/reduce-fleet-jitter.py --prepare-baseline EE_REQDIR
 cd EE_REQDIR
-klt sim --backend batch --wait-for-capacity 600 --format json --batch-set baseline-ctrl5/request.json
-klt sim --backend batch --wait-for-capacity 600 --format json --batch-set ctrl5-*-*/request.json ring3-ss-*/request.json
+klt sim --backend batch --wait-for-capacity 600 --format json -o set-baseline --batch-set baseline-ctrl5/request.json > set-baseline.json
+klt sim --backend batch --wait-for-capacity 600 --format json -o set-campaign --batch-set ctrl5-*-*/request.json ring3-ss-*/request.json > set-campaign.json
 cd -
 python3 sim/raw-rate-row-options/reduce-fleet-jitter.py --emit-record EE_REQDIR
 ```

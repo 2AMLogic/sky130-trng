@@ -17,6 +17,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
@@ -1166,6 +1167,51 @@ class FleetJitterReduction(unittest.TestCase):
         body = self.fj.render({"provenance": None, "missing": {}, "vehicles": None, "control": None})
         self.assertIn("No conclusion is drawn", body)
         self.assertNotIn("## Conclusion", body)
+
+    def lay_out_batch_sets(self, req, chunks, refused=()):
+        """Write `chunks` where the README's two --batch-set commands leave them."""
+        sets = {"set-baseline": [], "set-campaign": []}
+        for name, _, resp in chunks:
+            sets["set-baseline" if name == self.fj.BASELINE else "set-campaign"].append((name, resp))
+        for outdir, members in sets.items():
+            entries = []
+            for i, (name, resp) in enumerate(members):
+                entry = {"request": f"{name}/request.json", "report": None, "error": None}
+                if name in refused:
+                    entry["error"] = {"code": "batch_no_capacity", "message": "full"}
+                else:
+                    entry["report"] = f"{outdir}/{f'request-{i}' if i else 'request'}/report.json"
+                    (req / entry["report"]).parent.mkdir(parents=True)
+                    (req / entry["report"]).write_text(json.dumps(resp))
+                entries.append(entry)
+            (req / f"{outdir}.json").write_text(json.dumps({"requests": entries}))
+
+    def emit_batch_sets(self, refused=(), drop=()):
+        # The record directory must sit inside the repository for mint_record.
+        with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory(dir=self.fj.REPO) as out:
+            req, study = Path(tmp) / "req", Path(out)
+            self.lay_out_batch_sets(req, self.synthetic_campaign(req), refused)
+            for name in drop:
+                (req / name).unlink()
+            with mock.patch.object(self.fj, "HERE", study):
+                try:
+                    self.assertEqual(self.fj.emit(req), 0)
+                except self.fj.RD.ReductionError as exc:
+                    self.assertEqual(list(study.glob("*/*")), [])
+                    return str(exc)
+                (record,) = (study / "records").glob("*.json")
+                self.assertEqual(self.fj.check_record(record), 0)
+                return record.with_suffix(".md").read_text()
+
+    def test_batch_set_layout_is_found_minted_and_replayed(self):
+        self.assertIn("21 of 21", self.emit_batch_sets())
+        body = self.emit_batch_sets(refused=("ctrl5-tt-long-1",))
+        self.assertIn("20 of 21", body)
+        self.assertIn("| ctrl5-tt-long-1 | batch_no_capacity: full |", body)
+
+    def test_no_record_for_untraced_slots_or_an_empty_campaign(self):
+        self.assertIn("ring3-ss-long-off", self.emit_batch_sets(drop=("set-campaign.json",)))
+        self.assertIn("no slot has a usable response", self.emit_batch_sets(refused=self.fj.SLOTS))
 
     def test_independent_jitter_has_unit_floor_subtracted_ratio(self):
         rng = random.Random(1)
