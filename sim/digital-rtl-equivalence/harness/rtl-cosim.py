@@ -246,6 +246,38 @@ def model_trace(cycles: list[Cycle]) -> list[str]:
     return out
 
 
+GATED_PHASE = "gated: DATA blocked, RAW_DATA still readable"
+
+
+def gated_reads(cycles: list[Cycle], phases: list[tuple[str, int, int]],
+                trace: list[str]) -> dict:
+    """Registered responses of the data-register reads inside the gated phase.
+
+    A read issued in cycle ``i`` is answered by the bus in cycle ``i + 1``.
+    Summarised for the characterization report (DR-0010 row 10): raw access
+    stays readable while the alarm and the gate are asserted, and ``DATA``
+    returns zero there.
+    """
+    start, end = next((s, e) for name, s, e in phases if name == GATED_PHASE)
+    reads = {rm.RAW_DATA: [], rm.DATA: []}
+    gated = True
+    for i in range(start, end):
+        if not cycles[i][4]:
+            continue
+        addr = cycles[i][2]
+        if addr not in reads:
+            continue
+        gated &= int(trace[i].split()[3]) and int(trace[i].split()[4])
+        reads[addr].append(int(trace[i + 1].split()[0], 16))
+    return {
+        "cycles": [start, end],
+        "alarm_and_gate_asserted_at_every_read": gated,
+        "raw_nonzero_responses": sum(1 for v in reads[rm.RAW_DATA] if v),
+        "raw_responses": reads[rm.RAW_DATA],
+        "conditioned_responses": reads[rm.DATA],
+    }
+
+
 def rtl_trace(cycles: list[Cycle], workdir: Path) -> tuple[list[str], str]:
     stim = workdir / "stimulus.txt"
     obs = workdir / "rtl-observations.txt"
@@ -373,6 +405,7 @@ def main(argv: list[str] | None = None) -> int:
                     "ok": ok,
                     "cycles": len(cycles),
                     "mismatches": len(diffs),
+                    "health_trip_reads": gated_reads(cycles, phases, expected),
                     "phases": [{"name": n_, "start": s, "end": e}
                                for n_, s, e in phases],
                     "simulator": iverilog_version(),
