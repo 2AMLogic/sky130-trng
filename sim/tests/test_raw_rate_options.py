@@ -9,6 +9,7 @@ records, and this campaign's own committed corners bundle only.
 import gzip
 import io
 import json
+import random
 import math
 import os
 import re
@@ -16,6 +17,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
@@ -283,8 +285,8 @@ class ControlGates(unittest.TestCase):
 def assert_record_markdown(case, path):
     rec = json.loads(path.read_text())
     case.assertEqual(path.stem, rec["record_id"])
-    if rec.get("record_type") == "ee_local_probes":
-        # The local-probe replay includes both JSON and Markdown equality.
+    if rec.get("record_type") in ("ee_local_probes", "ee_fleet_jitter"):
+        # The EE replay includes both JSON and Markdown equality.
         case.assertEqual(RD.check_record(path), 0)
         return
     chunks, rows = RD.archived_rows(rec)
@@ -1072,6 +1074,154 @@ class DerivedNarrative(unittest.TestCase):
         with self.assertRaises(RD.ReductionError):
             RD.render_body(self.rows, red["reduction"], red["control_jitter"], red["control_sc"], red,
                            reuses_archive=True)
+
+
+class FleetJitterReduction(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.fj = load_module("test_raw_rate_fleet", Path(D) / "reduce-fleet-jitter.py")
+
+    def test_campaign_has_21_requests_plus_the_control(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(self.fj.JITTER.make_requests(Path(tmp) / "req"), 21)
+            self.fj.prepare_baseline(Path(tmp) / "req")
+            self.assertEqual(sorted(p.name for p in (Path(tmp) / "req").iterdir()), sorted(self.fj.SLOTS))
+
+    def synthetic_campaign(self, req, control_scale=1.0):
+        """Fabricated fleet responses (not simulator output) over the real generated requests."""
+        fj = self.fj
+        fj.JITTER.make_requests(req)
+        fj.prepare_baseline(req)
+        target = RD.load_control_targets()["ss"]
+        chunks = []
+        for name in sorted(fj.SLOTS):
+            request = json.loads((req / name / "request.json").read_text())
+            plan = json.loads((req / name / "plan.json").read_text())
+            rng = random.Random(name)
+            if name == fj.BASELINE:
+                # Alternate periods so that sigma_1 equals the committed value.
+                t = [1e-9]
+                for i in range(20):
+                    t.append(t[-1] + target["tbar"] * control_scale
+                             + (-1) ** i * target["sigma_1_raw"] * (19 / 20) ** 0.5)
+                values = {n: {"value": v} for n, v in zip(RD.TC_NAMES, t)}
+                values.update({m["name"]: {"value": 0.0} for m in request["measurements"]
+                               if m["name"] not in values})
+                noise = 5
+            else:
+                n = 5001 if "-long-" in name else 24
+                times = [2e-8]
+                for _ in range(n - 1):
+                    times.append(times[-1] + 5e-9 + rng.gauss(0, 3e-12 if plan["noise_on"] else 1e-13))
+                values = {"ro_rises": {"value": n, "crossings": {
+                    "times": times, "edges": ["rise"] * n, "truncated": False}},
+                    "vmin_ss": {"value": 0.0}, "vmax_ss": {"value": 1.6}}
+                noise = fj.STAGES[plan["config"]] if plan["noise_on"] else 0
+            chunks.append((name, plan, {
+                "status": "pass",
+                "environment": {
+                    "netlist_sha256": fj.sha256_file(req / name / "netlist.cir"),
+                    "backend": {"resolved": "batch"}, "remote": {"job_id": f"synthetic-{name}"},
+                    "transient_noise": {"sources": [{"kind": "trnoise"}] * noise},
+                    "models_lib_sha256": "0" * 64, "engine_version": "synthetic"},
+                "provenance": {"pdk": {"version": "synthetic"}, "klt_version": "synthetic"},
+                "corners": [{"status": "pass", "process": plan["process"], "temperature_c": -40.0,
+                             "measurements": [{"name": k, "status": "pass", **v} for k, v in values.items()]}]}))
+        return chunks
+
+    def reduce_synthetic(self, mutate=lambda chunks: chunks, **kw):
+        with tempfile.TemporaryDirectory() as tmp:
+            req = Path(tmp)
+            chunks = mutate(self.synthetic_campaign(req / "r", **kw))
+            return self.fj.reduce(chunks, lambda n: req / "r" / n / "netlist.cir",
+                                  lambda n: req / "r" / n / "request.json")
+
+    def test_complete_campaign_reduces_and_renders(self):
+        result = self.reduce_synthetic()
+        self.assertTrue(result["control"]["pass"])
+        for row in result["vehicles"].values():
+            self.assertEqual((row["short_spread"]["draws"], row["independent_long_noise_draws"]), (4, 1))
+        body = self.fj.render(result)
+        self.assertIn("21 of 21", body)
+        self.assertIn("cannot fix a raw-rate ceiling", body)
+
+    def test_missing_draw_is_listed_and_drifted_control_gates(self):
+        def refuse(chunks):
+            return [(n, p, {"error": {"code": "batch_no_capacity", "message": "full"}}
+                     if n == "ctrl5-tt-long-1" else r) for n, p, r in chunks]
+        body = self.fj.render(self.reduce_synthetic(refuse))
+        self.assertIn("| ctrl5-tt-long-1 | batch_no_capacity: full |", body)
+        self.assertIn("Long pair incomplete", body)
+        drifted = self.reduce_synthetic(control_scale=1.02)
+        self.assertIsNone(drifted["vehicles"])
+
+    def test_refusals_and_failed_units_are_listed_not_reduced(self):
+        self.assertIn("no response", self.fj.response_error(None))
+        self.assertIn("batch_no_capacity", self.fj.response_error(
+            {"error": {"code": "batch_no_capacity", "message": "full"}}))
+        self.assertIn("ro_rises=fail", self.fj.response_error(
+            {"status": "fail", "corners": [{"status": "fail", "measurements": [
+                {"name": "ro_rises", "status": "fail"}]}]}))
+
+    def test_failed_control_withholds_the_conclusion(self):
+        body = self.fj.render({"provenance": None, "missing": {}, "vehicles": None, "control": None})
+        self.assertIn("No conclusion is drawn", body)
+        self.assertNotIn("## Conclusion", body)
+
+    def lay_out_batch_sets(self, req, chunks, refused=()):
+        """Write `chunks` where the README's two --batch-set commands leave them."""
+        sets = {"set-baseline": [], "set-campaign": []}
+        for name, _, resp in chunks:
+            sets["set-baseline" if name == self.fj.BASELINE else "set-campaign"].append((name, resp))
+        for outdir, members in sets.items():
+            entries = []
+            for i, (name, resp) in enumerate(members):
+                entry = {"request": f"{name}/request.json", "report": None, "error": None}
+                if name in refused:
+                    entry["error"] = {"code": "batch_no_capacity", "message": "full"}
+                else:
+                    entry["report"] = f"{outdir}/{f'request-{i}' if i else 'request'}/report.json"
+                    (req / entry["report"]).parent.mkdir(parents=True)
+                    (req / entry["report"]).write_text(json.dumps(resp))
+                entries.append(entry)
+            (req / f"{outdir}.json").write_text(json.dumps({"requests": entries}))
+
+    def emit_batch_sets(self, refused=(), drop=()):
+        # The record directory must sit inside the repository for mint_record.
+        with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory(dir=self.fj.REPO) as out:
+            req, study = Path(tmp) / "req", Path(out)
+            self.lay_out_batch_sets(req, self.synthetic_campaign(req), refused)
+            for name in drop:
+                (req / name).unlink()
+            with mock.patch.object(self.fj, "HERE", study):
+                try:
+                    self.assertEqual(self.fj.emit(req), 0)
+                except self.fj.RD.ReductionError as exc:
+                    self.assertEqual(list(study.glob("*/*")), [])
+                    return str(exc)
+                (record,) = (study / "records").glob("*.json")
+                self.assertEqual(self.fj.check_record(record), 0)
+                return record.with_suffix(".md").read_text()
+
+    def test_batch_set_layout_is_found_minted_and_replayed(self):
+        self.assertIn("21 of 21", self.emit_batch_sets())
+        body = self.emit_batch_sets(refused=("ctrl5-tt-long-1",))
+        self.assertIn("20 of 21", body)
+        self.assertIn("| ctrl5-tt-long-1 | batch_no_capacity: full |", body)
+
+    def test_no_record_for_untraced_slots_or_an_empty_campaign(self):
+        self.assertIn("ring3-ss-long-off", self.emit_batch_sets(drop=("set-campaign.json",)))
+        self.assertIn("no slot has a usable response", self.emit_batch_sets(refused=self.fj.SLOTS))
+
+    def test_independent_jitter_has_unit_floor_subtracted_ratio(self):
+        rng = random.Random(1)
+        times = [0.0]
+        for _ in range(6000):
+            times.append(times[-1] + 5e-9 + rng.gauss(0, 3e-12))
+        flat = [i * 5e-9 for i in range(6001)]
+        rows = self.fj.long_pair(times, flat)["lags"]
+        self.assertAlmostEqual(rows["1"]["floor_subtracted_ratio"], 1.0, places=9)
+        self.assertAlmostEqual(rows["8"]["floor_subtracted_ratio"], 1.0, delta=0.15)
 
 
 if __name__ == "__main__":
