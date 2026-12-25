@@ -384,7 +384,9 @@ def main(argv: list[str] | None = None) -> int:
                    "program bit-for-bit"),
             body_md=body,
             summary={"configs": summary_configs,
-                    "pdk": sanitize_paths(pdk_info)},
+                    "pdk": sanitize_paths(pdk_info),
+                    # the one deck both mappings and the leakage sum used
+                    "pvt": {"process": "tt", "temp_c": 25, "vdd_v": 1.8}},
             level="gate",
             seeds={"cosim_stimulus_seed": args.seed},
             tools={"klt": results[0]["synth"]["provenance"].get("klt_version"),

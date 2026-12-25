@@ -236,14 +236,14 @@ class Committed(unittest.TestCase):
         self.assertTrue(all("#221" in e["check"] for e in health["evidence"][:2]))
 
     def test_interface_row_grades_the_two_word_route_from_its_own_record(self):
-        # The routed check rests on the two-word route's record (#702). The
-        # four-word record is history: it mismatches the two-word model (#701)
-        # and is never read. The row stays unmet on the #909 receiver entries.
+        # The routed check rests on the committed route's replay against the
+        # current oracle. The #909 receiver entries are met; the row stays
+        # unmet on the route, which predates the corrected RTL.
         rep = cr.build_report(REPO)
         row = next(r for r in rep["rows"] if r["parameter"] == "Interface")
         self.assertEqual(row["verdict"], "unmet")
         receiver = [e for e in row["evidence"] if e["record_path"] == cr.STREAM_RECEIVER]
-        self.assertEqual([e["verdict"] for e in receiver], ["unmet"] * 6)
+        self.assertEqual([e["verdict"] for e in receiver], ["met"] * 6)
         paths_measured = json.loads((REPO / cr.STREAM_RECEIVER).read_text())["paths"]
         for path in ("raw", "conditioned"):
             measured = paths_measured[path]
@@ -266,30 +266,40 @@ class Committed(unittest.TestCase):
         paths = [e["record_path"] for e in row["evidence"]]
         self.assertNotIn(
             "sim/digital-functional-verification/records/20261009-120511-d9f51a4.json", paths)
-        routed = next(e for e in row["evidence"] if "functional-verification" in e["record_path"])
-        self.assertEqual((routed["record_path"], routed["verdict"]), (cr.FV_ROUTED, "met"))
-        record = json.loads((REPO / cr.FV_ROUTED).read_text())
-        # the record is the two-word macro's: bound by hash to the committed netlist
-        self.assertEqual(record["target"]["fifo_depth_words"], 2)
-        self.assertTrue(record["verdict"]["routed_gate_baseline"])
+        self.assertNotIn(
+            "sim/digital-functional-verification/records/20261224-050913-a73c991c.json", paths)
+        unmet = [e for e in row["evidence"] if e["verdict"] == "unmet"]
+        self.assertEqual([e["record_path"] for e in unmet], [cr.ROUTED_REPLAY])
+        record = json.loads((REPO / cr.ROUTED_REPLAY).read_text())
+        # the record is the two-word macro's and names the committed RTL
+        self.assertEqual(record["target"], "depth2")
+        self.assertEqual(record["macro_dir"], "layout/trng_digital_depth2")
         routed_v = REPO / "layout/trng_digital_depth2/trng_digital.routed.v"
-        self.assertEqual(record["input_hashes"]["layout/trng_digital_depth2/trng_digital.routed.v"],
+        self.assertEqual(record["routed_sha256"],
                          "sha256:" + hashlib.sha256(routed_v.read_bytes()).hexdigest())
+        rtl = REPO / "digital" / "rtl" / "trng_digital.v"
+        self.assertEqual(record["committed_rtl_sha256"],
+                         "sha256:" + hashlib.sha256(rtl.read_bytes()).hexdigest())
+        # the stale route loses stream words and duplicates a register read's word
+        self.assertGreater(record["mismatches"], 0)
+        self.assertEqual(record["cycles"], 10657)
 
     def test_interface_uses_corrected_rtl_and_both_mappings(self):
         entries = cr.EVIDENCE["Interface"]
-        replay = json.loads((REPO / entries[0]["record"]).read_text())
-        # SHA-256 of digital/rtl/trng_digital.v at the recorded revision
-        # (git show 5587b2ac:digital/rtl/trng_digital.v | sha256sum).
-        # Keep this check usable in CI's shallow checkout.
-        self.assertEqual((replay.get("repo_sha"), replay.get("rtl_sha256")), (
-            "5587b2ac", "eb37fb2dd5540f28467812ebb089d9a5640ff6afe79c36b6269c4fd18d59a66e"))
-        self.assertEqual(entries[1]["record"], entries[0]["record"])
+        equiv = json.loads((REPO / entries[0]["record"]).read_text())
+        self.assertEqual((equiv["cycles"], equiv["mismatches"]), (10657, 0))
+        self.assertEqual(len(equiv["phases"]), 16)
+        self.assertEqual(entries[2]["record"], cr.ROUTED_REPLAY)
+        replay = json.loads((REPO / entries[1]["record"]).read_text())
         self.assertEqual({c["label"] for c in replay["configs"]}, {"unconstrained", "50khz-constrained"})
         for config in replay["configs"]:
-            self.assertEqual(config["equivalence"], "equivalent")
-            self.assertEqual(config["gate_cosim"]["cycles"], replay["rtl_cosim"]["cycles"])
-        self.assertEqual(replay["rtl_cosim"]["cycles"], 4239)
+            self.assertEqual(config["equivalence"]["status"], "equivalent")
+            self.assertEqual(config["gate_cosim"]["cycles"], equiv["cycles"])
+            # both netlists were mapped from the committed RTL
+            rtl = REPO / "digital" / "rtl" / "trng_digital.v"
+            self.assertEqual(config["netlist_content_hash_input"],
+                             "sha256:" + hashlib.sha256(rtl.read_bytes()).hexdigest())
+        self.assertEqual(equiv["cycles"], 10657)
 
     def test_interface_requires_raw_access_and_conditioned_suppression(self):
         entries = [e for e in cr.EVIDENCE["Interface"] if e["field"].startswith("health_trip_reads.")]
