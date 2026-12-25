@@ -67,7 +67,7 @@ STREAM_RECEIVER = "sim/digital-rtl-equivalence/records/20261225-183954-3efb8ad3.
 ROUTED_REPLAY = "sim/digital-functional-verification/records/20261225-183958-3efb8ad3.json"
 # The corrected RTL's equivalence record, and both of its mappings.
 RTL_EQUIV = "sim/digital-rtl-equivalence/records/20261225-183950-3efb8ad3.json"
-SYNTHESIS = "sim/digital-synthesis/records/20261225-183559-e7dce94e.json"
+SYNTHESIS = "sim/digital-synthesis/records/20261225-184200-96e1db4f.json"
 RAW_ACCESS = {
     "record": RTL_EQUIV,
     "check": "two-word RTL: at least one RAW_DATA read returns a nonzero word with alarm and gate asserted",

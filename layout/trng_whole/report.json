@@ -12,7 +12,7 @@
     "layout/trng_whole/floorplan.json": "sha256:b9fe254b67f3b7e8fb8ea10c2b9a0174d551b191570719ff3fd66f81fce46b0e",
     "layout/trng_digital/trng_digital.gds": "sha256:c65e15818ebb0bf3fb2f59cab63563e88c1acebe32f0e83040c43c9ad87fa750",
     "layout/trng_digital/trng_digital.def": "sha256:55b59c05ed2807a5b023efe4b45dfd9d9d4c68e136907c57c84e39179ef214fa",
-    "digital/rtl/trng_digital.v": "sha256:eb37fb2dd5540f28467812ebb089d9a5640ff6afe79c36b6269c4fd18d59a66e",
+    "digital/rtl/trng_digital.v": "sha256:a29632d4b325dcf110f983dc25c26eac956d67984b5b6b21977e16e7e35a6e76",
     "layout/trng_digital/trng_digital.routed.v": "sha256:9f3956848e6e75223f75bd154df905fecbb4e988593e78d1a92e347969fbf37f",
     "layout/trng_digital/trng_digital.layout.abstract.spice": "sha256:93fdea0485c580a02ea38c30d35bd0b7b68127b563fe405830df33a1681c591e",
     "layout/sampler_core/sampler_core.gds": "sha256:76d3f856930a1350efcd1357dc2d70191f6779f51f7a96121ec79aef676c347e",

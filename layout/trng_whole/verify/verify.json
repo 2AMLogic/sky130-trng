@@ -9,7 +9,7 @@
     "layout/trng_whole/trng_whole.gds": "6738c0eb87057caf19bc6b14420a390dcce437f2a218aaf2199db4f420df6ff5",
     "layout/trng_whole/trng_whole.ref.spice": "983d3d2237ec19fd86612254de638a74b8f3fb32ab16af8dbfd6e3e30d56d38f",
     "layout/trng_whole/interface.json": "827e59097d9b859f804dbfb26cfd44922bbd148283d1bd6e8378c5a1a3ce8a01",
-    "layout/trng_whole/report.json": "80820c23630182613129f35becab68d1a5bba8076cb55e2b63202c195da6e194",
+    "layout/trng_whole/report.json": "7771b562740a7ba972ac765ec532ad404fec43bf1e0357a3808476e1f9d7137f",
     "layout/sampler_core/sampler_core.ref.spice": "18aa2d10f86fbd1d298b5030c1911e3e680f0fa8bfacf64e484ba0fcfbc2288c",
     "layout/trng_digital/trng_digital.routed.v": "9f3956848e6e75223f75bd154df905fecbb4e988593e78d1a92e347969fbf37f",
     "layout/trng_digital/trng_digital.def": "55b59c05ed2807a5b023efe4b45dfd9d9d4c68e136907c57c84e39179ef214fa",
