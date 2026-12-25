@@ -37,7 +37,7 @@ ff/high-Vdd corners, #604; re-cited on the 0.8.0 layout by #952), and `7.digital
 |---|---|---|
 | Raw rate | unmet | 50 kbps operating point against > 1 Mbps (DR-0003); the operator kept the target on 2026-12-20 (PR #620); evidence study #600 |
 | Raw min-entropy | unmet | one tt local-mismatch record at `H_bias` 0.472 against the 0.5 floor; #221 |
-| Interface | unmet | the always-ready streaming receiver loses words (#909); routed replay pending #702 |
+| Interface | unmet | streaming delivery met at RTL and on both mappings since the #909 repair; the committed route predates it |
 | Power | not measured | idle half met against DR-0018's 200 µW envelope; whole-block active record pending #308 |
 | Area | not measured | two-word drawn area pending #702 and #703; the four-word block measured 0.126116 mm² against < 0.05 mm² |
 
@@ -74,8 +74,9 @@ Tool pins: grader and layout are both on klayout-tools 0.8.0 (`layout/pdk.json`;
    composite and pex regeneration issue (#371, PR #382) and the `ro_array_core` recipe whose taps moved (#749,
    PR #754). The pin itself has moved; these and the tracker #366 are still open. #371 is the stated
    prerequisite of #702.
-3. **Stop the streaming receiver losing words when the selected FIFO starts empty** (#909, PR #911,
-   operator-held). It is the Interface row's recorded failure.
+3. **Repeat the depth-2 route on the #909-repaired RTL.** The stream-pop repair is in the RTL, the model and
+   both mappings; the committed route, its SDF run and the whole-block captures still describe the design that
+   lost words, which keeps the Interface row unmet.
 4. **Finish the two evidence studies on the unmet rows.** Raw rate (#600, PR #620: sample-before-combine and a
    three-inversion ring): the operator rejected the amendment to 50 kbps on 2026-12-20 and kept > 1 Mbps as
    an unmet target ([ruling](https://github.com/2AMLogic/sky130-trng/pull/620#issuecomment-7902480091)).
@@ -143,7 +144,7 @@ Tool pins: grader and layout are both on klayout-tools 0.8.0 (`layout/pdk.json`;
   End-of-life qualification requires a reliability-backed mission profile and a Vth guard band; the
   ruling sets no numerical guard band and no lifetime, and authorizes no resizing
   ([October 15 ruling](https://github.com/2AMLogic/sky130-trng/issues/262#issuecomment-6202634084)).
-- **Operator-held:** PRs #878 (#862), #911 (#909), #754 (#749) and #612 (#599); issues #921 and #771; the
+- **Operator-held:** PRs #878 (#862), #754 (#749) and #612 (#599); issues #921 and #771; the
   merge-risk digest #5.
 - **Labelled blocked:** #347 and #356 (evidence bytes in the artifact store, DR-0016 Proposed), #906 (fleet
   roll-up path resolution), #786 (no CI guard on the area study's record), #470 (SPICE continuation-line
