@@ -9,6 +9,12 @@ Chronological record of recently merged pull requests and closed issues.
 
 ## Entries
 
+### 2026-12-25
+
+- **PR #878**: fix(gate-model): emit one delay per primitive so a gate cannot lose a transition under the coupled solver
+- **PR #620**: feat(sim): raw-rate row options evidence -- sample-before-combine and 3-inversion ring study
+- **Issue #862** (closed): Re-realise the gate model so a d_genlut cannot lose a transition under the coupled solver (follow-up of #853)
+
 ### 2026-12-24
 
 - **PR #990**: feat(layout): fold sampler_core's sampler bank into two rows (F1), issue #609
