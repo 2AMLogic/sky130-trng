@@ -2034,6 +2034,8 @@ def emit_superseding(prior_rid, author="loom-doctor@sky130-trng"):
     prior_json = json.loads((records / f"{prior_rid}.json").read_text())
     if prior_json.get("record_type") == "ee_local_probes":
         raise ReductionError("EE local probes have a separate reducer; use reduce-ee-probes.py")
+    if prior_json.get("record_type") == "ee_fleet_jitter":
+        raise ReductionError("the fleet jitter campaign has a separate reducer; use reduce-fleet-jitter.py")
     prior_md = (records / f"{prior_rid}.md").read_text().splitlines()
     cut = prior_md.index("---")
     citation = prior_json["klt_sim"]["responses"]
@@ -2121,6 +2123,12 @@ def check_record(recpath, *, corners_dir=None):
         try:
             return probes.check_record(recpath, corners_dir=corners_dir)
         except probes.RD.ReductionError as exc:
+            raise ReductionError(str(exc)) from exc
+    if rec.get("record_type") == "ee_fleet_jitter":
+        fleet = load_module("raw_rate_fleet_jitter", HERE / "reduce-fleet-jitter.py")
+        try:
+            return fleet.check_record(recpath, corners_dir=corners_dir)
+        except fleet.RD.ReductionError as exc:
             raise ReductionError(str(exc)) from exc
     rid = rec["record_id"]
     citation = rec["klt_sim"]["responses"]
