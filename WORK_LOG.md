@@ -11,6 +11,8 @@ Chronological record of recently merged pull requests and closed issues.
 
 ### 2026-12-25
 
+- **PR #993**: sim: fleet jitter campaign reducer and failed-attempt note (part of #600)
+- **Issue #771** (closed): 7.digital SDF evidence re-mint is blocked: empty-artifact staging and the post-#347 citation scheme
 - **PR #878**: fix(gate-model): emit one delay per primitive so a gate cannot lose a transition under the coupled solver
 - **PR #620**: feat(sim): raw-rate row options evidence -- sample-before-combine and 3-inversion ring study
 - **Issue #862** (closed): Re-realise the gate model so a d_genlut cannot lose a transition under the coupled solver (follow-up of #853)
