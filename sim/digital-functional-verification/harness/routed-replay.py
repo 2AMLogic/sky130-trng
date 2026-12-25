@@ -17,7 +17,6 @@ model; ``--emit-record`` writes what was observed either way.
 from __future__ import annotations
 
 import argparse
-import hashlib
 import os
 import shutil
 import sys
@@ -31,6 +30,7 @@ sys.path.insert(0, str(REPO_ROOT / "layout" / "bin"))
 
 import digital_targets as dt  # noqa: E402
 import gate_cosim  # noqa: E402
+from _hashing import sha256_file  # noqa: E402
 from _klt_common import libs_ref_of, pdk_find  # noqa: E402
 from evidence_record import mint_behavioral_record  # noqa: E402
 
@@ -38,8 +38,8 @@ RTL = REPO_ROOT / "digital" / "rtl" / "trng_digital.v"
 DEFAULT_SEED = 20260905
 
 
-def sha256(path: Path) -> str:
-    return "sha256:" + hashlib.sha256(path.read_bytes()).hexdigest()
+def digest(path: Path) -> str:
+    return sha256_file(path, prefix=True)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -76,9 +76,9 @@ def main(argv: list[str] | None = None) -> int:
         "## Routed netlist against the current oracle",
         "",
         f"- target: `{tgt.name}` (`{routed.relative_to(REPO_ROOT).as_posix()}`, "
-        f"sha256 `{sha256(routed).split(':')[1]}`)",
+        f"sha256 `{digest(routed).split(':')[1]}`)",
         f"- committed RTL: `digital/rtl/trng_digital.v` "
-        f"(sha256 `{sha256(RTL).split(':')[1]}`)",
+        f"(sha256 `{digest(RTL).split(':')[1]}`)",
         "- oracle: `digital/model/digital_top.py` over "
         "`sim/digital-rtl-equivalence/harness/rtl-cosim.py`'s directed program",
         f"- result: **{'PASS' if result['ok'] else 'FAIL'}** -- {result['cycles']} "
@@ -102,8 +102,8 @@ def main(argv: list[str] | None = None) -> int:
                 "target": tgt.name,
                 "macro_dir": tgt.layout_path.relative_to(REPO_ROOT).as_posix(),
                 "routed_verilog": routed.relative_to(REPO_ROOT).as_posix(),
-                "routed_sha256": sha256(routed),
-                "committed_rtl_sha256": sha256(RTL),
+                "routed_sha256": digest(routed),
+                "committed_rtl_sha256": digest(RTL),
                 **result,
             },
             level="gate (routed netlist replay, unit delay)",
