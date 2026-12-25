@@ -1,0 +1,50 @@
+{
+  "pdk": {
+    "variant": "sky130A"
+  },
+  "blocks": [
+    {
+      "id": "core",
+      "cell": {
+        "ports": [],
+        "cell_name": "riser_m2b",
+        "gds_path": "riser_m2b.gds"
+      }
+    },
+    {
+      "id": "array",
+      "cell": {
+        "gds_path": "../ro_array_core/ro_array_core.gds",
+        "cell_name": "ro_array_core",
+        "ports": []
+      }
+    }
+  ],
+  "placement": {
+    "strategy": "explicit",
+    "order": [
+      "core",
+      "array"
+    ],
+    "origins_um": {
+      "core": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "array": {
+        "x": 0.0,
+        "y": 47.27
+      }
+    }
+  },
+  "routing": {
+    "layer_role": "metal2",
+    "width_um": 0.17
+  },
+  "connectivity": [],
+  "pins": [],
+  "options": {
+    "cell_name": "place_array",
+    "output": "place_array.gds"
+  }
+}

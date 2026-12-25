@@ -1,0 +1,54 @@
+{
+  "netlist": "netlist.cir",
+  "engine": "ngspice",
+  "backend": "batch",
+  "netlist_source": "schematic",
+  "models": {
+    "pdk": "sky130A",
+    "lib": "libs.tech/combined/sky130.lib.spice"
+  },
+  "corners": {
+    "process": [
+      "ss"
+    ],
+    "temperature_c": [
+      -40.0
+    ]
+  },
+  "analysis": {
+    "kind": "tran",
+    "args": "20p 160n 0 20p uic"
+  },
+  "measurements": [
+    {
+      "name": "ro_rises",
+      "crossings": {
+        "signal": "v(ro)",
+        "level": 0.81,
+        "edge": "rise",
+        "from": "20n",
+        "to": "160n",
+        "max": 20000
+      },
+      "limits": {
+        "min": 21
+      }
+    },
+    {
+      "name": "vmin_ss",
+      "spice": ".meas tran vmin_ss min v(ro) from=20n to=160n"
+    },
+    {
+      "name": "vmax_ss",
+      "spice": ".meas tran vmax_ss max v(ro) from=20n to=160n"
+    }
+  ],
+  "options": {
+    "timeout_s": 3000,
+    "keep_artifacts": false,
+    "save_vectors": [
+      "v(ro)"
+    ],
+    "threads_per_worker": 1
+  }
+}

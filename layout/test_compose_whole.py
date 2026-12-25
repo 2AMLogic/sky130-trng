@@ -51,6 +51,7 @@ import re
 import os
 import shutil
 import stat
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -66,6 +67,16 @@ import area_record_lib  # noqa: E402
 import compose_whole_lib as cw  # noqa: E402
 
 _MODULE_PATH = _HERE / "bin" / "compose-whole.py"
+
+
+def _load_entry_point():
+    """The CLI script as a fresh module."""
+    spec = importlib.util.spec_from_file_location("compose_whole_entry", _MODULE_PATH)
+    assert spec and spec.loader
+    entry = importlib.util.module_from_spec(spec)
+    sys.modules["compose_whole_entry"] = entry
+    spec.loader.exec_module(entry)
+    return entry
 
 
 #: name -> composition directory, checked in this order.
@@ -552,11 +563,7 @@ def check_geometry_audits() -> None:
     except ImportError:
         print("skip   geometry audits (python klayout not importable)")
         return
-    spec = importlib.util.spec_from_file_location("compose_whole_entry", _MODULE_PATH)
-    assert spec and spec.loader
-    entry = importlib.util.module_from_spec(spec)
-    sys.modules["compose_whole_entry"] = entry
-    spec.loader.exec_module(entry)
+    entry = _load_entry_point()
     model = _model()
     summary = entry.audit_analog_ports(model)
     _check("committed analog ports all land on their intended extracted nets",
@@ -626,7 +633,22 @@ def check_area_record_binding() -> None:
            == rep["outputs"]["trng_whole.gds"]["sha256"].removeprefix("sha256:"))
     files = {f"{two}/report.json", f"{four}/report.json", f"{two}/verify/verify.json",
              f"{two}/verify/controls/controls.json", f"{two}/verify/lvs.ref.spice",
+             f"{two}/verify/trng_whole.layout.spice",
              *ver["inputs_sha256"], *(f"{two}/{name}" for name in rep["outputs"])}
+    # the producer itself, on a tree whose layout netlist is the four-word one
+    with tempfile.TemporaryDirectory() as tmp:
+        for name in files:
+            (Path(tmp) / name).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(root / name, Path(tmp) / name)
+        netlist = "verify/trng_whole.layout.spice"
+        shutil.copyfile(root / four / netlist, Path(tmp) / two / netlist)
+        records = Path(tmp) / "sim/post-layout-whole-block/records"
+        records.mkdir(parents=True)
+        done = subprocess.run([sys.executable, str(root / two / "_mint_area_record.py")],
+                              cwd=tmp, capture_output=True, text=True, check=False)
+        _check("a swapped layout netlist makes the area-record producer write nothing",
+               done.returncode != 0 and "layout-side LVS netlist" in done.stderr
+               and not list(records.iterdir()), (done.returncode, done.stderr))
     for label, target in (("verification report", "verify/verify.json"),
                           ("fault-control report", "verify/controls/controls.json")):
         with tempfile.TemporaryDirectory() as tmp:
@@ -681,7 +703,86 @@ def check_tool_identities() -> None:
            "different klt builds" in cw.klt_reconciliation("0.8.0", {"0.8.0", "0.6.0"}))
 
 
+def check_composing_pdk_identity() -> None:
+    """``publish`` against two installs on disk. A relative ``PDK_ROOT`` must
+    name the caller's install from every directory klt runs in, and a
+    generator that ran elsewhere must leave nothing published. klt is a
+    stand-in resolving ``PDK_ROOT`` as klt does (against its own directory,
+    else a fallback install); the geometry audits are stubbed."""
+    spec_dir = _HERE / "trng_whole_depth2"
+    fp = load_json(spec_dir / "floorplan.json")
+    pinned, fallback = "open_pdks " + "a" * 40, "open_pdks " + "b" * 40
+    entry = _load_entry_point()
+    bbox = {"x0": 0.0, "y0": 0.0, "x1": 344.3, "y1": 299.565}
+    for name in ("audit_digital_geometry", "audit_analog_ports", "audit_composed_connectivity"):
+        setattr(entry, name, lambda *a: {})
+    entry.canonical_geometry_hash = lambda path: ("0" * 64, {})
+    entry.drawn_bbox_um = lambda path: bbox
+    entry._klayout = lambda: type("Db", (), {"__version__": "stub"})
+
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp_path = Path(tmp)
+        for where, version in (("caller/pdks", pinned), ("fallback", fallback)):
+            (tmp_path / where).mkdir(parents=True)
+            (tmp_path / where / "version").write_text(version)
+        response = _good_response(cw.build_request(cw.Model(fp, spec_dir), absolute_inputs=True))
+        for block in response["blocks"]:
+            block.update(cell_name=block["id"], source_digest="0", bbox_um=bbox)
+        for net in response["nets"]:
+            net["route_length_um"] = 1.0
+        klt = tmp_path / "bin" / "klt"
+        klt.parent.mkdir()
+        klt.write_text(f"""#!{sys.executable}
+import json, os, sys
+from pathlib import Path
+root = Path(os.environ.get("PDK_ROOT", ""))
+if not (root / "version").is_file():
+    root = Path({str(tmp_path / "fallback")!r})
+pdk = {{"version": (root / "version").read_text()}}
+cmd = sys.argv[1]
+if cmd == "pdk":
+    out = pdk
+elif cmd == "version":
+    out = {{"version": "0.8.0"}}
+else:
+    Path({fp["top_cell"] + ".gds"!r} if cmd == "gen-compose" else {fp["pad_row"]["cell_name"] + ".gds"!r}).write_text("gds")
+    out = {{}}
+    if cmd == "gen-compose":
+        out = json.loads({json.dumps(response)!r})
+        out["pdk"] = json.loads(os.environ.get("FAKE_GENERATOR_PDK") or json.dumps(pdk))
+print(json.dumps(out))
+""")
+        klt.chmod(klt.stat().st_mode | stat.S_IEXEC)
+
+        saved_env, saved_cwd = dict(os.environ), os.getcwd()
+        try:
+            os.environ.update(PATH=f"{klt.parent}{os.pathsep}{os.environ['PATH']}", PDK_ROOT="pdks")
+            os.environ.pop("FAKE_GENERATOR_PDK", None)
+            os.chdir(tmp_path / "caller")
+            entry.published_names = lambda fp: ["report.json", "compose.response.json"]
+            out_dir = tmp_path / "published"
+            out_dir.mkdir()
+            # publish() writes here; the model still reads the real inputs
+            entry.Model = lambda fp, _dir: cw.Model(fp, spec_dir)
+            report = entry.publish(fp, out_dir)
+            ran = load_json(out_dir / "compose.response.json")["pdk"]["version"]
+            _check("a relative PDK_ROOT names the caller's install to the generator and the report",
+                   ran == report["tool"]["composing_open_pdks"]["version"] == pinned,
+                   (ran, report["tool"]["composing_open_pdks"]))
+            before = {f.name: f.read_bytes() for f in out_dir.iterdir()}
+            os.environ["FAKE_GENERATOR_PDK"] = json.dumps({"version": fallback})
+            _raises("a generator on a different PDK than the recorded one is refused",
+                    lambda: entry.publish(fp, out_dir), "no report written")
+            _check("...and nothing published changes",
+                   before == {f.name: f.read_bytes() for f in out_dir.iterdir()})
+        finally:
+            os.chdir(saved_cwd)
+            os.environ.clear()
+            os.environ.update(saved_env)
+
+
 def main() -> int:
+    check_composing_pdk_identity()
     check_mirror_transform()
     check_area_record_binding()
     check_tool_identities()

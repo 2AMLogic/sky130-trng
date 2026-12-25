@@ -58,6 +58,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from _gds_geometry import flat_extract, net_labels, probe  # noqa: E402
 from _hashing import sha256_file, sha256_text  # noqa: E402
+from area_record_lib import layout_netlist_matches  # noqa: E402
 from _klt_common import (pdk_find, BuildError, dumps, klt_env, klayout_db as _klayout,  # noqa: E402
                          klt_version, load_json, pdk_root as klt_pdk_root, rel,
                          run_klt, write_json)
@@ -1066,6 +1067,8 @@ def check(args) -> int:
         b = build_baseline(args, Path(tmp))
         fresh = V.verify_report(b)
         drifts = list(audit_drifts) + list(estimate_drifts)
+        if not layout_netlist_matches(VERIFY_DIR, committed):
+            drifts.append("trng_whole.layout.spice is not the netlist the recorded LVS run read")
         for key in ("inputs_sha256", "reference", "verdict"):
             if committed[key] != fresh[key]:
                 drifts.append(key)

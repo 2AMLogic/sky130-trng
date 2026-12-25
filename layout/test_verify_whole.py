@@ -1351,6 +1351,53 @@ def check_split_label_review() -> None:
         _check(f"{reason} blocks L15 review", V.warning_review({**ext, "nets": nets})["status"] == "UNREVIEWED")
 
 
+def check_layout_netlist_drift() -> None:
+    """``check`` names a committed layout netlist that is not the one the
+    recorded LVS run read. The klt stages are stubbed to reproduce the
+    committed evidence, so the netlist file is the only difference."""
+    import contextlib  # noqa: PLC0415
+    import io  # noqa: PLC0415
+    import shutil  # noqa: PLC0415
+    import tempfile  # noqa: PLC0415
+    import types  # noqa: PLC0415
+
+    vw = _load_verify_whole(VERIFY.parent)
+    committed = json.loads((VERIFY / "verify.json").read_text())
+    with tempfile.TemporaryDirectory(prefix="test-verify-whole-") as t:
+        tmp = Path(t)
+        for name in ("verify.json", "coverage.json", "lvs.ref.spice", "trng_whole.layout.spice"):
+            shutil.copyfile(VERIFY / name, tmp / name)
+        vw.VERIFY_DIR = tmp
+        vw.audit_check = lambda klt, env: []
+        vw.estimates_check = lambda: []
+        vw.build_baseline = lambda args, workdir: {
+            "coverage": json.loads((tmp / "coverage.json").read_text()),
+            "ref_text": (tmp / "lvs.ref.spice").read_text(),
+        }
+        real_report = vw.V.verify_report
+        vw.V.verify_report = lambda b: committed
+        args = types.SimpleNamespace(klt="klt", audit_only=False, estimates_only=False)
+
+        def run() -> tuple[int, str]:
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                rc = vw.check(args)
+            return rc, out.getvalue()
+
+        try:
+            clean = run()
+            with (tmp / "trng_whole.layout.spice").open("a") as netlist:
+                netlist.write("* swapped\n")
+            swapped = run()
+        finally:
+            vw.V.verify_report = real_report  # the library module is shared
+        rc, text = clean
+        _check("check accepts the committed layout netlist", rc == 0, text)
+        rc, text = swapped
+        _check("check reports a swapped layout netlist as drift",
+               rc == 1 and "trng_whole.layout.spice" in text, text)
+
+
 def check_area_record_control_ids() -> None:
     """The area record requires exactly the controls this script defines."""
     vw = _load_verify_whole(VERIFY.parent)
@@ -1381,6 +1428,7 @@ def main() -> int:
             check_committed_verdict_reproduces()
             check_committed_controls()
             check_area_record_control_ids()
+            check_layout_netlist_drift()
             check_committed_control_replays()
             check_committed_coverage_audit()
             check_committed_physical_estimates()

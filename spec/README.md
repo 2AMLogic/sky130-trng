@@ -107,8 +107,9 @@
   — **Proposed**. Issue #239's ratification packet for `README.md`'s
   "Target specification (DRAFT)" table: every row, with the current README
   value, the measured/derived sky130 value cited to a committed file, and a
-  proposed disposition. Carries DR-0003's 50 kbps / ~78 kbps rate amendment
-  with its cost stated. Two-word drawn area awaits #702/#703, whole-block
+  proposed disposition. The operator rejected the 50 kbps amendment (R-A):
+  `> 1 Mbps` is retained, unmet. Two-word drawn area awaits #702/#703,
+  DR-0021 records the sampler-core active-power failure, whole-block
   active power awaits #308 under #174, and DR-0018 sets the standby limit.
   Routes min-entropy to #221 and the unmet streaming requirement to #909.
   Does not edit the README table.
@@ -213,6 +214,21 @@
   -40 C, 475.2 uW at +125 C, core only); the whole-block verdict waits on
   the digital section's switching power, and the measured limit returns to
   the operator.
+
+- [`decision-records/DR-0022-gate-model-one-delay-per-primitive.md`](decision-records/DR-0022-gate-model-one-delay-per-primitive.md)
+  — **Proposed**. Issue #862 (the follow-up of #853): the gate-level digital
+  half of DR-0017 option (b) emits **one delay per primitive**, the Liberty
+  rise/fall pair's maximum in both directions. Under the coupled deck an
+  asymmetric pair let ngspice-47's event kernel remove a primitive's pending,
+  slower transition and revive it after a rejected analog step
+  (`EVTbackup_output_queue`), so an `a21oi` sat at a value its inputs did not
+  imply and the raw FIFO miscounted. With one delay a primitive's own events
+  are posted in order and nothing is ever removed. The engine pin (open,
+  no fixed version) and `d_cosim` (a build dependency for a one-number change)
+  are declined; the cost — the faster direction of each asymmetric pair
+  waiting for the slower one, at most 326 ps at the fault's deck — is
+  recorded per deck, modelled register-to-register hold slack rises at every point,
+  and the twelve-point matrix is 12 of 12 MET. DR-0017 is not edited.
 
 ### Open requests for an operator decision record (no record yet)
 

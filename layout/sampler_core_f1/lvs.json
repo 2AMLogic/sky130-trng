@@ -1,0 +1,883 @@
+{
+  "schema_version": 2,
+  "engine": "klayout",
+  "layout": {
+    "path": "layout/sampler_core_f1/sampler_core_f1.spice",
+    "scope": "repo"
+  },
+  "reference": "sampler_core_f1.ref.spice",
+  "top": "SAMPLER_CORE_F1",
+  "reference_top": "SAMPLER_CORE",
+  "reference_conversion": {
+    "form": "subckt-call",
+    "deck": "sky130",
+    "device_map": null
+  },
+  "parameter_tolerance": null,
+  "options": {
+    "combine_devices": false,
+    "combine_devices_per_circuit": null,
+    "combine_devices_max_attempts": 5,
+    "flatten_layout": true,
+    "flatten_reference": true,
+    "netgen_setup": null,
+    "parameter_tolerance": null,
+    "compare_parameters": null,
+    "power_connectivity": null,
+    "anchor_top_level_pins": null,
+    "strict_top_level_pin_count": false,
+    "compare_mos_flavour": false,
+    "supply_nets": [
+      "GND",
+      "VCC",
+      "VDD",
+      "VGND",
+      "VPWR",
+      "VSS"
+    ],
+    "finfet_bulk": null
+  },
+  "hints_applied": null,
+  "constant_nets_applied": null,
+  "status": "match",
+  "power_connectivity": {
+    "status": "unchecked",
+    "reason": "reference.form is 'subckt-call', whose reference netlist carries its own power/ground pins and nets -- they take part in the ordinary compare, so this check (which exists to cover the signal-only 'gate-level-verilog' form) does not apply",
+    "power_pins": [],
+    "power_pins_derivation": null,
+    "instance_count": 0,
+    "expected_nets": null,
+    "unchecked_expected_pins": [],
+    "findings": [],
+    "finding_count": 0
+  },
+  "body_verification": {
+    "status": "unchecked",
+    "reason": "no request.layout.deck was given (the pre-extracted request.layout.netlist form), so nothing establishes this layout's substrate/well-tap convention and no synthesized body net can be told apart from a real one -- this run verified nothing about the device bodies either way",
+    "device_classes": [],
+    "device_count": 0,
+    "findings": [],
+    "finding_count": 0
+  },
+  "device_parameter_coverage": [],
+  "mismatch_count": 1,
+  "error_count": 0,
+  "category_counts": {
+    "topology.flattened": 1
+  },
+  "category_error_counts": {},
+  "counts": {
+    "nets": {
+      "layout": 152,
+      "reference": 152,
+      "matched": 152
+    },
+    "devices": {
+      "layout": 264,
+      "reference": 264,
+      "matched": 264
+    },
+    "pins": {
+      "layout": 130,
+      "reference": 18,
+      "matched": 130
+    }
+  },
+  "device_classes": null,
+  "environment": {
+    "engine": "klayout",
+    "engine_version": "0.30.14",
+    "netgen_binary": null,
+    "layout_sha256": "71355d4bb28d951d8ef09f7f9c0a0384fa9352154268b035964509e74492ecf4",
+    "reference_sha256": "45fffc085d6a9fc978429f2364020a5e0965f23c2818c6504bcd44be27837195",
+    "extracted_netlist": null
+  },
+  "provenance": {
+    "klt_version": "0.8.0",
+    "klayout_version": "0.30.14",
+    "pdk": null,
+    "deck": null,
+    "input": {
+      "content_hash": "sha256:71355d4bb28d951d8ef09f7f9c0a0384fa9352154268b035964509e74492ecf4",
+      "role": "netlist"
+    },
+    "klayout_version_mismatch": true
+  },
+  "mismatches": [
+    {
+      "category": "topology.flattened",
+      "severity": "warning",
+      "description": "options.flatten_reference flattened the reference netlist before comparing: 17 circuit(s) were collapsed into 1 top-level circuit(s), substituting every subcircuit-call instance in place -- this compare verified topology only after removing the original hierarchy boundaries on this side (see docs/cli/lvs.md, \"topology.flattened\")",
+      "side": "reference",
+      "net": null,
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    }
+  ],
+  "net_correspondence": [
+    {
+      "layout": "A|CLK|CTRL|CTRLB|INV_CLK_A|INV_CLK_CLK_VIA|TG_D_CTRL|TG_D_CTRL_VIA|TG_FBM_CTRLB|TG_FBM_CTRLB_VIA|TG_FBS_CTRL|TG_FBS_CTRL_VIA|TG_S_CTRLB|TG_S_CTRLB_VIA",
+      "reference": "CLK",
+      "pin": true
+    },
+    {
+      "layout": "AN|INVA_Y|MN34_G0|MP13_G1|Y",
+      "reference": "DUT_A1_AN",
+      "pin": true
+    },
+    {
+      "layout": "BN|INVB_Y|MN34_G1|MP24_G1|Y",
+      "reference": "DUT_A1_BN",
+      "pin": true
+    },
+    {
+      "layout": "MID",
+      "reference": "DUT_A1_MID",
+      "pin": true
+    },
+    {
+      "layout": "\\$138",
+      "reference": "DUT_A1_S1",
+      "pin": false
+    },
+    {
+      "layout": "\\$136",
+      "reference": "DUT_A1_S2",
+      "pin": false
+    },
+    {
+      "layout": "AN|INVA_Y|MN34_G0|MP13_G1|Y$1",
+      "reference": "DUT_A2_AN",
+      "pin": true
+    },
+    {
+      "layout": "BN|INVB_Y|MN34_G1|MP24_G1|Y$1",
+      "reference": "DUT_A2_BN",
+      "pin": true
+    },
+    {
+      "layout": "MID$1",
+      "reference": "DUT_A2_MID",
+      "pin": true
+    },
+    {
+      "layout": "\\$141",
+      "reference": "DUT_A2_S1",
+      "pin": false
+    },
+    {
+      "layout": "\\$139",
+      "reference": "DUT_A2_S2",
+      "pin": false
+    },
+    {
+      "layout": "AN|INVA_Y|MN34_G0|MP13_G1|Y$2",
+      "reference": "DUT_A3_AN",
+      "pin": true
+    },
+    {
+      "layout": "BN|INVB_Y|MN34_G1|MP24_G1|Y$2",
+      "reference": "DUT_A3_BN",
+      "pin": true
+    },
+    {
+      "layout": "MID$2",
+      "reference": "DUT_A3_MID",
+      "pin": true
+    },
+    {
+      "layout": "\\$145",
+      "reference": "DUT_A3_S1",
+      "pin": false
+    },
+    {
+      "layout": "\\$142",
+      "reference": "DUT_A3_S2",
+      "pin": false
+    },
+    {
+      "layout": "NY$1",
+      "reference": "DUT_R1_1_NY",
+      "pin": true
+    },
+    {
+      "layout": "PY",
+      "reference": "DUT_R1_1_PY",
+      "pin": true
+    },
+    {
+      "layout": "NY$2",
+      "reference": "DUT_R1_2_NY",
+      "pin": true
+    },
+    {
+      "layout": "PY$1",
+      "reference": "DUT_R1_2_PY",
+      "pin": true
+    },
+    {
+      "layout": "NY$3",
+      "reference": "DUT_R1_3_NY",
+      "pin": true
+    },
+    {
+      "layout": "PY$2",
+      "reference": "DUT_R1_3_PY",
+      "pin": true
+    },
+    {
+      "layout": "NY$4",
+      "reference": "DUT_R1_4_NY",
+      "pin": true
+    },
+    {
+      "layout": "PY$3",
+      "reference": "DUT_R1_4_PY",
+      "pin": true
+    },
+    {
+      "layout": "\\$77",
+      "reference": "DUT_R1_G_NM",
+      "pin": false
+    },
+    {
+      "layout": "NY",
+      "reference": "DUT_R1_G_NY",
+      "pin": true
+    },
+    {
+      "layout": "MPA_PY|MPB_PY|MPH_PY|PY",
+      "reference": "DUT_R1_G_PY",
+      "pin": true
+    },
+    {
+      "layout": "A|G_Y|MNAB_Y|MPA_Y|MPB_Y|N1|S1_A|Y$2",
+      "reference": "DUT_R1_N1",
+      "pin": true
+    },
+    {
+      "layout": "A|N2|S1_Y|S2_A|Y",
+      "reference": "DUT_R1_N2",
+      "pin": true
+    },
+    {
+      "layout": "A|N3|S2_Y|S3_A|Y$2",
+      "reference": "DUT_R1_N3",
+      "pin": true
+    },
+    {
+      "layout": "A|N4|S3_Y|S4_A|Y",
+      "reference": "DUT_R1_N4",
+      "pin": true
+    },
+    {
+      "layout": "NY$6",
+      "reference": "DUT_R2_1_NY",
+      "pin": true
+    },
+    {
+      "layout": "PY$4",
+      "reference": "DUT_R2_1_PY",
+      "pin": true
+    },
+    {
+      "layout": "NY$7",
+      "reference": "DUT_R2_2_NY",
+      "pin": true
+    },
+    {
+      "layout": "PY$5",
+      "reference": "DUT_R2_2_PY",
+      "pin": true
+    },
+    {
+      "layout": "NY$8",
+      "reference": "DUT_R2_3_NY",
+      "pin": true
+    },
+    {
+      "layout": "PY$6",
+      "reference": "DUT_R2_3_PY",
+      "pin": true
+    },
+    {
+      "layout": "NY$9",
+      "reference": "DUT_R2_4_NY",
+      "pin": true
+    },
+    {
+      "layout": "PY$7",
+      "reference": "DUT_R2_4_PY",
+      "pin": true
+    },
+    {
+      "layout": "\\$85",
+      "reference": "DUT_R2_G_NM",
+      "pin": false
+    },
+    {
+      "layout": "NY$5",
+      "reference": "DUT_R2_G_NY",
+      "pin": true
+    },
+    {
+      "layout": "MPA_PY|MPB_PY|MPH_PY|PY$1",
+      "reference": "DUT_R2_G_PY",
+      "pin": true
+    },
+    {
+      "layout": "A|G_Y|MNAB_Y|MPA_Y|MPB_Y|N1|S1_A|Y",
+      "reference": "DUT_R2_N1",
+      "pin": true
+    },
+    {
+      "layout": "A|N2|S1_Y|S2_A|Y$1",
+      "reference": "DUT_R2_N2",
+      "pin": true
+    },
+    {
+      "layout": "A|N3|S2_Y|S3_A|Y",
+      "reference": "DUT_R2_N3",
+      "pin": true
+    },
+    {
+      "layout": "A|N4|S3_Y|S4_A|Y$3",
+      "reference": "DUT_R2_N4",
+      "pin": true
+    },
+    {
+      "layout": "NY$11",
+      "reference": "DUT_R3_1_NY",
+      "pin": true
+    },
+    {
+      "layout": "PY$8",
+      "reference": "DUT_R3_1_PY",
+      "pin": true
+    },
+    {
+      "layout": "NY$12",
+      "reference": "DUT_R3_2_NY",
+      "pin": true
+    },
+    {
+      "layout": "PY$9",
+      "reference": "DUT_R3_2_PY",
+      "pin": true
+    },
+    {
+      "layout": "NY$13",
+      "reference": "DUT_R3_3_NY",
+      "pin": true
+    },
+    {
+      "layout": "PY$10",
+      "reference": "DUT_R3_3_PY",
+      "pin": true
+    },
+    {
+      "layout": "NY$14",
+      "reference": "DUT_R3_4_NY",
+      "pin": true
+    },
+    {
+      "layout": "PY$11",
+      "reference": "DUT_R3_4_PY",
+      "pin": true
+    },
+    {
+      "layout": "\\$92",
+      "reference": "DUT_R3_G_NM",
+      "pin": false
+    },
+    {
+      "layout": "NY$10",
+      "reference": "DUT_R3_G_NY",
+      "pin": true
+    },
+    {
+      "layout": "MPA_PY|MPB_PY|MPH_PY|PY$2",
+      "reference": "DUT_R3_G_PY",
+      "pin": true
+    },
+    {
+      "layout": "A|G_Y|MNAB_Y|MPA_Y|MPB_Y|N1|S1_A|Y$1",
+      "reference": "DUT_R3_N1",
+      "pin": true
+    },
+    {
+      "layout": "A|N2|S1_Y|S2_A|Y$2",
+      "reference": "DUT_R3_N2",
+      "pin": true
+    },
+    {
+      "layout": "A|N3|S2_Y|S3_A|Y$1",
+      "reference": "DUT_R3_N3",
+      "pin": true
+    },
+    {
+      "layout": "A|N4|S3_Y|S4_A|Y$1",
+      "reference": "DUT_R3_N4",
+      "pin": true
+    },
+    {
+      "layout": "NY$16",
+      "reference": "DUT_R4_1_NY",
+      "pin": true
+    },
+    {
+      "layout": "PY$12",
+      "reference": "DUT_R4_1_PY",
+      "pin": true
+    },
+    {
+      "layout": "NY$17",
+      "reference": "DUT_R4_2_NY",
+      "pin": true
+    },
+    {
+      "layout": "PY$13",
+      "reference": "DUT_R4_2_PY",
+      "pin": true
+    },
+    {
+      "layout": "NY$18",
+      "reference": "DUT_R4_3_NY",
+      "pin": true
+    },
+    {
+      "layout": "PY$14",
+      "reference": "DUT_R4_3_PY",
+      "pin": true
+    },
+    {
+      "layout": "NY$19",
+      "reference": "DUT_R4_4_NY",
+      "pin": true
+    },
+    {
+      "layout": "PY$15",
+      "reference": "DUT_R4_4_PY",
+      "pin": true
+    },
+    {
+      "layout": "\\$99",
+      "reference": "DUT_R4_G_NM",
+      "pin": false
+    },
+    {
+      "layout": "NY$15",
+      "reference": "DUT_R4_G_NY",
+      "pin": true
+    },
+    {
+      "layout": "MPA_PY|MPB_PY|MPH_PY|PY$3",
+      "reference": "DUT_R4_G_PY",
+      "pin": true
+    },
+    {
+      "layout": "A|G_Y|MNAB_Y|MPA_Y|MPB_Y|N1|S1_A|Y$3",
+      "reference": "DUT_R4_N1",
+      "pin": true
+    },
+    {
+      "layout": "A|N2|S1_Y|S2_A|Y$3",
+      "reference": "DUT_R4_N2",
+      "pin": true
+    },
+    {
+      "layout": "A|N3|S2_Y|S3_A|Y$3",
+      "reference": "DUT_R4_N3",
+      "pin": true
+    },
+    {
+      "layout": "A|N4|S3_Y|S4_A|Y$2",
+      "reference": "DUT_R4_N4",
+      "pin": true
+    },
+    {
+      "layout": "A|G_A|RN1|RO|S4_Y|Y",
+      "reference": "DUT_RN1",
+      "pin": true
+    },
+    {
+      "layout": "A|G_A|RN2|RO|S4_Y|Y",
+      "reference": "DUT_RN2",
+      "pin": true
+    },
+    {
+      "layout": "A|G_A|RN3|RO|S4_Y|Y",
+      "reference": "DUT_RN3",
+      "pin": true
+    },
+    {
+      "layout": "A|G_A|RN4|RO|S4_Y|Y",
+      "reference": "DUT_RN4",
+      "pin": true
+    },
+    {
+      "layout": "A|INVA_A|MN12_G0|MP13_G0|T1|Y",
+      "reference": "DUT_T1",
+      "pin": true
+    },
+    {
+      "layout": "A|B|B3|INVB_A|MN12_G1|MP24_G0|T2|Y",
+      "reference": "DUT_T2",
+      "pin": true
+    },
+    {
+      "layout": "EN|EN1|G_EN",
+      "reference": "EN1",
+      "pin": true
+    },
+    {
+      "layout": "EN|EN2|G_EN",
+      "reference": "EN2",
+      "pin": true
+    },
+    {
+      "layout": "EN|EN3|G_EN",
+      "reference": "EN3",
+      "pin": true
+    },
+    {
+      "layout": "EN|EN4|G_EN",
+      "reference": "EN4",
+      "pin": true
+    },
+    {
+      "layout": "A|INV_Q_Y|INV_Q_Y_VIA|INV_Q_Y_VIA2|NAND_S2_A|NAND_S2_A_STUB|NAND_S2_A_VIA|NAND_S2_A_VIA2|Q|Y$1",
+      "reference": "RAW_BIT",
+      "pin": true
+    },
+    {
+      "layout": "A|INV_Q_Y|INV_Q_Y_VIA|INV_Q_Y_VIA2|NAND_S2_A|NAND_S2_A_STUB|NAND_S2_A_VIA|NAND_S2_A_VIA2|Q|Y$2",
+      "reference": "RAW_VALID",
+      "pin": true
+    },
+    {
+      "layout": "A|INV_Q_Y|INV_Q_Y_VIA|INV_Q_Y_VIA2|NAND_S2_A|NAND_S2_A_STUB|NAND_S2_A_VIA|NAND_S2_A_VIA2|Q|Y",
+      "reference": "RING_BIT1",
+      "pin": true
+    },
+    {
+      "layout": "A|INV_Q_Y|INV_Q_Y_VIA|INV_Q_Y_VIA2|NAND_S2_A|NAND_S2_A_STUB|NAND_S2_A_VIA|NAND_S2_A_VIA2|Q|Y$3",
+      "reference": "RING_BIT2",
+      "pin": true
+    },
+    {
+      "layout": "A|INV_Q_Y|INV_Q_Y_VIA|INV_Q_Y_VIA2|NAND_S2_A|NAND_S2_A_STUB|NAND_S2_A_VIA|NAND_S2_A_VIA2|Q|Y$4",
+      "reference": "RING_BIT3",
+      "pin": true
+    },
+    {
+      "layout": "A|INV_Q_Y|INV_Q_Y_VIA|INV_Q_Y_VIA2|NAND_S2_A|NAND_S2_A_STUB|NAND_S2_A_VIA|NAND_S2_A_VIA2|Q|Y$5",
+      "reference": "RING_BIT4",
+      "pin": true
+    },
+    {
+      "layout": "A|D|INVA_A|MN12_G0|MP13_G0|RO1|RO1_ESC|SR1_D_STUB|TG_D_A|Y",
+      "reference": "RO1",
+      "pin": true
+    },
+    {
+      "layout": "A|B|D|INVB_A|MN12_G1|MP24_G0|RO2|RO2_ESC|SR2_D_STUB|TG_D_A|Y",
+      "reference": "RO2",
+      "pin": true
+    },
+    {
+      "layout": "A|D|INVA_A|MN12_G0|MP13_G0|RO3|RO3_ESC_E|RO3_ESC_W|RO3_HOP|SR3_D_STUB|TG_D_A|Y",
+      "reference": "RO3",
+      "pin": true
+    },
+    {
+      "layout": "A|B|D|INVB_A|MN12_G1|MP24_G0|RO4|RO4_ESC|SR4_D_STUB|TG_D_A|Y",
+      "reference": "RO4",
+      "pin": true
+    },
+    {
+      "layout": "EN|NAND_M_EN|NAND_M_EN_VIA|NAND_S2_EN|NAND_S2_EN_VIA|RST_N",
+      "reference": "RST_N",
+      "pin": true
+    },
+    {
+      "layout": "CLKB|CLKB_BRIDGE1|CLKB_BRIDGE2|CLKB_MID|CLKB_W|CTRL|CTRLB|INV_CLK_Y|TG_D_CTRLB|TG_FBM_CTRL|TG_FBS_CTRLB|TG_S_CTRL|Y",
+      "reference": "SB_CLKB",
+      "pin": true
+    },
+    {
+      "layout": "A|B|M_EAST|M_WEST|NAND_M_A|NAND_M_A_EXT_VIA|NAND_M_A_EXT_VIA2|NAND_M_A_STUB|TG_D_B|TG_D_B_VIA|TG_D_B_VIA2|TG_FBM_B|TG_FBM_B_ALT_VIA|TG_FBM_B_ALT_VIA2$1",
+      "reference": "SB_M",
+      "pin": true
+    },
+    {
+      "layout": "A|INV_MC_A|MB|MNAB_Y|MPA_Y|MPB_Y|NAND_M_Y|TG_S_A|Y",
+      "reference": "SB_MB",
+      "pin": true
+    },
+    {
+      "layout": "A|INV_MC_Y|INV_MC_Y_VIA|MC|TG_FBM_A|TG_FBM_A_VIA|Y",
+      "reference": "SB_MC",
+      "pin": true
+    },
+    {
+      "layout": "\\$10",
+      "reference": "SB_MMID",
+      "pin": false
+    },
+    {
+      "layout": "A|MNAB_Y|MPA_Y|MPB_Y|NAND_S2_Y|QB|TG_FBS_A|Y",
+      "reference": "SB_QB",
+      "pin": true
+    },
+    {
+      "layout": "A|B|INV_Q_A|INV_Q_A_VIA|S|TG_FBS_B|TG_FBS_B_VIA|TG_S_B|TG_S_B_VIA",
+      "reference": "SB_S",
+      "pin": true
+    },
+    {
+      "layout": "\\$12",
+      "reference": "SB_S2MID",
+      "pin": false
+    },
+    {
+      "layout": "CLKB|CLKB_BRIDGE1|CLKB_BRIDGE2|CLKB_MID|CLKB_W|CTRL|CTRLB|INV_CLK_Y|TG_D_CTRLB|TG_FBM_CTRL|TG_FBS_CTRLB|TG_S_CTRL|Y$2",
+      "reference": "SR1_CLKB",
+      "pin": true
+    },
+    {
+      "layout": "A|B|M_EAST|M_WEST|NAND_M_A|NAND_M_A_EXT_VIA|NAND_M_A_EXT_VIA2|NAND_M_A_STUB|TG_D_B|TG_D_B_VIA|TG_D_B_VIA2|TG_FBM_B|TG_FBM_B_ALT_VIA|TG_FBM_B_ALT_VIA2$2",
+      "reference": "SR1_M",
+      "pin": true
+    },
+    {
+      "layout": "A|INV_MC_A|MB|MNAB_Y|MPA_Y|MPB_Y|NAND_M_Y|TG_S_A|Y$2",
+      "reference": "SR1_MB",
+      "pin": true
+    },
+    {
+      "layout": "A|INV_MC_Y|INV_MC_Y_VIA|MC|TG_FBM_A|TG_FBM_A_VIA|Y$2",
+      "reference": "SR1_MC",
+      "pin": true
+    },
+    {
+      "layout": "\\$19",
+      "reference": "SR1_MMID",
+      "pin": false
+    },
+    {
+      "layout": "A|MNAB_Y|MPA_Y|MPB_Y|NAND_S2_Y|QB|TG_FBS_A|Y$2",
+      "reference": "SR1_QB",
+      "pin": true
+    },
+    {
+      "layout": "A|B|INV_Q_A|INV_Q_A_VIA|S|TG_FBS_B|TG_FBS_B_VIA|TG_S_B|TG_S_B_VIA$2",
+      "reference": "SR1_S",
+      "pin": true
+    },
+    {
+      "layout": "\\$21",
+      "reference": "SR1_S2MID",
+      "pin": false
+    },
+    {
+      "layout": "CLKB|CLKB_BRIDGE1|CLKB_BRIDGE2|CLKB_MID|CLKB_W|CTRL|CTRLB|INV_CLK_Y|TG_D_CTRLB|TG_FBM_CTRL|TG_FBS_CTRLB|TG_S_CTRL|Y$3",
+      "reference": "SR2_CLKB",
+      "pin": true
+    },
+    {
+      "layout": "A|B|M_EAST|M_WEST|NAND_M_A|NAND_M_A_EXT_VIA|NAND_M_A_EXT_VIA2|NAND_M_A_STUB|TG_D_B|TG_D_B_VIA|TG_D_B_VIA2|TG_FBM_B|TG_FBM_B_ALT_VIA|TG_FBM_B_ALT_VIA2$3",
+      "reference": "SR2_M",
+      "pin": true
+    },
+    {
+      "layout": "A|INV_MC_A|MB|MNAB_Y|MPA_Y|MPB_Y|NAND_M_Y|TG_S_A|Y$3",
+      "reference": "SR2_MB",
+      "pin": true
+    },
+    {
+      "layout": "A|INV_MC_Y|INV_MC_Y_VIA|MC|TG_FBM_A|TG_FBM_A_VIA|Y$3",
+      "reference": "SR2_MC",
+      "pin": true
+    },
+    {
+      "layout": "\\$41",
+      "reference": "SR2_MMID",
+      "pin": false
+    },
+    {
+      "layout": "A|MNAB_Y|MPA_Y|MPB_Y|NAND_S2_Y|QB|TG_FBS_A|Y$3",
+      "reference": "SR2_QB",
+      "pin": true
+    },
+    {
+      "layout": "A|B|INV_Q_A|INV_Q_A_VIA|S|TG_FBS_B|TG_FBS_B_VIA|TG_S_B|TG_S_B_VIA$3",
+      "reference": "SR2_S",
+      "pin": true
+    },
+    {
+      "layout": "\\$43",
+      "reference": "SR2_S2MID",
+      "pin": false
+    },
+    {
+      "layout": "CLKB|CLKB_BRIDGE1|CLKB_BRIDGE2|CLKB_MID|CLKB_W|CTRL|CTRLB|INV_CLK_Y|TG_D_CTRLB|TG_FBM_CTRL|TG_FBS_CTRLB|TG_S_CTRL|Y$4",
+      "reference": "SR3_CLKB",
+      "pin": true
+    },
+    {
+      "layout": "A|B|M_EAST|M_WEST|NAND_M_A|NAND_M_A_EXT_VIA|NAND_M_A_EXT_VIA2|NAND_M_A_STUB|TG_D_B|TG_D_B_VIA|TG_D_B_VIA2|TG_FBM_B|TG_FBM_B_ALT_VIA|TG_FBM_B_ALT_VIA2$5",
+      "reference": "SR3_M",
+      "pin": true
+    },
+    {
+      "layout": "A|INV_MC_A|MB|MNAB_Y|MPA_Y|MPB_Y|NAND_M_Y|TG_S_A|Y$4",
+      "reference": "SR3_MB",
+      "pin": true
+    },
+    {
+      "layout": "A|INV_MC_Y|INV_MC_Y_VIA|MC|TG_FBM_A|TG_FBM_A_VIA|Y$4",
+      "reference": "SR3_MC",
+      "pin": true
+    },
+    {
+      "layout": "\\$46",
+      "reference": "SR3_MMID",
+      "pin": false
+    },
+    {
+      "layout": "A|MNAB_Y|MPA_Y|MPB_Y|NAND_S2_Y|QB|TG_FBS_A|Y$4",
+      "reference": "SR3_QB",
+      "pin": true
+    },
+    {
+      "layout": "A|B|INV_Q_A|INV_Q_A_VIA|S|TG_FBS_B|TG_FBS_B_VIA|TG_S_B|TG_S_B_VIA$4",
+      "reference": "SR3_S",
+      "pin": true
+    },
+    {
+      "layout": "\\$48",
+      "reference": "SR3_S2MID",
+      "pin": false
+    },
+    {
+      "layout": "CLKB|CLKB_BRIDGE1|CLKB_BRIDGE2|CLKB_MID|CLKB_W|CTRL|CTRLB|INV_CLK_Y|TG_D_CTRLB|TG_FBM_CTRL|TG_FBS_CTRLB|TG_S_CTRL|Y$5",
+      "reference": "SR4_CLKB",
+      "pin": true
+    },
+    {
+      "layout": "A|B|M_EAST|M_WEST|NAND_M_A|NAND_M_A_EXT_VIA|NAND_M_A_EXT_VIA2|NAND_M_A_STUB|TG_D_B|TG_D_B_VIA|TG_D_B_VIA2|TG_FBM_B|TG_FBM_B_ALT_VIA|TG_FBM_B_ALT_VIA2$4",
+      "reference": "SR4_M",
+      "pin": true
+    },
+    {
+      "layout": "A|INV_MC_A|MB|MNAB_Y|MPA_Y|MPB_Y|NAND_M_Y|TG_S_A|Y$5",
+      "reference": "SR4_MB",
+      "pin": true
+    },
+    {
+      "layout": "A|INV_MC_Y|INV_MC_Y_VIA|MC|TG_FBM_A|TG_FBM_A_VIA|Y$5",
+      "reference": "SR4_MC",
+      "pin": true
+    },
+    {
+      "layout": "\\$51",
+      "reference": "SR4_MMID",
+      "pin": false
+    },
+    {
+      "layout": "A|MNAB_Y|MPA_Y|MPB_Y|NAND_S2_Y|QB|TG_FBS_A|Y$5",
+      "reference": "SR4_QB",
+      "pin": true
+    },
+    {
+      "layout": "A|B|INV_Q_A|INV_Q_A_VIA|S|TG_FBS_B|TG_FBS_B_VIA|TG_S_B|TG_S_B_VIA$5",
+      "reference": "SR4_S",
+      "pin": true
+    },
+    {
+      "layout": "\\$53",
+      "reference": "SR4_S2MID",
+      "pin": false
+    },
+    {
+      "layout": "CLKB|CLKB_BRIDGE1|CLKB_BRIDGE2|CLKB_MID|CLKB_W|CTRL|CTRLB|INV_CLK_Y|TG_D_CTRLB|TG_FBM_CTRL|TG_FBS_CTRLB|TG_S_CTRL|Y$1",
+      "reference": "SV_CLKB",
+      "pin": true
+    },
+    {
+      "layout": "A|B|M_EAST|M_WEST|NAND_M_A|NAND_M_A_EXT_VIA|NAND_M_A_EXT_VIA2|NAND_M_A_STUB|TG_D_B|TG_D_B_VIA|TG_D_B_VIA2|TG_FBM_B|TG_FBM_B_ALT_VIA|TG_FBM_B_ALT_VIA2",
+      "reference": "SV_M",
+      "pin": true
+    },
+    {
+      "layout": "A|INV_MC_A|MB|MNAB_Y|MPA_Y|MPB_Y|NAND_M_Y|TG_S_A|Y$1",
+      "reference": "SV_MB",
+      "pin": true
+    },
+    {
+      "layout": "A|INV_MC_Y|INV_MC_Y_VIA|MC|TG_FBM_A|TG_FBM_A_VIA|Y$1",
+      "reference": "SV_MC",
+      "pin": true
+    },
+    {
+      "layout": "\\$14",
+      "reference": "SV_MMID",
+      "pin": false
+    },
+    {
+      "layout": "A|MNAB_Y|MPA_Y|MPB_Y|NAND_S2_Y|QB|TG_FBS_A|Y$1",
+      "reference": "SV_QB",
+      "pin": true
+    },
+    {
+      "layout": "A|B|INV_Q_A|INV_Q_A_VIA|S|TG_FBS_B|TG_FBS_B_VIA|TG_S_B|TG_S_B_VIA$1",
+      "reference": "SV_S",
+      "pin": true
+    },
+    {
+      "layout": "\\$16",
+      "reference": "SV_S2MID",
+      "pin": false
+    },
+    {
+      "layout": "A|D|INV_CLK_VDD|INV_MC_VDD|INV_Q_VDD|MPA_PY|MPB_PY|NAND_M_VDD|NAND_S2_VDD|NWELL_VDD|SB_VDD|SR1_VDD|SR2_VDD|SR3_VDD|SR4_VDD|SV_D_VDD_TIE|SV_VDD|TG_D_A|TG_D_VDD|TG_FBM_VDD|TG_FBS_VDD|TG_S_VDD|VDD|VDD_B1|VDD_B2|VDD_B3|VDD_B4|VDD_LINK|VDD_LINK_DIP|VDD_X1|VDD_X2|VDD_X3",
+      "reference": "VDD",
+      "pin": true
+    },
+    {
+      "layout": "G_VDDR_M1|MNT_G|S1_VDDR_M1|S2_VDDR_M1|S3_VDDR_M1|S4_VDDR_M1|VDDR|VDDR1",
+      "reference": "VDDR1",
+      "pin": true
+    },
+    {
+      "layout": "G_VDDR_M1|MNT_G|S1_VDDR_M1|S2_VDDR_M1|S3_VDDR_M1|S4_VDDR_M1|VDDR|VDDR2",
+      "reference": "VDDR2",
+      "pin": true
+    },
+    {
+      "layout": "G_VDDR_M1|MNT_G|S1_VDDR_M1|S2_VDDR_M1|S3_VDDR_M1|S4_VDDR_M1|VDDR|VDDR3",
+      "reference": "VDDR3",
+      "pin": true
+    },
+    {
+      "layout": "G_VDDR_M1|MNT_G|S1_VDDR_M1|S2_VDDR_M1|S3_VDDR_M1|S4_VDDR_M1|VDDR|VDDR4",
+      "reference": "VDDR4",
+      "pin": true
+    },
+    {
+      "layout": "G_VSS_M1|INV_CLK_VSS|INV_MC_VSS|INV_Q_VSS|MPH_G|NAND_M_VSS|NAND_S2_VSS|S1_VSS_M1|S2_VSS_M1|S3_VSS_M1|S4_VSS_M1|SB_VSS|SR1_VSS|SR2_VSS|SR3_VSS|SR4_VSS|SV_VSS|TG_D_VSS|TG_FBM_VSS|TG_FBS_VSS|TG_S_VSS|VSS|VSS_LINK|VSS_LINK_DIP|VSS_X1|VSS_X2|VSS_X3",
+      "reference": "VSS",
+      "pin": true
+    },
+    {
+      "layout": "A|D|SB_D_STUB|TG_D_A|XO|XO_DIP|XO_HOP|XO_STUB|Y",
+      "reference": "XO",
+      "pin": true
+    }
+  ]
+}

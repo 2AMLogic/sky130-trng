@@ -1,0 +1,88 @@
+{
+  "pdk": {
+    "variant": "sky130A"
+  },
+  "blocks": [
+    {
+      "id": "core",
+      "cell": {
+        "ports": [
+          {
+            "name": "vss_dip",
+            "x_um": 214.5,
+            "y_um": 42.5,
+            "layer": {
+              "layer": 69,
+              "datatype": 20
+            },
+            "width_um": 0.17,
+            "direction_deg": 270
+          },
+          {
+            "name": "sr4_vss",
+            "x_um": 111.32,
+            "y_um": 20.135,
+            "layer": {
+              "layer": 68,
+              "datatype": 20
+            },
+            "width_um": 0.17,
+            "direction_deg": 270
+          }
+        ],
+        "cell_name": "vss_strap1",
+        "gds_path": "vss_strap1.gds"
+      }
+    }
+  ],
+  "placement": {
+    "strategy": "explicit",
+    "order": [
+      "core"
+    ],
+    "origins_um": {
+      "core": {
+        "x": 0.0,
+        "y": 0.0
+      }
+    }
+  },
+  "routing": {
+    "layer_role": "metal2",
+    "width_um": 0.17
+  },
+  "connectivity": [
+    {
+      "net": "vss_link",
+      "pins": [
+        {
+          "block": "core",
+          "port": "vss_dip"
+        },
+        {
+          "block": "core",
+          "port": "sr4_vss"
+        }
+      ],
+      "waypoints_um": [
+        [
+          214.5,
+          42.5
+        ],
+        [
+          214.5,
+          20.135
+        ],
+        [
+          111.32,
+          20.135
+        ]
+      ]
+    }
+  ],
+  "pins": [],
+  "options": {
+    "cell_name": "vss_strap2",
+    "output": "vss_strap2.gds"
+  }
+}

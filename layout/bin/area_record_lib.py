@@ -25,11 +25,20 @@ def pdk_identities(tool: dict) -> dict:
     }
 
 
+def layout_netlist_matches(verify_dir: Path, verification: dict) -> bool:
+    """Is the committed layout-side LVS netlist the file the recorded LVS run
+    read? A stored file against its own run: a fresh extraction may number its
+    anonymous nets differently, so this never compares across runs."""
+    netlist = verify_dir / "trng_whole.layout.spice"
+    return netlist.is_file() and sha256_file(netlist) == verification["lvs"]["layout_netlist_sha256"]
+
+
 def load_evidence(root: Path) -> tuple[dict, dict, dict, dict]:
     """(composition, verification, controls, four-word) reports, bound by digest.
 
     Raises ``SystemExit`` unless the composition's outputs are the files on
-    disk, the verification read exactly those files, and the fault controls
+    disk, the verification read exactly those files, the layout-side LVS
+    netlist is the one that run compared, and the fault controls
     ran on that GDS and LVS reference and all detected their defect.
     """
     def load(path: str) -> dict:
@@ -59,6 +68,8 @@ def load_evidence(root: Path) -> tuple[dict, dict, dict, dict]:
     reference = sha256_file(root / SPEC_REL / "verify/lvs.ref.spice")
     need(ver["reference"]["sha256"] == reference == ver["lvs"]["reference_sha256"],
          "verify.json used a different LVS reference")
+    need(layout_netlist_matches(root / SPEC_REL / "verify", ver),
+         "the committed layout-side LVS netlist is not the one the recorded LVS run read")
     need(ctl["golden_gds_sha256"] == gds, "the fault controls ran on a different GDS")
     need(ctl["reference_sha256"] == reference, "the fault controls ran on a different LVS reference")
     need(sorted(c["id"] for c in ctl["controls"]) == sorted(CONTROL_IDS),

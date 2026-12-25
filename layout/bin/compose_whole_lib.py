@@ -1165,6 +1165,21 @@ def pdk_tool_entries(legacy: bool, macro_pdk, pinned: str, find) -> dict:
     }
 
 
+def require_generator_pdk(tool: dict, response: dict) -> None:
+    """Refuse a report whose recorded composing PDK is not the one the
+    ``gen-compose`` *response* says it ran on. A report that records no
+    observed identity (the legacy four-word one) has nothing to contradict."""
+    if "composing_open_pdks" not in tool:
+        return
+    recorded = tool["composing_open_pdks"]["version"]
+    ran = (response.get("pdk") or {}).get("version")
+    if not recorded or ran != recorded:
+        raise BuildError(
+            f"gen-compose ran on PDK {ran!r} but the report would record {recorded!r}; "
+            "no report written"
+        )
+
+
 def pdk_reconciliation(macro_pdk: str, composing_pdk: str, pinned: str) -> str:
     """Name where the routing and composing installs stand relative to the pin."""
     if pinned in macro_pdk and pinned in str(composing_pdk):

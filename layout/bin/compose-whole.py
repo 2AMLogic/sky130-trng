@@ -70,6 +70,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
 import tempfile
@@ -88,6 +89,7 @@ from compose_whole_lib import (  # noqa: E402
     analog_macro_klt_builds,
     klt_reconciliation,
     pdk_tool_entries,
+    require_generator_pdk,
     is_legacy_four_word,
     area_verdict,
     audit_interface,
@@ -382,6 +384,15 @@ def audit_composed_connectivity(model: Model, gds_path: Path) -> dict:
 # --------------------------------------------------------------------------
 
 
+def compose_env() -> dict[str, str]:
+    """:func:`klt_env` with ``PDK_ROOT`` made absolute against the caller's
+    directory. klt runs here from scratch and layout directories, so a relative
+    root would name a different install there than in the ``pdk find`` that
+    records it."""
+    root = os.environ.get("PDK_ROOT")
+    return klt_env(str(Path(root).resolve()) if root else None)
+
+
 def klt_version(env: dict[str, str]) -> dict:
     return run_klt(["version"], env=env)
 
@@ -396,7 +407,7 @@ def compose_whole(fp: dict, spec_dir: Path, out_dir: Path, *, runner=run_klt) ->
     """
     model = Model(fp, spec_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    env = klt_env()
+    env = compose_env()
     top = fp["top_cell"]
 
     interface = audit_interface(model)
@@ -471,6 +482,7 @@ def compose_whole(fp: dict, spec_dir: Path, out_dir: Path, *, runner=run_klt) ->
     tool.update(pdk_tool_entries(
         is_legacy_four_word(model.spec_dir, model.dig), digital_pins.get("open_pdks"),
         pdk["open_pdks_commit"], lambda: pdk_find("sky130A", env=env, warn=False)))
+    require_generator_pdk(tool, response)
     report = {
         "schema_version": 1,
         "top_cell": top,
@@ -584,7 +596,7 @@ def check_whole(fp: dict, spec_dir: Path) -> int:
 
 def informational_drc(fp: dict, spec_dir: Path) -> dict:
     """`klt drc` on the composed GDS, attributed by origin. NOT sign-off."""
-    env = klt_env()
+    env = compose_env()
     top = fp["top_cell"]
     response = run_klt(["drc", f"{top}.gds", "--deck", "sky130"], env=env, cwd=spec_dir)
     by_origin: dict[str, dict[str, int]] = {}
