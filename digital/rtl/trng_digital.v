@@ -23,6 +23,13 @@
 // semantics are that same order. No other always block writes these
 // registers, so there is no intra-block race; outputs are continuous
 // assigns and the testbench samples them at the negedge.
+//
+// out_valid is combinational in this cycle's inputs (issue #909): the
+// selected FIFO's occupancy, the register-read strobe and address (a read
+// that pops the selected FIFO owns its head word) and the raw tap (a health
+// trip on this edge). The stream pop is qualified by out_valid as the
+// receiver saw it BEFORE the edge, so a word enqueued this cycle is never
+// taken before its first visible valid cycle.
 // -----------------------------------------------------------------------
 
 `default_nettype none
@@ -105,19 +112,48 @@ module trng_digital #(
     reg [31:0] rd_value;
     reg [1:0]  popped;            // 0 none, 1 raw, 2 cond
     reg [2:0]  new_ctrl;
-    reg        sel_valid;
+    reg        sel_valid_before;  // the streaming port as the receiver sees it
+    reg        sel_cond_before;   // ... this cycle, before the edge
     integer    i;
 
     // -- combinational outputs --------------------------------------------
     wire alarm_w        = al_rct | al_apt | al_startup;
     wire gated_w        = alarm_w | ~startup_done_r;
     wire sel_cond       = ctrl[1];
-    wire sel_valid_w    = sel_cond ? (cond_level != 3'd0) : (raw_level != 3'd0);
+
+    // Would this edge's raw sample trip RCT or APT? Same arithmetic as the
+    // health tests in the clocked block below, on pre-edge state. It exists
+    // only to tell a successful DATA read from the health-trip edge, where
+    // the flush empties the conditioned FIFO before the read and the DATA
+    // read returns 0 -- there the receiver still accepts its pre-edge word.
+    // Written as constant compares (count + 1 >= C is count >= C - 1) so the
+    // trip predicate needs no adders of its own.
+    wire rct_trip_w = (rct_armed && raw_bit == rct_ref)
+                    ? (rct_count >= C_RCT - 1)
+                    : (C_RCT <= 1);
+    wire apt_trip_w = (apt_index == W_APT - 1)
+                    && ((apt_index == 16'd0)  ? (C_APT <= 1)
+                      : (raw_bit == apt_ref)  ? (apt_matches >= C_APT - 1)
+                                              : (apt_matches >= C_APT));
+    wire trip_w = ctrl[0] & raw_valid & (rct_trip_w | apt_trip_w);
+
+    // A register read that will pop the selected FIFO owns that word on this
+    // edge (issue #909): the stream must not see a handshake for it. The
+    // claim is evaluated on pre-edge state and mirrors the read's own pop
+    // condition -- RAW_DATA is never gated; DATA needs an ungated, started-up
+    // path with a queued word and no trip on this edge, so a read that
+    // returns 0 and does not pop claims nothing.
+    wire reg_claims_sel = bus_re & (sel_cond
+        ? (bus_addr == A_DATA && !alarm_w && startup_done_r
+           && cond_level != 3'd0 && !trip_w)
+        : (bus_addr == A_RAW_DATA && raw_level != 3'd0));
+    wire sel_occ_w   = sel_cond ? (cond_level != 3'd0) : (raw_level != 3'd0);
+    wire sel_valid_w = sel_occ_w & ~reg_claims_sel;
 
     assign bus_rdata    = bus_rdata_r;
     assign out_valid    = sel_valid_w;
-    assign out_data     = sel_valid_w ? (sel_cond ? cond_mem[0] : raw_mem[0])
-                                      : 32'd0;
+    assign out_data     = sel_occ_w ? (sel_cond ? cond_mem[0] : raw_mem[0])
+                                    : 32'd0;
     assign alarm        = alarm_w;
     assign gated        = gated_w;
     assign startup_done = startup_done_r;
@@ -178,6 +214,16 @@ module trng_digital #(
                 cond_mem[i] = 32'd0;
             end
         end else begin
+            // ---------------------------------------------------------------
+            // 1. the streaming port as the receiver sees it this cycle. The
+            //    pop in step 6 is qualified by THIS state, never by the state
+            //    after this edge's enqueue: a word completed this cycle is
+            //    not a transfer, and popping it here would lose it before its
+            //    first visible valid cycle (issue #909).
+            // ---------------------------------------------------------------
+            sel_valid_before = sel_valid_w;
+            sel_cond_before  = sel_cond;
+
             // ---------------------------------------------------------------
             // 2/3. sample the raw tap, run the health tests, gate on failure
             // ---------------------------------------------------------------
@@ -375,18 +421,23 @@ module trng_digital #(
             end
 
             // ---------------------------------------------------------------
-            // 6. stream pop (a register read of the same FIFO wins)
+            // 6. stream pop: what the receiver saw before the edge, from the
+            //    FIFO it read, unless that word is already gone (a mode
+            //    switch, soft reset or gate flush in this cycle discarded
+            //    it -- popping then would underflow the level counter). A
+            //    register read of that FIFO is never a stream transfer
+            //    (out_valid is low on that edge), so the two pops cannot
+            //    coincide.
             // ---------------------------------------------------------------
-            sel_valid = ctrl[1] ? (cond_level != 3'd0) : (raw_level != 3'd0);
-            if (out_ready && sel_valid) begin
-                if (ctrl[1]) begin
-                    if (popped != 2'd2) begin
-                        for (i = 0; i < 1; i = i + 1) cond_mem[i] = cond_mem[i+1];
+            if (out_ready && sel_valid_before) begin
+                if (sel_cond_before) begin
+                    if (cond_level != 3'd0) begin
+                        cond_mem[0] = cond_mem[1];
                         cond_level = cond_level - 3'd1;
                     end
                 end else begin
-                    if (popped != 2'd1) begin
-                        for (i = 0; i < 1; i = i + 1) raw_mem[i] = raw_mem[i+1];
+                    if (raw_level != 3'd0) begin
+                        raw_mem[0] = raw_mem[1];
                         raw_level = raw_level - 3'd1;
                     end
                 end

@@ -166,6 +166,9 @@ def main(argv: list[str] | None = None) -> int:
                          "--emit-record when given")
     ap.add_argument("--equiv-timeout-s", type=float, default=1800.0)
     ap.add_argument("--emit-record", action="store_true")
+    ap.add_argument("--supersedes", default=None,
+                    help="record id this run's record supersedes (a corrected "
+                         "design re-mints the mapping evidence)")
     ap.add_argument("--keep", type=Path, default=None,
                     help="keep run artifacts under this directory")
     args = ap.parse_args(argv)
@@ -387,6 +390,7 @@ def main(argv: list[str] | None = None) -> int:
             tools={"klt": results[0]["synth"]["provenance"].get("klt_version"),
                   "yosys": results[0]["synth"].get("engine_version"),
                   "iverilog": results[0]["cosim"]["iverilog_version"]},
+            supersedes=args.supersedes,
             artifacts=artifacts,
         )
         print(f"\nrecord id: {rid}", file=sys.stderr)

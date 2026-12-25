@@ -43,7 +43,7 @@ def measure(conditioned, queued=0):
         expected = [{"bus": expected[0]}] + [{"stream": word} for word in expected[1:]]
     cycles.extend([(0, 0, 0, 0, 0, 0, 1)] * 3)
     with tempfile.TemporaryDirectory() as workdir:
-        trace, _ = cosim.rtl_trace(cycles, Path(workdir), receiver=True)
+        trace, _ = cosim.rtl_trace(cycles, Path(workdir))
     received = []
     for i, (line, cycle) in enumerate(zip(trace, cycles, strict=True)):
         _, valid, data, _, _, _ = line.split()
