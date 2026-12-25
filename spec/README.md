@@ -161,7 +161,7 @@
   — **Accepted**. Issue #446: idle power of `sampler_core` <= 200 uW as a
   worst-corner envelope, 125 C digital term counted as the labelled
   extrapolation (114.9 uW in the original four-word survey, 84.87 uW
-  with two-word FIFOs). The original 1.5x margin was an operator choice. Simulation-
+  with two-word FIFOs, 85.31 uW after the #909 stream-pop repair). The original 1.5x margin was an operator choice. Simulation-
   derived, provisional until silicon.
 
 - [`decision-records/DR-0017-whole-block-reduced-work-pvt.md`](decision-records/DR-0017-whole-block-reduced-work-pvt.md)

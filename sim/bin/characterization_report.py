@@ -57,13 +57,19 @@ SPEC_HEADING = "## Target specification"
 
 MET, UNMET, NOT_MEASURED = "met", "unmet", "not measured"
 
-STREAM_RECEIVER = "sim/digital-rtl-equivalence/records/20261204-045649-e555dda8.json"
-# The routed two-word netlist's native functional-verification record (#702); the
-# four-word record 20261009-120511-d9f51a4 is history and is never read here.
-FV_ROUTED = "sim/digital-functional-verification/records/20261224-050913-a73c991c.json"
-FIFO_REPLAY = "sim/digital-synthesis/records/20261203-175028-5587b2ac.json"
+# The #909 stream receiver measurement: always-ready from empty, and a register
+# read owning its word. The pre-fix records 20261203-200734-f094ae68 and
+# 20261204-045649-e555dda8 are history and are never read here.
+STREAM_RECEIVER = "sim/digital-rtl-equivalence/records/20261225-183954-3efb8ad3.json"
+# The committed routed two-word netlist replayed against the current oracle
+# (sim/digital-functional-verification/harness/routed-replay.py). The route of
+# #702 predates the #909 RTL, so this entry counts its mismatches.
+ROUTED_REPLAY = "sim/digital-functional-verification/records/20261225-183958-3efb8ad3.json"
+# The corrected RTL's equivalence record, and both of its mappings.
+RTL_EQUIV = "sim/digital-rtl-equivalence/records/20261225-183950-3efb8ad3.json"
+SYNTHESIS = "sim/digital-synthesis/records/20261225-184200-96e1db4f.json"
 RAW_ACCESS = {
-    "record": FIFO_REPLAY,
+    "record": RTL_EQUIV,
     "check": "two-word RTL: at least one RAW_DATA read returns a nonzero word with alarm and gate asserted",
     "field": "health_trip_reads.raw_nonzero_responses", "op": "ge", "value": 1, "pvt": None,
 }
@@ -264,22 +270,22 @@ EVIDENCE: dict[str, list[dict]] = {
     # word-formation times are derived in DR-0004 section 6.
     "Interface": [
         {
-            "record": FIFO_REPLAY,
+            "record": RTL_EQUIV,
             "check": "two-word-FIFO RTL is cycle-for-cycle equivalent to the behavioural model "
                      "(0 mismatches)",
-            "field": "rtl_cosim.mismatches", "op": "eq", "value": 0, "pvt": None,
+            "field": "mismatches", "op": "eq", "value": 0, "pvt": None,
         },
         {
-            "record": FIFO_REPLAY,
+            "record": SYNTHESIS,
             "check": "two-word-FIFO mapped netlists (unconstrained and 50 kHz) reproduce the "
                      "directed suite in gate co-simulation (0 mismatches each)",
             "field": "configs[].gate_cosim.mismatches", "op": "eq", "value": 0, "pvt": "pvt",
         },
         {
-            "record": FV_ROUTED,
-            "check": "routed two-word gate-level netlist passes the directed suite bit-exact through "
-                     "`klt functional-verification` against the independent model (route of #702)",
-            "field": "verdict.routed_gate_baseline", "op": "eq", "value": True, "pvt": None,
+            "record": ROUTED_REPLAY,
+            "check": "committed routed two-word gate-level netlist reproduces the directed suite "
+                     "bit-exact against the current model (the route of #702 predates #909)",
+            "field": "ok", "op": "eq", "value": True, "pvt": None,
         },
         {
             "record": STREAM_RECEIVER,
@@ -300,7 +306,7 @@ EVIDENCE: dict[str, list[dict]] = {
         ],
         RAW_ACCESS,
         {
-            "record": FIFO_REPLAY,
+            "record": RTL_EQUIV,
             "check": "two-word RTL: every DATA read during the health trip returns zero",
             "field": "health_trip_reads.conditioned_responses[]", "op": "eq", "value": 0, "pvt": None,
         },

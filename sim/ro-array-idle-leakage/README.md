@@ -8,10 +8,14 @@ leakage at a mapped Liberty view. Everything here is **simulation-derived and pr
 The [original four-word survey](records/20261106-185750-8deaf42.md) supplied
 the 27 analog operating points and the estimate behind the 200 µW idle target
 adopted in [DR-0018](../../spec/decision-records/DR-0018-idle-power-target.md).
-The two-word FIFO replay combines those analog responses with the new 1,748-cell
-digital mapping. It gives 84.87 µW at the worst corner including the 125 °C
-digital extrapolation. The record includes the inventory check and replay command.
+The two-word FIFO replay combines those analog responses with the 1,748-cell
+digital mapping that preceded the #909 repair. It gives 84.87 µW at the worst
+corner including the 125 °C digital extrapolation.
 [Two-word standby record](records/20261203-170822-4eb71307.md)
+The repaired RTL maps to 1,774 cells; re-summed the same way it gives 85.31 µW
+at that corner, with the analog term unchanged. That record includes the
+inventory check and replay command.
+[Standby record after #909](records/20261225-184528-b70da6f1.md)
 
 | File | Role |
 |---|---|
@@ -54,8 +58,9 @@ python3 "$study/analysis/idle_leakage.py" --emit-record "$work/requests" \
 ```
 
 The writer records the selected file, its SHA-256 and its complete cell
-inventory. The two-word mapping has 1,748 cells and gives 84.87 µW combined
-standby at ff / 125 °C / 1.98 V with digital extrapolation. Omitting
+inventory. The pre-#909 two-word mapping has 1,748 cells and gives 84.87 µW
+combined standby at ff / 125 °C / 1.98 V with digital extrapolation; the
+repaired one has 1,774 cells and gives 85.31 µW. Omitting
 `--synth-output` selects the original 2,320-cell mapping and reproduces
 114.87 µW at that corner with the same analog responses.
 
