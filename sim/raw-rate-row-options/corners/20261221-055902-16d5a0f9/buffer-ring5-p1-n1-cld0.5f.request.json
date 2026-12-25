@@ -1,0 +1,266 @@
+{
+  "netlist": "netlist.cir",
+  "engine": "ngspice",
+  "backend": "batch",
+  "netlist_source": "schematic",
+  "models": {
+    "pdk": "sky130A",
+    "lib": "libs.tech/combined/sky130.lib.spice"
+  },
+  "corners": {
+    "process": [
+      "ff"
+    ],
+    "temperature_c": [
+      125.0
+    ]
+  },
+  "analysis": {
+    "kind": "tran",
+    "args": "5p 80n 0 5p uic"
+  },
+  "measurements": [
+    {
+      "name": "roA_min",
+      "spice": ".meas tran roA_min min v(roA) from=25n to=80n"
+    },
+    {
+      "name": "roA_max",
+      "spice": ".meas tran roA_max max v(roA) from=25n to=80n"
+    },
+    {
+      "name": "roA_rises",
+      "crossings": {
+        "signal": "v(roA)",
+        "level": 0.99,
+        "edge": "rise",
+        "from": "25n",
+        "to": "80n",
+        "max": 1000
+      }
+    },
+    {
+      "name": "robA_min",
+      "spice": ".meas tran robA_min min v(robA) from=25n to=80n"
+    },
+    {
+      "name": "robA_max",
+      "spice": ".meas tran robA_max max v(robA) from=25n to=80n"
+    },
+    {
+      "name": "robA_rises",
+      "crossings": {
+        "signal": "v(robA)",
+        "level": 0.99,
+        "edge": "rise",
+        "from": "25n",
+        "to": "80n",
+        "max": 1000
+      }
+    },
+    {
+      "name": "q_min",
+      "spice": ".meas tran q_min min v(q) from=25n to=80n"
+    },
+    {
+      "name": "q_max",
+      "spice": ".meas tran q_max max v(q) from=25n to=80n"
+    },
+    {
+      "name": "q_rises",
+      "crossings": {
+        "signal": "v(q)",
+        "level": 0.99,
+        "edge": "rise",
+        "from": "25n",
+        "to": "80n",
+        "max": 1000
+      }
+    },
+    {
+      "name": "i_VddrA",
+      "spice": ".meas tran i_VddrA avg i(VddrA) from=25n to=80n"
+    },
+    {
+      "name": "i_Vbuf",
+      "spice": ".meas tran i_Vbuf avg i(Vbuf) from=25n to=80n"
+    },
+    {
+      "name": "i_Vdff",
+      "spice": ".meas tran i_Vdff avg i(Vdff) from=25n to=80n"
+    },
+    {
+      "name": "robA_0_min",
+      "spice": ".meas tran robA_0_min min v(robA) from=24.9600n to=25.0600n"
+    },
+    {
+      "name": "robA_0_max",
+      "spice": ".meas tran robA_0_max max v(robA) from=24.9600n to=25.0600n"
+    },
+    {
+      "name": "q_0_min",
+      "spice": ".meas tran q_0_min min v(q) from=25.7600n to=26.2600n"
+    },
+    {
+      "name": "q_0_max",
+      "spice": ".meas tran q_0_max max v(q) from=25.7600n to=26.2600n"
+    },
+    {
+      "name": "robA_1_min",
+      "spice": ".meas tran robA_1_min min v(robA) from=30.3300n to=30.4300n"
+    },
+    {
+      "name": "robA_1_max",
+      "spice": ".meas tran robA_1_max max v(robA) from=30.3300n to=30.4300n"
+    },
+    {
+      "name": "q_1_min",
+      "spice": ".meas tran q_1_min min v(q) from=31.1300n to=31.6300n"
+    },
+    {
+      "name": "q_1_max",
+      "spice": ".meas tran q_1_max max v(q) from=31.1300n to=31.6300n"
+    },
+    {
+      "name": "robA_2_min",
+      "spice": ".meas tran robA_2_min min v(robA) from=35.7000n to=35.8000n"
+    },
+    {
+      "name": "robA_2_max",
+      "spice": ".meas tran robA_2_max max v(robA) from=35.7000n to=35.8000n"
+    },
+    {
+      "name": "q_2_min",
+      "spice": ".meas tran q_2_min min v(q) from=36.5000n to=37.0000n"
+    },
+    {
+      "name": "q_2_max",
+      "spice": ".meas tran q_2_max max v(q) from=36.5000n to=37.0000n"
+    },
+    {
+      "name": "robA_3_min",
+      "spice": ".meas tran robA_3_min min v(robA) from=41.0700n to=41.1700n"
+    },
+    {
+      "name": "robA_3_max",
+      "spice": ".meas tran robA_3_max max v(robA) from=41.0700n to=41.1700n"
+    },
+    {
+      "name": "q_3_min",
+      "spice": ".meas tran q_3_min min v(q) from=41.8700n to=42.3700n"
+    },
+    {
+      "name": "q_3_max",
+      "spice": ".meas tran q_3_max max v(q) from=41.8700n to=42.3700n"
+    },
+    {
+      "name": "robA_4_min",
+      "spice": ".meas tran robA_4_min min v(robA) from=46.4400n to=46.5400n"
+    },
+    {
+      "name": "robA_4_max",
+      "spice": ".meas tran robA_4_max max v(robA) from=46.4400n to=46.5400n"
+    },
+    {
+      "name": "q_4_min",
+      "spice": ".meas tran q_4_min min v(q) from=47.2400n to=47.7400n"
+    },
+    {
+      "name": "q_4_max",
+      "spice": ".meas tran q_4_max max v(q) from=47.2400n to=47.7400n"
+    },
+    {
+      "name": "robA_5_min",
+      "spice": ".meas tran robA_5_min min v(robA) from=51.8100n to=51.9100n"
+    },
+    {
+      "name": "robA_5_max",
+      "spice": ".meas tran robA_5_max max v(robA) from=51.8100n to=51.9100n"
+    },
+    {
+      "name": "q_5_min",
+      "spice": ".meas tran q_5_min min v(q) from=52.6100n to=53.1100n"
+    },
+    {
+      "name": "q_5_max",
+      "spice": ".meas tran q_5_max max v(q) from=52.6100n to=53.1100n"
+    },
+    {
+      "name": "robA_6_min",
+      "spice": ".meas tran robA_6_min min v(robA) from=57.1800n to=57.2800n"
+    },
+    {
+      "name": "robA_6_max",
+      "spice": ".meas tran robA_6_max max v(robA) from=57.1800n to=57.2800n"
+    },
+    {
+      "name": "q_6_min",
+      "spice": ".meas tran q_6_min min v(q) from=57.9800n to=58.4800n"
+    },
+    {
+      "name": "q_6_max",
+      "spice": ".meas tran q_6_max max v(q) from=57.9800n to=58.4800n"
+    },
+    {
+      "name": "robA_7_min",
+      "spice": ".meas tran robA_7_min min v(robA) from=62.5500n to=62.6500n"
+    },
+    {
+      "name": "robA_7_max",
+      "spice": ".meas tran robA_7_max max v(robA) from=62.5500n to=62.6500n"
+    },
+    {
+      "name": "q_7_min",
+      "spice": ".meas tran q_7_min min v(q) from=63.3500n to=63.8500n"
+    },
+    {
+      "name": "q_7_max",
+      "spice": ".meas tran q_7_max max v(q) from=63.3500n to=63.8500n"
+    },
+    {
+      "name": "robA_8_min",
+      "spice": ".meas tran robA_8_min min v(robA) from=67.9200n to=68.0200n"
+    },
+    {
+      "name": "robA_8_max",
+      "spice": ".meas tran robA_8_max max v(robA) from=67.9200n to=68.0200n"
+    },
+    {
+      "name": "q_8_min",
+      "spice": ".meas tran q_8_min min v(q) from=68.7200n to=69.2200n"
+    },
+    {
+      "name": "q_8_max",
+      "spice": ".meas tran q_8_max max v(q) from=68.7200n to=69.2200n"
+    },
+    {
+      "name": "robA_9_min",
+      "spice": ".meas tran robA_9_min min v(robA) from=73.2900n to=73.3900n"
+    },
+    {
+      "name": "robA_9_max",
+      "spice": ".meas tran robA_9_max max v(robA) from=73.2900n to=73.3900n"
+    },
+    {
+      "name": "q_9_min",
+      "spice": ".meas tran q_9_min min v(q) from=74.0900n to=74.5900n"
+    },
+    {
+      "name": "q_9_max",
+      "spice": ".meas tran q_9_max max v(q) from=74.0900n to=74.5900n"
+    }
+  ],
+  "options": {
+    "timeout_s": 3000,
+    "keep_artifacts": false,
+    "threads_per_worker": 1,
+    "save_vectors": [
+      "v(roA)",
+      "v(robA)",
+      "v(q)",
+      "i(VddrA)",
+      "i(Vbuf)",
+      "i(Vdff)"
+    ]
+  }
+}

@@ -17,9 +17,10 @@ and `raw_bit_model.py` in #797).
 Part 1 -- sizing laws (DR-0007 §2, carried over from gf180-trng per
          `spec/porting-plan.md` §1.1)
     Q_ring(T_s) = sigma_1^2 * T_s / T_0^3, the per-ring white-noise law
-    (`q_ring`);  H >= 1 - (4 / (pi^2 ln 2)) * exp(-4 pi^2 Q), the Baudet,
-    Lubicz, Micolod, Tassiaux (CHES 2011) min-entropy lower bound
-    (`h_from_q`), inverted by `q_for_h`;  `sized_n`, the array size that
+    (`q_ring`). The sizing model uses the expression from Baudet, Lubicz,
+    Micolod and Tassiaux (CHES 2011) in `h_from_q`, inverted by `q_for_h`.
+    It gives about 0.415 bit at Q = 0. Its use for sampled-XOR min-entropy
+    at this operating point requires validation. `sized_n` is the array size that
     reaches `M * Q_H0` at the entropy-binding corner.  `T_S_TARGET` is the
     sampler period the measured Q is quoted at.  `deflate` removes the
     solver's own `--noise-amp 0` numerical floor in quadrature, the
@@ -77,12 +78,12 @@ W90_BAR = 0.90
 
 # ------------------------------------------------------------------ sizing laws
 def h_from_q(q: float) -> float:
-    """Baudet et al. CHES 2011 min-entropy lower bound for a given Q."""
+    """Return the entropy sizing estimate for a given Q."""
     return 1.0 - BAUDET_A * math.exp(-BAUDET_B * q)
 
 
 def q_for_h(h: float) -> float:
-    """Invert the bound: the smallest Q whose guaranteed H reaches `h`."""
+    """Invert the sizing expression at the specified entropy target."""
     return -math.log((1.0 - h) / BAUDET_A) / BAUDET_B
 
 
