@@ -64,6 +64,7 @@ artifacts from both files.
 
 from __future__ import annotations
 
+import json
 import os
 import re
 from collections import Counter, defaultdict
@@ -77,6 +78,13 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 TOP = "trng_whole"
 AUDIT_JSON = "drc_coverage_audit.json"
 AUDIT_MD = "drc_coverage_audit.md"
+#: Where the composition under verification lives, repo-relative. The entry
+#: point re-points these for a sibling composition (issue #703:
+#: ``layout/trng_whole_depth2``); every committed path string and the
+#: host-path scrub below are derived from them, so the four-word evidence
+#: (the defaults) keeps its exact bytes.
+SPEC_REL = "layout/trng_whole"
+VERIFY_REL = SPEC_REL + "/verify"
 NOT_SIGNOFF = (
     "Whole-block project verification on klt's curated sky130 decks and the open_pdks "
     "install pinned in layout/pdk.json. NOT foundry sign-off: no foundry DRC/LVS/antenna/"
@@ -84,6 +92,23 @@ NOT_SIGNOFF = (
     "Provisional until silicon."
 )
 POWER_PINS = {"VPWR": "vdd", "VPB": "vdd", "VGND": "vss"}
+def not_signoff(pins: dict | None = None) -> str:
+    """:data:`NOT_SIGNOFF`, naming the run's own tools when *pins* records them.
+
+    ``open_pdks_commit_installed`` is what ran; ``open_pdks_commit_expected``
+    is the ``layout/pdk.json`` pin. They can differ (issue #314), so the text
+    must not call the install the pinned one. Evidence minted before the
+    installed commit was recorded keeps the constant.
+    """
+    if not pins or "open_pdks_commit_installed" not in pins:
+        return NOT_SIGNOFF
+    return NOT_SIGNOFF.replace(
+        "decks and the open_pdks install pinned in layout/pdk.json.",
+        f"decks (klt {pins['klt_version']}) and open_pdks {pins['open_pdks_commit_installed']} "
+        f"(layout/pdk.json pins {pins['open_pdks_commit_expected']}).",
+    )
+
+
 #: Pins neither side of the comparison carries. klt 0.6.0 dropped ``VNB`` from
 #: the layout-side stubs; klt 0.8.0 keeps it (merged from the LEF ``pwell`` pin
 #: and bound by probing the LEF box centre, so a measured minority of instances
@@ -500,6 +525,35 @@ class InputsLike(Protocol):
     def port_class(self) -> dict[str, dict]: ...
 
 
+#: Limitation L12's text for the four-word block, as its committed
+#: coverage.json carries it. It names 0.126116 mm2, the four-word
+#: composition's area before its klt 0.8.0 regeneration; the live
+#: layout/trng_whole/report.json has read 0.126141 mm2 since (378.235 x
+#: 333.5 um). Kept verbatim so that evidence keeps reproducing unchanged
+#: -- re-minting it, and refreshing the four-word README / ROADMAP figures,
+#: is a deliberate regeneration, not a side effect of another block.
+FOUR_WORD_AREA_DETAIL = (
+    "0.126116 mm2 against the unchanged < 0.05 mm2 target (layout/trng_whole/README.md). Not "
+    "touched by this increment."
+)
+
+
+def area_limitation_detail(inp: InputsLike) -> str:
+    """L12's text: the composition's own area verdict against the target.
+
+    Read from the composition report (``report172['area']``) for every
+    composition but the four-word one, whose committed text is the
+    :data:`FOUR_WORD_AREA_DETAIL` literal (see there for why).
+    """
+    if getattr(inp, "spec_dir_rel", SPEC_REL) == "layout/trng_whole":
+        return FOUR_WORD_AREA_DETAIL
+    area = inp.report172["area"]
+    return (
+        f"{area['area_mm2']} mm2 against the unchanged < {area['target_mm2']} mm2 target "
+        f"({inp.spec_dir_rel}/README.md). Not touched by this increment."
+    )
+
+
 def host_path_hits(text: str) -> list[str]:
     home = str(Path.home())
     hits = []
@@ -586,7 +640,33 @@ def lvs_pairing(lvs: dict, ports: list[str]) -> dict:
     return {"ports_paired_by_name": len(paired), "ports_not_paired": sorted(set(ports) - set(paired))}
 
 
-def coverage_matrix(inp: InputsLike, run: dict, endpoint: dict, ref_facts: dict, drc: dict) -> dict:
+def ongrid_resolution_detail(inp: InputsLike, pins: dict | None) -> str:
+    """L10's text. #181 is the historical grid fix; the placed ``sampler_core``
+    is attributed from its own committed provenance. The four-word block keeps
+    its committed wording."""
+    if getattr(inp, "spec_dir_rel", SPEC_REL) == "layout/trng_whole" or not pins:
+        build = (
+            "(klt 0.6.0+g5edb557f91d0) with new provenance; this run re-verifies the composed stream on that build "
+        )
+    else:
+        macro = json.loads((REPO_ROOT / "layout/sampler_core/compose.response.json").read_text())
+        build = (
+            "(klt 0.6.0+g5edb557f91d0). The sampler_core placed here is a later regeneration, whose committed "
+            f"layout/sampler_core/compose.response.json records klt {macro['provenance']['klt_version']}; this run "
+            f"(klt {pins['klt_version']}) re-verifies the composed stream containing it "
+        )
+    return (
+        "The 5664 licon1.ongrid.1 findings #172 reported on sampler_core came from klayout-tools#2648 "
+        "(cut centres off the 0.005 um grid). Issue #181 regenerated sampler_core on the fixed generator "
+        + build
+        + "with the rule still enabled (licon1.ongrid.1 is in rules_checked) and finds 0 violations. No rule was "
+        "waived, relaxed or removed."
+    )
+
+
+def coverage_matrix(
+    inp: InputsLike, run: dict, endpoint: dict, ref_facts: dict, drc: dict, pins: dict | None = None
+) -> dict:
     lvs = run["lvs"]
     pairing = lvs_pairing(lvs, inp.ports)
     unpaired = set(pairing["ports_not_paired"])
@@ -629,7 +709,7 @@ def coverage_matrix(inp: InputsLike, run: dict, endpoint: dict, ref_facts: dict,
             "status": "not checked",
             "detail": "Every sky130_fd_sc_hd cell is an opaque pin-only black box on both sides "
             "(klt extract --abstract-cells). Transistor-level LVS of the cell internals is not done; the cells "
-            "are the PDK's own, and the macro-level digital LVS (layout/trng_digital/lvs.json) is cell level too. "
+            f"are the PDK's own, and the macro-level digital LVS ({getattr(inp, 'digital_dir_rel', 'layout/trng_digital')}/lvs.json) is cell level too. "
             "What IS checked: every cell's signal and power pin lands on the same net as in the as-built netlist.",
         },
         {
@@ -714,11 +794,7 @@ def coverage_matrix(inp: InputsLike, run: dict, endpoint: dict, ref_facts: dict,
             "id": "L10",
             "item": "analog-origin DRC history",
             "status": "resolved upstream, re-verified",
-            "detail": "The 5664 licon1.ongrid.1 findings #172 reported on sampler_core came from klayout-tools#2648 "
-            "(cut centres off the 0.005 um grid). Issue #181 regenerated sampler_core on the fixed generator "
-            "(klt 0.6.0+g5edb557f91d0) with new provenance; this run re-verifies the composed stream on that build "
-            "with the rule still enabled (licon1.ongrid.1 is in rules_checked) and finds 0 violations. No rule was "
-            "waived, relaxed or removed.",
+            "detail": ongrid_resolution_detail(inp, pins),
         },
         {
             "id": "L11",
@@ -752,13 +828,12 @@ def coverage_matrix(inp: InputsLike, run: dict, endpoint: dict, ref_facts: dict,
             "id": "L12",
             "item": "area target",
             "status": "Unmet (unchanged)",
-            "detail": "0.126116 mm2 against the unchanged < 0.05 mm2 target (layout/trng_whole/README.md). Not "
-            "touched by this increment.",
+            "detail": area_limitation_detail(inp),
         },
     ]
     return {
         "schema_version": 1,
-        "not_signoff": NOT_SIGNOFF,
+        "not_signoff": not_signoff(pins),
         "ports": len(rows),
         "ports_clean": sum(
             1
@@ -869,7 +944,7 @@ def coverage_markdown(cov: dict) -> str:
     lines = [
         "# Whole-block verification coverage matrix",
         "",
-        "Generated by `layout/bin/verify-whole.py` (issue #173). " + NOT_SIGNOFF,
+        "Generated by `layout/bin/verify-whole.py` (issue #173). " + cov.get("not_signoff", NOT_SIGNOFF),
         "",
         f"**{cov['ports_clean']} of {cov['ports']} whole-block ports are clean** on all four per-port checks: "
         "exactly one extracted pin carries the port name (not joined with another port), the LVS comparer paired it by "
@@ -983,20 +1058,20 @@ def verify_report(b: dict) -> dict:
         "issue": 173,
         "parent": 170,
         "provisional": True,
-        "not_signoff": NOT_SIGNOFF,
+        "not_signoff": not_signoff(pins),
         "verdict": "DRC clean (0 violations) and LVS match (0 errors) on the declared mixed-level coverage; "
         "named limitations in coverage.md; no foundry sign-off",
         "inputs_sha256": b["inp"].hashes,
         "reference": {
-            "path": "layout/trng_whole/verify/lvs.ref.spice",
+            "path": f"{VERIFY_REL}/lvs.ref.spice",
             "sha256": sha256_text(b["ref_text"]),
             "facts": b["ref_facts"],
             "generator": "layout/bin/verify-whole.py (build_reference_text) + layout/bin/verify_whole_lib.py",
         },
         "tool_pins": pins,
         "drc": {
-            "request": "layout/trng_whole/verify/drc.request.json",
-            "report": "layout/trng_whole/verify/drc.json",
+            "request": f"{VERIFY_REL}/drc.request.json",
+            "report": f"{VERIFY_REL}/drc.json",
             "status": drc["status"],
             "violation_count": drc["violation_count"],
             "deck": drc["provenance"]["deck"],
@@ -1004,8 +1079,8 @@ def verify_report(b: dict) -> dict:
             "rules_checked": len(drc["coverage"]["rules_checked"]),
         },
         "extract": {
-            "request": "layout/trng_whole/verify/extract.request.json",
-            "report": "layout/trng_whole/verify/extract.json.gz",
+            "request": f"{VERIFY_REL}/extract.request.json",
+            "report": f"{VERIFY_REL}/extract.json.gz",
             "status": ext["status"],
             "device_count": ext["device_count"],
             "device_counts": ext["device_counts"],
@@ -1022,9 +1097,9 @@ def verify_report(b: dict) -> dict:
         },
         "pin_canonicalisation": run["canon"],
         "lvs": {
-            "request": "layout/trng_whole/verify/lvs.request.json",
-            "report": "layout/trng_whole/verify/lvs.json",
-            "layout_netlist": "layout/trng_whole/verify/trng_whole.layout.spice",
+            "request": f"{VERIFY_REL}/lvs.request.json",
+            "report": f"{VERIFY_REL}/lvs.json",
+            "layout_netlist": f"{VERIFY_REL}/trng_whole.layout.spice",
             "layout_netlist_sha256": lvs["environment"]["layout_sha256"],
             "reference_sha256": lvs["environment"]["reference_sha256"],
             "status": lvs["status"],
@@ -1040,7 +1115,7 @@ def verify_report(b: dict) -> dict:
             "mismatched_ports": b["endpoint"]["mismatched_ports"],
             "stub_pin_differences": b["endpoint"]["stub_pin_differences"],
         },
-        "coverage": {"matrix": "layout/trng_whole/verify/coverage.json", "ports_clean": b["coverage"]["ports_clean"], "ports": b["coverage"]["ports"]},
+        "coverage": {"matrix": f"{VERIFY_REL}/coverage.json", "ports_clean": b["coverage"]["ports_clean"], "ports": b["coverage"]["ports"]},
     }
 
 
@@ -1053,6 +1128,8 @@ def scrub_host(text: str, pdk_root: str) -> str:
     text = re.sub(r"/tmp/verify-whole-[^/\"]+/(?:[^/\"]+/)*?trng_whole/", "../", text)
     text = text.replace(str(REPO_ROOT) + "/layout/trng_whole/verify/", "")
     text = text.replace(str(REPO_ROOT) + "/layout/trng_whole/", "../")
+    text = text.replace(str(REPO_ROOT) + "/" + VERIFY_REL + "/", "")
+    text = text.replace(str(REPO_ROOT) + "/" + SPEC_REL + "/", "../")
     text = text.replace(str(REPO_ROOT) + "/", "")
     text = text.replace(pdk_root, "${PDK_ROOT}")
     text = text.replace(str(Path.home()), "~")

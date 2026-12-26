@@ -80,15 +80,19 @@ def require_file(path: Path) -> Path:
 def mirror_point(orientation: str, origin: dict, x: float, y: float):
     """Macro-local (x, y) -> composed frame, per klt gen-compose semantics.
 
-    ``mirror_x`` is (x, y) -> (-x, y) about the block's own local origin,
-    applied BEFORE the block is translated by ``origin``; ``none`` is the
-    identity. Only these two orientations are used by this floorplan.
+    The orientation is applied about the block's own local origin, BEFORE
+    the block is translated by ``origin``: ``mirror_x`` is (x, y) -> (-x, y),
+    ``mirror_y`` is (x, y) -> (x, -y), ``rotate_180`` is (x, y) -> (-x, -y)
+    and ``none`` is the identity. The four-word floorplan uses ``none`` and
+    ``mirror_x``; the two-word one (layout/trng_whole_depth2) also uses
+    ``rotate_180`` for the digital macro, whose shared pins sit on its west
+    edge in the reverse y order.
     """
-    if orientation == "mirror_x":
-        return round(origin["x"] - x, 6), round(origin["y"] + y, 6)
-    if orientation == "none":
-        return round(origin["x"] + x, 6), round(origin["y"] + y, 6)
-    raise BuildError(f"unsupported orientation {orientation!r} in floorplan")
+    if orientation not in ("none", "mirror_x", "mirror_y", "rotate_180"):
+        raise BuildError(f"unsupported orientation {orientation!r} in floorplan")
+    sx = -1 if orientation in ("mirror_x", "rotate_180") else 1
+    sy = -1 if orientation in ("mirror_y", "rotate_180") else 1
+    return round(origin["x"] + sx * x, 6), round(origin["y"] + sy * y, 6)
 
 
 # --------------------------------------------------------------------------
@@ -270,6 +274,18 @@ def parse_spice_pins(spice_text: str, subckt: str) -> list[dict]:
 # --------------------------------------------------------------------------
 
 
+LEGACY_FOUR_WORD_SPEC = REPO_ROOT / "layout" / "trng_whole"
+
+
+def is_legacy_four_word(spec_dir: Path, dig: dict) -> bool:
+    """True for layout/trng_whole composing layout/trng_digital (issue #172)."""
+    macro = (REPO_ROOT / "layout" / "trng_digital").resolve()
+    return spec_dir.resolve() == LEGACY_FOUR_WORD_SPEC.resolve() and all(
+        (spec_dir / dig[key]).resolve().parent == macro
+        for key in ("gds", "def", "routed_verilog", "abstract_spice")
+    )
+
+
 class Model:
     """Everything derived from floorplan.json + the committed macro artifacts."""
 
@@ -299,6 +315,21 @@ class Model:
                         read_text(self.path["dig_def"]))
         units = int(_DEF_UNITS.search(read_text(self.path["dig_def"])).group(1))
         self.die_um = (int(die.group(1)) / units, int(die.group(2)) / units)
+        # Only the historical four-word configuration predates ``tool_pins``
+        # and ``pnr_record``; every other composition must name both.
+        if not is_legacy_four_word(spec_dir, self.dig):
+            missing = [key for key in ("tool_pins", "pnr_record") if not self.dig.get(key)]
+            if missing:
+                raise BuildError(f"floorplan macros.digital must name {missing} (issue #703)")
+        # Tool pins of the flow that routed THIS digital macro, and (two-word
+        # floorplan, issue #703) the P&R record that minted it. The four-word
+        # floorplan predates both keys; its defaults are the four-word pins.
+        self.dig_tool_pins = require_file(
+            spec_dir / self.dig.get("tool_pins", "../../digital/flow/place-and-route/tool-pins.json")
+        )
+        self.dig_record = (
+            require_file(spec_dir / self.dig["pnr_record"]) if self.dig.get("pnr_record") else None
+        )
         self.dig_by_name = {pin["name"]: pin for pin in self.pins}
         self.net_by_name = {net["name"]: net for net in fp["nets"]}
         self.shared_digital = {
@@ -787,7 +818,7 @@ def build_reference(model: Model) -> str:
         "* instantiates both and names every shared net.",
         "*",
         "* STANDARD-CELL ABSTRACTION. trng_digital is a placed-and-routed",
-        "* sky130_fd_sc_hd macro (layout/trng_digital/); its committed layout",
+        f"* sky130_fd_sc_hd macro ({rel(model.path['dig_gds']).rsplit('/', 1)[0]}/); its committed layout",
         "* abstract netlist has 0 devices (the standard cells are black boxes to",
         "* klt extract), so the body below is EMPTY. Whole-block LVS (#173) must",
         "* either supply a cell-level digital reference or compare the digital",
@@ -1060,6 +1091,15 @@ def area_verdict(model: Model, bbox: dict, ana_bbox: dict, dig_bbox: dict) -> di
     def mm2(box: dict) -> float:
         return round((box["x1"] - box["x0"]) * (box["y1"] - box["y0"]) / 1e6, 6)
 
+    dig_mm2, ana_mm2 = mm2(dig_bbox), mm2(ana_bbox)
+    if dig_mm2 >= target:
+        note = (f"trng_digital alone is already {dig_mm2} mm2 (target {target} mm2): no placement "
+                "of these two unchanged macros can meet the target.")
+    else:
+        note = (f"trng_digital alone ({dig_mm2} mm2) is under the target ({target} mm2), but the two "
+                f"macro bboxes sum to {round(dig_mm2 + ana_mm2, 6)} mm2: no placement of these two "
+                "unchanged macros can meet the target.")
+
     return {
         "basis": "axis-aligned bounding box of all drawn (non-text) geometry of the composed top "
                  "cell, routing and pads included, no keep-out/halo/seal ring, vs the README "
@@ -1072,11 +1112,9 @@ def area_verdict(model: Model, bbox: dict, ana_bbox: dict, dig_bbox: dict) -> di
         "target_mm2": target,
         "ratio_to_target": round(area_mm2 / target, 3),
         "result": "Met" if area_mm2 < target else "Unmet",
-        "macro_bbox_mm2": {"trng_digital": mm2(dig_bbox), "sampler_core": mm2(ana_bbox),
-                           "sum": round(mm2(dig_bbox) + mm2(ana_bbox), 6)},
-        "note": "trng_digital alone is already "
-                f"{mm2(dig_bbox)} mm2 (target {target} mm2): no placement of these two unchanged "
-                "macros can meet the target.",
+        "macro_bbox_mm2": {"trng_digital": dig_mm2, "sampler_core": ana_mm2,
+                           "sum": round(dig_mm2 + ana_mm2, 6)},
+        "note": note,
     }
 
 
@@ -1084,6 +1122,87 @@ def area_verdict(model: Model, bbox: dict, ana_bbox: dict, dig_bbox: dict) -> di
 #: build that produced them (compose/DRC/extract/LVS come from one
 #: compose-cell.py run; erc.json is a separate `klt erc` read).
 ANALOG_EVIDENCE = ("compose.response.json", "drc.json", "extract.json", "lvs.json", "erc.json")
+
+
+def klt_reconciliation(digital_klt: str, analog_klts: set[str]) -> str:
+    """Describe the macro builds as their committed records name them."""
+    if analog_klts == {digital_klt}:
+        lead = f"the committed records of both macros name klt {digital_klt}"
+    else:
+        lead = "the two macros were produced by different klt builds"
+    return (
+        lead + "; this composition only places and wires their committed GDS and re-extracts metal "
+        "connectivity, so it pins the composing klt rather than assuming the macro environments are identical."
+    )
+
+
+def pdk_tool_entries(legacy: bool, macro_pdk, pinned: str, find) -> dict:
+    """The open_pdks identity keys of a composition report's ``tool`` subtree.
+
+    Every composition but the historical four-word one records both observed
+    identities, whether or not they match the ``layout/pdk.json`` pin (the
+    area record reads them). The four-word report gains them only on a
+    mismatch, so its committed bytes are unchanged. ``find`` returns the
+    ``klt pdk find`` report and is called only when the keys are recorded.
+    The composing install is named by version and resolution source, never by
+    its path.
+    """
+    known = isinstance(macro_pdk, str)
+    if legacy and (not known or pinned in macro_pdk):
+        return {}
+    if not known:
+        raise BuildError("the digital tool pins must name open_pdks (issue #703)")
+    found = find()
+    compat = found.get("compatibility")
+    return {
+        "macro_open_pdks": {"trng_digital": macro_pdk},
+        "composing_open_pdks": {
+            "version": found.get("version"),
+            "resolved_via": found.get("resolved_via"),
+            "compatibility": compat.get("status") if isinstance(compat, dict) else compat,
+        },
+        "open_pdks_reconciliation": pdk_reconciliation(macro_pdk, found.get("version"), pinned),
+    }
+
+
+def require_generator_pdk(tool: dict, response: dict) -> None:
+    """Refuse a report whose recorded composing PDK is not the one the
+    ``gen-compose`` *response* says it ran on. A report that records no
+    observed identity (the legacy four-word one) has nothing to contradict."""
+    if "composing_open_pdks" not in tool:
+        return
+    recorded = tool["composing_open_pdks"]["version"]
+    ran = (response.get("pdk") or {}).get("version")
+    if not recorded or ran != recorded:
+        raise BuildError(
+            f"gen-compose ran on PDK {ran!r} but the report would record {recorded!r}; "
+            "no report written"
+        )
+
+
+def pdk_reconciliation(macro_pdk: str, composing_pdk: str, pinned: str) -> str:
+    """Name where the routing and composing installs stand relative to the pin."""
+    if pinned in macro_pdk and pinned in str(composing_pdk):
+        return ("the digital macro was routed, and this composition ran, on the open_pdks_commit "
+                "layout/pdk.json pins.")
+    if macro_pdk == composing_pdk:
+        ran = "the digital macro was routed, and this composition ran, on the install above"
+    else:
+        ran = (f"the digital macro was routed on {macro_pdk} while this composition ran on "
+               f"{composing_pdk}")
+    return (
+        f"layout/pdk.json pins open_pdks_commit while {ran}. The re-pin is tracked in #314; this "
+        "composition only places and wires the committed GDS, so the mismatch is recorded, not resolved."
+    )
+
+
+def analog_macro_klt_builds() -> set[str]:
+    """The distinct klt builds layout/sampler_core's committed evidence names."""
+    macro_dir = REPO_ROOT / "layout/sampler_core"
+    return {
+        (load_json(require_file(macro_dir / name)).get("provenance") or {}).get("klt_version", "unrecorded")
+        for name in ANALOG_EVIDENCE
+    }
 
 
 def analog_macro_klt() -> str:
@@ -1106,7 +1225,7 @@ def input_hashes(model: Model) -> dict[str, str]:
         "floorplan": model.spec_dir / "floorplan.json",
         **{key: path for key, path in model.path.items()},
         "design_trng_top_sch": REPO_ROOT / "design/xschem/trng_top.sch",
-        "digital_tool_pins": REPO_ROOT / "digital/flow/place-and-route/tool-pins.json",
+        "digital_tool_pins": model.dig_tool_pins,
         "layout_pdk": REPO_ROOT / "layout/pdk.json",
     }
     return {rel(p): sha256_file(require_file(p)) for p in paths.values()}

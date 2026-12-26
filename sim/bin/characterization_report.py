@@ -179,11 +179,14 @@ EVIDENCE: dict[str, list[dict]] = {
         },
     ],
     "Area": [{
-        "record": "sim/post-layout-whole-block/records/<pending-703>.json",
-        "check": "two-word whole-block drawn area < 0.05 mm2, pending the #702 route and #703 "
-                 "composition. The four-word block measured 0.126116 mm2 and missed the target; "
-                 "the four-word compaction records 20261009-214736-760b4d3 and "
-                 "20261010-105914-824542d also missed it.",
+        "record": "sim/post-layout-whole-block/records/20261224-155234-0fa2c697.json",
+        "check": "two-word whole-block drawn area < 0.05 mm2: 0.10314 mm2 measured (#703, "
+                 "layout/trng_whole_depth2, bound to the #702 macro record), unmet. 18.2 % below "
+                 "the four-word block, 0.126141 mm2 in layout/trng_whole/report.json (0.126116 mm2 "
+                 "before its klt 0.8.0 regeneration), which missed the target too; the four-word "
+                 "compaction records 20261009-214736-760b4d3 and 20261010-105914-824542d also "
+                 "missed it. The digital die alone is 0.04457 mm2 but the two macro bboxes sum to "
+                 "0.063871 mm2, so no placement of these unchanged macros meets the target.",
         "field": "area_mm2", "op": "lt", "value": 0.05, "pvt": None,
     }],
     # DR-0018: idle envelope ratified at <= 200 uW worst-corner. The idle half

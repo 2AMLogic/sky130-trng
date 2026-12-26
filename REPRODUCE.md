@@ -72,8 +72,8 @@ uvx --from "klayout-tools==0.9.1" python3 design/netlist.py --check
 ## 2. Layout DRC / LVS / extraction (`layout/`)
 
 Detail: `layout/README.md` (the "Reproducing ..." sections), `layout/trng_whole/README.md`,
-`layout/trng_whole/verify/README.md`. Needs klt at the pin above and the pinned PDK;
-no SPICE.
+`layout/trng_whole/verify/README.md`, `layout/trng_whole_depth2/README.md`. Needs klt at the
+pin above and the pinned PDK; no SPICE.
 
 ```bash
 # every composed cell: isolated rebuild, diff the verdict-bearing fields
@@ -82,6 +82,10 @@ python3 layout/bin/compose-cell.py layout/ro_buf/cell.json --check      # likewi
 python3 layout/bin/compose-whole.py layout/trng_whole/floorplan.json --check
 python3 layout/bin/verify-whole.py check        # DRC + extract + LVS re-run, ~8 min
 python3 layout/bin/verify-whole.py controls     # fault controls, ~45 min
+# whole block, two-word (issue #703): the same three against layout/trng_whole_depth2/
+python3 layout/bin/compose-whole.py layout/trng_whole_depth2/floorplan.json --check
+python3 layout/bin/verify-whole.py check --spec-dir layout/trng_whole_depth2
+python3 layout/bin/verify-whole.py controls --spec-dir layout/trng_whole_depth2
 # primitives: klt gen / klt drc / klt extract, see layout/primitives/README.md
 # unit tests, nothing installed
 python3 layout/test_compose_cell.py
