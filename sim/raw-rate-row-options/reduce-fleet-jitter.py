@@ -347,13 +347,17 @@ def stderr_envelope(path: Path):
     (after its progress lines, stdout left empty), or ``None``."""
     if not path.is_file():
         return None
-    text = path.read_text()
-    start = text.rfind("\n{") + 1
+    data = path.read_bytes()
+    # klt starts the outer JSON object at column zero after any progress lines.
+    start = data.rfind(b"\n{") + 1
     try:
-        envelope, end = json.JSONDecoder().raw_decode(text[start:])
+        envelope = json.loads(data[start:])
     except ValueError:
         return None
-    return envelope if envelope.get("error") and not text[start + end:].strip() else None
+    error = envelope.get("error") if isinstance(envelope, dict) else None
+    if isinstance(error, dict) and any(isinstance(error.get(key), str) for key in ("code", "message")):
+        return envelope
+    return None
 
 
 def load_responses(reqdir: Path):

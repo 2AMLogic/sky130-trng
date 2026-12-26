@@ -362,13 +362,23 @@ The conclusion is unchanged in kind: the data cannot fix a raw-rate ceiling and
 no candidate topology is proposed. The missing measurement is the variance of
 the 20 µs accumulated phase across an ensemble of independent noise-on draws.
 
-Operational notes. A `--batch-set` stops submitting its remaining members once
-an abandoned member's queued job is still pending after its grace window, and
-the fleet's provisioner has no queued-only withdrawal, so every capacity retry
-leaves a queued job behind
-([klayout-tools#11334](https://github.com/2AMLogic/klayout-tools/issues/11334)).
-Cancel those with `klt sim --cancel <job id>` and resubmit refused members as
-single requests.
+**Recovering a refused member.** A capacity timeout can leave a staged job
+pending. The batch set can then stop submitting later members while that job
+is outstanding. Keep every job ID for the affected request from the submission
+log and batch-set member entry. [Fleet report](https://github.com/2AMLogic/klayout-tools/issues/11334)
+
+1. Check each ID with `klt sim <request.json> --job-status <job_id> --format json`.
+   A job can still show `pending` during allocation. Use the original request
+   with `klt sim <request.json> --backend batch --attach <job_id> --format json`
+   to wait for or collect that job's report.
+2. To withdraw a queued job for retry, use the provisioner's atomic
+   `cancel-queued <job_id> --apply` where supported. Require a receipt with
+   that same `job_id` and `state` equal to `cancelled`. Ordinary `klt sim --cancel`
+   can terminate a running simulation. If allocation wins, withdrawal is
+   unavailable, or the receipt is missing, retain the ID for status or attachment.
+3. Resubmit a member only when the set confirms it was never submitted, or
+   when every earlier job for that member is confirmed withdrawn or terminal
+   without a usable result.
 
 Before deriving a usable rate or power cap for a redesigned three-stage
 ring and buffer:

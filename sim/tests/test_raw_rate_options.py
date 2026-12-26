@@ -1188,7 +1188,7 @@ class FleetJitterReduction(unittest.TestCase):
                     "klt: batch job klt-sim-synthetic submitting to s3://<bucket>/jobs/klt-sim-synthetic\n"
                     "klt sim: waiting for capacity: job klt-sim-synthetic: launch refused\n"
                     + json.dumps({"schema_version": 1, "error": {
-                        "code": "batch_no_capacity", "message": "capacity wait budget exhausted"}}) + "\n")
+                        "code": "batch_no_capacity", "message": "capacity wait budget exhausted"}}, indent=2) + "\n")
                 continue
             sets["set-baseline" if name == self.fj.BASELINE else "set-campaign"].append((name, resp))
         for outdir, members in sets.items():
@@ -1236,6 +1236,25 @@ class FleetJitterReduction(unittest.TestCase):
         self.assertIn("19 of 21", body)
         self.assertIn("| ctrl5-ss-short-2 | batch_no_capacity: capacity wait budget exhausted |", body)
         self.assertIsNone(self.fj.stderr_envelope(Path(D) / "records" / "absent.stderr"))
+
+    def test_single_run_ignores_stderr_diagnostics(self):
+        slot = "ctrl5-tt-short-1"
+        passed = {"status": "pass", "corners": [{"status": "pass"}]}
+        with tempfile.TemporaryDirectory() as tmp:
+            req = Path(tmp)
+            (req / slot).mkdir()
+            (req / slot / "resp.json").write_text(json.dumps(passed))
+            stderr = req / slot / "resp.stderr"
+            for diagnostic in (
+                "2026-12-26T05:34:27Z collected result\n",
+                "[]", '"done"', "null", '{"status":"progress"}',
+                '{"error":"progress"}', '{"error":{}}', '{"error":{"count":3}}',
+                '{"error":{"message":"full"}}\nmore progress\n',
+            ):
+                with self.subTest(diagnostic=diagnostic):
+                    stderr.write_text(diagnostic)
+                    self.assertEqual(self.fj.load_responses(req)[slot], passed)
+                    self.assertIsNone(self.fj.stderr_envelope(stderr))
 
     def test_final_batch_error_supersedes_earlier_refusal(self):
         slot = "ctrl5-ss-long-off"
