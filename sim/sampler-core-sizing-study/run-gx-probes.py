@@ -6,10 +6,12 @@
 
 Each probe is a SINGLE corner, so ``klt sim --backend local`` keeps it on this
 host: one ``ngspice -b`` each, sequentially, through run-probes.py's own
-``run_one`` (never a hand-launched grid). The probes exist only to choose the
-late crossing rise counts of the entropy-corner requests: the control deck's
-rise=3 / rise=13 estimator over a 1 us transient at ss / -40 C / 1.62 V. A
-directory whose saved report is for this deck is skipped unless ``--force``.
+``run_one`` under its saved-report decision ``request_action`` (never a
+hand-launched grid). The probes exist only to choose the late crossing rise
+counts of the entropy-corner requests: the control deck's rise=3 / rise=13
+estimator over a 1 us transient at ss / -40 C / 1.62 V. A directory whose
+saved report is for this deck is skipped unless ``--force``; one for another
+deck is refused.
 """
 from __future__ import annotations
 
@@ -52,14 +54,13 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     rc = 0
     for d, files in batch:
-        sha = json.loads(files["plan.json"])["netlist_sha256"]
-        state = probes.report_state(d, sha)
-        if state == "stale" and not args.force:
+        action = probes.request_action(d, files, args.force)
+        if action == "refuse":
             print(f"ERR  {d.name:<44} saved report is for a different deck; kept, use --force",
                   flush=True)
             rc = 1
             continue
-        if state == "match" and not args.force:
+        if action == "reuse":
             ok, dt = True, 0.0
         else:
             ok, dt = probes.run_one(d)

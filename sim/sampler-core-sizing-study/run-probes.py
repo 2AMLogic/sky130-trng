@@ -10,9 +10,10 @@ sequentially -- never a hand-launched grid). The report lands in the request
 directory as `report.json` (klt's own `<outdir>/report.json` copy); a request
 that errors keeps the error envelope as `error.json` and the exit status is
 non-zero. A directory whose saved report is for this deck is skipped unless
-`--force`; one whose saved report is for a different deck is refused, and the
-set's inputs are validated before anything is written (see _publish.py). A
-failed launch never removes the previous report.
+`--force`; one whose saved report is for a different deck is refused
+(`request_action` below is the one decision both local probe runners make),
+and the set's inputs are validated before anything is written (see _publish.py).
+A failed launch never removes the previous report.
 """
 from __future__ import annotations
 
@@ -51,8 +52,20 @@ def report_state(d: Path, netlist_sha256: str) -> str:
     return "match" if rep.get("environment", {}).get("netlist_sha256") == netlist_sha256 else "stale"
 
 
-def has_report(d: Path) -> bool:
-    return report_state(d, json.loads((d / "plan.json").read_text())["netlist_sha256"]) == "match"
+def request_action(d: Path, files: dict[str, str], force: bool) -> str:
+    """What a runner does with request directory `d`, given the plan `files`
+    renders for it: `refuse` (a completed report of ANOTHER deck is saved there:
+    it is kept, and only `--force` re-runs), `reuse` (a completed report of THIS
+    deck is saved: skipped unless `--force`) or `launch`.
+
+    Both local probe runners (this CLI and run-gx-probes.py) decide here.
+    """
+    state = report_state(d, json.loads(files["plan.json"])["netlist_sha256"])
+    if state == "stale" and not force:
+        return "refuse"
+    if state == "match" and not force:
+        return "reuse"
+    return "launch"
 
 
 def run_one(d: Path) -> tuple[bool, float]:
@@ -102,19 +115,18 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     rc = 0
     for d, files in batch:
-        sha = json.loads(files["plan.json"])["netlist_sha256"]
-        state = report_state(d, sha)
-        if state == "stale" and not args.force:
+        action = request_action(d, files, args.force)
+        if action == "refuse":
             print(f"ERR  {d.name:<40} saved report is for a different deck "
                   f"(netlist_sha256 mismatch); kept, use --force to re-run", flush=True)
             rc = 1
             continue
-        if state == "match" and not args.force:
+        if action == "reuse":
             ok, dt = True, 0.0
         else:
             ok, dt = run_one(d)
         rep = {}
-        if report_state(d, sha) != "none":
+        if report_state(d, json.loads(files["plan.json"])["netlist_sha256"]) != "none":
             rep = json.loads((d / "report.json").read_text())
         print(f"{'ok  ' if ok else 'ERR '} {d.name:<40} {rep.get('status', '-'):>5} "
               f"passed={rep.get('passed', '-')} {dt:6.1f}s", flush=True)

@@ -25,7 +25,9 @@ rotted:
 * the generators and runners never rewrite a directory that holds evidence
   with different inputs (the whole batch is refused before any write), the
   probe runner reuses a report only for the same deck and keeps the old report
-  when a forced re-run fails, and `collect` takes the job named in
+  when a forced re-run fails, both local probe CLIs reach those outcomes
+  through the one `request_action` (refuse, reuse or launch) while keeping
+  their own report display, and `collect` takes the job named in
   `submit.json`, archives an infrastructure error instead of publishing it, and
   still publishes a klt-exit-3 (`fail`) report;
 * `sampler_output_aliases` compares the PEX descriptor's six sampler-output
@@ -60,7 +62,7 @@ committed reports and probes are read as files.
 from __future__ import annotations
 
 import copy
-from contextlib import redirect_stderr
+from contextlib import redirect_stderr, redirect_stdout
 import hashlib
 import importlib.util
 import io
@@ -95,6 +97,7 @@ R = _load("study", HERE / "analysis" / "study.py")
 G = _load("make_ts20u_requests", HERE / "make-ts20u-requests.py")
 P = _load("make_probe_requests", HERE / "make-probe-requests.py")
 RP = _load("run_probes", HERE / "run-probes.py")
+RG = _load("run_gx_probes", HERE / "run-gx-probes.py")
 SB = _load("submit_ts20u", HERE / "submit-ts20u.py")
 X = _load("make_gx_requests", HERE / "make-gx-requests.py")
 A = _load("gx_analysis", HERE / "analysis" / "gx.py")
@@ -701,6 +704,126 @@ def test_rerun_preserves_evidence() -> None:
               "a failed forced launch keeps the previous report and records error.json")
         rc = RP.main([str(c), "--set", "split"])
         check(rc == 0, "the runner reuses matching reports without launching anything")
+
+
+def _launch_stub(calls: list, outcome: str):
+    """A stand-in for the launcher's `klt sim`: records each command and answers
+    `outcome` -- `pass`/`fail`, a completed report of the request's own deck, or
+    anything else for a launch that errors (no JSON on stdout)."""
+    def run(cmd, **_):
+        calls.append(cmd)
+        if outcome not in ("pass", "fail"):
+            return subprocess.CompletedProcess(cmd, 2, stdout="not json", stderr="boom")
+        deck = json.loads((Path(cmd[2]).parent / "plan.json").read_text())["netlist_sha256"]
+        env = {"status": outcome, "passed": 3, "environment": {"netlist_sha256": deck}}
+        return subprocess.CompletedProcess(cmd, 0, stdout=json.dumps(env), stderr="")
+    return run
+
+
+def _run_probes(main, argv: list[str], outcome: str) -> tuple[int, str, str, list[str]]:
+    """Run one probe CLI's entry point with `klt sim` stubbed: its exit status,
+    stdout, stderr and the request directories it launched."""
+    calls: list = []
+    out, err = io.StringIO(), io.StringIO()
+    with patch.object(RP.subprocess, "run", _launch_stub(calls, outcome)), \
+            redirect_stdout(out), redirect_stderr(err):
+        rc = main(list(argv))
+    return rc, out.getvalue(), err.getvalue(), sorted(Path(c[2]).parent.name for c in calls)
+
+
+def _line(out: str, name: str) -> list[str]:
+    """The words of the per-request line a probe runner printed for directory `name`."""
+    return next((l.split() for l in out.splitlines() if l.split()[1:2] == [name]), [])
+
+
+def _saved_report(status: str, deck_sha: str, passed: int) -> str:
+    return json.dumps({"status": status, "passed": passed,
+                       "environment": {"netlist_sha256": deck_sha}}, indent=1) + "\n"
+
+
+def test_probe_runner_policy() -> None:
+    print("probe runner policy")
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        study, gx = root / "study", root / "gx"
+        study.mkdir()
+        gx.mkdir()
+        clis = (
+            ("run-probes.py", RP.main, [str(study), "--set", "split"], P.emit(study, "split"),
+             "saved report is for a different deck (netlist_sha256 mismatch); kept, use --force to re-run",
+             True),
+            ("run-gx-probes.py", RG.main, [str(gx)], X.emit(gx, "probes"),
+             "saved report is for a different deck; kept, use --force",
+             False),
+        )
+        for label, main, argv, ds, refusal, shows_passed in clis:
+            print(f"  {label}")
+            names = sorted(d.name for d in ds)
+            a, b = ds[0], ds[1]
+            sha_a, sha_b = (json.loads((d / "plan.json").read_text())["netlist_sha256"] for d in (a, b))
+            # no saved report: every request launches, and each line shows the new report
+            rc, out, err, launched = _run_probes(main, argv, "pass")
+            check(rc == 0 and launched == names and err == ""
+                  and all(_line(out, d.name)[:3] == ["ok", d.name, "pass"] for d in ds),
+                  f"{label}: without a saved report every request launches and shows its new report")
+            check(all(("passed=3" in _line(out, d.name)) == shows_passed for d in ds),
+                  f"{label}: the per-request line {'carries' if shows_passed else 'does not carry'} "
+                  "the passed= count")
+            # a completed report of THIS deck is reused, pass or fail: nothing launches
+            (a / "report.json").write_text(_saved_report("fail", sha_a, passed=2))
+            rc, out, _, launched = _run_probes(main, argv, "pass")
+            check(rc == 0 and not launched and _line(out, a.name)[:3] == ["ok", a.name, "fail"]
+                  and all(_line(out, d.name)[-1] == "0.0s" for d in ds),
+                  f"{label}: a matching report, pass or fail, is reused without launching")
+            # a completed report of ANOTHER deck is refused and kept: nothing launches, exit 1
+            stale = _saved_report("pass", "0" * 64, passed=11)
+            (b / "report.json").write_text(stale)
+            rc, out, _, launched = _run_probes(main, argv, "pass")
+            check(rc == 1 and not launched and _line(out, b.name)[:2] == ["ERR", b.name]
+                  and " ".join(_line(out, b.name)[2:]) == refusal and (b / "report.json").read_text() == stale,
+                  f"{label}: a stale report is refused without --force, kept, and fails the run")
+            # --force re-runs matching and stale reports alike; a launch that fails
+            # keeps the old report bytes, writes error.json and still shows the old report
+            rc, out, _, launched = _run_probes(main, argv + ["--force"], "error")
+            check(rc == 1 and launched == names, f"{label}: --force re-runs matching and stale reports alike")
+            shown = _line(out, b.name)
+            check((b / "report.json").read_text() == stale
+                  and json.loads((b / "error.json").read_text())["status"] == "unparseable"
+                  and shown[:3] == ["ERR", b.name, "pass"] and ("passed=11" in shown) == shows_passed,
+                  f"{label}: a forced launch that fails keeps the old report bytes, writes "
+                  "error.json and still shows the old report")
+            # --force and a launch that completes replaces the report and clears the error
+            rc, out, _, launched = _run_probes(main, argv + ["--force"], "pass")
+            new = (b / "report.json").read_text()
+            check(rc == 0 and launched == names and new != stale
+                  and json.loads(new)["environment"]["netlist_sha256"] == sha_b
+                  and not (b / "error.json").exists() and _line(out, b.name)[:3] == ["ok", b.name, "pass"],
+                  f"{label}: a forced launch that completes replaces the report and clears error.json")
+            # a saved error envelope is not a report: the request runs again
+            for d in ds:
+                (d / "report.json").unlink()
+            (a / "error.json").write_text(json.dumps({"status": "unparseable"}))
+            rc, out, _, launched = _run_probes(main, argv, "pass")
+            check(rc == 0 and launched == names and not (a / "error.json").exists(),
+                  f"{label}: a saved error envelope re-runs, and the completed run clears it")
+            # each CLI keeps its own display: run-probes.py shows a saved report.json only
+            # when it is a completed report (report_state); run-gx-probes.py shows the
+            # status of whatever report.json holds. Neither is a report to reuse.
+            (b / "report.json").write_text(json.dumps({"status": "error", "stderr": "x"}))
+            rc, out, _, launched = _run_probes(main, argv, "error")
+            shown = _line(out, b.name)
+            expect = "-" if shows_passed else "error"
+            check(rc == 1 and launched == [b.name] and shown[:3] == ["ERR", b.name, expect],
+                  f"{label}: a report.json that is not a completed report launches alone "
+                  f"(the matching reports are still reused), and is shown as {expect!r}")
+            # the set's inputs are validated before anything launches: a directory that
+            # holds evidence whose rendered inputs differ refuses the whole run
+            plan = json.loads((a / "plan.json").read_text())
+            plan["netlist_sha256"] = "f" * 64
+            (a / "plan.json").write_text(json.dumps(plan, indent=2, sort_keys=True) + "\n")
+            rc, out, err, launched = _run_probes(main, argv, "pass")
+            check(rc == 1 and not launched and out == "" and "refusing to rewrite inputs" in err,
+                  f"{label}: changed inputs next to saved evidence refuse the run before any launch")
 
 
 def test_collect() -> None:
@@ -1349,6 +1472,7 @@ def main() -> int:
     test_committed_fleet()
     test_record_replay()
     test_rerun_preserves_evidence()
+    test_probe_runner_policy()
     test_collect()
     test_gx_deck_builder()
     test_gx_requests()
