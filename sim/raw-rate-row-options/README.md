@@ -42,7 +42,11 @@ is the current interpretation: it supersedes that replay's reading of the hot
 extracted `raw_valid` port. The [December 21 local EE probes](records/20261221-055902-16d5a0f9.md)
 add 20 new schematic-level single-corner runs, including the two historical
 per-corner controls, the clocked-DFF buffer/load sweep and matched long/short
-jitter draws. All earlier records and their raw bundles are preserved.
+jitter draws. All earlier records and their raw bundles are preserved. The
+[December 26 fleet campaign record](records/20261226-055737-328f5f33.md) is
+the first with fleet-run binding-corner draws: the baseline control passes,
+the tt and three-stage ss long pairs are reduced, and 13 of 21 campaign
+requests are listed with the fleet's `batch_no_capacity`.
 
 | Config | Deck | Role |
 |---|---|---|
@@ -274,8 +278,13 @@ comparison and sizing/load sweep for matching fleet execution.
 python3 sim/raw-rate-row-options/make-ee-jitter-requests.py EE_REQDIR
 python3 sim/raw-rate-row-options/make-ee-buffer-requests.py BUF_REQDIR
 klt sim EE_REQDIR/<draw>/request.json --dry-run --format json
-klt sim EE_REQDIR/<draw>/request.json --backend batch --format json --wait-for-capacity 600 > EE_REQDIR/<draw>/resp.json
+klt sim EE_REQDIR/<draw>/request.json --backend batch --format json --wait-for-capacity 600 > EE_REQDIR/<draw>/resp.json 2> EE_REQDIR/<draw>/resp.stderr
 ```
+
+A failed single run prints its `--format json` error envelope on stderr and
+leaves `resp.json` empty
+([klayout-tools#11288](https://github.com/2AMLogic/klayout-tools/issues/11288)),
+so keep `resp.stderr`: the reducer reads that envelope from it.
 
 ### Fleet attempt of 2026-12-25: no responses
 
@@ -289,17 +298,19 @@ and the client's fixed 900 s limit on the launch command
 No grid was run locally.
 
 `reduce-fleet-jitter.py` reduces and replays the campaign once responses
-exist. It has been exercised on fabricated responses only, so check it
-against the first real ones. It lists each missing slot with its error, and
-draws no conclusion unless the control passes. It mints nothing if a slot has
-neither a response nor a recorded error, or if no slot has a usable response.
-Its conclusion text is written
-for the one-long-draw campaign; re-read it against the data before publishing.
-Run when the fleet has capacity, control first. Member directories are named
-`request`, `request-1`, … (every request file has the same stem), so the
-reducer finds each report through the saved `set-*.json` envelopes. Run `klt
-sim` from inside `EE_REQDIR`, and give any resubmission a new `set-*.json` name
-and `-o` directory:
+exist. It lists each missing slot with its error, and draws no conclusion
+unless the control passes. It mints nothing if a slot has neither a response
+nor a recorded error, or if no slot has a usable response. Its conclusion text
+is written for the one-long-draw campaign. The first real responses
+(2026-12-26, klt 0.10.11 and 0.10.13 clients) changed three things: a failed
+single run's error envelope is read from `<slot>/resp.stderr`; the uniformity
+check compares the fleet runner's version, not the collecting client's, which
+the host re-provisioned mid-campaign; and the conclusion states where each
+20 µs ratio sits relative to 1. Run when the fleet has capacity, control
+first. Member directories are named `request`, `request-1`, … (every request
+file has the same stem), so the reducer finds each report through the saved
+`set-*.json` envelopes. Run `klt sim` from inside `EE_REQDIR`, and give any
+resubmission a new `set-*.json` name and `-o` directory:
 
 ```bash
 python3 sim/raw-rate-row-options/make-ee-jitter-requests.py EE_REQDIR
@@ -311,12 +322,48 @@ cd -
 python3 sim/raw-rate-row-options/reduce-fleet-jitter.py --emit-record EE_REQDIR
 ```
 
+### Fleet campaign of 2026-12-26: control and two long pairs, 13 slots refused
+
+The [record](records/20261226-055737-328f5f33.md) holds the first fleet-run
+binding-corner draws, submitted from 03:54 to 05:57 UTC. Every refusal was
+`batch_no_capacity` on the shared vCPU budget: stale launch reservations held
+up to 1184 vCPU against the fleet's 224, so launches were admitted only in
+short windows. **8 of 21 campaign requests and the control returned usable
+responses**; the other 13 are listed with their error.
+
+- **Baseline control passes.** The committed five-stage deck at ss / −40 °C /
+  1.62 V gives 4.8223 ns against 4.8225 ns (−0.005 %) and raw σ₁ of 3.259 ps
+  against 3.606 ps (−9.6 %), inside the ±0.5 % and ±35 % gates.
+- **Long pairs.** One noise-on and one noise-off 25 µs trajectory per vehicle.
+  The floor-subtracted variance ratio at the 20 µs lag is **0.336 at tt** and
+  **0.619 for the three-stage ss ring**. Both stay near 0.9 from 16 to 256
+  periods and fall beyond about 1000 periods. The matched noise-off floor is
+  small in both (noise-off σ at most 3.65 ps against noise-on σ of 134 ps or
+  more at 20 µs). Each value rests on one essentially independent 20 µs
+  interval.
+- **Not measured.** The ss noise-off long draw was refused, so the
+  entropy-binding corner's long pair is unmeasured on the fleet. Three
+  noise-on short draws per vehicle were refused, so the short-draw spread is
+  unresolved for all three vehicles.
+
+The conclusion is unchanged in kind: the data cannot fix a raw-rate ceiling and
+no candidate topology is proposed. The missing measurement is the variance of
+the 20 µs accumulated phase across an ensemble of independent noise-on draws.
+
+Operational notes. A `--batch-set` stops submitting its remaining members once
+an abandoned member's queued job is still pending after its grace window, and
+the fleet's provisioner has no queued-only withdrawal, so every capacity retry
+leaves a queued job behind
+([klayout-tools#11334](https://github.com/2AMLogic/klayout-tools/issues/11334)).
+Cancel those with `klt sim --cancel <job id>` and resubmit refused members as
+single requests.
+
 Before deriving a usable rate or power cap for a redesigned three-stage
 ring and buffer:
 
-- Obtain the fleet baseline and run the full binding-corner noise
-  campaign, including tt and ring3 ss. Additional independent long draws
-  are needed to quantify variability at the 20 µs lag.
+- The fleet baseline passes and one long pair each is measured at tt and ring3
+  ss (2026-12-26). Still needed: the ss long pair, the short-draw spread, and
+  additional independent long draws to quantify variability at the 20 µs lag.
 - Evaluate small-signal gain of the enabled NAND and loaded stage at the
   actual trip/loop operating point. A viable buffer and ring geometry
   needs both rail captures over the required PVT grid, settled period,

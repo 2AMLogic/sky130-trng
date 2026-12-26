@@ -81,8 +81,11 @@ Tool pins: grader and layout are both on klayout-tools 0.8.0 (`layout/pdk.json`;
    three-inversion ring): the operator rejected the amendment to 50 kbps on 2026-12-20 and kept > 1 Mbps as
    an unmet target ([ruling](https://github.com/2AMLogic/sky130-trng/pull/620#issuecomment-7902480091)).
    PR #620 records that in DR-0010; it is approved as a partial delivery of #600 and held for
-   [ratification](https://github.com/2AMLogic/sky130-trng/pull/620#issuecomment-7904295527). The fleet
-   baseline and the remaining five-stage tt and three-stage ss measurements stay open under #600. Area
+   [ratification](https://github.com/2AMLogic/sky130-trng/pull/620#issuecomment-7904295527). The
+   2026-12-26 fleet run passed its baseline control and measured one long jitter pair each
+   at tt and three-stage ss, below independent accumulation at 20 µs in both; it fixed no
+   rate ceiling. The ss pair, the short-draw spread and an ensemble accumulation
+   measurement remain unmeasured. Area
    (#599, PR #612: each structural option DR-0010 names) is evidence only and decides nothing about its
    target.
 5. **Signoff plumbing under the milestone cadence** ([`CLAUDE.md`](../CLAUDE.md)): run the strict item-7
@@ -122,7 +125,9 @@ Tool pins: grader and layout are both on klayout-tools 0.8.0 (`layout/pdk.json`;
   amendment and kept > 1 Mbps, unmet (2026-12-20; PR #620 carries DR-0010's record of it and awaits
   ratification). What stays open is how to meet it. PR #620's DR-0010 text leaves the row open pending
   evidence of sustained raw-tap throughput at the entropy target, and #600's study of the two structural
-  options is unfinished.
+  options is unfinished: its 2026-12-26 fleet campaign passed the baseline control and found
+  sub-independent jitter accumulation at 20 µs in one trajectory each at tt and three-stage ss, but
+  fixed no rate ceiling.
 - **Area: hold < 0.05 mm² or amend it?** Not decided. DR-0010 presents both options without a recommendation
   and waits on the two-word measurement (#702, #703). #599 supplies the evidence; the folded-sampler cell
   and whole block (#609, #611) are labelled blocked.

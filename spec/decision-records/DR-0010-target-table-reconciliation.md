@@ -171,9 +171,19 @@ five-stage control captured both. The original loaded ring3 buffer spanned
 The matched long noise-on/off pair spans 24.975 µs and gives a raw variance
 ratio of 0.155 at a 20.003 µs lag (89.104 ps raw σ, 2.461 ps noise-off
 floor). The long-lag estimate comes from one detrended trajectory per arm.
-Fleet baseline and remaining PVT/jitter draws, direct loaded-loop gain,
-and loaded noise measurements are outstanding. The >1 Mbps target
-remains unmet while the physical usable-rate ceiling is unestablished.
+The [fleet campaign](../../sim/raw-rate-row-options/records/20261226-055737-328f5f33.md)
+of 2026-12-26 reproduces the committed five-stage ss / −40 °C / 1.62 V period
+to −0.005 % and raw σ₁ to −9.6 %, inside the study's gates. In one 25 µs
+trajectory per vehicle, the floor-subtracted variance ratio at the 20 µs lag
+is 0.336 at tt and 0.619 for the three-stage ss ring: below independent
+accumulation in both, and each resting on one essentially independent
+interval, so neither fixes the ensemble law. Fleet capacity refused the ss
+long pair and the short-draw spread (13 of 21 requests). No rate, ring count
+or sample clock is re-derived from these draws, and the options, dispositions
+and status above are unchanged. The ensemble accumulation measurement, the
+remaining PVT/jitter draws, direct loaded-loop gain and loaded noise
+measurements are outstanding. The >1 Mbps target remains unmet while the
+physical usable-rate ceiling is unestablished.
 
 ## Operator options: area (not pre-decided)
 
