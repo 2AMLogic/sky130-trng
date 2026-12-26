@@ -19,6 +19,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import re
 import shutil
 import statistics
 import sys
@@ -119,12 +120,18 @@ def verify(name, plan, resp, deck: Path, request_path: Path):
     ms = {m["name"]: m for m in corner["measurements"]}
     require(set(ms) == {m["name"] for m in request["measurements"]}, f"{name}: measurement inventory")
     require(all(RD._finite_number(m["value"]) for m in ms.values()), f"{name}: non-finite measurement")
-    remote = env["remote"]
+    remote = env.get("remote") or {}
     require(remote.get("runner_klt_version"), f"{name}: fleet response names no runner version")
-    prov = resp["provenance"]
-    stamp = {"pdk": prov["pdk"]["version"], "models_lib_sha256": env["models_lib_sha256"],
+    worker_pdk = (remote.get("worker_environment") or {}).get("pdk") or {}
+    pdk_stamp = worker_pdk.get("stamp_text")
+    require(worker_pdk.get("stamp_scope") == "executed" and isinstance(pdk_stamp, str) and pdk_stamp.strip(),
+            f"{name}: missing executed worker PDK stamp")
+    models_digest = remote.get("runner_models_lib_sha256")
+    require(isinstance(models_digest, str) and re.fullmatch(r"[0-9a-f]{64}", models_digest),
+            f"{name}: missing or invalid runner model library digest")
+    stamp = {"pdk": pdk_stamp, "models_lib_sha256": models_digest,
              "engine": env["engine_version"], "klt": remote["runner_klt_version"]}
-    return ms, stamp, prov["klt_version"]
+    return ms, stamp, resp["provenance"]["klt_version"]
 
 
 def baseline_control(ms):
@@ -188,7 +195,8 @@ def vehicle_summary(vehicle, measured):
 
 def reduce(chunks, netlist_path, request_path):
     require(sorted(name for name, _, _ in chunks) == sorted(SLOTS), "missing or duplicate slots")
-    measured, inputs, missing, stamps, clients = {}, {}, {}, {}, set()
+    measured, inputs, missing, clients = {}, {}, {}, set()
+    stamp = None
     for name, plan, resp in sorted(chunks):
         deck, request = netlist_path(name), request_path(name)
         inputs[name] = {"netlist_sha256": sha256_file(deck), "request_sha256": sha256_file(request),
@@ -197,13 +205,14 @@ def reduce(chunks, netlist_path, request_path):
         if error:
             missing[name] = error
             continue
-        measured[name], stamps[name], client = verify(name, plan, resp, deck, request)
+        measured[name], executed, client = verify(name, plan, resp, deck, request)
+        require(stamp is None or executed == stamp,
+                f"{name}: mixed executed provenance: expected {stamp}, got {executed}")
+        stamp = executed
         clients.add(client)
-    distinct = sorted({json.dumps(s, sort_keys=True) for s in stamps.values()})
-    require(len(distinct) <= 1, f"mixed executed provenance: {distinct}")
     control = baseline_control(measured[BASELINE]) if BASELINE in measured else None
     gate = bool(control and control["pass"])
-    return {"provenance": json.loads(distinct[0]) if distinct else None, "client_klt": sorted(clients),
+    return {"provenance": stamp, "client_klt": sorted(clients),
             "inputs": inputs, "missing": missing, "control": control,
             "vehicles": {v: vehicle_summary(v, measured) for v in VEHICLES} if gate else None}
 
@@ -286,12 +295,19 @@ def conclusion(result):
         if row["long"]:
             ratio = row["long"]["lags"][str(row["long"]["lag20"])]["floor_subtracted_ratio"]
             at20.append(f"{v} {num(ratio)}")
-            ratios.append(ratio)
+            if ratio is not None:
+                ratios.append(ratio)
         else:
             at20.append(f"{v} not measured")
-    direction = (f"It is below 1 in {sum(r is not None and r < 1 for r in ratios)} of the {len(ratios)} "
-                 "measured vehicles; below 1 means the variance in that one trajectory grew more slowly than "
-                 "independent accumulation from its own one-period variance predicts. " if ratios else "")
+    direction = ""
+    if ratios:
+        below = sum(r < 1 for r in ratios)
+        if len(ratios) == 1:
+            comparison = f"The one resolved ratio is {'below' if below else 'at or above'} 1"
+        else:
+            comparison = f"It is below 1 in {below} of the {len(ratios)} measured vehicles"
+        direction = (f"{comparison}; below 1 means the variance in that one trajectory grew more slowly than "
+                     "independent accumulation from its own one-period variance predicts. ")
     return "\n".join([
         "## Conclusion", "",
         "**The data cannot fix a raw-rate ceiling, and no candidate topology is proposed.** "

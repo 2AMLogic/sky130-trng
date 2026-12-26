@@ -301,12 +301,12 @@ No grid was run locally.
 exist. It lists each missing slot with its error, and draws no conclusion
 unless the control passes. It mints nothing if a slot has neither a response
 nor a recorded error, or if no slot has a usable response. Its conclusion text
-is written for the one-long-draw campaign. The first real responses
-(2026-12-26, klt 0.10.11 and 0.10.13 clients) changed three things: a failed
-single run's error envelope is read from `<slot>/resp.stderr`; the uniformity
-check compares the fleet runner's version, not the collecting client's, which
-the host re-provisioned mid-campaign; and the conclusion states where each
-20 µs ratio sits relative to 1. Run when the fleet has capacity, control
+is written for the one-long-draw campaign and compares each resolved 20 µs
+ratio with 1. The reducer reads failed single-run errors from
+`<slot>/resp.stderr`. Usable draws must share the fleet runner version, the
+simulator version, the executed worker PDK stamp and the runner model-library
+digest. Client klt versions are recorded separately because the collecting
+host was reprovisioned mid-campaign. Run when the fleet has capacity, control
 first. Member directories are named `request`, `request-1`, … (every request
 file has the same stem), so the reducer finds each report through the saved
 `set-*.json` envelopes. Run `klt sim` from inside `EE_REQDIR`, and give any
@@ -322,14 +322,21 @@ cd -
 python3 sim/raw-rate-row-options/reduce-fleet-jitter.py --emit-record EE_REQDIR
 ```
 
+The commands above use a 600 s capacity budget for initial submissions. On
+December 26, refused members were retried as single requests with shorter
+budgets. Twelve retries exhausted 360 s and the retry for `ctrl5-ss-long-off`
+exhausted 240 s. Their final error was `batch_no_capacity`. Three successful
+responses record a 420 s budget. Keep the final error for each unavailable slot.
+
 ### Fleet campaign of 2026-12-26: control and two long pairs, 13 slots refused
 
 The [record](records/20261226-055737-328f5f33.md) holds the first fleet-run
-binding-corner draws, submitted from 03:54 to 05:57 UTC. Every refusal was
-`batch_no_capacity` on the shared vCPU budget: stale launch reservations held
-up to 1184 vCPU against the fleet's 224, so launches were admitted only in
-short windows. **8 of 21 campaign requests and the control returned usable
-responses**; the other 13 are listed with their error.
+binding-corner draws, submitted from 03:54 to 05:57 UTC. The retained
+refusals report `batch_no_capacity` on the shared vCPU budget. Stale launch
+reservations held up to 1184 vCPU against the fleet's 224, so launches were
+admitted only in short windows. **8 of 21 campaign requests and the control
+returned usable responses.** The other 13 are listed with their final retry
+errors.
 
 - **Baseline control passes.** The committed five-stage deck at ss / −40 °C /
   1.62 V gives 4.8223 ns against 4.8225 ns (−0.005 %) and raw σ₁ of 3.259 ps
@@ -342,9 +349,10 @@ responses**; the other 13 are listed with their error.
   more at 20 µs). Each value rests on one essentially independent 20 µs
   interval.
 - **Not measured.** The ss noise-off long draw was refused, so the
-  entropy-binding corner's long pair is unmeasured on the fleet. Three
-  noise-on short draws per vehicle were refused, so the short-draw spread is
-  unresolved for all three vehicles.
+  five-stage ss long pair is unmeasured on the fleet. The fleet refused three
+  short noise-on draws for each five-stage vehicle (ss and tt) and all four
+  for the three-stage ss vehicle. The short-draw spread is unresolved for all
+  three vehicles.
 
 The conclusion is unchanged in kind: the data cannot fix a raw-rate ceiling and
 no candidate topology is proposed. The missing measurement is the variance of

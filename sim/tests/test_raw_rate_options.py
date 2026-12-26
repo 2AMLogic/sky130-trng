@@ -1122,10 +1122,15 @@ class FleetJitterReduction(unittest.TestCase):
                 "environment": {
                     "netlist_sha256": fj.sha256_file(req / name / "netlist.cir"),
                     "backend": {"resolved": "batch"},
-                    "remote": {"job_id": f"synthetic-{name}", "runner_klt_version": "synthetic-runner"},
+                    "remote": {
+                        "job_id": f"synthetic-{name}", "runner_klt_version": "synthetic-runner",
+                        "worker_environment": {"pdk": {"stamp_scope": "executed", "stamp_text": "synthetic"}},
+                        "runner_models_lib_sha256": "0" * 64,
+                    },
                     "transient_noise": {"sources": [{"kind": "trnoise"}] * noise},
-                    "models_lib_sha256": "0" * 64, "engine_version": "synthetic"},
-                "provenance": {"pdk": {"version": "synthetic"}, "klt_version": "synthetic"},
+                    "models_lib_sha256": "1" * 64, "models_lib_sha256_scope": "client",
+                    "engine_version": "synthetic"},
+                "provenance": {"pdk": {"version": "synthetic-client"}, "klt_version": "synthetic"},
                 "corners": [{"status": "pass", "process": plan["process"], "temperature_c": -40.0,
                              "measurements": [{"name": k, "status": "pass", **v} for k, v in values.items()]}]}))
         return chunks
@@ -1245,6 +1250,8 @@ class FleetJitterReduction(unittest.TestCase):
             return mutate
         result = self.reduce_synthetic(versions(lambda i: "runner-a"))
         self.assertEqual((result["client_klt"], result["provenance"]["klt"]), (["client-0", "client-1"], "runner-a"))
+        self.assertEqual(result["provenance"]["pdk"], "synthetic")
+        self.assertEqual(result["provenance"]["models_lib_sha256"], "0" * 64)
         self.assertIn("fleet runner klt runner-a / ngspice synthetic on synthetic", self.fj.render(result))
         self.assertIn("collected by klt client(s) client-0, client-1.", self.fj.render(result))
         with self.assertRaisesRegex(self.fj.RD.ReductionError, "mixed executed provenance"):
@@ -1270,6 +1277,29 @@ class FleetJitterReduction(unittest.TestCase):
             path = Path(tmp) / "altered.json"
             path.write_text(json.dumps(altered))
             self.fj.check_record(path)
+
+    def test_replay_rejects_mixed_or_unverified_worker_inputs(self):
+        source = Path(D, "corners", self.RECORD.stem)
+        slot = "ctrl5-tt-long-off"
+        filename = f"{slot}.klt-sim.json.gz"
+        original = gzip.decompress((source / filename).read_bytes())
+        with tempfile.TemporaryDirectory() as tmp:
+            bundle = Path(tmp) / "corners"
+            shutil.copytree(source, bundle)
+            for field, value, error in (
+                ("stamp_text", "open_pdks different-revision", "mixed executed provenance"),
+                ("runner_models_lib_sha256", "9" * 64, "mixed executed provenance"),
+                ("stamp_scope", "client", "missing executed worker PDK stamp"),
+                ("runner_models_lib_sha256", None, "missing or invalid runner model library digest"),
+            ):
+                with self.subTest(field=field, value=value):
+                    report = json.loads(original)
+                    remote = report["environment"]["remote"]
+                    fields = remote["worker_environment"]["pdk"] if field.startswith("stamp_") else remote
+                    fields[field] = value
+                    (bundle / filename).write_bytes(gzip.compress(json.dumps(report).encode()))
+                    with self.assertRaisesRegex(self.fj.RD.ReductionError, f"{slot}: {error}"):
+                        self.fj.check_record(self.RECORD, corners_dir=bundle)
 
     def test_independent_jitter_has_unit_floor_subtracted_ratio(self):
         rng = random.Random(1)
@@ -1297,6 +1327,24 @@ class FleetJitterReduction(unittest.TestCase):
             row["long"] = None
         body = self.fj.render(result)
         self.assertIn("ring3-ss not measured. Each value comes", body)
+
+    def test_conclusion_excludes_unresolved_20us_ratios(self):
+        result = self.reduce_synthetic()
+        flat = [i * 4e-9 for i in range(6001)]
+        alternating = [t + 2e-12 * (-1) ** i for i, t in enumerate(flat)]
+        unresolved = self.fj.long_pair(alternating, alternating)
+        vehicles = result["vehicles"]
+        vehicles["ctrl5-ss"]["long"] = None
+        vehicles["ctrl5-tt"]["long"] = unresolved
+        vehicles["ring3-ss"]["long"] = self.fj.long_pair(alternating, flat)
+        body = self.fj.render(result)
+        self.assertIn("ctrl5-tt unresolved", body)
+        self.assertIn("The one resolved ratio is below 1", body)
+
+        vehicles["ring3-ss"]["long"] = unresolved
+        body = self.fj.render(result)
+        self.assertIn("ctrl5-tt unresolved; ring3-ss unresolved", body)
+        self.assertNotIn("below 1", body)
 
 
 if __name__ == "__main__":
