@@ -98,7 +98,10 @@ def use_spec_dir(spec_dir: Path) -> None:
 
 
 def resolve_pdk_root(klt: str, env: dict[str, str]) -> str:
-    return klt_pdk_root("sky130A", env=env, klt=klt)
+    """The install root, absolute against the caller's directory. ``klt
+    extract`` runs in a scratch directory, where a relative root would name a
+    different install from the one the pins and the reference read."""
+    return str(Path(klt_pdk_root("sky130A", env=env, klt=klt)).resolve())
 
 
 def installed_open_pdks(klt: str, env: dict[str, str], pdk_root: str) -> str:

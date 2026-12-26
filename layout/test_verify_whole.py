@@ -50,12 +50,18 @@ import ast
 import contextlib
 import gzip
 import importlib.util
+import io
 import json
 import math
+import os
 import re
+import stat
 import sys
+import tempfile
 from collections import Counter
 from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
 
 _HERE = Path(__file__).resolve().parent
 _REPO_ROOT = _HERE.parent
@@ -1301,6 +1307,90 @@ def check_dispatcher_publication() -> None:
     _check("dispatcher tests left the committed verify evidence untouched", snapshot(VERIFY) == repo_verify_before)
 
 
+def check_pdk_root_caller_scratch_split() -> None:
+    """A relative ``PDK_ROOT`` must name the caller's install to the PDK query,
+    the reference, the file hashes and the extraction, although ``klt extract``
+    runs in the scratch directory. klt is a stand-in resolving ``PDK_ROOT``
+    against its own directory; a second install sits where the relative root
+    would land from there. The netlist stages are stubbed."""
+    try:
+        vw = _load_verify_whole()
+    except Exception as exc:  # noqa: BLE001 -- optional deps of the entry point
+        print(f"skip   PDK root caller/scratch split (cannot import verify-whole.py: {exc})")
+        return
+
+    with tempfile.TemporaryDirectory(prefix="test-verify-whole-") as t:
+        tmp = Path(t).resolve()
+        caller, work = tmp / "caller", tmp / "work"
+        roots = {"a": caller / "pdks", "b": work / "trng_whole" / "verify" / "pdks"}
+        for mark, root in roots.items():
+            for rel_path in (vw.LEF_REL, vw.SPICE_REL):
+                (root / rel_path).parent.mkdir(parents=True, exist_ok=True)
+                (root / rel_path).write_text(f"install {mark}: {rel_path}\n")
+            (root / "version").write_text("open_pdks " + mark * 40)
+
+        klt = tmp / "klt"
+        klt.write_text(f"""#!{sys.executable}
+import json, os, sys
+from pathlib import Path
+cmd = sys.argv[1]
+out = {{}}
+if cmd == "version":
+    out = {{"version": "0.8.0"}}
+elif cmd == "pdk":
+    out = {{"version": (Path(os.environ["PDK_ROOT"]) / "version").read_text()}}
+elif cmd == "drc":
+    out = {{"status": "clean", "violation_count": 0, "coverage": {{"rules_checked": ["licon1.ongrid.1"]}}}}
+elif cmd == "extract":
+    lef = Path(json.loads(Path(sys.argv[2]).read_text())["abstract_cell_lef"])
+    Path("trng_whole.layout.raw.spice").write_text(".subckt trng_whole a\\n.ends\\n")
+    out = {{"status": "extracted", "lef_read": lef.read_text()}}
+print(json.dumps(out))
+""")
+        klt.chmod(klt.stat().st_mode | stat.S_IEXEC)
+
+        for name in ("gds", "analog_ref", "verilog", "deff"):
+            (tmp / name).write_text(name)
+        inp = SimpleNamespace(gds=tmp / "gds", analog_ref=tmp / "analog_ref", verilog=tmp / "verilog",
+                              deff=tmp / "deff", ports=["a"], digital_ports=["a"],
+                              spec_dir_rel="spec", digital_dir_rel="digital")
+        lib_read: list[str] = []
+        fake_vn = SimpleNamespace(parse_subckt_pin_orders=lambda text: lib_read.append(text),
+                                  parse_gate_level_verilog=None)
+        fake_package = SimpleNamespace(verilog_netlist=fake_vn)
+        vw.Inputs = lambda: inp
+        args = SimpleNamespace(klt=str(klt), allow_tool_drift=True)
+
+        saved_env, saved_cwd = dict(os.environ), os.getcwd()
+        try:
+            os.environ["PDK_ROOT"] = "pdks"
+            os.chdir(caller)
+            with mock.patch.dict(sys.modules, {"klayout_tools": fake_package,
+                                               "klayout_tools.verilog_netlist": fake_vn}), \
+                    mock.patch.multiple(vw.V, build_reference=lambda **kw: ("ref\n", {}),
+                                        endpoint_audit=lambda *a: {}, baseline_checks=lambda *a: [],
+                                        coverage_matrix=lambda *a: {}), \
+                    contextlib.redirect_stderr(io.StringIO()):
+                b = vw.build_baseline(args, work)
+        finally:
+            os.chdir(saved_cwd)
+            os.environ.clear()
+            os.environ.update(saved_env)
+
+        root, pins = roots["a"], b["pins"]
+        _check("a relative PDK_ROOT is resolved against the caller's directory",
+               b["pdk_root"] == b["env"]["PDK_ROOT"] == str(root), (b["pdk_root"], b["env"]["PDK_ROOT"]))
+        _check("...the PDK query reports the caller's install",
+               pins["open_pdks_commit_installed"] == "a" * 40, pins["open_pdks_commit_installed"])
+        _check("...the reference reads the caller's cell library",
+               lib_read == [(root / vw.SPICE_REL).read_text()], lib_read)
+        _check("...the recorded digests are the caller's files",
+               (pins["std_cell_lef_sha256"], pins["std_cell_spice_sha256"])
+               == (sha(root / vw.LEF_REL), sha(root / vw.SPICE_REL)), pins)
+        _check("...and extraction, run in the scratch directory, reads that LEF",
+               b["run"]["extract"]["lef_read"] == (root / vw.LEF_REL).read_text(), b["run"]["extract"])
+
+
 def check_split_label_review() -> None:
     """L15 (warning review) accounts for every warning, split labels included."""
     ext_path = VERIFY / "extract.json.gz"
@@ -1437,6 +1527,7 @@ def main() -> int:
     check_physical_estimate_logic()
     check_physical_estimate_geometry()
     check_dispatcher_publication()
+    check_pdk_root_caller_scratch_split()
     check_split_label_review()
     return _checker.summary("layout/test_verify_whole.py")
 
