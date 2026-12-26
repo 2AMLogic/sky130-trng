@@ -1,0 +1,10 @@
+{
+ "config": "ctrl5",
+ "process": "tt",
+ "temp_c": -40,
+ "vdd_v": 1.62,
+ "seed_card": 5,
+ "noise_on": true,
+ "settle": "20n",
+ "stop": "25u"
+}

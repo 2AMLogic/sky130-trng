@@ -1,0 +1,406 @@
+{
+  "slug": "raw-rate-row-options",
+  "record_type": "ee_fleet_jitter",
+  "claim": "Fleet binding-corner (-40 C / 1.62 V) jitter draws for the bare five-stage ss and tt and three-stage ss vehicles; schematic level, unloaded ring, ideal rails.",
+  "level": "transistor",
+  "status": "simulation-derived; provisional until silicon",
+  "analysis": "sim/raw-rate-row-options/reduce-fleet-jitter.py",
+  "testbench": "sim/raw-rate-row-options/make-ee-jitter-requests.py",
+  "seed": "1-4 short noise draws, 5 long noise draw, matched noise-off controls",
+  "raw_bundle": "sim/raw-rate-row-options/corners/20261226-055737-328f5f33/",
+  "fleet_jitter": {
+    "provenance": {
+      "engine": "47",
+      "klt": "0.10.0",
+      "models_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+      "pdk": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
+    },
+    "client_klt": [
+      "0.10.11.dev1015+g2b2b58a2ad81",
+      "0.10.13.dev69+g313afe9c48c3"
+    ],
+    "inputs": {
+      "baseline-ctrl5": {
+        "netlist_sha256": "f2ce8eb1a8aeb811b72b4517e938b114f592678b7d6b17de5ef0d9cf920fc61b",
+        "request_sha256": "b1dabd090d3d6e6c146361d3fc07dae14e4dac4ed93788b2b9b9fc9b982be0d1",
+        "jobs": [
+          "klt-sim-055522a21bc3"
+        ]
+      },
+      "ctrl5-ss-long-1": {
+        "netlist_sha256": "4270581a54d727e577a7c96c8163fbaa3d87ef6e1261f0b9a19b9872f235c67b",
+        "request_sha256": "bba519b5a1e12f7bdc6043aa468a78acc583b54bd054d641b76d9025c3ff0243",
+        "jobs": [
+          "klt-sim-0ce0205a9130"
+        ]
+      },
+      "ctrl5-ss-long-off": {
+        "netlist_sha256": "357fdb83168f01eca37f62c50ea005192ceda2bae3dec7c4247db225614ca33e",
+        "request_sha256": "bba519b5a1e12f7bdc6043aa468a78acc583b54bd054d641b76d9025c3ff0243",
+        "jobs": []
+      },
+      "ctrl5-ss-short-1": {
+        "netlist_sha256": "f2ce8eb1a8aeb811b72b4517e938b114f592678b7d6b17de5ef0d9cf920fc61b",
+        "request_sha256": "6ed1ee6dd08c794235b47d74b1ce800210a0034df47719e15ac0a03ba8bc4347",
+        "jobs": [
+          "klt-sim-05c2c5dd8eac"
+        ]
+      },
+      "ctrl5-ss-short-2": {
+        "netlist_sha256": "7d0ebd7ff8baa9785ddb50c29de09f414c9c532e992d2ca63b559f1c7c06fc0b",
+        "request_sha256": "6ed1ee6dd08c794235b47d74b1ce800210a0034df47719e15ac0a03ba8bc4347",
+        "jobs": []
+      },
+      "ctrl5-ss-short-3": {
+        "netlist_sha256": "ad73738d1f4bf5bba30b957142a08d031d32d4301927a9b14f6e82490cd8151a",
+        "request_sha256": "6ed1ee6dd08c794235b47d74b1ce800210a0034df47719e15ac0a03ba8bc4347",
+        "jobs": []
+      },
+      "ctrl5-ss-short-4": {
+        "netlist_sha256": "dc3446090b015e4ff5c4cef68eb7796fc5e1a7c25013f3922e30a2e14528d4d7",
+        "request_sha256": "6ed1ee6dd08c794235b47d74b1ce800210a0034df47719e15ac0a03ba8bc4347",
+        "jobs": []
+      },
+      "ctrl5-ss-short-off": {
+        "netlist_sha256": "177d670ded51dfbe8c31f0ee15bcaa7e07997904fae959e012991f465bce1dc1",
+        "request_sha256": "6ed1ee6dd08c794235b47d74b1ce800210a0034df47719e15ac0a03ba8bc4347",
+        "jobs": []
+      },
+      "ctrl5-tt-long-1": {
+        "netlist_sha256": "4270581a54d727e577a7c96c8163fbaa3d87ef6e1261f0b9a19b9872f235c67b",
+        "request_sha256": "eea44bd2b23d8378a9c0b5f40f69e210cd9a17c369a68c99f88216420568465f",
+        "jobs": [
+          "klt-sim-81e235c022e0"
+        ]
+      },
+      "ctrl5-tt-long-off": {
+        "netlist_sha256": "357fdb83168f01eca37f62c50ea005192ceda2bae3dec7c4247db225614ca33e",
+        "request_sha256": "eea44bd2b23d8378a9c0b5f40f69e210cd9a17c369a68c99f88216420568465f",
+        "jobs": [
+          "klt-sim-2fc344a7e724"
+        ]
+      },
+      "ctrl5-tt-short-1": {
+        "netlist_sha256": "f2ce8eb1a8aeb811b72b4517e938b114f592678b7d6b17de5ef0d9cf920fc61b",
+        "request_sha256": "12b79ecd8ed3dfc415cd6ca9167e8b8c3aee083921e562e79caa1ed9cf6eb5be",
+        "jobs": [
+          "klt-sim-bcae256b1665"
+        ]
+      },
+      "ctrl5-tt-short-2": {
+        "netlist_sha256": "7d0ebd7ff8baa9785ddb50c29de09f414c9c532e992d2ca63b559f1c7c06fc0b",
+        "request_sha256": "12b79ecd8ed3dfc415cd6ca9167e8b8c3aee083921e562e79caa1ed9cf6eb5be",
+        "jobs": []
+      },
+      "ctrl5-tt-short-3": {
+        "netlist_sha256": "ad73738d1f4bf5bba30b957142a08d031d32d4301927a9b14f6e82490cd8151a",
+        "request_sha256": "12b79ecd8ed3dfc415cd6ca9167e8b8c3aee083921e562e79caa1ed9cf6eb5be",
+        "jobs": []
+      },
+      "ctrl5-tt-short-4": {
+        "netlist_sha256": "dc3446090b015e4ff5c4cef68eb7796fc5e1a7c25013f3922e30a2e14528d4d7",
+        "request_sha256": "12b79ecd8ed3dfc415cd6ca9167e8b8c3aee083921e562e79caa1ed9cf6eb5be",
+        "jobs": []
+      },
+      "ctrl5-tt-short-off": {
+        "netlist_sha256": "177d670ded51dfbe8c31f0ee15bcaa7e07997904fae959e012991f465bce1dc1",
+        "request_sha256": "12b79ecd8ed3dfc415cd6ca9167e8b8c3aee083921e562e79caa1ed9cf6eb5be",
+        "jobs": []
+      },
+      "ring3-ss-long-1": {
+        "netlist_sha256": "69fa5d9a2a43874c8df7188a9397070b8262f308a372fb88b02b3d97e326e03a",
+        "request_sha256": "bba519b5a1e12f7bdc6043aa468a78acc583b54bd054d641b76d9025c3ff0243",
+        "jobs": [
+          "klt-sim-bf667375b3eb"
+        ]
+      },
+      "ring3-ss-long-off": {
+        "netlist_sha256": "d28639b77db416fd16ae39b32746bc055998db0d2f8d3269cc85585eeaea75dc",
+        "request_sha256": "bba519b5a1e12f7bdc6043aa468a78acc583b54bd054d641b76d9025c3ff0243",
+        "jobs": [
+          "klt-sim-dee04e184e4c"
+        ]
+      },
+      "ring3-ss-short-1": {
+        "netlist_sha256": "74b722a67e57e753cb4b941ee3a454865a7e0be6a4fa0bf84018caaa340d6325",
+        "request_sha256": "6ed1ee6dd08c794235b47d74b1ce800210a0034df47719e15ac0a03ba8bc4347",
+        "jobs": []
+      },
+      "ring3-ss-short-2": {
+        "netlist_sha256": "e93c74b48e6097ae549d78ecf8943c9dc2759ce558f4f6c93bfde5f3e825faa2",
+        "request_sha256": "6ed1ee6dd08c794235b47d74b1ce800210a0034df47719e15ac0a03ba8bc4347",
+        "jobs": []
+      },
+      "ring3-ss-short-3": {
+        "netlist_sha256": "27089bfe364a14f47c0129cd9a9e650508f18f71c054cd5bd2b9eaf77909ea54",
+        "request_sha256": "6ed1ee6dd08c794235b47d74b1ce800210a0034df47719e15ac0a03ba8bc4347",
+        "jobs": []
+      },
+      "ring3-ss-short-4": {
+        "netlist_sha256": "9dcc7ec661855d998e884f1b24dd180caf3f51477d2f7db326556c26dbba55ec",
+        "request_sha256": "6ed1ee6dd08c794235b47d74b1ce800210a0034df47719e15ac0a03ba8bc4347",
+        "jobs": []
+      },
+      "ring3-ss-short-off": {
+        "netlist_sha256": "a933098d27fbdcec753d55eea3b212d436a5b2a72f67eeee8c86fa119e3cde0d",
+        "request_sha256": "6ed1ee6dd08c794235b47d74b1ce800210a0034df47719e15ac0a03ba8bc4347",
+        "jobs": [
+          "klt-sim-919067d0a403"
+        ]
+      }
+    },
+    "missing": {
+      "ctrl5-ss-long-off": "batch_no_capacity: batch backend failed: batch-fleet-provision.sh launch failed (exit 75): error: 64 vCPU already running + 160 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 64 vCPU of it under 2 durable request(s) of finished job(s) \u2014 diagnostic only, still counted (2am#10251) + 96 vCPU held by 3 other launch(es) with unconfirmed admission, counted here (2am#10327) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -96 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (image profile sim: shared vCPU budget exceeded) (capacity wait budget of 240s exhausted after 4 launch attempt(s))",
+      "ctrl5-ss-short-2": "batch_no_capacity: batch backend failed: batch-fleet-provision.sh launch failed (exit 75): error: 80 vCPU already running + 128 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 64 vCPU of it under 2 durable request(s) of finished job(s) \u2014 diagnostic only, still counted (2am#10251) + 160 vCPU held by 5 other launch(es) with unconfirmed admission, counted here (2am#10327) + 96 vCPU held by 3 other waiting launch(es), not counted here (2am#10172) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -144 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (image profile sim: shared vCPU budget exceeded) (capacity wait budget of 360s exhausted after 5 launch attempt(s))",
+      "ctrl5-ss-short-3": "batch_no_capacity: batch backend failed: batch-fleet-provision.sh launch failed (exit 75): error: 80 vCPU already running + 128 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 64 vCPU of it under 2 durable request(s) of finished job(s) \u2014 diagnostic only, still counted (2am#10251) + 320 vCPU held by 10 other launch(es) with unconfirmed admission, counted here (2am#10327) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -304 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (image profile sim: shared vCPU budget exceeded) (capacity wait budget of 360s exhausted after 4 launch attempt(s))",
+      "ctrl5-ss-short-4": "batch_no_capacity: batch backend failed: batch-fleet-provision.sh launch failed (exit 75): error: 80 vCPU already running + 128 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 64 vCPU of it under 2 durable request(s) of finished job(s) \u2014 diagnostic only, still counted (2am#10251) + 352 vCPU held by 11 other launch(es) with unconfirmed admission, counted here (2am#10327) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -336 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (image profile sim: shared vCPU budget exceeded) (capacity wait budget of 360s exhausted after 4 launch attempt(s))",
+      "ctrl5-ss-short-off": "batch_no_capacity: batch backend failed: batch-fleet-provision.sh launch failed (exit 75): error: 80 vCPU already running + 128 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 64 vCPU of it under 2 durable request(s) of finished job(s) \u2014 diagnostic only, still counted (2am#10251) + 256 vCPU held by 8 other launch(es) with unconfirmed admission, counted here (2am#10327) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -240 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (image profile sim: shared vCPU budget exceeded) (capacity wait budget of 360s exhausted after 4 launch attempt(s))",
+      "ctrl5-tt-short-2": "batch_no_capacity: batch backend failed: batch-fleet-provision.sh launch failed (exit 75): error: 80 vCPU already running + 128 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 64 vCPU of it under 2 durable request(s) of finished job(s) \u2014 diagnostic only, still counted (2am#10251) + 352 vCPU held by 11 other launch(es) with unconfirmed admission, counted here (2am#10327) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -336 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (image profile sim: shared vCPU budget exceeded) (capacity wait budget of 360s exhausted after 4 launch attempt(s))",
+      "ctrl5-tt-short-3": "batch_no_capacity: batch backend failed: batch-fleet-provision.sh launch failed (exit 75): error: 80 vCPU already running + 128 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 64 vCPU of it under 2 durable request(s) of finished job(s) \u2014 diagnostic only, still counted (2am#10251) + 352 vCPU held by 11 other launch(es) with unconfirmed admission, counted here (2am#10327) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -336 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (image profile sim: shared vCPU budget exceeded) (capacity wait budget of 360s exhausted after 4 launch attempt(s))",
+      "ctrl5-tt-short-4": "batch_no_capacity: batch backend failed: batch-fleet-provision.sh launch failed (exit 75): error: 80 vCPU already running + 160 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 64 vCPU of it under 2 durable request(s) of finished job(s) \u2014 diagnostic only, still counted (2am#10251) + 64 vCPU held by 2 other launch(es) with unconfirmed admission, counted here (2am#10327) + 288 vCPU held by 9 other waiting launch(es), not counted here (2am#10172) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -80 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (image profile sim: shared vCPU budget exceeded) (capacity wait budget of 360s exhausted after 4 launch attempt(s))",
+      "ctrl5-tt-short-off": "batch_no_capacity: batch backend failed: batch-fleet-provision.sh launch failed (exit 75): error: 80 vCPU already running + 160 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 64 vCPU of it under 2 durable request(s) of finished job(s) \u2014 diagnostic only, still counted (2am#10251) + 352 vCPU held by 11 other launch(es) with unconfirmed admission, counted here (2am#10327) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -368 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (image profile sim: shared vCPU budget exceeded) (capacity wait budget of 360s exhausted after 4 launch attempt(s))",
+      "ring3-ss-short-1": "batch_no_capacity: batch backend failed: batch-fleet-provision.sh launch failed (exit 75): error: 80 vCPU already running + 160 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 64 vCPU of it under 2 durable request(s) of finished job(s) \u2014 diagnostic only, still counted (2am#10251) + 320 vCPU held by 10 other launch(es) with unconfirmed admission, counted here (2am#10327) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -336 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (image profile sim: shared vCPU budget exceeded) (capacity wait budget of 360s exhausted after 4 launch attempt(s))",
+      "ring3-ss-short-2": "batch_no_capacity: batch backend failed: batch-fleet-provision.sh launch failed (exit 75): error: 80 vCPU already running + 160 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 64 vCPU of it under 2 durable request(s) of finished job(s) \u2014 diagnostic only, still counted (2am#10251) + 352 vCPU held by 11 other launch(es) with unconfirmed admission, counted here (2am#10327) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -368 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (image profile sim: shared vCPU budget exceeded) (capacity wait budget of 360s exhausted after 4 launch attempt(s))",
+      "ring3-ss-short-3": "batch_no_capacity: batch backend failed: batch-fleet-provision.sh launch failed (exit 75): error: 80 vCPU already running + 128 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 64 vCPU of it under 2 durable request(s) of finished job(s) \u2014 diagnostic only, still counted (2am#10251) + 384 vCPU held by 12 other launch(es) with unconfirmed admission, counted here (2am#10327) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -368 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (image profile sim: shared vCPU budget exceeded) (capacity wait budget of 360s exhausted after 4 launch attempt(s))",
+      "ring3-ss-short-4": "batch_no_capacity: batch backend failed: batch-fleet-provision.sh launch failed (exit 75): error: 80 vCPU already running + 160 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 64 vCPU of it under 2 durable request(s) of finished job(s) \u2014 diagnostic only, still counted (2am#10251) + 320 vCPU held by 10 other launch(es) with unconfirmed admission, counted here (2am#10327) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -336 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (image profile sim: shared vCPU budget exceeded) (capacity wait budget of 360s exhausted after 4 launch attempt(s))"
+    },
+    "control": {
+      "tbar_s": 4.8222925e-09,
+      "sigma_1_s": 3.2588452507619356e-12,
+      "committed_tbar_s": 4.822537e-09,
+      "committed_sigma_1_s": 3.606166e-12,
+      "tbar_dev": -5.0699455494074286e-05,
+      "sigma_1_dev": -0.09631302309379663,
+      "pass": true
+    },
+    "vehicles": {
+      "ctrl5-ss": {
+        "short": {
+          "short-1": {
+            "period_s": 4.8230461497202635e-09,
+            "sigma_1_s": 2.3961432970912103e-12,
+            "sigma_8_s": 3.540965399653111e-12,
+            "ratio_8": 0.27297809946850615
+          }
+        },
+        "short_spread": null,
+        "long": null,
+        "independent_long_noise_draws": 1
+      },
+      "ctrl5-tt": {
+        "short": {
+          "short-1": {
+            "period_s": 3.734109806727853e-09,
+            "sigma_1_s": 3.296604294312434e-12,
+            "sigma_8_s": 9.160059682884707e-12,
+            "ratio_8": 0.9651014756293647
+          }
+        },
+        "short_spread": null,
+        "long": {
+          "periods_on": 6689,
+          "periods_off": 6689,
+          "span_on_s": 2.497368958684596e-05,
+          "period_s": 3.7335460587301475e-09,
+          "lag20": 5357,
+          "lags": {
+            "1": {
+              "sigma_on_s": 3.158032888090236e-12,
+              "sigma_off_s": 4.840479917291382e-14,
+              "on_off_variance_ratio": 4256.537381104698,
+              "raw_ratio": 1.0,
+              "floor_subtracted_ratio": 1.0,
+              "disjoint_intervals": 6689
+            },
+            "2": {
+              "sigma_on_s": 4.388188144164803e-12,
+              "sigma_off_s": 5.53427990361316e-14,
+              "on_off_variance_ratio": 6287.069173511226,
+              "raw_ratio": 0.9653997607205437,
+              "floor_subtracted_ratio": 0.9654730287197578,
+              "disjoint_intervals": 3344
+            },
+            "4": {
+              "sigma_on_s": 6.169994755062296e-12,
+              "sigma_off_s": 6.209705066505778e-14,
+              "on_off_variance_ratio": 9872.511368238458,
+              "raw_ratio": 0.954281053652389,
+              "floor_subtracted_ratio": 0.954408615069901,
+              "disjoint_intervals": 1672
+            },
+            "8": {
+              "sigma_on_s": 8.700584360989482e-12,
+              "sigma_off_s": 5.747696738928242e-14,
+              "on_off_variance_ratio": 22914.434988753135,
+              "raw_ratio": 0.9487975632382857,
+              "floor_subtracted_ratio": 0.9489791033938012,
+              "disjoint_intervals": 836
+            },
+            "16": {
+              "sigma_on_s": 1.2184749548389262e-11,
+              "sigma_off_s": 3.534628323010428e-14,
+              "on_off_variance_ratio": 118835.36584340852,
+              "raw_ratio": 0.9304219215036668,
+              "floor_subtracted_ratio": 0.9306327280990573,
+              "disjoint_intervals": 418
+            },
+            "64": {
+              "sigma_on_s": 2.450568231551539e-11,
+              "sigma_off_s": 4.888039576025392e-14,
+              "on_off_variance_ratio": 251341.48185630588,
+              "raw_ratio": 0.9408498658841559,
+              "floor_subtracted_ratio": 0.941067210071468,
+              "disjoint_intervals": 104
+            },
+            "256": {
+              "sigma_on_s": 4.816915740129309e-11,
+              "sigma_off_s": 1.0361794843520162e-13,
+              "on_off_variance_ratio": 216106.6446463039,
+              "raw_ratio": 0.9087927143154979,
+              "floor_subtracted_ratio": 0.9090020633656604,
+              "disjoint_intervals": 26
+            },
+            "1024": {
+              "sigma_on_s": 8.40769548276302e-11,
+              "sigma_off_s": 3.453847764563297e-13,
+              "on_off_variance_ratio": 59258.078483317055,
+              "raw_ratio": 0.692182625237261,
+              "floor_subtracted_ratio": 0.6923335962531248,
+              "disjoint_intervals": 6
+            },
+            "5357": {
+              "sigma_on_s": 1.3395486304653205e-10,
+              "sigma_off_s": 3.65014666228139e-12,
+              "on_off_variance_ratio": 1346.779012690089,
+              "raw_ratio": 0.3358628941808457,
+              "floor_subtracted_ratio": 0.33569237697711024,
+              "disjoint_intervals": 1
+            }
+          }
+        },
+        "independent_long_noise_draws": 1
+      },
+      "ring3-ss": {
+        "short": {
+          "short-off": {
+            "period_s": 2.335080989984771e-09,
+            "sigma_1_s": 2.92453037617434e-14,
+            "sigma_8_s": 6.364686984640219e-14,
+            "ratio_8": 0.5920410764924728
+          }
+        },
+        "short_spread": null,
+        "long": {
+          "periods_on": 10696,
+          "periods_off": 10696,
+          "span_on_s": 2.497559802052179e-05,
+          "period_s": 2.33504095180645e-09,
+          "lag20": 8566,
+          "lags": {
+            "1": {
+              "sigma_on_s": 2.9243644982435022e-12,
+              "sigma_off_s": 2.263964869350626e-14,
+              "on_off_variance_ratio": 16684.901183932365,
+              "raw_ratio": 1.0,
+              "floor_subtracted_ratio": 1.0,
+              "disjoint_intervals": 10696
+            },
+            "2": {
+              "sigma_on_s": 3.993598278416522e-12,
+              "sigma_off_s": 3.0683661923797266e-14,
+              "on_off_variance_ratio": 16940.037793399646,
+              "raw_ratio": 0.9324718959903971,
+              "floor_subtracted_ratio": 0.9324727377664128,
+              "disjoint_intervals": 5348
+            },
+            "4": {
+              "sigma_on_s": 5.527615294404177e-12,
+              "sigma_off_s": 1.8256260590730033e-14,
+              "on_off_variance_ratio": 91675.2213225216,
+              "raw_ratio": 0.8932080375622755,
+              "floor_subtracted_ratio": 0.8932518309209414,
+              "disjoint_intervals": 2674
+            },
+            "8": {
+              "sigma_on_s": 7.777904657610542e-12,
+              "sigma_off_s": 3.3182376271646246e-14,
+              "on_off_variance_ratio": 54942.733560537315,
+              "raw_ratio": 0.8842442361047173,
+              "floor_subtracted_ratio": 0.8842811410635847,
+              "disjoint_intervals": 1337
+            },
+            "16": {
+              "sigma_on_s": 1.0993690545843472e-11,
+              "sigma_off_s": 5.726413756700481e-14,
+              "on_off_variance_ratio": 36857.1345053557,
+              "raw_ratio": 0.8832914522911418,
+              "floor_subtracted_ratio": 0.8833204283179016,
+              "disjoint_intervals": 668
+            },
+            "64": {
+              "sigma_on_s": 2.221399429827171e-11,
+              "sigma_off_s": 5.701634833735477e-14,
+              "on_off_variance_ratio": 151793.9680234606,
+              "raw_ratio": 0.9015925870755278,
+              "floor_subtracted_ratio": 0.9016406868127607,
+              "disjoint_intervals": 167
+            },
+            "256": {
+              "sigma_on_s": 4.5612219460097935e-11,
+              "sigma_off_s": 9.42933207655613e-14,
+              "on_off_variance_ratio": 233991.75190447707,
+              "raw_ratio": 0.9502971773490101,
+              "floor_subtracted_ratio": 0.9503500747944472,
+              "disjoint_intervals": 41
+            },
+            "1024": {
+              "sigma_on_s": 7.284678690320582e-11,
+              "sigma_off_s": 1.2907394406684214e-13,
+              "on_off_variance_ratio": 318525.0847997044,
+              "raw_ratio": 0.6059793698715371,
+              "floor_subtracted_ratio": 0.6060137885068443,
+              "disjoint_intervals": 10
+            },
+            "8566": {
+              "sigma_on_s": 2.1290033705618135e-10,
+              "sigma_off_s": 1.4064039750277703e-12,
+              "on_off_variance_ratio": 22915.66831488221,
+              "raw_ratio": 0.6187448854414793,
+              "floor_subtracted_ratio": 0.6187549692132082,
+              "disjoint_intervals": 1
+            }
+          }
+        },
+        "independent_long_noise_draws": 1
+      }
+    }
+  },
+  "record_id": "20261226-055737-328f5f33",
+  "author": "loom-builder@sky130-trng",
+  "timestamp_utc": "2026-12-26T05:57:37.531143+00:00",
+  "repo_sha": "328f5f33",
+  "supersedes": "(none)",
+  "repo_dirty": true,
+  "repo_dirty_paths": [
+    "sim/raw-rate-row-options/README.md",
+    "sim/raw-rate-row-options/corners/20261226-055737-328f5f33/baseline-ctrl5.klt-sim.json.gz",
+    "sim/raw-rate-row-options/corners/20261226-055737-328f5f33/baseline-ctrl5.netlist.cir",
+    "sim/raw-rate-row-options/corners/20261226-055737-328f5f33/baseline-ctrl5.plan.json",
+    "sim/raw-rate-row-options/corners/20261226-055737-328f5f33/baseline-ctrl5.request.json",
+    "sim/raw-rate-row-options/corners/20261226-055737-328f5f33/ctrl5-ss-long-1.klt-sim.json.gz",
+    "sim/raw-rate-row-options/corners/20261226-055737-328f5f33/ctrl5-ss-long-1.netlist.cir",
+    "sim/raw-rate-row-options/corners/20261226-055737-328f5f33/ctrl5-ss-long-1.plan.json",
+    "sim/raw-rate-row-options/corners/20261226-055737-328f5f33/ctrl5-ss-long-1.request.json",
+    "sim/raw-rate-row-options/corners/20261226-055737-328f5f33/ctrl5-ss-long-off.klt-sim.json.gz",
+    "sim/raw-rate-row-options/corners/20261226-055737-328f5f33/ctrl5-ss-long-off.netlist.cir",
+    "sim/raw-rate-row-options/corners/20261226-055737-328f5f33/ctrl5-ss-long-off.plan.json",
+    "sim/raw-rate-row-options/corners/20261226-055737-328f5f33/ctrl5-ss-long-off.request.json",
+    "sim/raw-rate-row-options/corners/20261226-055737-328f5f33/ctrl5-ss-short-1.klt-sim.json.gz",
+    "sim/raw-rate-row-options/corners/20261226-055737-328f5f33/ctrl5-ss-short-1.netlist.cir",
+    "sim/raw-rate-row-options/corners/20261226-055737-328f5f33/ctrl5-ss-short-1.plan.json",
+    "sim/raw-rate-row-options/corners/20261226-055737-328f5f33/ctrl5-ss-short-1.request.json",
+    "sim/raw-rate-row-options/corners/20261226-055737-328f5f33/ctrl5-ss-short-2.klt-sim.json.gz",
+    "sim/raw-rate-row-options/corners/20261226-055737-328f5f33/ctrl5-ss-short-2.netlist.cir",
+    "sim/raw-rate-row-options/corners/20261226-055737-328f5f33/ctrl5-ss-short-2.plan.json"
+  ]
+}

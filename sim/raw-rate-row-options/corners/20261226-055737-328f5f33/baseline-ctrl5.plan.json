@@ -1,0 +1,6 @@
+{
+ "config": "ctrl5",
+ "process": "ss",
+ "temp_c": -40,
+ "vdd_v": 1.62
+}

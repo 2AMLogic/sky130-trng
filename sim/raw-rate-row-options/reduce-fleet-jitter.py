@@ -8,7 +8,8 @@ REQDIR holds the 21 requests of make-ee-jitter-requests.py plus the exact
 committed control deck in ``baseline-ctrl5/`` (``--prepare-baseline REQDIR``).
 ``klt sim --batch-set`` responses are located through the aggregate envelopes
 saved as ``REQDIR/set-*.json`` (``requests[].report``; run from REQDIR); a
-single ``klt sim`` response is ``<slot>/resp.json`` or ``<slot>/report.json``.
+single ``klt sim`` response is ``<slot>/resp.json`` or ``<slot>/report.json``,
+and a failed single run leaves its error envelope in ``<slot>/resp.stderr``.
 A slot with no usable response is listed with its error; a failed baseline
 control withholds every conclusion. No record is minted when a slot has neither
 a response nor a recorded error, or when no slot has a usable response.
@@ -18,6 +19,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import re
 import shutil
 import statistics
 import sys
@@ -77,6 +79,13 @@ def response_error(resp) -> str | None:
 
 
 def verify(name, plan, resp, deck: Path, request_path: Path):
+    """Return ``(measurements, executed provenance, collecting client's klt version)``.
+
+    The provenance stamp is what the fleet executed: runner, engine, PDK and
+    model library. The client's own version is kept apart, because a host's klt
+    can be re-provisioned while a campaign is in flight without changing any
+    executed result.
+    """
     request = json.loads(request_path.read_text())
     env = resp["environment"]
     process = "ss" if name == BASELINE else plan["process"]
@@ -111,10 +120,18 @@ def verify(name, plan, resp, deck: Path, request_path: Path):
     ms = {m["name"]: m for m in corner["measurements"]}
     require(set(ms) == {m["name"] for m in request["measurements"]}, f"{name}: measurement inventory")
     require(all(RD._finite_number(m["value"]) for m in ms.values()), f"{name}: non-finite measurement")
-    prov = resp["provenance"]
-    stamp = {"pdk": prov["pdk"]["version"], "models_lib_sha256": env["models_lib_sha256"],
-             "engine": env["engine_version"], "klt": prov["klt_version"]}
-    return ms, stamp
+    remote = env.get("remote") or {}
+    require(remote.get("runner_klt_version"), f"{name}: fleet response names no runner version")
+    worker_pdk = (remote.get("worker_environment") or {}).get("pdk") or {}
+    pdk_stamp = worker_pdk.get("stamp_text")
+    require(worker_pdk.get("stamp_scope") == "executed" and isinstance(pdk_stamp, str) and pdk_stamp.strip(),
+            f"{name}: missing executed worker PDK stamp")
+    models_digest = remote.get("runner_models_lib_sha256")
+    require(isinstance(models_digest, str) and re.fullmatch(r"[0-9a-f]{64}", models_digest),
+            f"{name}: missing or invalid runner model library digest")
+    stamp = {"pdk": pdk_stamp, "models_lib_sha256": models_digest,
+             "engine": env["engine_version"], "klt": remote["runner_klt_version"]}
+    return ms, stamp, resp["provenance"]["klt_version"]
 
 
 def baseline_control(ms):
@@ -178,7 +195,8 @@ def vehicle_summary(vehicle, measured):
 
 def reduce(chunks, netlist_path, request_path):
     require(sorted(name for name, _, _ in chunks) == sorted(SLOTS), "missing or duplicate slots")
-    measured, inputs, missing, stamps = {}, {}, {}, {}
+    measured, inputs, missing, clients = {}, {}, {}, set()
+    stamp = None
     for name, plan, resp in sorted(chunks):
         deck, request = netlist_path(name), request_path(name)
         inputs[name] = {"netlist_sha256": sha256_file(deck), "request_sha256": sha256_file(request),
@@ -187,13 +205,15 @@ def reduce(chunks, netlist_path, request_path):
         if error:
             missing[name] = error
             continue
-        measured[name], stamps[name] = verify(name, plan, resp, deck, request)
-    distinct = sorted({json.dumps(s, sort_keys=True) for s in stamps.values()})
-    require(len(distinct) <= 1, f"mixed executed provenance: {distinct}")
+        measured[name], executed, client = verify(name, plan, resp, deck, request)
+        require(stamp is None or executed == stamp,
+                f"{name}: mixed executed provenance: expected {stamp}, got {executed}")
+        stamp = executed
+        clients.add(client)
     control = baseline_control(measured[BASELINE]) if BASELINE in measured else None
     gate = bool(control and control["pass"])
-    return {"provenance": json.loads(distinct[0]) if distinct else None, "inputs": inputs,
-            "missing": missing, "control": control,
+    return {"provenance": stamp, "client_klt": sorted(clients),
+            "inputs": inputs, "missing": missing, "control": control,
             "vehicles": {v: vehicle_summary(v, measured) for v in VEHICLES} if gate else None}
 
 
@@ -210,8 +230,9 @@ def render(result):
              "three-stage ring and buffer can drive a sampler.", "",
              f"Retained usable responses: {present} of {len(SLOTS) - 1} campaign requests, on the batch backend."]
     if prov:
-        lines.append(f"Executed by klt {prov['klt']} / ngspice {prov['engine']} on {prov['pdk']} "
-                     f"(model library sha256 `{prov['models_lib_sha256'][:16]}…`).")
+        lines.append(f"Executed by the fleet runner klt {prov['klt']} / ngspice {prov['engine']} on "
+                     f"{prov['pdk']} (model library sha256 `{prov['models_lib_sha256'][:16]}…`); collected "
+                     f"by klt client(s) {', '.join(result['client_klt'])}.")
     if result["missing"]:
         lines += ["", "### Missing responses", "", "| Slot | Error |", "|---|---|"]
         lines += [f"| {n} | {e.replace('|', '/')} |" for n, e in sorted(result["missing"].items())]
@@ -269,17 +290,29 @@ def render(result):
 
 def conclusion(result):
     """The stated outcome. It names what is missing; it derives no rate ceiling."""
-    at20 = []
+    at20, ratios = [], []
     for v, row in result["vehicles"].items():
         if row["long"]:
-            r = row["long"]["lags"][str(row["long"]["lag20"])]
-            at20.append(f"{v} {num(r['floor_subtracted_ratio'])}")
+            ratio = row["long"]["lags"][str(row["long"]["lag20"])]["floor_subtracted_ratio"]
+            at20.append(f"{v} {num(ratio)}")
+            if ratio is not None:
+                ratios.append(ratio)
         else:
             at20.append(f"{v} not measured")
+    direction = ""
+    if ratios:
+        below = sum(r < 1 for r in ratios)
+        if len(ratios) == 1:
+            comparison = f"The one resolved ratio is {'below' if below else 'at or above'} 1"
+        else:
+            comparison = f"It is below 1 in {below} of the {len(ratios)} measured vehicles"
+        direction = (f"{comparison}; below 1 means the variance in that one trajectory grew more slowly than "
+                     "independent accumulation from its own one-period variance predicts. ")
     return "\n".join([
         "## Conclusion", "",
         "**The data cannot fix a raw-rate ceiling, and no candidate topology is proposed.** "
-        "The floor-subtracted variance ratio at the 20 µs lag is: " + "; ".join(at20) + ". Each value comes "
+        "The floor-subtracted variance ratio at the 20 µs lag is: " + "; ".join(at20) + ". " + direction
+        + "Each value comes "
         "from at most one trajectory, which holds one essentially independent 20 µs interval, so it is not an "
         "estimate of the ensemble accumulation law and no N, sample clock or ring count is re-derived from it.", "",
         "Missing measurement: the variance of the 20 µs accumulated phase across an ensemble of independent "
@@ -309,28 +342,52 @@ def read_json(path: Path):
     return json.loads(path.read_text()) if path.is_file() and path.stat().st_size else None
 
 
+def stderr_envelope(path: Path):
+    """The ``--format json`` error envelope a failed single ``klt sim`` prints on stderr
+    (after its progress lines, stdout left empty), or ``None``."""
+    if not path.is_file():
+        return None
+    data = path.read_bytes()
+    # klt starts the outer JSON object at column zero after any progress lines.
+    start = data.rfind(b"\n{") + 1
+    try:
+        envelope = json.loads(data[start:])
+    except ValueError:
+        return None
+    error = envelope.get("error") if isinstance(envelope, dict) else None
+    if isinstance(error, dict) and any(isinstance(error.get(key), str) for key in ("code", "message")):
+        return envelope
+    return None
+
+
 def load_responses(reqdir: Path):
     """Each slot's response, or ``None`` when REQDIR holds no trace of the slot."""
-    reports = {n: [read_json(reqdir / n / f) for f in ("report.json", "resp.json")] for n in SLOTS}
-    errors = {}
+    attempts = {slot: [] for slot in SLOTS}
     for envelope in sorted(reqdir.glob("set-*.json")):
         for entry in (read_json(envelope) or {}).get("requests", []):
             slot = Path(entry["request"]).parent.name
-            if slot not in reports:
+            if slot not in attempts:
                 continue
             if entry.get("report"):
                 report = read_json(reqdir / entry["report"])
                 require(report is not None, f"{slot}: {envelope.name} names a missing report {entry['report']}")
-                reports[slot].append(report)
+                attempts[slot].append(report)
             elif entry.get("error"):
-                errors[slot] = {"error": entry["error"]}
+                attempts[slot].append({"error": entry["error"]})
+
     responses = {}
-    for slot, found in reports.items():
-        found = [r for r in found if r is not None]
+    for slot, found in attempts.items():
+        # Single runs follow the batch sets. Failed runs can leave stdout empty.
+        for filename in ("report.json", "resp.json"):
+            report = read_json(reqdir / slot / filename)
+            if report is not None:
+                found.append(report)
+        error = stderr_envelope(reqdir / slot / "resp.stderr")
+        if error is not None:
+            found.append(error)
         usable = {json.dumps(r, sort_keys=True): r for r in found if response_error(r) is None}
         require(len(usable) <= 1, f"{slot}: several different usable responses")
-        responses[slot] = next(iter(usable.values())) if usable else (
-            found[-1] if found else errors.get(slot))
+        responses[slot] = next(iter(usable.values()), found[-1] if found else None)
     return responses
 
 
