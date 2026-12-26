@@ -9,8 +9,20 @@ Chronological record of recently merged pull requests and closed issues.
 
 ## Entries
 
+### 2026-12-26
+
+- **PR #999**: refactor(sim): share the probe runners' saved-report decision
+- **PR #997**: sim: record the 2026-12-26 fleet jitter campaign (issue #600)
+- **Issue #998** (closed): Share the local probe runners’ saved-report policy
+- **Issue #600** (closed): Raw rate row (> 1 Mbps): evidence study of sample-before-combine and higher-jitter ring options against the rate, power and area rows
+- **Issue #307** (closed): Run and record the 12-point coupled whole-block PVT matrix on the klt batch fleet
+
 ### 2026-12-25
 
+- **PR #996**: fix(digital): qualify the stream pop by the port seen before the edge (#909, two-word FIFO)
+- **PR #995**: docs(layout): drop ro_array_core's stale rebuild-failure banner
+- **Issue #909** (closed): Always-ready streaming receiver loses words when the selected FIFO starts empty
+- **Issue #749** (closed): ro_array_core recipe no longer rebuilds: 0.8.0 leaf regens moved the taps its declared ports name (compose-cell --check red)
 - **PR #993**: sim: fleet jitter campaign reducer and failed-attempt note (part of #600)
 - **Issue #771** (closed): 7.digital SDF evidence re-mint is blocked: empty-artifact staging and the post-#347 citation scheme
 - **PR #878**: fix(gate-model): emit one delay per primitive so a gate cannot lose a transition under the coupled solver
