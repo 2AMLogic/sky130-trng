@@ -358,26 +358,32 @@ def stderr_envelope(path: Path):
 
 def load_responses(reqdir: Path):
     """Each slot's response, or ``None`` when REQDIR holds no trace of the slot."""
-    reports = {n: [read_json(reqdir / n / f) for f in ("report.json", "resp.json")] for n in SLOTS}
-    errors = {n: stderr_envelope(reqdir / n / "resp.stderr") for n in SLOTS}
+    attempts = {slot: [] for slot in SLOTS}
     for envelope in sorted(reqdir.glob("set-*.json")):
         for entry in (read_json(envelope) or {}).get("requests", []):
             slot = Path(entry["request"]).parent.name
-            if slot not in reports:
+            if slot not in attempts:
                 continue
             if entry.get("report"):
                 report = read_json(reqdir / entry["report"])
                 require(report is not None, f"{slot}: {envelope.name} names a missing report {entry['report']}")
-                reports[slot].append(report)
-            elif entry.get("error") and errors.get(slot) is None:
-                errors[slot] = {"error": entry["error"]}
+                attempts[slot].append(report)
+            elif entry.get("error"):
+                attempts[slot].append({"error": entry["error"]})
+
     responses = {}
-    for slot, found in reports.items():
-        found = [r for r in found if r is not None]
+    for slot, found in attempts.items():
+        # Single runs follow the batch sets. Failed runs can leave stdout empty.
+        for filename in ("report.json", "resp.json"):
+            report = read_json(reqdir / slot / filename)
+            if report is not None:
+                found.append(report)
+        error = stderr_envelope(reqdir / slot / "resp.stderr")
+        if error is not None:
+            found.append(error)
         usable = {json.dumps(r, sort_keys=True): r for r in found if response_error(r) is None}
         require(len(usable) <= 1, f"{slot}: several different usable responses")
-        responses[slot] = next(iter(usable.values())) if usable else (
-            found[-1] if found else errors.get(slot))
+        responses[slot] = next(iter(usable.values()), found[-1] if found else None)
     return responses
 
 

@@ -113,7 +113,7 @@ Tool pins: grader and layout are both on klayout-tools 0.8.0 (`layout/pdk.json`;
   or the lock-proximity criterion, or add trim or selection?
 - **Raw rate: what reaches > 1 Mbps?** PR #620 merged on 2026-12-25 with DR-0010 recording the
   [operator's decision](https://github.com/2AMLogic/sky130-trng/pull/620#issuecomment-7902480091) to keep
-  > 1 Mbps as an unmet target. The [December 26 fleet campaign](../sim/raw-rate-row-options/records/20261226-055737-328f5f33.md)
+  `> 1 Mbps` as an unmet target. The [December 26 fleet campaign](../sim/raw-rate-row-options/records/20261226-055737-328f5f33.md)
   in PR #997 completes the evidence study scoped to #600. The baseline passed, and the two available
   long pairs (five-stage tt and three-stage ss) showed slower-than-independent accumulation at 20 µs.
   The rate ceiling remains undetermined. The five-stage ss long pair, the short-draw spread and

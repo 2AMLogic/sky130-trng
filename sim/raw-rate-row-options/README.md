@@ -326,7 +326,11 @@ The commands above use a 600 s capacity budget for initial submissions. On
 December 26, refused members were retried as single requests with shorter
 budgets. Twelve retries exhausted 360 s and the retry for `ctrl5-ss-long-off`
 exhausted 240 s. Their final error was `batch_no_capacity`. Three successful
-responses record a 420 s budget. Keep the final error for each unavailable slot.
+responses record a 420 s budget. Name batch sets in lexicographic
+submission order (use zero-padded retry numbers). The reducer reads those sets
+first, then each slot's single-run files in order (`report.json`, `resp.json`,
+`resp.stderr`). A usable response takes precedence. If every attempt fails,
+the record keeps the last error in that order.
 
 ### Fleet campaign of 2026-12-26: control and two long pairs, 13 slots refused
 

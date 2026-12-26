@@ -1237,6 +1237,38 @@ class FleetJitterReduction(unittest.TestCase):
         self.assertIn("| ctrl5-ss-short-2 | batch_no_capacity: capacity wait budget exhausted |", body)
         self.assertIsNone(self.fj.stderr_envelope(Path(D) / "records" / "absent.stderr"))
 
+    def test_final_batch_error_supersedes_earlier_refusal(self):
+        slot = "ctrl5-ss-long-off"
+        with tempfile.TemporaryDirectory() as tmp:
+            req = Path(tmp)
+            initial = {"request": f"{slot}/request.json", "error": {"code": "not_launched", "message": "skipped"}}
+            retry = {"request": initial["request"], "error": {"code": "batch_no_capacity", "message": "full"}}
+            (req / "set-campaign.json").write_text(json.dumps({"requests": [initial]}))
+            (req / "set-retry.json").write_text(json.dumps({"requests": [retry]}))
+            self.assertEqual(self.fj.load_responses(req)[slot], {"error": retry["error"]})
+
+    def test_single_retry_error_supersedes_failed_batch_report(self):
+        slot = "ctrl5-ss-long-off"
+        with tempfile.TemporaryDirectory() as tmp:
+            req = Path(tmp)
+            (req / slot).mkdir()
+            failed = {"status": "fail", "corners": [{"measurements": [{"name": "ro_rises", "status": "fail"}]}]}
+            self.lay_out_batch_sets(req, [(slot, {}, failed)])
+            (req / slot / "resp.json").write_text("")
+            error = {"error": {"code": "batch_no_capacity", "message": "full"}}
+            (req / slot / "resp.stderr").write_text(json.dumps(error))
+            self.assertEqual(self.fj.load_responses(req)[slot], error)
+
+    def test_usable_batch_report_survives_retry_error(self):
+        slot = "ctrl5-ss-long-off"
+        with tempfile.TemporaryDirectory() as tmp:
+            req = Path(tmp)
+            (req / slot).mkdir()
+            passed = {"status": "pass", "corners": [{"status": "pass"}]}
+            self.lay_out_batch_sets(req, [(slot, {}, passed)])
+            (req / slot / "resp.stderr").write_text(json.dumps({"error": {"code": "batch_no_capacity"}}))
+            self.assertEqual(self.fj.load_responses(req)[slot], passed)
+
     def test_client_reprovision_is_not_mixed_execution_but_a_runner_change_is(self):
         def versions(runner):
             def mutate(chunks):
