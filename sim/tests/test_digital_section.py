@@ -745,7 +745,7 @@ class TestAlarmClearOnTheTripEdge(unittest.TestCase):
          rm.AL_APT, rm.AL_APT, 1),
         ("start-up RCT", [0] * params.C_RCT, rm.AL_STARTUP,
          rm.AL_RCT | rm.AL_STARTUP, 0),
-        ("start-up RCT, mask 0x5", [0] * params.C_RCT, rm.AL_MASK,
+        ("start-up RCT, mask 0x5", [0] * params.C_RCT, rm.AL_RCT | rm.AL_STARTUP,
          rm.AL_RCT | rm.AL_STARTUP, 0),
     )
 
