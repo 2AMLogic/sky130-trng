@@ -605,7 +605,6 @@ def main(argv=None) -> int:
                          indent=1), file=sys.stderr)
         return 0
     now, sha, rid = new_record_id(REPO_ROOT)
-    summary = {"record_id": rid, "timestamp_utc": now.isoformat(), "repo_sha": sha, **summary}
     res = mint_record(STUDY / "records", REPO_ROOT, rid, L, "", summary,
                       author="Loom builder (issue #226)", now=now, sha=sha)
     return 0 if res else 1

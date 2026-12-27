@@ -1,0 +1,145 @@
+{
+  "netlist": "netlist.cir",
+  "engine": "ngspice",
+  "backend": "local",
+  "netlist_source": "extracted",
+  "models": {
+    "pdk": "sky130A",
+    "lib": "libs.tech/combined/sky130.lib.spice"
+  },
+  "corners": {
+    "process": [
+      "ss"
+    ],
+    "temperature_c": [
+      -40.0
+    ],
+    "supply_v": {
+      "Vddrp1": [
+        1.62
+      ],
+      "Vddrp2": [
+        1.62
+      ],
+      "Vddrp3": [
+        1.62
+      ],
+      "Vddrp4": [
+        1.62
+      ],
+      "Vddp": [
+        1.62
+      ],
+      "Vddr1": [
+        1.62
+      ],
+      "Vddr2": [
+        1.62
+      ],
+      "Vddr3": [
+        1.62
+      ],
+      "Vddr4": [
+        1.62
+      ],
+      "Vdd": [
+        1.62
+      ]
+    }
+  },
+  "analysis": {
+    "kind": "tran",
+    "args": "50p 1u uic"
+  },
+  "measurements": [
+    {
+      "name": "x_r1a",
+      "unit": "s",
+      "spice": ".meas tran x_r1a when v(xarr.ro1)=0.81 rise=3"
+    },
+    {
+      "name": "x_r1b",
+      "unit": "s",
+      "spice": ".meas tran x_r1b when v(xarr.ro1)=0.81 rise=13"
+    },
+    {
+      "name": "x_r2a",
+      "unit": "s",
+      "spice": ".meas tran x_r2a when v(xarr.ro2)=0.81 rise=3"
+    },
+    {
+      "name": "x_r2b",
+      "unit": "s",
+      "spice": ".meas tran x_r2b when v(xarr.ro2)=0.81 rise=13"
+    },
+    {
+      "name": "x_r3a",
+      "unit": "s",
+      "spice": ".meas tran x_r3a when v(xarr.ro3)=0.81 rise=3"
+    },
+    {
+      "name": "x_r3b",
+      "unit": "s",
+      "spice": ".meas tran x_r3b when v(xarr.ro3)=0.81 rise=13"
+    },
+    {
+      "name": "x_r4a",
+      "unit": "s",
+      "spice": ".meas tran x_r4a when v(xarr.ro4)=0.81 rise=3"
+    },
+    {
+      "name": "x_r4b",
+      "unit": "s",
+      "spice": ".meas tran x_r4b when v(xarr.ro4)=0.81 rise=13"
+    },
+    {
+      "name": "s_r1a",
+      "unit": "s",
+      "spice": ".meas tran s_r1a when v(xctl.ro1)=0.81 rise=3"
+    },
+    {
+      "name": "s_r1b",
+      "unit": "s",
+      "spice": ".meas tran s_r1b when v(xctl.ro1)=0.81 rise=13"
+    },
+    {
+      "name": "s_r2a",
+      "unit": "s",
+      "spice": ".meas tran s_r2a when v(xctl.ro2)=0.81 rise=3"
+    },
+    {
+      "name": "s_r2b",
+      "unit": "s",
+      "spice": ".meas tran s_r2b when v(xctl.ro2)=0.81 rise=13"
+    },
+    {
+      "name": "s_r3a",
+      "unit": "s",
+      "spice": ".meas tran s_r3a when v(xctl.ro3)=0.81 rise=3"
+    },
+    {
+      "name": "s_r3b",
+      "unit": "s",
+      "spice": ".meas tran s_r3b when v(xctl.ro3)=0.81 rise=13"
+    },
+    {
+      "name": "s_r4a",
+      "unit": "s",
+      "spice": ".meas tran s_r4a when v(xctl.ro4)=0.81 rise=3"
+    },
+    {
+      "name": "s_r4b",
+      "unit": "s",
+      "spice": ".meas tran s_r4b when v(xctl.ro4)=0.81 rise=13"
+    }
+  ],
+  "options": {
+    "timeout_s": 3480,
+    "keep_artifacts": true,
+    "save_mode": "netlist",
+    "ngspice_init": [
+      "set measureprec=12",
+      "set numdgt=12"
+    ]
+  }
+}

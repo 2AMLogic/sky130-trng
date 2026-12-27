@@ -1,0 +1,3124 @@
+{
+  "schema_version": 4,
+  "netlist": {
+    "path": null,
+    "scope": "external"
+  },
+  "status": "pass",
+  "corner_count": 3,
+  "passed": 3,
+  "failed": 0,
+  "errored": 0,
+  "inconclusive": 0,
+  "diagnostic_counts": {
+    "by_code": {},
+    "by_severity": {},
+    "corners_with_diagnostics": 0
+  },
+  "metrics": {
+    "sim__corner__count": 3,
+    "sim__corner__passed_count": 3,
+    "sim__corner__failed_count": 0,
+    "sim__corner__errored_count": 0,
+    "sim__corner__inconclusive_count": 0
+  },
+  "environment": {
+    "engine": "ngspice",
+    "engine_version": "47",
+    "ngspice_binary": "/usr/local/bin/ngspice",
+    "engine_build": {
+      "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******",
+      "binary_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e",
+      "probe": "ok",
+      "reason": null
+    },
+    "ngspice_init": {
+      "source": "runner",
+      "lines": null,
+      "sha256": null
+    },
+    "models_lib": {
+      "path": null,
+      "scope": "external"
+    },
+    "models_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+    "models_lib_sha256_scope": "client",
+    "netlist_sha256": "5dd9eb450e53862f2e74d33cf1bfb5cf4a759c125392d79f1de1acaefd42b216",
+    "netlist_sha256_scope": "staged",
+    "netlist_closure": [
+      {
+        "path": null,
+        "scope": "external",
+        "sha256": "5dd9eb450e53862f2e74d33cf1bfb5cf4a759c125392d79f1de1acaefd42b216"
+      },
+      {
+        "path": "design/sampler_core.spice",
+        "scope": "repo",
+        "sha256": "34a9af2714b7cfd71092c9733fb4007a61747b032eadcf5491ae9db811999b71"
+      }
+    ],
+    "netlist_closure_scope": "staged",
+    "netlist_identity": "sha256:533edd2a0894622fb2b940c85a8f3b17ee6e7113d06430f6961c2922ce89303d",
+    "netlist_source": "extracted",
+    "transient_noise": {
+      "engine": "ngspice",
+      "sources": [
+        {
+          "name": "vna1",
+          "kind": "trnoise"
+        },
+        {
+          "name": "vna2",
+          "kind": "trnoise"
+        },
+        {
+          "name": "vna3",
+          "kind": "trnoise"
+        },
+        {
+          "name": "vna4",
+          "kind": "trnoise"
+        },
+        {
+          "name": "vnb1",
+          "kind": "trnoise"
+        },
+        {
+          "name": "vnb2",
+          "kind": "trnoise"
+        },
+        {
+          "name": "vnb3",
+          "kind": "trnoise"
+        },
+        {
+          "name": "vnb4",
+          "kind": "trnoise"
+        },
+        {
+          "name": "vnc1",
+          "kind": "trnoise"
+        },
+        {
+          "name": "vnc2",
+          "kind": "trnoise"
+        },
+        {
+          "name": "vnc3",
+          "kind": "trnoise"
+        },
+        {
+          "name": "vnc4",
+          "kind": "trnoise"
+        },
+        {
+          "name": "vnd1",
+          "kind": "trnoise"
+        },
+        {
+          "name": "vnd2",
+          "kind": "trnoise"
+        },
+        {
+          "name": "vnd3",
+          "kind": "trnoise"
+        },
+        {
+          "name": "vnd4",
+          "kind": "trnoise"
+        },
+        {
+          "name": "vne1",
+          "kind": "trnoise"
+        },
+        {
+          "name": "vne2",
+          "kind": "trnoise"
+        },
+        {
+          "name": "vne3",
+          "kind": "trnoise"
+        },
+        {
+          "name": "vne4",
+          "kind": "trnoise"
+        }
+      ],
+      "intrinsic_device_noise": false,
+      "intrinsic_resistor_noise": false,
+      "reproducibility_note": "trnoise streams are not replayable through any known ngspice seeding route (measured, issues #3957/#5772): re-running this request redraws them."
+    },
+    "remote": {
+      "provider": "aws-batch-fleet",
+      "job_id": "klt-sim-1a7b40e0ba43",
+      "image_profile": "sim",
+      "region": "us-east-1",
+      "instance_type": "m7i.4xlarge",
+      "lifecycle": "spot",
+      "spot": true,
+      "state": "done",
+      "exit_code": "0",
+      "concurrency": "1",
+      "physical_cores": "8",
+      "elapsed_seconds": 152,
+      "client_submitted_at": "2026-12-21T06:26:41.814082Z",
+      "client_launched_at": "2026-12-21T06:27:58.844828Z",
+      "client_status_terminal_at": "2026-12-21T06:31:05.938306Z",
+      "client_collected_at": "2026-12-21T06:31:07.455255Z",
+      "capacity_wait": {
+        "requested_s": 600.0,
+        "source": "flag",
+        "waited_s": 0.0,
+        "attempts": 0
+      },
+      "runner_netlist_closure": [
+        {
+          "sha256": "6aef0a8ae5bfb66d8b9aed0974228d1b2dbed0cf4dc5e36a7d4a38773d87d7d6"
+        },
+        {
+          "sha256": "34a9af2714b7cfd71092c9733fb4007a61747b032eadcf5491ae9db811999b71"
+        }
+      ],
+      "netlist_closure_verified_by": "worker",
+      "runner_klt_version": "0.10.0",
+      "client_klt_version": "0.10.10.dev85+g3e86e8a5e245",
+      "runner_compatibility": "match",
+      "worker_environment": {
+        "capture": "ok",
+        "simulator": {
+          "requested_binary": "ngspice",
+          "binary_source": "PATH",
+          "selected_path": "/usr/local/bin/ngspice",
+          "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******\n",
+          "version_probe": "ok",
+          "binary_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e"
+        },
+        "pdk": {
+          "variant": "sky130A",
+          "root": "/opt/pdk",
+          "stamp_scheme": "sources-sha256",
+          "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67",
+          "stamp_text": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+          "models_staged": false,
+          "stamp_scope": "executed",
+          "install": null,
+          "store_layout": "flat"
+        },
+        "cpu_model": "Intel(R) Xeon(R) Platinum 8488C",
+        "omp_num_threads": null,
+        "image_manifest": null,
+        "model_inputs": null,
+        "model_inputs_closure": null,
+        "diagnostics": [],
+        "pdk_stamp_comparison": {
+          "status": "match"
+        },
+        "ngspice_init": {
+          "source": "thread_pin",
+          "lines": [
+            "set num_threads=1"
+          ],
+          "sha256": "sha256:2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc"
+        },
+        "threads_per_worker": 1,
+        "engine_build_comparison": {
+          "status": "mismatch",
+          "warning": "the worker's ngspice --version banner differs from the local binary's; build options (e.g. FFT linkage) may differ, so results derived from them can differ from a local run",
+          "digest": "mismatch"
+        }
+      },
+      "runner_model_inputs": null,
+      "runner_models_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+      "runner_corner_section_libs": null,
+      "runner_osdi_preload": null,
+      "job_ceiling": {
+        "basis": "conservative_serial_bound",
+        "unit_count": 3,
+        "job_unit_count": 3,
+        "per_unit_timeout_s": 3000,
+        "overhead_s": 120.0,
+        "job_bound_s": 9120.0,
+        "max_job_seconds": 3600.0,
+        "max_job_seconds_source": "fleet_config",
+        "exceeds_ceiling": true,
+        "check": "warn",
+        "max_units_per_job": 1,
+        "recommended_hosts": 3,
+        "warning": "batch job bound 9120s (options.timeout_s 3000s x 3 units + 120s; a conservative fully-serial upper bound, not a runtime estimate) exceeds the fleet's whole-job ceiling of 3600s (max_job_seconds from fleet_config); a job still running at the ceiling is killed and every unit is reported batch_job_timeout. Set request.remote.hosts to at least 3 to run one job per shard of at most 1 units, each within the ceiling",
+        "image_profile": "sim"
+      },
+      "models_lib_comparison": {
+        "status": "match"
+      }
+    },
+    "engine_host": "worker",
+    "client_engine_build": {
+      "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Fri Nov 13 23:19:32 UTC 2026\n******",
+      "binary_sha256": "39ca1adb826660324c3626f72bd946ec40704f0f3fc8e243c623f76e24b3eee2",
+      "probe": "ok",
+      "reason": null
+    },
+    "backend": {
+      "resolved": "batch",
+      "source": "flag",
+      "requested": "batch"
+    }
+  },
+  "coverage": {
+    "corners_simulated": 3,
+    "measurements_declared": 50,
+    "measurements_with_limits": 0,
+    "unrecognized_limit_keys": [],
+    "schema_version": 1,
+    "known": true,
+    "checked": [
+      "measurement:[0,\"tt/novdd/125C\",\"bit0\"]/observation",
+      "measurement:[0,\"tt/novdd/125C\",\"bit1\"]/observation",
+      "measurement:[0,\"tt/novdd/125C\",\"bit10\"]/observation",
+      "measurement:[0,\"tt/novdd/125C\",\"bit11\"]/observation",
+      "measurement:[0,\"tt/novdd/125C\",\"bit12\"]/observation",
+      "measurement:[0,\"tt/novdd/125C\",\"bit13\"]/observation",
+      "measurement:[0,\"tt/novdd/125C\",\"bit14\"]/observation",
+      "measurement:[0,\"tt/novdd/125C\",\"bit15\"]/observation",
+      "measurement:[0,\"tt/novdd/125C\",\"bit16\"]/observation",
+      "measurement:[0,\"tt/novdd/125C\",\"bit17\"]/observation",
+      "measurement:[0,\"tt/novdd/125C\",\"bit18\"]/observation",
+      "measurement:[0,\"tt/novdd/125C\",\"bit19\"]/observation",
+      "measurement:[0,\"tt/novdd/125C\",\"bit2\"]/observation",
+      "measurement:[0,\"tt/novdd/125C\",\"bit20\"]/observation",
+      "measurement:[0,\"tt/novdd/125C\",\"bit21\"]/observation",
+      "measurement:[0,\"tt/novdd/125C\",\"bit22\"]/observation",
+      "measurement:[0,\"tt/novdd/125C\",\"bit23\"]/observation",
+      "measurement:[0,\"tt/novdd/125C\",\"bit3\"]/observation",
+      "measurement:[0,\"tt/novdd/125C\",\"bit4\"]/observation",
+      "measurement:[0,\"tt/novdd/125C\",\"bit5\"]/observation",
+      "measurement:[0,\"tt/novdd/125C\",\"bit6\"]/observation",
+      "measurement:[0,\"tt/novdd/125C\",\"bit7\"]/observation",
+      "measurement:[0,\"tt/novdd/125C\",\"bit8\"]/observation",
+      "measurement:[0,\"tt/novdd/125C\",\"bit9\"]/observation",
+      "measurement:[0,\"tt/novdd/125C\",\"ro1_max\"]/observation",
+      "measurement:[0,\"tt/novdd/125C\",\"ro1_min\"]/observation",
+      "measurement:[0,\"tt/novdd/125C\",\"valid0\"]/observation",
+      "measurement:[0,\"tt/novdd/125C\",\"valid1\"]/observation",
+      "measurement:[0,\"tt/novdd/125C\",\"valid10\"]/observation",
+      "measurement:[0,\"tt/novdd/125C\",\"valid11\"]/observation",
+      "measurement:[0,\"tt/novdd/125C\",\"valid12\"]/observation",
+      "measurement:[0,\"tt/novdd/125C\",\"valid13\"]/observation",
+      "measurement:[0,\"tt/novdd/125C\",\"valid14\"]/observation",
+      "measurement:[0,\"tt/novdd/125C\",\"valid15\"]/observation",
+      "measurement:[0,\"tt/novdd/125C\",\"valid16\"]/observation",
+      "measurement:[0,\"tt/novdd/125C\",\"valid17\"]/observation",
+      "measurement:[0,\"tt/novdd/125C\",\"valid18\"]/observation",
+      "measurement:[0,\"tt/novdd/125C\",\"valid19\"]/observation",
+      "measurement:[0,\"tt/novdd/125C\",\"valid2\"]/observation",
+      "measurement:[0,\"tt/novdd/125C\",\"valid20\"]/observation",
+      "measurement:[0,\"tt/novdd/125C\",\"valid21\"]/observation",
+      "measurement:[0,\"tt/novdd/125C\",\"valid22\"]/observation",
+      "measurement:[0,\"tt/novdd/125C\",\"valid23\"]/observation",
+      "measurement:[0,\"tt/novdd/125C\",\"valid3\"]/observation",
+      "measurement:[0,\"tt/novdd/125C\",\"valid4\"]/observation",
+      "measurement:[0,\"tt/novdd/125C\",\"valid5\"]/observation",
+      "measurement:[0,\"tt/novdd/125C\",\"valid6\"]/observation",
+      "measurement:[0,\"tt/novdd/125C\",\"valid7\"]/observation",
+      "measurement:[0,\"tt/novdd/125C\",\"valid8\"]/observation",
+      "measurement:[0,\"tt/novdd/125C\",\"valid9\"]/observation",
+      "measurement:[1,\"ss/novdd/125C\",\"bit0\"]/observation",
+      "measurement:[1,\"ss/novdd/125C\",\"bit1\"]/observation",
+      "measurement:[1,\"ss/novdd/125C\",\"bit10\"]/observation",
+      "measurement:[1,\"ss/novdd/125C\",\"bit11\"]/observation",
+      "measurement:[1,\"ss/novdd/125C\",\"bit12\"]/observation",
+      "measurement:[1,\"ss/novdd/125C\",\"bit13\"]/observation",
+      "measurement:[1,\"ss/novdd/125C\",\"bit14\"]/observation",
+      "measurement:[1,\"ss/novdd/125C\",\"bit15\"]/observation",
+      "measurement:[1,\"ss/novdd/125C\",\"bit16\"]/observation",
+      "measurement:[1,\"ss/novdd/125C\",\"bit17\"]/observation",
+      "measurement:[1,\"ss/novdd/125C\",\"bit18\"]/observation",
+      "measurement:[1,\"ss/novdd/125C\",\"bit19\"]/observation",
+      "measurement:[1,\"ss/novdd/125C\",\"bit2\"]/observation",
+      "measurement:[1,\"ss/novdd/125C\",\"bit20\"]/observation",
+      "measurement:[1,\"ss/novdd/125C\",\"bit21\"]/observation",
+      "measurement:[1,\"ss/novdd/125C\",\"bit22\"]/observation",
+      "measurement:[1,\"ss/novdd/125C\",\"bit23\"]/observation",
+      "measurement:[1,\"ss/novdd/125C\",\"bit3\"]/observation",
+      "measurement:[1,\"ss/novdd/125C\",\"bit4\"]/observation",
+      "measurement:[1,\"ss/novdd/125C\",\"bit5\"]/observation",
+      "measurement:[1,\"ss/novdd/125C\",\"bit6\"]/observation",
+      "measurement:[1,\"ss/novdd/125C\",\"bit7\"]/observation",
+      "measurement:[1,\"ss/novdd/125C\",\"bit8\"]/observation",
+      "measurement:[1,\"ss/novdd/125C\",\"bit9\"]/observation",
+      "measurement:[1,\"ss/novdd/125C\",\"ro1_max\"]/observation",
+      "measurement:[1,\"ss/novdd/125C\",\"ro1_min\"]/observation",
+      "measurement:[1,\"ss/novdd/125C\",\"valid0\"]/observation",
+      "measurement:[1,\"ss/novdd/125C\",\"valid1\"]/observation",
+      "measurement:[1,\"ss/novdd/125C\",\"valid10\"]/observation",
+      "measurement:[1,\"ss/novdd/125C\",\"valid11\"]/observation",
+      "measurement:[1,\"ss/novdd/125C\",\"valid12\"]/observation",
+      "measurement:[1,\"ss/novdd/125C\",\"valid13\"]/observation",
+      "measurement:[1,\"ss/novdd/125C\",\"valid14\"]/observation",
+      "measurement:[1,\"ss/novdd/125C\",\"valid15\"]/observation",
+      "measurement:[1,\"ss/novdd/125C\",\"valid16\"]/observation",
+      "measurement:[1,\"ss/novdd/125C\",\"valid17\"]/observation",
+      "measurement:[1,\"ss/novdd/125C\",\"valid18\"]/observation",
+      "measurement:[1,\"ss/novdd/125C\",\"valid19\"]/observation",
+      "measurement:[1,\"ss/novdd/125C\",\"valid2\"]/observation",
+      "measurement:[1,\"ss/novdd/125C\",\"valid20\"]/observation",
+      "measurement:[1,\"ss/novdd/125C\",\"valid21\"]/observation",
+      "measurement:[1,\"ss/novdd/125C\",\"valid22\"]/observation",
+      "measurement:[1,\"ss/novdd/125C\",\"valid23\"]/observation",
+      "measurement:[1,\"ss/novdd/125C\",\"valid3\"]/observation",
+      "measurement:[1,\"ss/novdd/125C\",\"valid4\"]/observation",
+      "measurement:[1,\"ss/novdd/125C\",\"valid5\"]/observation",
+      "measurement:[1,\"ss/novdd/125C\",\"valid6\"]/observation",
+      "measurement:[1,\"ss/novdd/125C\",\"valid7\"]/observation",
+      "measurement:[1,\"ss/novdd/125C\",\"valid8\"]/observation",
+      "measurement:[1,\"ss/novdd/125C\",\"valid9\"]/observation",
+      "measurement:[2,\"ff/novdd/125C\",\"bit0\"]/observation",
+      "measurement:[2,\"ff/novdd/125C\",\"bit1\"]/observation",
+      "measurement:[2,\"ff/novdd/125C\",\"bit10\"]/observation",
+      "measurement:[2,\"ff/novdd/125C\",\"bit11\"]/observation",
+      "measurement:[2,\"ff/novdd/125C\",\"bit12\"]/observation",
+      "measurement:[2,\"ff/novdd/125C\",\"bit13\"]/observation",
+      "measurement:[2,\"ff/novdd/125C\",\"bit14\"]/observation",
+      "measurement:[2,\"ff/novdd/125C\",\"bit15\"]/observation",
+      "measurement:[2,\"ff/novdd/125C\",\"bit16\"]/observation",
+      "measurement:[2,\"ff/novdd/125C\",\"bit17\"]/observation",
+      "measurement:[2,\"ff/novdd/125C\",\"bit18\"]/observation",
+      "measurement:[2,\"ff/novdd/125C\",\"bit19\"]/observation",
+      "measurement:[2,\"ff/novdd/125C\",\"bit2\"]/observation",
+      "measurement:[2,\"ff/novdd/125C\",\"bit20\"]/observation",
+      "measurement:[2,\"ff/novdd/125C\",\"bit21\"]/observation",
+      "measurement:[2,\"ff/novdd/125C\",\"bit22\"]/observation",
+      "measurement:[2,\"ff/novdd/125C\",\"bit23\"]/observation",
+      "measurement:[2,\"ff/novdd/125C\",\"bit3\"]/observation",
+      "measurement:[2,\"ff/novdd/125C\",\"bit4\"]/observation",
+      "measurement:[2,\"ff/novdd/125C\",\"bit5\"]/observation",
+      "measurement:[2,\"ff/novdd/125C\",\"bit6\"]/observation",
+      "measurement:[2,\"ff/novdd/125C\",\"bit7\"]/observation",
+      "measurement:[2,\"ff/novdd/125C\",\"bit8\"]/observation",
+      "measurement:[2,\"ff/novdd/125C\",\"bit9\"]/observation",
+      "measurement:[2,\"ff/novdd/125C\",\"ro1_max\"]/observation",
+      "measurement:[2,\"ff/novdd/125C\",\"ro1_min\"]/observation",
+      "measurement:[2,\"ff/novdd/125C\",\"valid0\"]/observation",
+      "measurement:[2,\"ff/novdd/125C\",\"valid1\"]/observation",
+      "measurement:[2,\"ff/novdd/125C\",\"valid10\"]/observation",
+      "measurement:[2,\"ff/novdd/125C\",\"valid11\"]/observation",
+      "measurement:[2,\"ff/novdd/125C\",\"valid12\"]/observation",
+      "measurement:[2,\"ff/novdd/125C\",\"valid13\"]/observation",
+      "measurement:[2,\"ff/novdd/125C\",\"valid14\"]/observation",
+      "measurement:[2,\"ff/novdd/125C\",\"valid15\"]/observation",
+      "measurement:[2,\"ff/novdd/125C\",\"valid16\"]/observation",
+      "measurement:[2,\"ff/novdd/125C\",\"valid17\"]/observation",
+      "measurement:[2,\"ff/novdd/125C\",\"valid18\"]/observation",
+      "measurement:[2,\"ff/novdd/125C\",\"valid19\"]/observation",
+      "measurement:[2,\"ff/novdd/125C\",\"valid2\"]/observation",
+      "measurement:[2,\"ff/novdd/125C\",\"valid20\"]/observation",
+      "measurement:[2,\"ff/novdd/125C\",\"valid21\"]/observation",
+      "measurement:[2,\"ff/novdd/125C\",\"valid22\"]/observation",
+      "measurement:[2,\"ff/novdd/125C\",\"valid23\"]/observation",
+      "measurement:[2,\"ff/novdd/125C\",\"valid3\"]/observation",
+      "measurement:[2,\"ff/novdd/125C\",\"valid4\"]/observation",
+      "measurement:[2,\"ff/novdd/125C\",\"valid5\"]/observation",
+      "measurement:[2,\"ff/novdd/125C\",\"valid6\"]/observation",
+      "measurement:[2,\"ff/novdd/125C\",\"valid7\"]/observation",
+      "measurement:[2,\"ff/novdd/125C\",\"valid8\"]/observation",
+      "measurement:[2,\"ff/novdd/125C\",\"valid9\"]/observation"
+    ],
+    "skipped": [],
+    "inapplicable": [
+      {
+        "id": "measurement:[0,\"tt/novdd/125C\",\"bit0\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/125C\",\"bit1\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/125C\",\"bit10\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/125C\",\"bit11\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/125C\",\"bit12\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/125C\",\"bit13\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/125C\",\"bit14\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/125C\",\"bit15\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/125C\",\"bit16\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/125C\",\"bit17\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/125C\",\"bit18\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/125C\",\"bit19\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/125C\",\"bit2\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/125C\",\"bit20\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/125C\",\"bit21\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/125C\",\"bit22\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/125C\",\"bit23\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/125C\",\"bit3\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/125C\",\"bit4\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/125C\",\"bit5\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/125C\",\"bit6\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/125C\",\"bit7\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/125C\",\"bit8\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/125C\",\"bit9\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/125C\",\"ro1_max\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/125C\",\"ro1_min\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/125C\",\"valid0\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/125C\",\"valid1\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/125C\",\"valid10\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/125C\",\"valid11\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/125C\",\"valid12\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/125C\",\"valid13\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/125C\",\"valid14\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/125C\",\"valid15\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/125C\",\"valid16\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/125C\",\"valid17\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/125C\",\"valid18\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/125C\",\"valid19\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/125C\",\"valid2\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/125C\",\"valid20\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/125C\",\"valid21\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/125C\",\"valid22\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/125C\",\"valid23\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/125C\",\"valid3\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/125C\",\"valid4\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/125C\",\"valid5\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/125C\",\"valid6\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/125C\",\"valid7\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/125C\",\"valid8\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/125C\",\"valid9\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"ss/novdd/125C\",\"bit0\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"ss/novdd/125C\",\"bit1\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"ss/novdd/125C\",\"bit10\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"ss/novdd/125C\",\"bit11\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"ss/novdd/125C\",\"bit12\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"ss/novdd/125C\",\"bit13\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"ss/novdd/125C\",\"bit14\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"ss/novdd/125C\",\"bit15\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"ss/novdd/125C\",\"bit16\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"ss/novdd/125C\",\"bit17\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"ss/novdd/125C\",\"bit18\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"ss/novdd/125C\",\"bit19\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"ss/novdd/125C\",\"bit2\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"ss/novdd/125C\",\"bit20\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"ss/novdd/125C\",\"bit21\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"ss/novdd/125C\",\"bit22\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"ss/novdd/125C\",\"bit23\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"ss/novdd/125C\",\"bit3\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"ss/novdd/125C\",\"bit4\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"ss/novdd/125C\",\"bit5\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"ss/novdd/125C\",\"bit6\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"ss/novdd/125C\",\"bit7\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"ss/novdd/125C\",\"bit8\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"ss/novdd/125C\",\"bit9\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"ss/novdd/125C\",\"ro1_max\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"ss/novdd/125C\",\"ro1_min\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"ss/novdd/125C\",\"valid0\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"ss/novdd/125C\",\"valid1\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"ss/novdd/125C\",\"valid10\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"ss/novdd/125C\",\"valid11\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"ss/novdd/125C\",\"valid12\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"ss/novdd/125C\",\"valid13\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"ss/novdd/125C\",\"valid14\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"ss/novdd/125C\",\"valid15\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"ss/novdd/125C\",\"valid16\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"ss/novdd/125C\",\"valid17\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"ss/novdd/125C\",\"valid18\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"ss/novdd/125C\",\"valid19\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"ss/novdd/125C\",\"valid2\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"ss/novdd/125C\",\"valid20\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"ss/novdd/125C\",\"valid21\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"ss/novdd/125C\",\"valid22\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"ss/novdd/125C\",\"valid23\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"ss/novdd/125C\",\"valid3\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"ss/novdd/125C\",\"valid4\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"ss/novdd/125C\",\"valid5\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"ss/novdd/125C\",\"valid6\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"ss/novdd/125C\",\"valid7\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"ss/novdd/125C\",\"valid8\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"ss/novdd/125C\",\"valid9\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"ff/novdd/125C\",\"bit0\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"ff/novdd/125C\",\"bit1\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"ff/novdd/125C\",\"bit10\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"ff/novdd/125C\",\"bit11\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"ff/novdd/125C\",\"bit12\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"ff/novdd/125C\",\"bit13\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"ff/novdd/125C\",\"bit14\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"ff/novdd/125C\",\"bit15\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"ff/novdd/125C\",\"bit16\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"ff/novdd/125C\",\"bit17\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"ff/novdd/125C\",\"bit18\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"ff/novdd/125C\",\"bit19\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"ff/novdd/125C\",\"bit2\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"ff/novdd/125C\",\"bit20\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"ff/novdd/125C\",\"bit21\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"ff/novdd/125C\",\"bit22\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"ff/novdd/125C\",\"bit23\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"ff/novdd/125C\",\"bit3\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"ff/novdd/125C\",\"bit4\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"ff/novdd/125C\",\"bit5\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"ff/novdd/125C\",\"bit6\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"ff/novdd/125C\",\"bit7\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"ff/novdd/125C\",\"bit8\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"ff/novdd/125C\",\"bit9\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"ff/novdd/125C\",\"ro1_max\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"ff/novdd/125C\",\"ro1_min\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"ff/novdd/125C\",\"valid0\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"ff/novdd/125C\",\"valid1\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"ff/novdd/125C\",\"valid10\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"ff/novdd/125C\",\"valid11\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"ff/novdd/125C\",\"valid12\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"ff/novdd/125C\",\"valid13\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"ff/novdd/125C\",\"valid14\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"ff/novdd/125C\",\"valid15\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"ff/novdd/125C\",\"valid16\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"ff/novdd/125C\",\"valid17\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"ff/novdd/125C\",\"valid18\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"ff/novdd/125C\",\"valid19\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"ff/novdd/125C\",\"valid2\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"ff/novdd/125C\",\"valid20\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"ff/novdd/125C\",\"valid21\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"ff/novdd/125C\",\"valid22\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"ff/novdd/125C\",\"valid23\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"ff/novdd/125C\",\"valid3\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"ff/novdd/125C\",\"valid4\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"ff/novdd/125C\",\"valid5\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"ff/novdd/125C\",\"valid6\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"ff/novdd/125C\",\"valid7\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"ff/novdd/125C\",\"valid8\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"ff/novdd/125C\",\"valid9\"]/limits",
+        "reason": "characterization_without_limits"
+      }
+    ],
+    "unknown": [],
+    "nothing_checked": false,
+    "nothing_checked_reasons": []
+  },
+  "provenance": {
+    "klt_version": "0.10.10.dev85+g3e86e8a5e245",
+    "klt_git_commit": "3e86e8a5e245863bcfc648647bce6ea168c27d5e",
+    "klt_reinstall_spec": "klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@3e86e8a5e245863bcfc648647bce6ea168c27d5e",
+    "klayout_version": "0.30.14",
+    "pdk": {
+      "name": "sky130A",
+      "source": "search root: ~/.ciel",
+      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+      "install": {
+        "sha256": "655ebdc75356ff8fc848a3238e6216453dfa3bbcbd8caa34ae4f3298156abeb8",
+        "version": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+        "via": "artifact-broker",
+        "synced": "2026-11-23T06:50:51Z"
+      },
+      "store_layout": "manager_family"
+    },
+    "deck": {
+      "name": "sky130.lib.spice",
+      "content_hash": "sha256:48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+      "released": false
+    },
+    "input": {
+      "content_hash": "sha256:5dd9eb450e53862f2e74d33cf1bfb5cf4a759c125392d79f1de1acaefd42b216",
+      "role": "netlist"
+    }
+  },
+  "measurements": [
+    {
+      "name": "bit0",
+      "unit": null,
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/125C",
+        "value": 0.000100871,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ss/novdd/125C",
+        "value": 2.13646e-05
+      },
+      "max": {
+        "corner_id": "ff/novdd/125C",
+        "value": 0.00031249
+      }
+    },
+    {
+      "name": "valid0",
+      "unit": null,
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ss/novdd/125C",
+        "value": 2.1606e-05
+      },
+      "max": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8
+      }
+    },
+    {
+      "name": "bit1",
+      "unit": null,
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/125C",
+        "value": 7.18338e-05,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/125C",
+        "value": 7.18338e-05
+      },
+      "max": {
+        "corner_id": "ff/novdd/125C",
+        "value": 1.80004
+      }
+    },
+    {
+      "name": "valid1",
+      "unit": null,
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8
+      },
+      "max": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8
+      }
+    },
+    {
+      "name": "bit2",
+      "unit": null,
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ss/novdd/125C",
+        "value": 4.89914e-05
+      },
+      "max": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8
+      }
+    },
+    {
+      "name": "valid2",
+      "unit": null,
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8
+      },
+      "max": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8
+      }
+    },
+    {
+      "name": "bit3",
+      "unit": null,
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ss/novdd/125C",
+        "value": 1.04913e-05
+      },
+      "max": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8
+      }
+    },
+    {
+      "name": "valid3",
+      "unit": null,
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8
+      },
+      "max": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8
+      }
+    },
+    {
+      "name": "bit4",
+      "unit": null,
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/125C",
+        "value": 7.38223e-05,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ss/novdd/125C",
+        "value": 2.16066e-05
+      },
+      "max": {
+        "corner_id": "ff/novdd/125C",
+        "value": 1.8
+      }
+    },
+    {
+      "name": "valid4",
+      "unit": null,
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8
+      },
+      "max": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8
+      }
+    },
+    {
+      "name": "bit5",
+      "unit": null,
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/125C",
+        "value": 7.34498e-05,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ss/novdd/125C",
+        "value": 1.2497e-05
+      },
+      "max": {
+        "corner_id": "ff/novdd/125C",
+        "value": 1.8
+      }
+    },
+    {
+      "name": "valid5",
+      "unit": null,
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8
+      },
+      "max": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8
+      }
+    },
+    {
+      "name": "bit6",
+      "unit": null,
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/125C",
+        "value": 7.3344e-05,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ss/novdd/125C",
+        "value": 2.16914e-05
+      },
+      "max": {
+        "corner_id": "ff/novdd/125C",
+        "value": 1.8
+      }
+    },
+    {
+      "name": "valid6",
+      "unit": null,
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8
+      },
+      "max": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8
+      }
+    },
+    {
+      "name": "bit7",
+      "unit": null,
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/125C",
+        "value": 7.39271e-05,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/125C",
+        "value": 7.39271e-05
+      },
+      "max": {
+        "corner_id": "ss/novdd/125C",
+        "value": 1.8
+      }
+    },
+    {
+      "name": "valid7",
+      "unit": null,
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8
+      },
+      "max": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8
+      }
+    },
+    {
+      "name": "bit8",
+      "unit": null,
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ss/novdd/125C",
+        "value": 4.20586e-05
+      },
+      "max": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8
+      }
+    },
+    {
+      "name": "valid8",
+      "unit": null,
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8
+      },
+      "max": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8
+      }
+    },
+    {
+      "name": "bit9",
+      "unit": null,
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/novdd/125C",
+        "value": 1.79999
+      },
+      "max": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8
+      }
+    },
+    {
+      "name": "valid9",
+      "unit": null,
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8
+      },
+      "max": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8
+      }
+    },
+    {
+      "name": "bit10",
+      "unit": null,
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ss/novdd/125C",
+        "value": 2.15825e-05
+      },
+      "max": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8
+      }
+    },
+    {
+      "name": "valid10",
+      "unit": null,
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8
+      },
+      "max": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8
+      }
+    },
+    {
+      "name": "bit11",
+      "unit": null,
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/125C",
+        "value": 7.38171e-05,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ss/novdd/125C",
+        "value": 2.16056e-05
+      },
+      "max": {
+        "corner_id": "ff/novdd/125C",
+        "value": 0.000312162
+      }
+    },
+    {
+      "name": "valid11",
+      "unit": null,
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8
+      },
+      "max": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8
+      }
+    },
+    {
+      "name": "bit12",
+      "unit": null,
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/125C",
+        "value": 9.1266e-05,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/125C",
+        "value": 9.1266e-05
+      },
+      "max": {
+        "corner_id": "ff/novdd/125C",
+        "value": 1.8
+      }
+    },
+    {
+      "name": "valid12",
+      "unit": null,
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8
+      },
+      "max": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8
+      }
+    },
+    {
+      "name": "bit13",
+      "unit": null,
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/125C",
+        "value": 7.64978e-05,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/125C",
+        "value": 7.64978e-05
+      },
+      "max": {
+        "corner_id": "ss/novdd/125C",
+        "value": 1.8
+      }
+    },
+    {
+      "name": "valid13",
+      "unit": null,
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8
+      },
+      "max": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8
+      }
+    },
+    {
+      "name": "bit14",
+      "unit": null,
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/125C",
+        "value": 7.39934e-05,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/125C",
+        "value": 7.39934e-05
+      },
+      "max": {
+        "corner_id": "ss/novdd/125C",
+        "value": 1.8
+      }
+    },
+    {
+      "name": "valid14",
+      "unit": null,
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8
+      },
+      "max": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8
+      }
+    },
+    {
+      "name": "bit15",
+      "unit": null,
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/125C",
+        "value": 9.38807e-05,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ss/novdd/125C",
+        "value": -2.3201e-06
+      },
+      "max": {
+        "corner_id": "ff/novdd/125C",
+        "value": 1.79996
+      }
+    },
+    {
+      "name": "valid15",
+      "unit": null,
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8
+      },
+      "max": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8
+      }
+    },
+    {
+      "name": "bit16",
+      "unit": null,
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ss/novdd/125C",
+        "value": 2.4741e-05
+      },
+      "max": {
+        "corner_id": "ff/novdd/125C",
+        "value": 1.80003
+      }
+    },
+    {
+      "name": "valid16",
+      "unit": null,
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8
+      },
+      "max": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8
+      }
+    },
+    {
+      "name": "bit17",
+      "unit": null,
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/125C",
+        "value": 7.02128e-05,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/125C",
+        "value": 7.02128e-05
+      },
+      "max": {
+        "corner_id": "ss/novdd/125C",
+        "value": 1.79999
+      }
+    },
+    {
+      "name": "valid17",
+      "unit": null,
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8
+      },
+      "max": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8
+      }
+    },
+    {
+      "name": "bit18",
+      "unit": null,
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ss/novdd/125C",
+        "value": 2.26459e-05
+      },
+      "max": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8
+      }
+    },
+    {
+      "name": "valid18",
+      "unit": null,
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8
+      },
+      "max": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8
+      }
+    },
+    {
+      "name": "bit19",
+      "unit": null,
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/125C",
+        "value": 7.4239e-05,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/125C",
+        "value": 7.4239e-05
+      },
+      "max": {
+        "corner_id": "ss/novdd/125C",
+        "value": 1.8
+      }
+    },
+    {
+      "name": "valid19",
+      "unit": null,
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8
+      },
+      "max": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8
+      }
+    },
+    {
+      "name": "bit20",
+      "unit": null,
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/125C",
+        "value": 5.35292e-07,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/125C",
+        "value": 5.35292e-07
+      },
+      "max": {
+        "corner_id": "ff/novdd/125C",
+        "value": 0.000309142
+      }
+    },
+    {
+      "name": "valid20",
+      "unit": null,
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8
+      },
+      "max": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8
+      }
+    },
+    {
+      "name": "bit21",
+      "unit": null,
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/125C",
+        "value": 7.43468e-05,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/125C",
+        "value": 7.43468e-05
+      },
+      "max": {
+        "corner_id": "ss/novdd/125C",
+        "value": 1.8
+      }
+    },
+    {
+      "name": "valid21",
+      "unit": null,
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8
+      },
+      "max": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8
+      }
+    },
+    {
+      "name": "bit22",
+      "unit": null,
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8
+      },
+      "max": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8
+      }
+    },
+    {
+      "name": "valid22",
+      "unit": null,
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8
+      },
+      "max": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8
+      }
+    },
+    {
+      "name": "bit23",
+      "unit": null,
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/125C",
+        "value": 2.48871e-05,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ss/novdd/125C",
+        "value": 1.63102e-05
+      },
+      "max": {
+        "corner_id": "ff/novdd/125C",
+        "value": 1.79999
+      }
+    },
+    {
+      "name": "valid23",
+      "unit": null,
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8
+      },
+      "max": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.8
+      }
+    },
+    {
+      "name": "ro1_max",
+      "unit": null,
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/125C",
+        "value": 1.87571,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/novdd/125C",
+        "value": 1.86424
+      },
+      "max": {
+        "corner_id": "ss/novdd/125C",
+        "value": 1.89104
+      }
+    },
+    {
+      "name": "ro1_min",
+      "unit": null,
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/125C",
+        "value": -0.014078,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ss/novdd/125C",
+        "value": -0.0247233
+      },
+      "max": {
+        "corner_id": "ff/novdd/125C",
+        "value": -0.00915751
+      }
+    }
+  ],
+  "corners": [
+    {
+      "corner_id": "tt/novdd/125C",
+      "process": "tt",
+      "supply_v": {},
+      "temperature_c": 125.0,
+      "status": "pass",
+      "runtime_s": 138.497,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "bit0",
+          "value": 0.000100871,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "valid0",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "bit1",
+          "value": 7.18338e-05,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "valid1",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "bit2",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "valid2",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "bit3",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "valid3",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "bit4",
+          "value": 7.38223e-05,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "valid4",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "bit5",
+          "value": 7.34498e-05,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "valid5",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "bit6",
+          "value": 7.3344e-05,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "valid6",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "bit7",
+          "value": 7.39271e-05,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "valid7",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "bit8",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "valid8",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "bit9",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "valid9",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "bit10",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "valid10",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "bit11",
+          "value": 7.38171e-05,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "valid11",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "bit12",
+          "value": 9.1266e-05,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "valid12",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "bit13",
+          "value": 7.64978e-05,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "valid13",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "bit14",
+          "value": 7.39934e-05,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "valid14",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "bit15",
+          "value": 9.38807e-05,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "valid15",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "bit16",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "valid16",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "bit17",
+          "value": 7.02128e-05,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "valid17",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "bit18",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "valid18",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "bit19",
+          "value": 7.4239e-05,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "valid19",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "bit20",
+          "value": 5.35292e-07,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "valid20",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "bit21",
+          "value": 7.43468e-05,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "valid21",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "bit22",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "valid22",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "bit23",
+          "value": 2.48871e-05,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "valid23",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "ro1_max",
+          "value": 1.87571,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "ro1_min",
+          "value": -0.014078,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "ss/novdd/125C",
+      "process": "ss",
+      "supply_v": {},
+      "temperature_c": 125.0,
+      "status": "pass",
+      "runtime_s": 131.427,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "bit0",
+          "value": 2.13646e-05,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "valid0",
+          "value": 2.1606e-05,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "bit1",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "valid1",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "bit2",
+          "value": 4.89914e-05,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "valid2",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "bit3",
+          "value": 1.04913e-05,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "valid3",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "bit4",
+          "value": 2.16066e-05,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "valid4",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "bit5",
+          "value": 1.2497e-05,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "valid5",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "bit6",
+          "value": 2.16914e-05,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "valid6",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "bit7",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "valid7",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "bit8",
+          "value": 4.20586e-05,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "valid8",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "bit9",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "valid9",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "bit10",
+          "value": 2.15825e-05,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "valid10",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "bit11",
+          "value": 2.16056e-05,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "valid11",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "bit12",
+          "value": 1.79998,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "valid12",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "bit13",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "valid13",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "bit14",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "valid14",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "bit15",
+          "value": -2.3201e-06,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "valid15",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "bit16",
+          "value": 2.4741e-05,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "valid16",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "bit17",
+          "value": 1.79999,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "valid17",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "bit18",
+          "value": 2.26459e-05,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "valid18",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "bit19",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "valid19",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "bit20",
+          "value": 3.60139e-05,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "valid20",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "bit21",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "valid21",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "bit22",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "valid22",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "bit23",
+          "value": 1.63102e-05,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "valid23",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "ro1_max",
+          "value": 1.89104,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "ro1_min",
+          "value": -0.0247233,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "ff/novdd/125C",
+      "process": "ff",
+      "supply_v": {},
+      "temperature_c": 125.0,
+      "status": "pass",
+      "runtime_s": 140.395,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "bit0",
+          "value": 0.00031249,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "valid0",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "bit1",
+          "value": 1.80004,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "valid1",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "bit2",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "valid2",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "bit3",
+          "value": 1.79999,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "valid3",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "bit4",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "valid4",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "bit5",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "valid5",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "bit6",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "valid6",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "bit7",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "valid7",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "bit8",
+          "value": 1.79998,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "valid8",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "bit9",
+          "value": 1.79999,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "valid9",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "bit10",
+          "value": 0.00031212,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "valid10",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "bit11",
+          "value": 0.000312162,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "valid11",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "bit12",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "valid12",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "bit13",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "valid13",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "bit14",
+          "value": 0.00033826,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "valid14",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "bit15",
+          "value": 1.79996,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "valid15",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "bit16",
+          "value": 1.80003,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "valid16",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "bit17",
+          "value": 1.79996,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "valid17",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "bit18",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "valid18",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "bit19",
+          "value": 0.000301849,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "valid19",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "bit20",
+          "value": 0.000309142,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "valid20",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "bit21",
+          "value": 0.000313014,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "valid21",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "bit22",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "valid22",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "bit23",
+          "value": 1.79999,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "valid23",
+          "value": 1.8,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "ro1_max",
+          "value": 1.86424,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "ro1_min",
+          "value": -0.00915751,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null
+    }
+  ]
+}

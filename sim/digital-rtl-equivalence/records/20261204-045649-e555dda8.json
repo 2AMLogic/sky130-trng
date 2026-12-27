@@ -1,0 +1,135 @@
+{
+  "record_id": "20261204-045649-e555dda8",
+  "slug": "digital-rtl-equivalence",
+  "repo_sha": "e555dda875498f601f5ec2f6ec9a3102adb4d34a",
+  "timestamp_utc": "2026-12-04T04:56:49.501167+00:00",
+  "level": "functional RTL, ideal clock",
+  "pvt": null,
+  "seed": 20260905,
+  "tools": {
+    "iverilog": "Icarus Verilog version 13.0 (stable) (v13_0)"
+  },
+  "input_sha256": {
+    "digital/rtl/trng_digital.v": "eb37fb2dd5540f28467812ebb089d9a5640ff6afe79c36b6269c4fd18d59a66e",
+    "digital/tb/tb_trng_digital.v": "78e0d2c5afd1812e6a6dfe9e3cf59d481a3c33421b0c8261bb91e1bc52e71c36",
+    "sim/digital-rtl-equivalence/harness/rtl-cosim.py": "ff54d886e673aaaeda6b2e93e7208e2c6678abade91f80c4a408d9ce3b06a6eb",
+    "sim/digital-rtl-equivalence/harness/stream-receiver.py": "cf52232829476ab55737546d8937e2f6be9d0dfbe9c99b2c3e2760c77e27b54b",
+    "digital/model/regmap.py": "c9e6770ac2ae01364244a552e5f31bbfc5cd2d6f43cefdb38eaba38fc4fc2626",
+    "digital/model/params.py": "584dba500de140c5e57d15f88bc6f22cb84d7808440fb612ffe6963fe456d224",
+    "digital/model/conditioner.py": "276e18b4c52223d5a25c38bbb2934c5e9a84387c9bf3440db3cad11a2a692edf"
+  },
+  "paths": {
+    "raw": {
+      "valid_input_bits": 96,
+      "expected_words": [
+        "ba463973",
+        "94769f5b",
+        "bd70d1a4"
+      ],
+      "received_words": [],
+      "transfer_count": 0,
+      "delivered_in_order": false,
+      "register_pop": {
+        "1": {
+          "valid_input_bits": 32,
+          "expected_words": [
+            {
+              "bus": "ba463973"
+            }
+          ],
+          "received_words": [
+            {
+              "stream": "ba463973"
+            },
+            {
+              "bus": "ba463973"
+            }
+          ],
+          "transfer_count": 2,
+          "delivered_in_order": false
+        },
+        "2": {
+          "valid_input_bits": 64,
+          "expected_words": [
+            {
+              "bus": "ba463973"
+            },
+            {
+              "stream": "94769f5b"
+            }
+          ],
+          "received_words": [
+            {
+              "stream": "ba463973"
+            },
+            {
+              "bus": "ba463973"
+            },
+            {
+              "stream": "94769f5b"
+            }
+          ],
+          "transfer_count": 3,
+          "delivered_in_order": false
+        }
+      }
+    },
+    "conditioned": {
+      "valid_input_bits": 1792,
+      "expected_words": [
+        "5118e124",
+        "93d29317",
+        "c0acf36b"
+      ],
+      "received_words": [],
+      "transfer_count": 0,
+      "delivered_in_order": false,
+      "register_pop": {
+        "1": {
+          "valid_input_bits": 1280,
+          "expected_words": [
+            {
+              "bus": "5118e124"
+            }
+          ],
+          "received_words": [
+            {
+              "stream": "5118e124"
+            },
+            {
+              "bus": "5118e124"
+            }
+          ],
+          "transfer_count": 2,
+          "delivered_in_order": false
+        },
+        "2": {
+          "valid_input_bits": 1536,
+          "expected_words": [
+            {
+              "bus": "5118e124"
+            },
+            {
+              "stream": "93d29317"
+            }
+          ],
+          "received_words": [
+            {
+              "stream": "5118e124"
+            },
+            {
+              "bus": "5118e124"
+            },
+            {
+              "stream": "93d29317"
+            }
+          ],
+          "transfer_count": 3,
+          "delivered_in_order": false
+        }
+      }
+    }
+  },
+  "supersedes": "20261203-200734-f094ae68",
+  "repo_dirty": false
+}

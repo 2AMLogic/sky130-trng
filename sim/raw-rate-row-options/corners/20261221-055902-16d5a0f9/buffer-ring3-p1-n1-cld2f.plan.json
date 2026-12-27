@@ -1,0 +1,9 @@
+{
+ "stages": 3,
+ "p_count": 1,
+ "n_count": 1,
+ "cld_ff": 2.0,
+ "process": "ff",
+ "temp_c": 125.0,
+ "vdd_v": 1.98
+}

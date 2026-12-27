@@ -1,0 +1,109 @@
+{
+  "pdk": {
+    "variant": "sky130A"
+  },
+  "blocks": [
+    {
+      "id": "core",
+      "cell": {
+        "ports": [
+          {
+            "name": "clk_ris_m2",
+            "x_um": 107.3,
+            "y_um": 6.0,
+            "layer": {
+              "layer": 69,
+              "datatype": 20
+            },
+            "width_um": 0.17,
+            "direction_deg": 90
+          },
+          {
+            "name": "clk_ris_top",
+            "x_um": 107.3,
+            "y_um": 21.935,
+            "layer": {
+              "layer": 69,
+              "datatype": 20
+            },
+            "width_um": 0.17,
+            "direction_deg": 90
+          },
+          {
+            "name": "rst_ris_m2",
+            "x_um": 108.6,
+            "y_um": 22.9,
+            "layer": {
+              "layer": 69,
+              "datatype": 20
+            },
+            "width_um": 0.17,
+            "direction_deg": 90
+          },
+          {
+            "name": "rst_ris_top",
+            "x_um": 108.6,
+            "y_um": 28.635,
+            "layer": {
+              "layer": 69,
+              "datatype": 20
+            },
+            "width_um": 0.17,
+            "direction_deg": 90
+          }
+        ],
+        "cell_name": "riser_m1b",
+        "gds_path": "riser_m1b.gds"
+      }
+    }
+  ],
+  "placement": {
+    "strategy": "explicit",
+    "order": [
+      "core"
+    ],
+    "origins_um": {
+      "core": {
+        "x": 0.0,
+        "y": 0.0
+      }
+    }
+  },
+  "routing": {
+    "layer_role": "metal3",
+    "width_um": 0.17
+  },
+  "connectivity": [
+    {
+      "net": "clk",
+      "pins": [
+        {
+          "block": "core",
+          "port": "clk_ris_m2"
+        },
+        {
+          "block": "core",
+          "port": "clk_ris_top"
+        }
+      ]
+    },
+    {
+      "net": "rst_n",
+      "pins": [
+        {
+          "block": "core",
+          "port": "rst_ris_m2"
+        },
+        {
+          "block": "core",
+          "port": "rst_ris_top"
+        }
+      ]
+    }
+  ],
+  "pins": [],
+  "options": {
+    "cell_name": "riser_m2b",
+    "output": "riser_m2b.gds"
+  }
+}

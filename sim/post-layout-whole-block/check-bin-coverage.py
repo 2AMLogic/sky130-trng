@@ -26,6 +26,9 @@ import re
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "layout" / "bin"))
+from _pex_rewrite import join_continuations  # noqa: E402
+
 # card model name -> PDK file (relative to sky130A/libs.tech/combined) defining its bins
 BIN_FILES = {
     "sky130_fd_pr__nfet_01v8": "continuous/models_fet/sky130_fd_pr__nfet_01v8.spice",
@@ -77,14 +80,8 @@ def card_model(card: str) -> str | None:
 
 def undefined_models(text: str, defined: set[str]) -> collections.Counter:
     """Count cards (by first letter + model) whose model is neither in the PDK nor a local subckt."""
-    logical: list[str] = []
-    for ln in text.splitlines():
-        if not ln.strip() or ln.lstrip().startswith("*"):
-            continue
-        if ln.startswith("+") and logical:
-            logical[-1] += " " + ln[1:]
-        else:
-            logical.append(ln)
+    logical = [ln for ln in join_continuations(text)
+               if ln.strip() and not ln.lstrip().startswith("*")]
     local = {m.lower() for ln in logical if ln.lower().startswith(".subckt")
              for m in [ln.split()[1]]}
     bad: collections.Counter = collections.Counter()

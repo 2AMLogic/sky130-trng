@@ -1,0 +1,48 @@
+{
+  "side": "schematic",
+  "backend": "batch",
+  "klt": "0.10.0",
+  "dut": "sim/pex-sampler-core/runs/20261210-222652-f69cdf6d/pex/schematic-dut.flat.spice",
+  "points": [
+    [
+      27.0,
+      1.8
+    ],
+    [
+      -40.0,
+      1.62
+    ],
+    [
+      -40.0,
+      1.98
+    ],
+    [
+      125.0,
+      1.98
+    ]
+  ],
+  "processes": [
+    "tt",
+    "ss",
+    "ff"
+  ],
+  "timeout_s": 3600,
+  "jobs": [
+    {
+      "point": "27C/1.8V",
+      "job_id": "klt-sim-329d5a18b1e2"
+    },
+    {
+      "point": "-40C/1.62V",
+      "job_id": "klt-sim-4aa2f7d11e7f"
+    },
+    {
+      "point": "-40C/1.98V",
+      "job_id": "klt-sim-39ad4e08e4ff"
+    },
+    {
+      "point": "125C/1.98V",
+      "job_id": "klt-sim-ce83ea855c87"
+    }
+  ]
+}

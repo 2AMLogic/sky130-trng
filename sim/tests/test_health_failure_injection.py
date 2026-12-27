@@ -16,8 +16,10 @@ from __future__ import annotations
 import random
 import sys
 import os
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "digital"))
@@ -29,6 +31,7 @@ _PATH = (REPO_ROOT / "sim" / "digital-health-test-parameters" / "analysis"
          / "health-test-replay.py")
 sys.path.insert(0, os.path.join(REPO_ROOT, "sim", "bin"))
 from loadmod import load_module  # noqa: E402
+import raw_bit_volume  # noqa: E402
 R = load_module("health_test_replay", _PATH, register=True)
 
 
@@ -159,6 +162,29 @@ class TestDetection(unittest.TestCase):
                 first = i - onset + 1
         self.assertEqual(first, params.C_RCT)
         self.assertTrue(mon.alarm_rct)
+
+
+class TestSharedReaderSeam(unittest.TestCase):
+    def test_stream_helpers_are_the_shared_readers(self):
+        self.assertIs(R.label, raw_bit_volume.stream_label)
+        self.assertIs(R.TS_NAME, raw_bit_volume.TS_NAME)
+        self.assertIs(R.SOURCES, raw_bit_volume.TS20US_SOURCES)
+        self.assertIs(R.load_ts20us_streams, raw_bit_volume.load_ts20us_streams)
+
+    def test_load_streams_looks_up_its_inputs_at_call_time(self):
+        sentinel = [{"corner": "tt", "bits": [0, 1]}]
+        sources = [("vol/x.json", "h/x.json")]
+        with tempfile.TemporaryDirectory() as td, \
+                mock.patch.object(R, "REPO_ROOT", Path(td)), \
+                mock.patch.object(R, "SOURCES", sources), \
+                mock.patch.object(R, "TS_NAME", "TsX"), \
+                mock.patch.object(R, "load_ts20us_streams", return_value=sentinel) as loader:
+            self.assertIs(R.load_streams(), sentinel)
+        loader.assert_called_once_with(Path(td), sources, "TsX")
+
+    def test_load_streams_matches_the_shared_reader_on_the_committed_streams(self):
+        self.assertEqual(R.load_streams(), raw_bit_volume.load_ts20us_streams())
+        self.assertEqual(len(R.load_streams()), 18)
 
 
 if __name__ == "__main__":

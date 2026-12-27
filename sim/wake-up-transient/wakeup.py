@@ -82,6 +82,9 @@ sys.path.insert(0, str(REPO))
 from loadmod import load_module  # noqa: E402
 from replay_equal import replay_equal as _replay_equal  # noqa: E402  (issue #519/#659: one shared replay equality)
 from request_dir import load_request_dir  # noqa: E402
+from raw_bit_model import PVT_POINTS_BASE, PVT_POINTS_HOT  # noqa: E402
+from raw_bit_model import calibration as model_calibration  # noqa: E402  (this module's own calibration() wraps it)
+from evidence_record import fleet_job_ids  # noqa: E402  (issue #930: the one fleet job-id reader)
 
 PROV = "simulation-derived; provisional until silicon"
 TOLS = (0.01, 0.005)            # settling tolerances (fractional period error); the steady-state
@@ -398,9 +401,15 @@ def t_mix(cal, eps, t_hi=1.0):
     return hi
 
 
-def wake_stream(cal, ts, n, rng, tau, stationary=False):
-    """One wake-up: raw bits sampled at t_k = tau + k*ts after the enable (k = 0..n-1)."""
-    th, sd0, adv, sd = [], [], [], []
+def _wake_core(cal, ts, n, rng, tau, stationary=False, rings=False):
+    """The four-ring phase-diffusion wake-up behind wake_stream and wake_ring_bits.
+
+    Ring phase (cycles) at the first sample: (tau - d)/T plus the period jitter accumulated since the ring's
+    first edge, or uniform for a stationary start; per sample it advances by ts/T plus one jitter increment.
+    Returns (xor bits, per-ring bits), the per-ring histories only when `rings` is set (None otherwise). The
+    advance after the last sample is drawn too, so successive wake-ups sharing a generator consume it as
+    they always did."""
+    th, adv, sd = [], [], []
     for T, d in zip(cal["periods_s"], cal["delays_s"]):
         if stationary:
             th.append(rng.random())
@@ -409,32 +418,31 @@ def wake_stream(cal, ts, n, rng, tau, stationary=False):
             th.append(((dt / T) + rng.gauss(0.0, cal["sigma1"] * math.sqrt(dt / T) / T)) % 1.0)
         adv.append((ts / T) % 1.0)
         sd.append(cal["sigma1"] * math.sqrt(ts / T) / T)
-    out = []
+    xs = []
+    if rings:
+        r0, r1, r2, r3 = [], [], [], []
     gauss = rng.gauss
     for _ in range(n):
-        out.append((int(2 * th[0]) ^ int(2 * th[1]) ^ int(2 * th[2]) ^ int(2 * th[3])) & 1)
+        b0, b1, b2, b3 = int(2 * th[0]) & 1, int(2 * th[1]) & 1, int(2 * th[2]) & 1, int(2 * th[3]) & 1
+        if rings:
+            r0.append(b0)
+            r1.append(b1)
+            r2.append(b2)
+            r3.append(b3)
+        xs.append(b0 ^ b1 ^ b2 ^ b3)
         for i in range(4):
             th[i] = (th[i] + adv[i] + gauss(0.0, sd[i])) % 1.0
-    return out
+    return xs, [r0, r1, r2, r3] if rings else None
 
 
-def wake_ring_bits(cal, ts, n, rng, tau):
+def wake_stream(cal, ts, n, rng, tau, stationary=False):
+    """One wake-up: raw bits sampled at t_k = tau + k*ts after the enable (k = 0..n-1)."""
+    return _wake_core(cal, ts, n, rng, tau, stationary=stationary, rings=False)[0]
+
+
+def wake_ring_bits(cal, ts, n, rng, tau, stationary=False):
     """As wake_stream but returning (xor bits, [per-ring bits]) -- for the transistor cross-check."""
-    th, adv, sd = [], [], []
-    for T, d in zip(cal["periods_s"], cal["delays_s"]):
-        dt = max(tau - d, 0.0)
-        th.append(((dt / T) + rng.gauss(0.0, cal["sigma1"] * math.sqrt(dt / T) / T)) % 1.0)
-        adv.append((ts / T) % 1.0)
-        sd.append(cal["sigma1"] * math.sqrt(ts / T) / T)
-    xs, rs = [], [[] for _ in range(4)]
-    for _ in range(n):
-        rb = [int(2 * x) for x in th]
-        for i in range(4):
-            rs[i].append(rb[i])
-        xs.append(rb[0] ^ rb[1] ^ rb[2] ^ rb[3])
-        for i in range(4):
-            th[i] = (th[i] + adv[i] + rng.gauss(0.0, sd[i])) % 1.0
-    return xs, rs
+    return _wake_core(cal, ts, n, rng, tau, stationary=stationary, rings=True)
 
 
 def sub_seed(label):
@@ -470,8 +478,7 @@ def det_calibration(temp, vdd, proc):
 
 
 def calibration(temp, vdd, proc):
-    vc = load_module("behavioral_raw_bit", REPO / "sim/raw-bit-volume-campaign/behavioral_raw_bit.py")
-    base = vc.calibration(temp, vdd, proc)
+    base = model_calibration(temp, vdd, proc)
     det = det_calibration(temp, vdd, proc)
     cal = {"temp_c": temp, "vdd_v": vdd, "corner": proc, "sigma1": base["sigma"][1],
            "jitter_record": base["jitter_record"], "combining_record": base["combining_record"]}
@@ -605,8 +612,7 @@ MARGIN_CLAIM = ("Margin of DR-0004's 1024-sample start-up window (20.48 ms at DR
 
 
 def margin_compute():
-    vc = load_module("behavioral_raw_bit", REPO / "sim/raw-bit-volume-campaign/behavioral_raw_bit.py")
-    points = list(vc.PVT_POINTS_BASE) + list(vc.PVT_POINTS_HOT)
+    points = list(PVT_POINTS_BASE) + list(PVT_POINTS_HOT)
     tau = 0.5 * TS
     rows = []
     for (temp, vdd) in points:
@@ -782,12 +788,8 @@ def _backend(mine):
 
 
 def _jobs(mine):
-    """Fleet job ids, one per shard: a sharded batch run reports `remote.fleet[]`, a single job `remote.job_id`."""
-    out = []
-    for _, _, rs in mine:
-        remote = (rs or {}).get("environment", {}).get("remote") or {}
-        out += [f["job_id"] for f in remote.get("fleet", []) if f.get("job_id")] or [remote.get("job_id")]
-    return out
+    """Fleet job ids, one per shard, over the responses in `mine` (`evidence_record.fleet_job_ids`)."""
+    return [j for _, _, rs in mine for j in fleet_job_ids(rs)]
 
 
 def det_build(chunks, temp, vdd):
@@ -819,7 +821,7 @@ def emit_det(reqdir):
                 # reads the same six responses: store them once, under the first det record's id
                 store_rid = rid
                 _store_chunks(rid, reqdir, good)
-            rec = {"record_id": rid, "slug": SLUG, "leg": "det", "claim": DET_CLAIM, "level": "transistor", "status": PROV,
+            rec = {"slug": SLUG, "leg": "det", "claim": DET_CLAIM, "level": "transistor", "status": PROV,
                    "seed": "N/A (deterministic transient, no injected noise)", "pvt": {"temp_c": temp, "vdd_v": vdd},
                    "process_corners": sorted({u["process"] for u in rows}),
                    "testbench": "sim/wake-up-transient/testbench/tb_wakeup_array.spice (mode ramp: tb_wakeup_array_ramp.spice) (via sim/wake-up-transient/make-requests.py)",
@@ -831,7 +833,7 @@ def emit_det(reqdir):
                                "submitter_klt": good[0][2]["provenance"]["klt_version"],
                                "responses": f"sim/{SLUG}/corners/{store_rid}/*.klt-sim.json.gz"},
                    "corners_dir": store_rid,
-                   "supersedes": "(none)", "summary": summ, "rows": rows, "timestamp_utc": now.isoformat(), "repo_sha": sha}
+                   "summary": summ, "rows": rows}
             header, body = det_md(rid, temp, vdd, rows, summ, _jobs(good), [p for _, p, _ in good], DET_CLAIM)
             out = mint_record(HERE / "records", REPO, rid, header, body, rec,
                               author="loom-builder@sky130-trng", now=now, sha=sha)
@@ -885,7 +887,7 @@ def emit_noisy(reqdir):
         now, sha, rid = new_record_id(REPO, offset=20 + n)
         mine = [c for c in good if c[1]["point"] == point]
         _store_chunks(rid, reqdir, mine)
-        rec = {"record_id": rid, "slug": SLUG, "leg": "noisy", "claim": NOISY_CLAIM, "level": "transistor", "status": PROV,
+        rec = {"slug": SLUG, "leg": "noisy", "claim": NOISY_CLAIM, "level": "transistor", "status": PROV,
                "seeds": [u["seed"] for u in units], "control_seeds": [u["seed"] for u in ctl],
                "pvt": {"temp_c": plan["temp"], "vdd_v": plan["vdd"]}, "process_corners": [plan["process"]],
                "testbench": "sim/wake-up-transient/testbench/tb_wakeup_raw_bits.spice (via sim/wake-up-transient/make-requests.py)",
@@ -898,8 +900,7 @@ def emit_noisy(reqdir):
                            "submitter_klt": mine[0][2]["provenance"]["klt_version"],
                            "responses": f"sim/{SLUG}/corners/{rid}/*.klt-sim.json.gz"},
                "corners_dir": rid,
-               "supersedes": "(none)", "summary": summ, "xcheck": xchk, "units": units, "control_units": ctl,
-               "timestamp_utc": now.isoformat(), "repo_sha": sha}
+               "summary": summ, "xcheck": xchk, "units": units, "control_units": ctl}
         header, body = noisy_md(rid, plan, units, ctl, summ, xchk, _jobs(mine))
         out = mint_record(HERE / "records", REPO, rid, header, body, rec,
                           author="loom-builder@sky130-trng", now=now, sha=sha)

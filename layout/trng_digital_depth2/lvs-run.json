@@ -1,0 +1,100 @@
+{
+  "schema": "sky130-trng.digital-macro-lvs/1",
+  "issue": 979,
+  "top": "trng_digital",
+  "klt_version": "0.8.0",
+  "klt_version_pin": "0.8.0",
+  "klayout_version": "0.30.14",
+  "request": "lvs.request.json",
+  "report": "lvs.json",
+  "inputs": {
+    "trng_digital.layout.abstract.spice": "sha256:b7a0118cec65b416751c88c07ca8711a45153f69876470c63ece9235a2b20c5f",
+    "trng_digital.routed.v": "sha256:14abf932edb61fe6db95d12e1deb06ecaa4324b7a2bc06859c3282558381dce7",
+    "trng_digital.gds": "sha256:2280d2111189174a648799d1a8e472ed10379489badeb6c04ef0ffba345a3118"
+  },
+  "outputs": {
+    "trng_digital.layout.lvs.spice": "sha256:50476676c98d9479dbaea1a5dac15c4cfd6687658336850d6d0c175d22c15a6e"
+  },
+  "substrate_pin_strip": {
+    "removed_pins": [
+      "VNB"
+    ],
+    "reason": "klayout-tools#4571",
+    "native_extraction_sha256": "sha256:b7a0118cec65b416751c88c07ca8711a45153f69876470c63ece9235a2b20c5f",
+    "native_extraction_klt_version": "0.8.0",
+    "stub_types_with_substrate_pin": 66,
+    "instances_stripped": 5865,
+    "same_net_as_vgnd": 4457,
+    "other_net": 1408,
+    "other_net_examples": {
+      "rst_n": 315,
+      "VPWR": 94,
+      "\\_1110_": 11,
+      "\\_0802_": 9,
+      "net56": 9,
+      "net75": 6
+    }
+  },
+  "verdict": {
+    "status": "match",
+    "error_count": 0,
+    "mismatch_count": 35,
+    "category_counts": {
+      "topology.power_only_pruned": 1,
+      "topology.reference_port_alias_joined": 33,
+      "topology.top_level_pins_anchored": 1
+    },
+    "power_connectivity_status": "match",
+    "power_pins": [
+      "VGND",
+      "VPB",
+      "VPWR"
+    ],
+    "power_connectivity_instance_count": 6390,
+    "power_connectivity_finding_count": 0,
+    "body_verification_status": "unchecked",
+    "klt_exit": 0
+  },
+  "checks": {
+    "status is match": true,
+    "zero errors": true,
+    "power_connectivity is match": true,
+    "power_connectivity ran over exactly the rail pins": true,
+    "no power_connectivity finding": true,
+    "report pins the compared layout netlist": true,
+    "C1-rail-swap detects": true,
+    "C2-signal-swap detects": true
+  },
+  "controls": {
+    "C1-rail-swap": {
+      "mutation": "layout netlist: swap VPWR and VGND on one standard-cell instance: Xsky130_fd_sc_hd__a2111oi_0_0 (sky130_fd_sc_hd__a2111oi_0): VPWR was VPWR, VGND was VGND",
+      "detected": true,
+      "klt_exit": 0,
+      "status": "match",
+      "error_count": 0,
+      "power_connectivity_status": "mismatch",
+      "power_connectivity_rules": [
+        "power.inconsistent_pin_net"
+      ],
+      "power_connectivity_pins": [
+        "VGND",
+        "VPWR"
+      ],
+      "error_sample": []
+    },
+    "C2-signal-swap": {
+      "mutation": "layout netlist: swap the A_N and B nets on one instance of a cell with an inverting input (a real rewiring, unlike two symmetric inputs): Xsky130_fd_sc_hd__and3b_1_0 (sky130_fd_sc_hd__and3b_1): A_N was raw_count[1], B was net95",
+      "detected": true,
+      "klt_exit": 3,
+      "status": "mismatch",
+      "error_count": 1,
+      "power_connectivity_status": "match",
+      "power_connectivity_rules": [],
+      "power_connectivity_pins": [],
+      "error_sample": [
+        "subcircuit instance could not be matched to a counterpart"
+      ]
+    }
+  },
+  "all_ok": true
+}

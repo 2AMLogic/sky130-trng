@@ -1,0 +1,88 @@
+{
+  "pdk": {
+    "variant": "sky130A"
+  },
+  "blocks": [
+    {
+      "id": "core",
+      "cell": {
+        "ports": [
+          {
+            "name": "vss_tap",
+            "x_um": 214.5,
+            "y_um": 25.0,
+            "layer": {
+              "layer": 69,
+              "datatype": 20
+            },
+            "width_um": 0.17,
+            "direction_deg": 0
+          },
+          {
+            "name": "vss_dip",
+            "x_um": 218.0,
+            "y_um": 19.9,
+            "layer": {
+              "layer": 69,
+              "datatype": 20
+            },
+            "width_um": 0.17,
+            "direction_deg": 270
+          }
+        ],
+        "cell_name": "route_data2",
+        "gds_path": "route_data2.gds"
+      }
+    }
+  ],
+  "placement": {
+    "strategy": "explicit",
+    "order": [
+      "core"
+    ],
+    "origins_um": {
+      "core": {
+        "x": 0.0,
+        "y": 0.0
+      }
+    }
+  },
+  "routing": {
+    "layer_role": "metal3",
+    "width_um": 0.17
+  },
+  "connectivity": [
+    {
+      "net": "vss_link_dip",
+      "pins": [
+        {
+          "block": "core",
+          "port": "vss_tap"
+        },
+        {
+          "block": "core",
+          "port": "vss_dip"
+        }
+      ],
+      "waypoints_um": [
+        [
+          214.5,
+          25.0
+        ],
+        [
+          218.0,
+          25.0
+        ],
+        [
+          218.0,
+          19.9
+        ]
+      ]
+    }
+  ],
+  "pins": [],
+  "options": {
+    "cell_name": "vss_strap1",
+    "output": "vss_strap1.gds"
+  }
+}

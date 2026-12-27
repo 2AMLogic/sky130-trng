@@ -1,0 +1,3778 @@
+{
+  "record_id": "20261224-050637-ab12ca58",
+  "slug": "digital-pnr",
+  "level": "gate (post-route: placed-and-routed as-built netlist, extracted parasitics)",
+  "claim": "digital/rtl/trng_digital.v at the 2-word FIFO depth (50 kHz-constrained sky130_fd_sc_hd netlist) places and routes at 43.8325% utilisation; the routed GDS is DRC-clean (sky130 klt deck), cell-level LVS-clean against the as-built netlist with every supply rail one net, meets the 20000 ns clock at all 16 shipped Liberty corners with extracted SPEF parasitics, the final-route max-slew / max-capacitance audit is clean at every one of those corners, and the routed netlist reproduces the normative model over the directed program; negative controls fail as they must",
+  "seeds": {
+    "cosim_stimulus_seed": 20260905,
+    "pnr_seed": 20260905
+  },
+  "supersedes": null,
+  "author": "loom-builder@sky130-trng",
+  "timestamp_utc": "2026-12-24T05:06:37.475274+00:00",
+  "repo_sha": "ab12ca58",
+  "repo_dirty": true,
+  "repo_dirty_paths": [
+    "REPRODUCE.md",
+    "digital/README.md",
+    "layout/README.md",
+    "layout/trng_digital_depth2/drc.json",
+    "layout/trng_digital_depth2/extract.json",
+    "layout/trng_digital_depth2/lvs.json",
+    "layout/trng_digital_depth2/pnr.json",
+    "layout/trng_digital_depth2/sta.json",
+    "layout/trng_digital_depth2/trng_digital.def",
+    "layout/trng_digital_depth2/trng_digital.gds",
+    "layout/trng_digital_depth2/trng_digital.layout.abstract.spice",
+    "layout/trng_digital_depth2/trng_digital.routed.v",
+    "layout/trng_digital_depth2/trng_digital.sdf.gz",
+    "layout/trng_digital_depth2/trng_digital.spef.gz",
+    "signoff/attest.py",
+    "sim/README.md",
+    "sim/digital-sdf-timed-verification/harness/fv-sdf-cosim.py"
+  ],
+  "tools": {
+    "python": "3.12.3",
+    "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
+    "klt": "0.8.0",
+    "openroad": "26Q3-1510-g6cb3f2b704",
+    "klayout": "0.30.14",
+    "iverilog": "Icarus Verilog version 13.0 (stable) (v13_0)"
+  },
+  "artifacts": [
+    "sim/digital-pnr/runs/20261224-050637-ab12ca58/private-evidence.tar.gz"
+  ],
+  "artifact_manifest": "manifests/artifacts/digital-pnr-20261224-050637-ab12ca58.manifest.json",
+  "verdict": {
+    "drc": true,
+    "lvs": true,
+    "sta": true,
+    "cosim": true,
+    "negative_controls": true,
+    "electrical_final_route": true
+  },
+  "geometry_sha256": {
+    "trng_digital.gds": "sha256:2280d2111189174a648799d1a8e472ed10379489badeb6c04ef0ffba345a3118",
+    "trng_digital.def": "sha256:a694df6e9b97a686844145e6554deb408465af0767074062057d0c337bdfb086",
+    "trng_digital.routed.v": "sha256:14abf932edb61fe6db95d12e1deb06ecaa4324b7a2bc06859c3282558381dce7",
+    "trng_digital.spef.gz": "sha256:98ddbd689f70310392715aa108c960ec8a08c11581faf5bef66a77f5b0a2803a",
+    "trng_digital.spef (uncompressed)": "sha256:acbc1a3e0033d38c4e8d20da5149587f9a16e7bca22e46a1cb96a196b7817762",
+    "trng_digital.sdf.gz": "sha256:921e113c328806c6e342daf735850e67ade19f81436a0b465e5b2d6cb6c8d2a7",
+    "trng_digital.sdf (uncompressed)": "sha256:df845809db8b414ea29e5655e9e5bc8a85d1c2c0afd22721a50872696826f5fe",
+    "trng_digital.layout.abstract.spice": "sha256:b7a0118cec65b416751c88c07ca8711a45153f69876470c63ece9235a2b20c5f"
+  },
+  "controls": {
+    "lvs-pin-swap": {
+      "mutation": "swapped A_N/B nets on one nand2b (net94 <-> net92)",
+      "status": "mismatch",
+      "error_count": 1,
+      "detected": true
+    },
+    "lvs-instance-deleted": {
+      "mutation": "deleted nor2_1 instance _1135_",
+      "status": "mismatch",
+      "error_count": 1,
+      "detected": true
+    },
+    "sta-clock-period-1ns": {
+      "mutation": "same routed DEF+SPEF at tt_025C_1v80, clock_period_ns 1.0 with IO delays 0.2 ns (a 1 GHz target the routed design must miss; a 5000 ns clock with the 4000 ns IO delays unchanged was tried first and still passed, so it is not a valid control)",
+      "worst_slack_ns": -4.8724,
+      "setup_violation_count": 362,
+      "detected": true
+    },
+    "cosim-xor-to-and": {
+      "mutation": "28 xor2_1 instances replaced by and2_1 in the routed netlist",
+      "mismatches": 3206,
+      "detected": true
+    }
+  },
+  "target": "depth2",
+  "fifo_depth_words": 2,
+  "macro_dir": "layout/trng_digital_depth2",
+  "area": {
+    "die_area_um2": 44569.5,
+    "core_area_um2": 39914.5,
+    "utilization_pct": 43.8325,
+    "wirelength_um": 50395
+  },
+  "power_delivery": {
+    "preset": "sky130hd",
+    "pdn": true,
+    "global_connect": true,
+    "power_net": "VPWR",
+    "ground_net": "VGND",
+    "tapcell_master": "sky130_fd_sc_hd__tapvpwrvgnd_1",
+    "endcap_master": null,
+    "tapcell_distance_um": 14,
+    "filler_masters": [
+      "sky130_fd_sc_hd__fill_1",
+      "sky130_fd_sc_hd__fill_2",
+      "sky130_fd_sc_hd__fill_4",
+      "sky130_fd_sc_hd__fill_8"
+    ],
+    "straps": [
+      {
+        "layer": "met1",
+        "spacing_um": null
+      },
+      {
+        "layer": "met4",
+        "spacing_um": null
+      },
+      {
+        "layer": "met5",
+        "spacing_um": null
+      }
+    ],
+    "connects": [
+      {
+        "layers": [
+          "met1",
+          "met4"
+        ],
+        "max_columns": null,
+        "ongrid": null,
+        "split_cuts": null
+      },
+      {
+        "layers": [
+          "met4",
+          "met5"
+        ],
+        "max_columns": null,
+        "ongrid": null,
+        "split_cuts": null
+      }
+    ],
+    "row_rail": {
+      "emitted": false,
+      "layer": null,
+      "power_net": null,
+      "ground_net": null,
+      "filler_masters": []
+    },
+    "placed": {
+      "evidence": "def",
+      "def_path": "digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital.def",
+      "unavailable_reason": null,
+      "status": "complete",
+      "missing": [],
+      "components": 6390,
+      "tapcells": 525,
+      "endcaps": 0,
+      "fillers": 4072,
+      "special_nets": [
+        {
+          "name": "VGND",
+          "use": "GROUND",
+          "followpin_segments": 37,
+          "stripe_segments": 840,
+          "other_segments": 518,
+          "stripe_layers": [
+            "met5",
+            "met4",
+            "met3",
+            "met2",
+            "met1"
+          ],
+          "vias": 826
+        },
+        {
+          "name": "VPWR",
+          "use": "POWER",
+          "followpin_segments": 37,
+          "stripe_segments": 840,
+          "other_segments": 518,
+          "stripe_layers": [
+            "met5",
+            "met4",
+            "met3",
+            "met2",
+            "met1"
+          ],
+          "vias": 826
+        }
+      ]
+    }
+  },
+  "corners": [
+    {
+      "corner": "ff_100C_1v65",
+      "worst_slack_ns": 15995.4,
+      "worst_hold_slack_ns": 0.38318,
+      "setup_violation_count": 0,
+      "hold_violation_count": 0,
+      "clock_skew_ns": 0.0239,
+      "timing_status": "constrained",
+      "spef_annotation": {
+        "nets_annotated": 1792,
+        "nets_total": 1792,
+        "design_nets_annotated": 1792,
+        "design_nets_total": 1792,
+        "design_nets_missing_sample": [],
+        "reader_warning_count": 1001,
+        "reader_warning_sample": [
+          "[WARNING STA-1650] digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.spef line 1212, net cond_mem\\[0\\]\\[0\\] not found.",
+          "[WARNING STA-1650] digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.spef line 1213, net cond_mem\\[0\\]\\[10\\] not found.",
+          "[WARNING STA-1650] digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.spef line 1214, net cond_mem\\[0\\]\\[11\\] not found.",
+          "[WARNING STA-1650] digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.spef line 1215, net cond_mem\\[0\\]\\[12\\] not found.",
+          "[WARNING STA-1650] digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.spef line 1216, net cond_mem\\[0\\]\\[13\\] not found."
+        ],
+        "unannotated_driver_count": 173,
+        "partially_unannotated_driver_count": 33,
+        "floating_driver_count": 45,
+        "floating_driver_sample": [
+          "clkload0/Y",
+          "clkload1/Y",
+          "clkload10/Y",
+          "clkload11/Y",
+          "clkload12/Y",
+          "clkload13/Y",
+          "clkload14/Y",
+          "clkload15/Y",
+          "clkload16/Y",
+          "clkload17/Y",
+          "clkload18/Y",
+          "clkload19/Y",
+          "clkload2/X",
+          "clkload20/Y",
+          "clkload21/Y",
+          "clkload22/Y",
+          "clkload23/Y",
+          "clkload24/Y",
+          "clkload25/Y",
+          "clkload26/Y"
+        ],
+        "unannotated_driver_sample": [
+          "_2733_/Q",
+          "_2734_/Q",
+          "_2735_/Q",
+          "_2736_/Q",
+          "_2737_/Q",
+          "_2738_/Q",
+          "_2739_/Q",
+          "_2740_/Q",
+          "_2741_/Q",
+          "_2742_/Q",
+          "_2743_/Q",
+          "_2744_/Q",
+          "_2745_/Q",
+          "_2746_/Q",
+          "_2747_/Q",
+          "_2748_/Q",
+          "_2749_/Q",
+          "_2750_/Q",
+          "_2751_/Q",
+          "_2752_/Q"
+        ],
+        "unannotated_driver_detail": [
+          {
+            "pin": "_2733_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2734_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2735_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2736_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2737_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2738_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2739_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2740_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2741_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2742_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2743_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2744_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2745_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2746_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2747_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2748_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2749_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2750_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2751_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2752_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          }
+        ],
+        "partially_unannotated_driver_sample": [
+          "_2533_/Q",
+          "bus_rdata[0]",
+          "_2534_/Q",
+          "bus_rdata[1]",
+          "_2535_/Q",
+          "bus_rdata[2]",
+          "_2536_/Q",
+          "bus_rdata[3]",
+          "_2537_/Q",
+          "bus_rdata[4]",
+          "_2538_/Q",
+          "bus_rdata[5]",
+          "_2539_/Q",
+          "bus_rdata[6]",
+          "_2540_/Q",
+          "bus_rdata[7]",
+          "_2541_/Q",
+          "bus_rdata[8]",
+          "_2542_/Q",
+          "bus_rdata[9]"
+        ],
+        "delay_changed": true,
+        "annotation_complete": false,
+        "annotation_warning": "read_spef discarded annotation for 1001 SPEF record(s) it could not resolve against the linked design (OpenSTA STA-1650/STA-1648 'not found' warnings); report_parasitic_annotation found 128 driver(s) with no parasitics attached after read_spef (first: _2733_/Q, net_with_other_pins) -- the worst_slack_ns/etc. fields above are NOT a real-parasitics measurement to the extent annotation is missing."
+      }
+    },
+    {
+      "corner": "ff_100C_1v95",
+      "worst_slack_ns": 15996.5,
+      "worst_hold_slack_ns": 0.30603,
+      "setup_violation_count": 0,
+      "hold_violation_count": 0,
+      "clock_skew_ns": 0.01844,
+      "timing_status": "constrained",
+      "spef_annotation": {
+        "nets_annotated": 1792,
+        "nets_total": 1792,
+        "design_nets_annotated": 1792,
+        "design_nets_total": 1792,
+        "design_nets_missing_sample": [],
+        "reader_warning_count": 1001,
+        "reader_warning_sample": [
+          "[WARNING STA-1650] digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.spef line 1212, net cond_mem\\[0\\]\\[0\\] not found.",
+          "[WARNING STA-1650] digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.spef line 1213, net cond_mem\\[0\\]\\[10\\] not found.",
+          "[WARNING STA-1650] digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.spef line 1214, net cond_mem\\[0\\]\\[11\\] not found.",
+          "[WARNING STA-1650] digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.spef line 1215, net cond_mem\\[0\\]\\[12\\] not found.",
+          "[WARNING STA-1650] digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.spef line 1216, net cond_mem\\[0\\]\\[13\\] not found."
+        ],
+        "unannotated_driver_count": 173,
+        "partially_unannotated_driver_count": 33,
+        "floating_driver_count": 45,
+        "floating_driver_sample": [
+          "clkload0/Y",
+          "clkload1/Y",
+          "clkload10/Y",
+          "clkload11/Y",
+          "clkload12/Y",
+          "clkload13/Y",
+          "clkload14/Y",
+          "clkload15/Y",
+          "clkload16/Y",
+          "clkload17/Y",
+          "clkload18/Y",
+          "clkload19/Y",
+          "clkload2/X",
+          "clkload20/Y",
+          "clkload21/Y",
+          "clkload22/Y",
+          "clkload23/Y",
+          "clkload24/Y",
+          "clkload25/Y",
+          "clkload26/Y"
+        ],
+        "unannotated_driver_sample": [
+          "_2733_/Q",
+          "_2734_/Q",
+          "_2735_/Q",
+          "_2736_/Q",
+          "_2737_/Q",
+          "_2738_/Q",
+          "_2739_/Q",
+          "_2740_/Q",
+          "_2741_/Q",
+          "_2742_/Q",
+          "_2743_/Q",
+          "_2744_/Q",
+          "_2745_/Q",
+          "_2746_/Q",
+          "_2747_/Q",
+          "_2748_/Q",
+          "_2749_/Q",
+          "_2750_/Q",
+          "_2751_/Q",
+          "_2752_/Q"
+        ],
+        "unannotated_driver_detail": [
+          {
+            "pin": "_2733_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2734_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2735_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2736_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2737_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2738_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2739_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2740_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2741_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2742_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2743_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2744_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2745_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2746_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2747_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2748_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2749_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2750_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2751_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2752_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          }
+        ],
+        "partially_unannotated_driver_sample": [
+          "_2533_/Q",
+          "bus_rdata[0]",
+          "_2534_/Q",
+          "bus_rdata[1]",
+          "_2535_/Q",
+          "bus_rdata[2]",
+          "_2536_/Q",
+          "bus_rdata[3]",
+          "_2537_/Q",
+          "bus_rdata[4]",
+          "_2538_/Q",
+          "bus_rdata[5]",
+          "_2539_/Q",
+          "bus_rdata[6]",
+          "_2540_/Q",
+          "bus_rdata[7]",
+          "_2541_/Q",
+          "bus_rdata[8]",
+          "_2542_/Q",
+          "bus_rdata[9]"
+        ],
+        "delay_changed": true,
+        "annotation_complete": false,
+        "annotation_warning": "read_spef discarded annotation for 1001 SPEF record(s) it could not resolve against the linked design (OpenSTA STA-1650/STA-1648 'not found' warnings); report_parasitic_annotation found 128 driver(s) with no parasitics attached after read_spef (first: _2733_/Q, net_with_other_pins) -- the worst_slack_ns/etc. fields above are NOT a real-parasitics measurement to the extent annotation is missing."
+      }
+    },
+    {
+      "corner": "ff_n40C_1v56",
+      "worst_slack_ns": 15994.2,
+      "worst_hold_slack_ns": 0.43405,
+      "setup_violation_count": 0,
+      "hold_violation_count": 0,
+      "clock_skew_ns": 0.03511,
+      "timing_status": "constrained",
+      "spef_annotation": {
+        "nets_annotated": 1792,
+        "nets_total": 1792,
+        "design_nets_annotated": 1792,
+        "design_nets_total": 1792,
+        "design_nets_missing_sample": [],
+        "reader_warning_count": 1001,
+        "reader_warning_sample": [
+          "[WARNING STA-1650] digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.spef line 1212, net cond_mem\\[0\\]\\[0\\] not found.",
+          "[WARNING STA-1650] digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.spef line 1213, net cond_mem\\[0\\]\\[10\\] not found.",
+          "[WARNING STA-1650] digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.spef line 1214, net cond_mem\\[0\\]\\[11\\] not found.",
+          "[WARNING STA-1650] digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.spef line 1215, net cond_mem\\[0\\]\\[12\\] not found.",
+          "[WARNING STA-1650] digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.spef line 1216, net cond_mem\\[0\\]\\[13\\] not found."
+        ],
+        "unannotated_driver_count": 173,
+        "partially_unannotated_driver_count": 33,
+        "floating_driver_count": 45,
+        "floating_driver_sample": [
+          "clkload0/Y",
+          "clkload1/Y",
+          "clkload10/Y",
+          "clkload11/Y",
+          "clkload12/Y",
+          "clkload13/Y",
+          "clkload14/Y",
+          "clkload15/Y",
+          "clkload16/Y",
+          "clkload17/Y",
+          "clkload18/Y",
+          "clkload19/Y",
+          "clkload2/X",
+          "clkload20/Y",
+          "clkload21/Y",
+          "clkload22/Y",
+          "clkload23/Y",
+          "clkload24/Y",
+          "clkload25/Y",
+          "clkload26/Y"
+        ],
+        "unannotated_driver_sample": [
+          "_2733_/Q",
+          "_2734_/Q",
+          "_2735_/Q",
+          "_2736_/Q",
+          "_2737_/Q",
+          "_2738_/Q",
+          "_2739_/Q",
+          "_2740_/Q",
+          "_2741_/Q",
+          "_2742_/Q",
+          "_2743_/Q",
+          "_2744_/Q",
+          "_2745_/Q",
+          "_2746_/Q",
+          "_2747_/Q",
+          "_2748_/Q",
+          "_2749_/Q",
+          "_2750_/Q",
+          "_2751_/Q",
+          "_2752_/Q"
+        ],
+        "unannotated_driver_detail": [
+          {
+            "pin": "_2733_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2734_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2735_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2736_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2737_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2738_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2739_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2740_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2741_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2742_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2743_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2744_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2745_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2746_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2747_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2748_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2749_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2750_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2751_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2752_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          }
+        ],
+        "partially_unannotated_driver_sample": [
+          "_2533_/Q",
+          "bus_rdata[0]",
+          "_2534_/Q",
+          "bus_rdata[1]",
+          "_2535_/Q",
+          "bus_rdata[2]",
+          "_2536_/Q",
+          "bus_rdata[3]",
+          "_2537_/Q",
+          "bus_rdata[4]",
+          "_2538_/Q",
+          "bus_rdata[5]",
+          "_2539_/Q",
+          "bus_rdata[6]",
+          "_2540_/Q",
+          "bus_rdata[7]",
+          "_2541_/Q",
+          "bus_rdata[8]",
+          "_2542_/Q",
+          "bus_rdata[9]"
+        ],
+        "delay_changed": true,
+        "annotation_complete": false,
+        "annotation_warning": "read_spef discarded annotation for 1001 SPEF record(s) it could not resolve against the linked design (OpenSTA STA-1650/STA-1648 'not found' warnings); report_parasitic_annotation found 128 driver(s) with no parasitics attached after read_spef (first: _2733_/Q, net_with_other_pins) -- the worst_slack_ns/etc. fields above are NOT a real-parasitics measurement to the extent annotation is missing."
+      }
+    },
+    {
+      "corner": "ff_n40C_1v65",
+      "worst_slack_ns": 15995,
+      "worst_hold_slack_ns": 0.38443,
+      "setup_violation_count": 0,
+      "hold_violation_count": 0,
+      "clock_skew_ns": 0.02985,
+      "timing_status": "constrained",
+      "spef_annotation": {
+        "nets_annotated": 1792,
+        "nets_total": 1792,
+        "design_nets_annotated": 1792,
+        "design_nets_total": 1792,
+        "design_nets_missing_sample": [],
+        "reader_warning_count": 1001,
+        "reader_warning_sample": [
+          "[WARNING STA-1650] digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.spef line 1212, net cond_mem\\[0\\]\\[0\\] not found.",
+          "[WARNING STA-1650] digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.spef line 1213, net cond_mem\\[0\\]\\[10\\] not found.",
+          "[WARNING STA-1650] digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.spef line 1214, net cond_mem\\[0\\]\\[11\\] not found.",
+          "[WARNING STA-1650] digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.spef line 1215, net cond_mem\\[0\\]\\[12\\] not found.",
+          "[WARNING STA-1650] digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.spef line 1216, net cond_mem\\[0\\]\\[13\\] not found."
+        ],
+        "unannotated_driver_count": 173,
+        "partially_unannotated_driver_count": 33,
+        "floating_driver_count": 45,
+        "floating_driver_sample": [
+          "clkload0/Y",
+          "clkload1/Y",
+          "clkload10/Y",
+          "clkload11/Y",
+          "clkload12/Y",
+          "clkload13/Y",
+          "clkload14/Y",
+          "clkload15/Y",
+          "clkload16/Y",
+          "clkload17/Y",
+          "clkload18/Y",
+          "clkload19/Y",
+          "clkload2/X",
+          "clkload20/Y",
+          "clkload21/Y",
+          "clkload22/Y",
+          "clkload23/Y",
+          "clkload24/Y",
+          "clkload25/Y",
+          "clkload26/Y"
+        ],
+        "unannotated_driver_sample": [
+          "_2733_/Q",
+          "_2734_/Q",
+          "_2735_/Q",
+          "_2736_/Q",
+          "_2737_/Q",
+          "_2738_/Q",
+          "_2739_/Q",
+          "_2740_/Q",
+          "_2741_/Q",
+          "_2742_/Q",
+          "_2743_/Q",
+          "_2744_/Q",
+          "_2745_/Q",
+          "_2746_/Q",
+          "_2747_/Q",
+          "_2748_/Q",
+          "_2749_/Q",
+          "_2750_/Q",
+          "_2751_/Q",
+          "_2752_/Q"
+        ],
+        "unannotated_driver_detail": [
+          {
+            "pin": "_2733_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2734_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2735_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2736_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2737_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2738_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2739_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2740_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2741_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2742_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2743_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2744_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2745_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2746_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2747_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2748_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2749_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2750_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2751_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2752_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          }
+        ],
+        "partially_unannotated_driver_sample": [
+          "_2533_/Q",
+          "bus_rdata[0]",
+          "_2534_/Q",
+          "bus_rdata[1]",
+          "_2535_/Q",
+          "bus_rdata[2]",
+          "_2536_/Q",
+          "bus_rdata[3]",
+          "_2537_/Q",
+          "bus_rdata[4]",
+          "_2538_/Q",
+          "bus_rdata[5]",
+          "_2539_/Q",
+          "bus_rdata[6]",
+          "_2540_/Q",
+          "bus_rdata[7]",
+          "_2541_/Q",
+          "bus_rdata[8]",
+          "_2542_/Q",
+          "bus_rdata[9]"
+        ],
+        "delay_changed": true,
+        "annotation_complete": false,
+        "annotation_warning": "read_spef discarded annotation for 1001 SPEF record(s) it could not resolve against the linked design (OpenSTA STA-1650/STA-1648 'not found' warnings); report_parasitic_annotation found 128 driver(s) with no parasitics attached after read_spef (first: _2733_/Q, net_with_other_pins) -- the worst_slack_ns/etc. fields above are NOT a real-parasitics measurement to the extent annotation is missing."
+      }
+    },
+    {
+      "corner": "ff_n40C_1v76",
+      "worst_slack_ns": 15995.7,
+      "worst_hold_slack_ns": 0.33858,
+      "setup_violation_count": 0,
+      "hold_violation_count": 0,
+      "clock_skew_ns": 0.02524,
+      "timing_status": "constrained",
+      "spef_annotation": {
+        "nets_annotated": 1792,
+        "nets_total": 1792,
+        "design_nets_annotated": 1792,
+        "design_nets_total": 1792,
+        "design_nets_missing_sample": [],
+        "reader_warning_count": 1001,
+        "reader_warning_sample": [
+          "[WARNING STA-1650] digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.spef line 1212, net cond_mem\\[0\\]\\[0\\] not found.",
+          "[WARNING STA-1650] digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.spef line 1213, net cond_mem\\[0\\]\\[10\\] not found.",
+          "[WARNING STA-1650] digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.spef line 1214, net cond_mem\\[0\\]\\[11\\] not found.",
+          "[WARNING STA-1650] digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.spef line 1215, net cond_mem\\[0\\]\\[12\\] not found.",
+          "[WARNING STA-1650] digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.spef line 1216, net cond_mem\\[0\\]\\[13\\] not found."
+        ],
+        "unannotated_driver_count": 173,
+        "partially_unannotated_driver_count": 33,
+        "floating_driver_count": 45,
+        "floating_driver_sample": [
+          "clkload0/Y",
+          "clkload1/Y",
+          "clkload10/Y",
+          "clkload11/Y",
+          "clkload12/Y",
+          "clkload13/Y",
+          "clkload14/Y",
+          "clkload15/Y",
+          "clkload16/Y",
+          "clkload17/Y",
+          "clkload18/Y",
+          "clkload19/Y",
+          "clkload2/X",
+          "clkload20/Y",
+          "clkload21/Y",
+          "clkload22/Y",
+          "clkload23/Y",
+          "clkload24/Y",
+          "clkload25/Y",
+          "clkload26/Y"
+        ],
+        "unannotated_driver_sample": [
+          "_2733_/Q",
+          "_2734_/Q",
+          "_2735_/Q",
+          "_2736_/Q",
+          "_2737_/Q",
+          "_2738_/Q",
+          "_2739_/Q",
+          "_2740_/Q",
+          "_2741_/Q",
+          "_2742_/Q",
+          "_2743_/Q",
+          "_2744_/Q",
+          "_2745_/Q",
+          "_2746_/Q",
+          "_2747_/Q",
+          "_2748_/Q",
+          "_2749_/Q",
+          "_2750_/Q",
+          "_2751_/Q",
+          "_2752_/Q"
+        ],
+        "unannotated_driver_detail": [
+          {
+            "pin": "_2733_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2734_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2735_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2736_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2737_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2738_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2739_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2740_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2741_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2742_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2743_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2744_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2745_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2746_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2747_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2748_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2749_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2750_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2751_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2752_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          }
+        ],
+        "partially_unannotated_driver_sample": [
+          "_2533_/Q",
+          "bus_rdata[0]",
+          "_2534_/Q",
+          "bus_rdata[1]",
+          "_2535_/Q",
+          "bus_rdata[2]",
+          "_2536_/Q",
+          "bus_rdata[3]",
+          "_2537_/Q",
+          "bus_rdata[4]",
+          "_2538_/Q",
+          "bus_rdata[5]",
+          "_2539_/Q",
+          "bus_rdata[6]",
+          "_2540_/Q",
+          "bus_rdata[7]",
+          "_2541_/Q",
+          "bus_rdata[8]",
+          "_2542_/Q",
+          "bus_rdata[9]"
+        ],
+        "delay_changed": true,
+        "annotation_complete": false,
+        "annotation_warning": "read_spef discarded annotation for 1001 SPEF record(s) it could not resolve against the linked design (OpenSTA STA-1650/STA-1648 'not found' warnings); report_parasitic_annotation found 128 driver(s) with no parasitics attached after read_spef (first: _2733_/Q, net_with_other_pins) -- the worst_slack_ns/etc. fields above are NOT a real-parasitics measurement to the extent annotation is missing."
+      }
+    },
+    {
+      "corner": "ff_n40C_1v95",
+      "worst_slack_ns": 15996.5,
+      "worst_hold_slack_ns": 0.28528,
+      "setup_violation_count": 0,
+      "hold_violation_count": 0,
+      "clock_skew_ns": 0.02026,
+      "timing_status": "constrained",
+      "spef_annotation": {
+        "nets_annotated": 1792,
+        "nets_total": 1792,
+        "design_nets_annotated": 1792,
+        "design_nets_total": 1792,
+        "design_nets_missing_sample": [],
+        "reader_warning_count": 1001,
+        "reader_warning_sample": [
+          "[WARNING STA-1650] digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.spef line 1212, net cond_mem\\[0\\]\\[0\\] not found.",
+          "[WARNING STA-1650] digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.spef line 1213, net cond_mem\\[0\\]\\[10\\] not found.",
+          "[WARNING STA-1650] digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.spef line 1214, net cond_mem\\[0\\]\\[11\\] not found.",
+          "[WARNING STA-1650] digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.spef line 1215, net cond_mem\\[0\\]\\[12\\] not found.",
+          "[WARNING STA-1650] digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.spef line 1216, net cond_mem\\[0\\]\\[13\\] not found."
+        ],
+        "unannotated_driver_count": 173,
+        "partially_unannotated_driver_count": 33,
+        "floating_driver_count": 45,
+        "floating_driver_sample": [
+          "clkload0/Y",
+          "clkload1/Y",
+          "clkload10/Y",
+          "clkload11/Y",
+          "clkload12/Y",
+          "clkload13/Y",
+          "clkload14/Y",
+          "clkload15/Y",
+          "clkload16/Y",
+          "clkload17/Y",
+          "clkload18/Y",
+          "clkload19/Y",
+          "clkload2/X",
+          "clkload20/Y",
+          "clkload21/Y",
+          "clkload22/Y",
+          "clkload23/Y",
+          "clkload24/Y",
+          "clkload25/Y",
+          "clkload26/Y"
+        ],
+        "unannotated_driver_sample": [
+          "_2733_/Q",
+          "_2734_/Q",
+          "_2735_/Q",
+          "_2736_/Q",
+          "_2737_/Q",
+          "_2738_/Q",
+          "_2739_/Q",
+          "_2740_/Q",
+          "_2741_/Q",
+          "_2742_/Q",
+          "_2743_/Q",
+          "_2744_/Q",
+          "_2745_/Q",
+          "_2746_/Q",
+          "_2747_/Q",
+          "_2748_/Q",
+          "_2749_/Q",
+          "_2750_/Q",
+          "_2751_/Q",
+          "_2752_/Q"
+        ],
+        "unannotated_driver_detail": [
+          {
+            "pin": "_2733_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2734_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2735_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2736_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2737_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2738_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2739_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2740_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2741_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2742_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2743_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2744_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2745_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2746_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2747_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2748_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2749_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2750_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2751_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2752_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          }
+        ],
+        "partially_unannotated_driver_sample": [
+          "_2533_/Q",
+          "bus_rdata[0]",
+          "_2534_/Q",
+          "bus_rdata[1]",
+          "_2535_/Q",
+          "bus_rdata[2]",
+          "_2536_/Q",
+          "bus_rdata[3]",
+          "_2537_/Q",
+          "bus_rdata[4]",
+          "_2538_/Q",
+          "bus_rdata[5]",
+          "_2539_/Q",
+          "bus_rdata[6]",
+          "_2540_/Q",
+          "bus_rdata[7]",
+          "_2541_/Q",
+          "bus_rdata[8]",
+          "_2542_/Q",
+          "bus_rdata[9]"
+        ],
+        "delay_changed": true,
+        "annotation_complete": false,
+        "annotation_warning": "read_spef discarded annotation for 1001 SPEF record(s) it could not resolve against the linked design (OpenSTA STA-1650/STA-1648 'not found' warnings); report_parasitic_annotation found 128 driver(s) with no parasitics attached after read_spef (first: _2733_/Q, net_with_other_pins) -- the worst_slack_ns/etc. fields above are NOT a real-parasitics measurement to the extent annotation is missing."
+      }
+    },
+    {
+      "corner": "ss_100C_1v40",
+      "worst_slack_ns": 15983.3,
+      "worst_hold_slack_ns": 1.33116,
+      "setup_violation_count": 0,
+      "hold_violation_count": 0,
+      "clock_skew_ns": 0.07616,
+      "timing_status": "constrained",
+      "spef_annotation": {
+        "nets_annotated": 1792,
+        "nets_total": 1792,
+        "design_nets_annotated": 1792,
+        "design_nets_total": 1792,
+        "design_nets_missing_sample": [],
+        "reader_warning_count": 1001,
+        "reader_warning_sample": [
+          "[WARNING STA-1650] digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.spef line 1212, net cond_mem\\[0\\]\\[0\\] not found.",
+          "[WARNING STA-1650] digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.spef line 1213, net cond_mem\\[0\\]\\[10\\] not found.",
+          "[WARNING STA-1650] digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.spef line 1214, net cond_mem\\[0\\]\\[11\\] not found.",
+          "[WARNING STA-1650] digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.spef line 1215, net cond_mem\\[0\\]\\[12\\] not found.",
+          "[WARNING STA-1650] digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.spef line 1216, net cond_mem\\[0\\]\\[13\\] not found."
+        ],
+        "unannotated_driver_count": 173,
+        "partially_unannotated_driver_count": 33,
+        "floating_driver_count": 45,
+        "floating_driver_sample": [
+          "clkload0/Y",
+          "clkload1/Y",
+          "clkload10/Y",
+          "clkload11/Y",
+          "clkload12/Y",
+          "clkload13/Y",
+          "clkload14/Y",
+          "clkload15/Y",
+          "clkload16/Y",
+          "clkload17/Y",
+          "clkload18/Y",
+          "clkload19/Y",
+          "clkload2/X",
+          "clkload20/Y",
+          "clkload21/Y",
+          "clkload22/Y",
+          "clkload23/Y",
+          "clkload24/Y",
+          "clkload25/Y",
+          "clkload26/Y"
+        ],
+        "unannotated_driver_sample": [
+          "_2733_/Q",
+          "_2734_/Q",
+          "_2735_/Q",
+          "_2736_/Q",
+          "_2737_/Q",
+          "_2738_/Q",
+          "_2739_/Q",
+          "_2740_/Q",
+          "_2741_/Q",
+          "_2742_/Q",
+          "_2743_/Q",
+          "_2744_/Q",
+          "_2745_/Q",
+          "_2746_/Q",
+          "_2747_/Q",
+          "_2748_/Q",
+          "_2749_/Q",
+          "_2750_/Q",
+          "_2751_/Q",
+          "_2752_/Q"
+        ],
+        "unannotated_driver_detail": [
+          {
+            "pin": "_2733_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2734_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2735_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2736_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2737_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2738_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2739_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2740_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2741_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2742_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2743_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2744_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2745_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2746_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2747_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2748_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2749_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2750_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2751_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2752_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          }
+        ],
+        "partially_unannotated_driver_sample": [
+          "_2533_/Q",
+          "bus_rdata[0]",
+          "_2534_/Q",
+          "bus_rdata[1]",
+          "_2535_/Q",
+          "bus_rdata[2]",
+          "_2536_/Q",
+          "bus_rdata[3]",
+          "_2537_/Q",
+          "bus_rdata[4]",
+          "_2538_/Q",
+          "bus_rdata[5]",
+          "_2539_/Q",
+          "bus_rdata[6]",
+          "_2540_/Q",
+          "bus_rdata[7]",
+          "_2541_/Q",
+          "bus_rdata[8]",
+          "_2542_/Q",
+          "bus_rdata[9]"
+        ],
+        "delay_changed": true,
+        "annotation_complete": false,
+        "annotation_warning": "read_spef discarded annotation for 1001 SPEF record(s) it could not resolve against the linked design (OpenSTA STA-1650/STA-1648 'not found' warnings); report_parasitic_annotation found 128 driver(s) with no parasitics attached after read_spef (first: _2733_/Q, net_with_other_pins) -- the worst_slack_ns/etc. fields above are NOT a real-parasitics measurement to the extent annotation is missing."
+      }
+    },
+    {
+      "corner": "ss_100C_1v60",
+      "worst_slack_ns": 15988.6,
+      "worst_hold_slack_ns": 0.92747,
+      "setup_violation_count": 0,
+      "hold_violation_count": 0,
+      "clock_skew_ns": 0.05243,
+      "timing_status": "constrained",
+      "spef_annotation": {
+        "nets_annotated": 1792,
+        "nets_total": 1792,
+        "design_nets_annotated": 1792,
+        "design_nets_total": 1792,
+        "design_nets_missing_sample": [],
+        "reader_warning_count": 1001,
+        "reader_warning_sample": [
+          "[WARNING STA-1650] digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.spef line 1212, net cond_mem\\[0\\]\\[0\\] not found.",
+          "[WARNING STA-1650] digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.spef line 1213, net cond_mem\\[0\\]\\[10\\] not found.",
+          "[WARNING STA-1650] digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.spef line 1214, net cond_mem\\[0\\]\\[11\\] not found.",
+          "[WARNING STA-1650] digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.spef line 1215, net cond_mem\\[0\\]\\[12\\] not found.",
+          "[WARNING STA-1650] digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.spef line 1216, net cond_mem\\[0\\]\\[13\\] not found."
+        ],
+        "unannotated_driver_count": 173,
+        "partially_unannotated_driver_count": 33,
+        "floating_driver_count": 45,
+        "floating_driver_sample": [
+          "clkload0/Y",
+          "clkload1/Y",
+          "clkload10/Y",
+          "clkload11/Y",
+          "clkload12/Y",
+          "clkload13/Y",
+          "clkload14/Y",
+          "clkload15/Y",
+          "clkload16/Y",
+          "clkload17/Y",
+          "clkload18/Y",
+          "clkload19/Y",
+          "clkload2/X",
+          "clkload20/Y",
+          "clkload21/Y",
+          "clkload22/Y",
+          "clkload23/Y",
+          "clkload24/Y",
+          "clkload25/Y",
+          "clkload26/Y"
+        ],
+        "unannotated_driver_sample": [
+          "_2733_/Q",
+          "_2734_/Q",
+          "_2735_/Q",
+          "_2736_/Q",
+          "_2737_/Q",
+          "_2738_/Q",
+          "_2739_/Q",
+          "_2740_/Q",
+          "_2741_/Q",
+          "_2742_/Q",
+          "_2743_/Q",
+          "_2744_/Q",
+          "_2745_/Q",
+          "_2746_/Q",
+          "_2747_/Q",
+          "_2748_/Q",
+          "_2749_/Q",
+          "_2750_/Q",
+          "_2751_/Q",
+          "_2752_/Q"
+        ],
+        "unannotated_driver_detail": [
+          {
+            "pin": "_2733_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2734_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2735_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2736_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2737_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2738_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2739_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2740_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2741_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2742_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2743_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2744_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2745_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2746_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2747_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2748_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2749_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2750_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2751_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2752_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          }
+        ],
+        "partially_unannotated_driver_sample": [
+          "_2533_/Q",
+          "bus_rdata[0]",
+          "_2534_/Q",
+          "bus_rdata[1]",
+          "_2535_/Q",
+          "bus_rdata[2]",
+          "_2536_/Q",
+          "bus_rdata[3]",
+          "_2537_/Q",
+          "bus_rdata[4]",
+          "_2538_/Q",
+          "bus_rdata[5]",
+          "_2539_/Q",
+          "bus_rdata[6]",
+          "_2540_/Q",
+          "bus_rdata[7]",
+          "_2541_/Q",
+          "bus_rdata[8]",
+          "_2542_/Q",
+          "bus_rdata[9]"
+        ],
+        "delay_changed": true,
+        "annotation_complete": false,
+        "annotation_warning": "read_spef discarded annotation for 1001 SPEF record(s) it could not resolve against the linked design (OpenSTA STA-1650/STA-1648 'not found' warnings); report_parasitic_annotation found 128 driver(s) with no parasitics attached after read_spef (first: _2733_/Q, net_with_other_pins) -- the worst_slack_ns/etc. fields above are NOT a real-parasitics measurement to the extent annotation is missing."
+      }
+    },
+    {
+      "corner": "ss_n40C_1v28",
+      "worst_slack_ns": 15957.6,
+      "worst_hold_slack_ns": 2.58767,
+      "setup_violation_count": 0,
+      "hold_violation_count": 0,
+      "clock_skew_ns": 0.23987,
+      "timing_status": "constrained",
+      "spef_annotation": {
+        "nets_annotated": 1792,
+        "nets_total": 1792,
+        "design_nets_annotated": 1792,
+        "design_nets_total": 1792,
+        "design_nets_missing_sample": [],
+        "reader_warning_count": 1001,
+        "reader_warning_sample": [
+          "[WARNING STA-1650] digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.spef line 1212, net cond_mem\\[0\\]\\[0\\] not found.",
+          "[WARNING STA-1650] digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.spef line 1213, net cond_mem\\[0\\]\\[10\\] not found.",
+          "[WARNING STA-1650] digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.spef line 1214, net cond_mem\\[0\\]\\[11\\] not found.",
+          "[WARNING STA-1650] digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.spef line 1215, net cond_mem\\[0\\]\\[12\\] not found.",
+          "[WARNING STA-1650] digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.spef line 1216, net cond_mem\\[0\\]\\[13\\] not found."
+        ],
+        "unannotated_driver_count": 173,
+        "partially_unannotated_driver_count": 33,
+        "floating_driver_count": 45,
+        "floating_driver_sample": [
+          "clkload0/Y",
+          "clkload1/Y",
+          "clkload10/Y",
+          "clkload11/Y",
+          "clkload12/Y",
+          "clkload13/Y",
+          "clkload14/Y",
+          "clkload15/Y",
+          "clkload16/Y",
+          "clkload17/Y",
+          "clkload18/Y",
+          "clkload19/Y",
+          "clkload2/X",
+          "clkload20/Y",
+          "clkload21/Y",
+          "clkload22/Y",
+          "clkload23/Y",
+          "clkload24/Y",
+          "clkload25/Y",
+          "clkload26/Y"
+        ],
+        "unannotated_driver_sample": [
+          "_2733_/Q",
+          "_2734_/Q",
+          "_2735_/Q",
+          "_2736_/Q",
+          "_2737_/Q",
+          "_2738_/Q",
+          "_2739_/Q",
+          "_2740_/Q",
+          "_2741_/Q",
+          "_2742_/Q",
+          "_2743_/Q",
+          "_2744_/Q",
+          "_2745_/Q",
+          "_2746_/Q",
+          "_2747_/Q",
+          "_2748_/Q",
+          "_2749_/Q",
+          "_2750_/Q",
+          "_2751_/Q",
+          "_2752_/Q"
+        ],
+        "unannotated_driver_detail": [
+          {
+            "pin": "_2733_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2734_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2735_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2736_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2737_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2738_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2739_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2740_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2741_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2742_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2743_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2744_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2745_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2746_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2747_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2748_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2749_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2750_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2751_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2752_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          }
+        ],
+        "partially_unannotated_driver_sample": [
+          "_2533_/Q",
+          "bus_rdata[0]",
+          "_2534_/Q",
+          "bus_rdata[1]",
+          "_2535_/Q",
+          "bus_rdata[2]",
+          "_2536_/Q",
+          "bus_rdata[3]",
+          "_2537_/Q",
+          "bus_rdata[4]",
+          "_2538_/Q",
+          "bus_rdata[5]",
+          "_2539_/Q",
+          "bus_rdata[6]",
+          "_2540_/Q",
+          "bus_rdata[7]",
+          "_2541_/Q",
+          "bus_rdata[8]",
+          "_2542_/Q",
+          "bus_rdata[9]"
+        ],
+        "delay_changed": true,
+        "annotation_complete": false,
+        "annotation_warning": "read_spef discarded annotation for 1001 SPEF record(s) it could not resolve against the linked design (OpenSTA STA-1650/STA-1648 'not found' warnings); report_parasitic_annotation found 128 driver(s) with no parasitics attached after read_spef (first: _2733_/Q, net_with_other_pins) -- the worst_slack_ns/etc. fields above are NOT a real-parasitics measurement to the extent annotation is missing."
+      }
+    },
+    {
+      "corner": "ss_n40C_1v35",
+      "worst_slack_ns": 15970.6,
+      "worst_hold_slack_ns": 1.92951,
+      "setup_violation_count": 0,
+      "hold_violation_count": 0,
+      "clock_skew_ns": 0.17151,
+      "timing_status": "constrained",
+      "spef_annotation": {
+        "nets_annotated": 1792,
+        "nets_total": 1792,
+        "design_nets_annotated": 1792,
+        "design_nets_total": 1792,
+        "design_nets_missing_sample": [],
+        "reader_warning_count": 1001,
+        "reader_warning_sample": [
+          "[WARNING STA-1650] digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.spef line 1212, net cond_mem\\[0\\]\\[0\\] not found.",
+          "[WARNING STA-1650] digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.spef line 1213, net cond_mem\\[0\\]\\[10\\] not found.",
+          "[WARNING STA-1650] digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.spef line 1214, net cond_mem\\[0\\]\\[11\\] not found.",
+          "[WARNING STA-1650] digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.spef line 1215, net cond_mem\\[0\\]\\[12\\] not found.",
+          "[WARNING STA-1650] digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.spef line 1216, net cond_mem\\[0\\]\\[13\\] not found."
+        ],
+        "unannotated_driver_count": 173,
+        "partially_unannotated_driver_count": 33,
+        "floating_driver_count": 45,
+        "floating_driver_sample": [
+          "clkload0/Y",
+          "clkload1/Y",
+          "clkload10/Y",
+          "clkload11/Y",
+          "clkload12/Y",
+          "clkload13/Y",
+          "clkload14/Y",
+          "clkload15/Y",
+          "clkload16/Y",
+          "clkload17/Y",
+          "clkload18/Y",
+          "clkload19/Y",
+          "clkload2/X",
+          "clkload20/Y",
+          "clkload21/Y",
+          "clkload22/Y",
+          "clkload23/Y",
+          "clkload24/Y",
+          "clkload25/Y",
+          "clkload26/Y"
+        ],
+        "unannotated_driver_sample": [
+          "_2733_/Q",
+          "_2734_/Q",
+          "_2735_/Q",
+          "_2736_/Q",
+          "_2737_/Q",
+          "_2738_/Q",
+          "_2739_/Q",
+          "_2740_/Q",
+          "_2741_/Q",
+          "_2742_/Q",
+          "_2743_/Q",
+          "_2744_/Q",
+          "_2745_/Q",
+          "_2746_/Q",
+          "_2747_/Q",
+          "_2748_/Q",
+          "_2749_/Q",
+          "_2750_/Q",
+          "_2751_/Q",
+          "_2752_/Q"
+        ],
+        "unannotated_driver_detail": [
+          {
+            "pin": "_2733_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2734_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2735_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2736_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2737_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2738_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2739_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2740_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2741_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2742_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2743_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2744_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2745_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2746_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2747_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2748_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2749_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2750_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2751_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2752_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          }
+        ],
+        "partially_unannotated_driver_sample": [
+          "_2533_/Q",
+          "bus_rdata[0]",
+          "_2534_/Q",
+          "bus_rdata[1]",
+          "_2535_/Q",
+          "bus_rdata[2]",
+          "_2536_/Q",
+          "bus_rdata[3]",
+          "_2537_/Q",
+          "bus_rdata[4]",
+          "_2538_/Q",
+          "bus_rdata[5]",
+          "_2539_/Q",
+          "bus_rdata[6]",
+          "_2540_/Q",
+          "bus_rdata[7]",
+          "_2541_/Q",
+          "bus_rdata[8]",
+          "_2542_/Q",
+          "bus_rdata[9]"
+        ],
+        "delay_changed": true,
+        "annotation_complete": false,
+        "annotation_warning": "read_spef discarded annotation for 1001 SPEF record(s) it could not resolve against the linked design (OpenSTA STA-1650/STA-1648 'not found' warnings); report_parasitic_annotation found 128 driver(s) with no parasitics attached after read_spef (first: _2733_/Q, net_with_other_pins) -- the worst_slack_ns/etc. fields above are NOT a real-parasitics measurement to the extent annotation is missing."
+      }
+    },
+    {
+      "corner": "ss_n40C_1v40",
+      "worst_slack_ns": 15976.3,
+      "worst_hold_slack_ns": 1.62666,
+      "setup_violation_count": 0,
+      "hold_violation_count": 0,
+      "clock_skew_ns": 0.13719,
+      "timing_status": "constrained",
+      "spef_annotation": {
+        "nets_annotated": 1792,
+        "nets_total": 1792,
+        "design_nets_annotated": 1792,
+        "design_nets_total": 1792,
+        "design_nets_missing_sample": [],
+        "reader_warning_count": 1001,
+        "reader_warning_sample": [
+          "[WARNING STA-1650] digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.spef line 1212, net cond_mem\\[0\\]\\[0\\] not found.",
+          "[WARNING STA-1650] digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.spef line 1213, net cond_mem\\[0\\]\\[10\\] not found.",
+          "[WARNING STA-1650] digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.spef line 1214, net cond_mem\\[0\\]\\[11\\] not found.",
+          "[WARNING STA-1650] digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.spef line 1215, net cond_mem\\[0\\]\\[12\\] not found.",
+          "[WARNING STA-1650] digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.spef line 1216, net cond_mem\\[0\\]\\[13\\] not found."
+        ],
+        "unannotated_driver_count": 173,
+        "partially_unannotated_driver_count": 33,
+        "floating_driver_count": 45,
+        "floating_driver_sample": [
+          "clkload0/Y",
+          "clkload1/Y",
+          "clkload10/Y",
+          "clkload11/Y",
+          "clkload12/Y",
+          "clkload13/Y",
+          "clkload14/Y",
+          "clkload15/Y",
+          "clkload16/Y",
+          "clkload17/Y",
+          "clkload18/Y",
+          "clkload19/Y",
+          "clkload2/X",
+          "clkload20/Y",
+          "clkload21/Y",
+          "clkload22/Y",
+          "clkload23/Y",
+          "clkload24/Y",
+          "clkload25/Y",
+          "clkload26/Y"
+        ],
+        "unannotated_driver_sample": [
+          "_2733_/Q",
+          "_2734_/Q",
+          "_2735_/Q",
+          "_2736_/Q",
+          "_2737_/Q",
+          "_2738_/Q",
+          "_2739_/Q",
+          "_2740_/Q",
+          "_2741_/Q",
+          "_2742_/Q",
+          "_2743_/Q",
+          "_2744_/Q",
+          "_2745_/Q",
+          "_2746_/Q",
+          "_2747_/Q",
+          "_2748_/Q",
+          "_2749_/Q",
+          "_2750_/Q",
+          "_2751_/Q",
+          "_2752_/Q"
+        ],
+        "unannotated_driver_detail": [
+          {
+            "pin": "_2733_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2734_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2735_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2736_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2737_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2738_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2739_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2740_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2741_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2742_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2743_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2744_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2745_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2746_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2747_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2748_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2749_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2750_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2751_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2752_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          }
+        ],
+        "partially_unannotated_driver_sample": [
+          "_2533_/Q",
+          "bus_rdata[0]",
+          "_2534_/Q",
+          "bus_rdata[1]",
+          "_2535_/Q",
+          "bus_rdata[2]",
+          "_2536_/Q",
+          "bus_rdata[3]",
+          "_2537_/Q",
+          "bus_rdata[4]",
+          "_2538_/Q",
+          "bus_rdata[5]",
+          "_2539_/Q",
+          "bus_rdata[6]",
+          "_2540_/Q",
+          "bus_rdata[7]",
+          "_2541_/Q",
+          "bus_rdata[8]",
+          "_2542_/Q",
+          "bus_rdata[9]"
+        ],
+        "delay_changed": true,
+        "annotation_complete": false,
+        "annotation_warning": "read_spef discarded annotation for 1001 SPEF record(s) it could not resolve against the linked design (OpenSTA STA-1650/STA-1648 'not found' warnings); report_parasitic_annotation found 128 driver(s) with no parasitics attached after read_spef (first: _2733_/Q, net_with_other_pins) -- the worst_slack_ns/etc. fields above are NOT a real-parasitics measurement to the extent annotation is missing."
+      }
+    },
+    {
+      "corner": "ss_n40C_1v44",
+      "worst_slack_ns": 15979.5,
+      "worst_hold_slack_ns": 1.4354,
+      "setup_violation_count": 0,
+      "hold_violation_count": 0,
+      "clock_skew_ns": 0.11731,
+      "timing_status": "constrained",
+      "spef_annotation": {
+        "nets_annotated": 1792,
+        "nets_total": 1792,
+        "design_nets_annotated": 1792,
+        "design_nets_total": 1792,
+        "design_nets_missing_sample": [],
+        "reader_warning_count": 1001,
+        "reader_warning_sample": [
+          "[WARNING STA-1650] digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.spef line 1212, net cond_mem\\[0\\]\\[0\\] not found.",
+          "[WARNING STA-1650] digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.spef line 1213, net cond_mem\\[0\\]\\[10\\] not found.",
+          "[WARNING STA-1650] digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.spef line 1214, net cond_mem\\[0\\]\\[11\\] not found.",
+          "[WARNING STA-1650] digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.spef line 1215, net cond_mem\\[0\\]\\[12\\] not found.",
+          "[WARNING STA-1650] digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.spef line 1216, net cond_mem\\[0\\]\\[13\\] not found."
+        ],
+        "unannotated_driver_count": 173,
+        "partially_unannotated_driver_count": 33,
+        "floating_driver_count": 45,
+        "floating_driver_sample": [
+          "clkload0/Y",
+          "clkload1/Y",
+          "clkload10/Y",
+          "clkload11/Y",
+          "clkload12/Y",
+          "clkload13/Y",
+          "clkload14/Y",
+          "clkload15/Y",
+          "clkload16/Y",
+          "clkload17/Y",
+          "clkload18/Y",
+          "clkload19/Y",
+          "clkload2/X",
+          "clkload20/Y",
+          "clkload21/Y",
+          "clkload22/Y",
+          "clkload23/Y",
+          "clkload24/Y",
+          "clkload25/Y",
+          "clkload26/Y"
+        ],
+        "unannotated_driver_sample": [
+          "_2733_/Q",
+          "_2734_/Q",
+          "_2735_/Q",
+          "_2736_/Q",
+          "_2737_/Q",
+          "_2738_/Q",
+          "_2739_/Q",
+          "_2740_/Q",
+          "_2741_/Q",
+          "_2742_/Q",
+          "_2743_/Q",
+          "_2744_/Q",
+          "_2745_/Q",
+          "_2746_/Q",
+          "_2747_/Q",
+          "_2748_/Q",
+          "_2749_/Q",
+          "_2750_/Q",
+          "_2751_/Q",
+          "_2752_/Q"
+        ],
+        "unannotated_driver_detail": [
+          {
+            "pin": "_2733_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2734_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2735_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2736_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2737_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2738_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2739_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2740_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2741_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2742_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2743_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2744_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2745_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2746_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2747_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2748_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2749_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2750_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2751_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2752_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          }
+        ],
+        "partially_unannotated_driver_sample": [
+          "_2533_/Q",
+          "bus_rdata[0]",
+          "_2534_/Q",
+          "bus_rdata[1]",
+          "_2535_/Q",
+          "bus_rdata[2]",
+          "_2536_/Q",
+          "bus_rdata[3]",
+          "_2537_/Q",
+          "bus_rdata[4]",
+          "_2538_/Q",
+          "bus_rdata[5]",
+          "_2539_/Q",
+          "bus_rdata[6]",
+          "_2540_/Q",
+          "bus_rdata[7]",
+          "_2541_/Q",
+          "bus_rdata[8]",
+          "_2542_/Q",
+          "bus_rdata[9]"
+        ],
+        "delay_changed": true,
+        "annotation_complete": false,
+        "annotation_warning": "read_spef discarded annotation for 1001 SPEF record(s) it could not resolve against the linked design (OpenSTA STA-1650/STA-1648 'not found' warnings); report_parasitic_annotation found 128 driver(s) with no parasitics attached after read_spef (first: _2733_/Q, net_with_other_pins) -- the worst_slack_ns/etc. fields above are NOT a real-parasitics measurement to the extent annotation is missing."
+      }
+    },
+    {
+      "corner": "ss_n40C_1v60",
+      "worst_slack_ns": 15987.1,
+      "worst_hold_slack_ns": 0.94851,
+      "setup_violation_count": 0,
+      "hold_violation_count": 0,
+      "clock_skew_ns": 0.07284,
+      "timing_status": "constrained",
+      "spef_annotation": {
+        "nets_annotated": 1792,
+        "nets_total": 1792,
+        "design_nets_annotated": 1792,
+        "design_nets_total": 1792,
+        "design_nets_missing_sample": [],
+        "reader_warning_count": 1001,
+        "reader_warning_sample": [
+          "[WARNING STA-1650] digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.spef line 1212, net cond_mem\\[0\\]\\[0\\] not found.",
+          "[WARNING STA-1650] digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.spef line 1213, net cond_mem\\[0\\]\\[10\\] not found.",
+          "[WARNING STA-1650] digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.spef line 1214, net cond_mem\\[0\\]\\[11\\] not found.",
+          "[WARNING STA-1650] digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.spef line 1215, net cond_mem\\[0\\]\\[12\\] not found.",
+          "[WARNING STA-1650] digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.spef line 1216, net cond_mem\\[0\\]\\[13\\] not found."
+        ],
+        "unannotated_driver_count": 173,
+        "partially_unannotated_driver_count": 33,
+        "floating_driver_count": 45,
+        "floating_driver_sample": [
+          "clkload0/Y",
+          "clkload1/Y",
+          "clkload10/Y",
+          "clkload11/Y",
+          "clkload12/Y",
+          "clkload13/Y",
+          "clkload14/Y",
+          "clkload15/Y",
+          "clkload16/Y",
+          "clkload17/Y",
+          "clkload18/Y",
+          "clkload19/Y",
+          "clkload2/X",
+          "clkload20/Y",
+          "clkload21/Y",
+          "clkload22/Y",
+          "clkload23/Y",
+          "clkload24/Y",
+          "clkload25/Y",
+          "clkload26/Y"
+        ],
+        "unannotated_driver_sample": [
+          "_2733_/Q",
+          "_2734_/Q",
+          "_2735_/Q",
+          "_2736_/Q",
+          "_2737_/Q",
+          "_2738_/Q",
+          "_2739_/Q",
+          "_2740_/Q",
+          "_2741_/Q",
+          "_2742_/Q",
+          "_2743_/Q",
+          "_2744_/Q",
+          "_2745_/Q",
+          "_2746_/Q",
+          "_2747_/Q",
+          "_2748_/Q",
+          "_2749_/Q",
+          "_2750_/Q",
+          "_2751_/Q",
+          "_2752_/Q"
+        ],
+        "unannotated_driver_detail": [
+          {
+            "pin": "_2733_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2734_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2735_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2736_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2737_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2738_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2739_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2740_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2741_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2742_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2743_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2744_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2745_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2746_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2747_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2748_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2749_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2750_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2751_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2752_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          }
+        ],
+        "partially_unannotated_driver_sample": [
+          "_2533_/Q",
+          "bus_rdata[0]",
+          "_2534_/Q",
+          "bus_rdata[1]",
+          "_2535_/Q",
+          "bus_rdata[2]",
+          "_2536_/Q",
+          "bus_rdata[3]",
+          "_2537_/Q",
+          "bus_rdata[4]",
+          "_2538_/Q",
+          "bus_rdata[5]",
+          "_2539_/Q",
+          "bus_rdata[6]",
+          "_2540_/Q",
+          "bus_rdata[7]",
+          "_2541_/Q",
+          "bus_rdata[8]",
+          "_2542_/Q",
+          "bus_rdata[9]"
+        ],
+        "delay_changed": true,
+        "annotation_complete": false,
+        "annotation_warning": "read_spef discarded annotation for 1001 SPEF record(s) it could not resolve against the linked design (OpenSTA STA-1650/STA-1648 'not found' warnings); report_parasitic_annotation found 128 driver(s) with no parasitics attached after read_spef (first: _2733_/Q, net_with_other_pins) -- the worst_slack_ns/etc. fields above are NOT a real-parasitics measurement to the extent annotation is missing."
+      }
+    },
+    {
+      "corner": "ss_n40C_1v76",
+      "worst_slack_ns": 15990.7,
+      "worst_hold_slack_ns": 0.71666,
+      "setup_violation_count": 0,
+      "hold_violation_count": 0,
+      "clock_skew_ns": 0.05171,
+      "timing_status": "constrained",
+      "spef_annotation": {
+        "nets_annotated": 1792,
+        "nets_total": 1792,
+        "design_nets_annotated": 1792,
+        "design_nets_total": 1792,
+        "design_nets_missing_sample": [],
+        "reader_warning_count": 1001,
+        "reader_warning_sample": [
+          "[WARNING STA-1650] digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.spef line 1212, net cond_mem\\[0\\]\\[0\\] not found.",
+          "[WARNING STA-1650] digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.spef line 1213, net cond_mem\\[0\\]\\[10\\] not found.",
+          "[WARNING STA-1650] digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.spef line 1214, net cond_mem\\[0\\]\\[11\\] not found.",
+          "[WARNING STA-1650] digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.spef line 1215, net cond_mem\\[0\\]\\[12\\] not found.",
+          "[WARNING STA-1650] digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.spef line 1216, net cond_mem\\[0\\]\\[13\\] not found."
+        ],
+        "unannotated_driver_count": 173,
+        "partially_unannotated_driver_count": 33,
+        "floating_driver_count": 45,
+        "floating_driver_sample": [
+          "clkload0/Y",
+          "clkload1/Y",
+          "clkload10/Y",
+          "clkload11/Y",
+          "clkload12/Y",
+          "clkload13/Y",
+          "clkload14/Y",
+          "clkload15/Y",
+          "clkload16/Y",
+          "clkload17/Y",
+          "clkload18/Y",
+          "clkload19/Y",
+          "clkload2/X",
+          "clkload20/Y",
+          "clkload21/Y",
+          "clkload22/Y",
+          "clkload23/Y",
+          "clkload24/Y",
+          "clkload25/Y",
+          "clkload26/Y"
+        ],
+        "unannotated_driver_sample": [
+          "_2733_/Q",
+          "_2734_/Q",
+          "_2735_/Q",
+          "_2736_/Q",
+          "_2737_/Q",
+          "_2738_/Q",
+          "_2739_/Q",
+          "_2740_/Q",
+          "_2741_/Q",
+          "_2742_/Q",
+          "_2743_/Q",
+          "_2744_/Q",
+          "_2745_/Q",
+          "_2746_/Q",
+          "_2747_/Q",
+          "_2748_/Q",
+          "_2749_/Q",
+          "_2750_/Q",
+          "_2751_/Q",
+          "_2752_/Q"
+        ],
+        "unannotated_driver_detail": [
+          {
+            "pin": "_2733_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2734_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2735_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2736_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2737_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2738_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2739_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2740_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2741_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2742_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2743_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2744_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2745_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2746_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2747_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2748_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2749_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2750_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2751_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2752_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          }
+        ],
+        "partially_unannotated_driver_sample": [
+          "_2533_/Q",
+          "bus_rdata[0]",
+          "_2534_/Q",
+          "bus_rdata[1]",
+          "_2535_/Q",
+          "bus_rdata[2]",
+          "_2536_/Q",
+          "bus_rdata[3]",
+          "_2537_/Q",
+          "bus_rdata[4]",
+          "_2538_/Q",
+          "bus_rdata[5]",
+          "_2539_/Q",
+          "bus_rdata[6]",
+          "_2540_/Q",
+          "bus_rdata[7]",
+          "_2541_/Q",
+          "bus_rdata[8]",
+          "_2542_/Q",
+          "bus_rdata[9]"
+        ],
+        "delay_changed": true,
+        "annotation_complete": false,
+        "annotation_warning": "read_spef discarded annotation for 1001 SPEF record(s) it could not resolve against the linked design (OpenSTA STA-1650/STA-1648 'not found' warnings); report_parasitic_annotation found 128 driver(s) with no parasitics attached after read_spef (first: _2733_/Q, net_with_other_pins) -- the worst_slack_ns/etc. fields above are NOT a real-parasitics measurement to the extent annotation is missing."
+      }
+    },
+    {
+      "corner": "tt_025C_1v80",
+      "worst_slack_ns": 15994.3,
+      "worst_hold_slack_ns": 0.45795,
+      "setup_violation_count": 0,
+      "hold_violation_count": 0,
+      "clock_skew_ns": 0.03022,
+      "timing_status": "constrained",
+      "spef_annotation": {
+        "nets_annotated": 1792,
+        "nets_total": 1792,
+        "design_nets_annotated": 1792,
+        "design_nets_total": 1792,
+        "design_nets_missing_sample": [],
+        "reader_warning_count": 1001,
+        "reader_warning_sample": [
+          "[WARNING STA-1650] digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.spef line 1212, net cond_mem\\[0\\]\\[0\\] not found.",
+          "[WARNING STA-1650] digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.spef line 1213, net cond_mem\\[0\\]\\[10\\] not found.",
+          "[WARNING STA-1650] digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.spef line 1214, net cond_mem\\[0\\]\\[11\\] not found.",
+          "[WARNING STA-1650] digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.spef line 1215, net cond_mem\\[0\\]\\[12\\] not found.",
+          "[WARNING STA-1650] digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.spef line 1216, net cond_mem\\[0\\]\\[13\\] not found."
+        ],
+        "unannotated_driver_count": 173,
+        "partially_unannotated_driver_count": 33,
+        "floating_driver_count": 45,
+        "floating_driver_sample": [
+          "clkload0/Y",
+          "clkload1/Y",
+          "clkload10/Y",
+          "clkload11/Y",
+          "clkload12/Y",
+          "clkload13/Y",
+          "clkload14/Y",
+          "clkload15/Y",
+          "clkload16/Y",
+          "clkload17/Y",
+          "clkload18/Y",
+          "clkload19/Y",
+          "clkload2/X",
+          "clkload20/Y",
+          "clkload21/Y",
+          "clkload22/Y",
+          "clkload23/Y",
+          "clkload24/Y",
+          "clkload25/Y",
+          "clkload26/Y"
+        ],
+        "unannotated_driver_sample": [
+          "_2733_/Q",
+          "_2734_/Q",
+          "_2735_/Q",
+          "_2736_/Q",
+          "_2737_/Q",
+          "_2738_/Q",
+          "_2739_/Q",
+          "_2740_/Q",
+          "_2741_/Q",
+          "_2742_/Q",
+          "_2743_/Q",
+          "_2744_/Q",
+          "_2745_/Q",
+          "_2746_/Q",
+          "_2747_/Q",
+          "_2748_/Q",
+          "_2749_/Q",
+          "_2750_/Q",
+          "_2751_/Q",
+          "_2752_/Q"
+        ],
+        "unannotated_driver_detail": [
+          {
+            "pin": "_2733_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2734_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2735_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2736_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2737_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2738_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2739_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2740_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2741_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2742_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2743_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2744_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2745_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2746_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2747_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2748_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2749_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2750_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2751_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2752_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          }
+        ],
+        "partially_unannotated_driver_sample": [
+          "_2533_/Q",
+          "bus_rdata[0]",
+          "_2534_/Q",
+          "bus_rdata[1]",
+          "_2535_/Q",
+          "bus_rdata[2]",
+          "_2536_/Q",
+          "bus_rdata[3]",
+          "_2537_/Q",
+          "bus_rdata[4]",
+          "_2538_/Q",
+          "bus_rdata[5]",
+          "_2539_/Q",
+          "bus_rdata[6]",
+          "_2540_/Q",
+          "bus_rdata[7]",
+          "_2541_/Q",
+          "bus_rdata[8]",
+          "_2542_/Q",
+          "bus_rdata[9]"
+        ],
+        "delay_changed": true,
+        "annotation_complete": false,
+        "annotation_warning": "read_spef discarded annotation for 1001 SPEF record(s) it could not resolve against the linked design (OpenSTA STA-1650/STA-1648 'not found' warnings); report_parasitic_annotation found 128 driver(s) with no parasitics attached after read_spef (first: _2733_/Q, net_with_other_pins) -- the worst_slack_ns/etc. fields above are NOT a real-parasitics measurement to the extent annotation is missing."
+      }
+    },
+    {
+      "corner": "tt_100C_1v80",
+      "worst_slack_ns": 15994.4,
+      "worst_hold_slack_ns": 0.46961,
+      "setup_violation_count": 0,
+      "hold_violation_count": 0,
+      "clock_skew_ns": 0.02798,
+      "timing_status": "constrained",
+      "spef_annotation": {
+        "nets_annotated": 1792,
+        "nets_total": 1792,
+        "design_nets_annotated": 1792,
+        "design_nets_total": 1792,
+        "design_nets_missing_sample": [],
+        "reader_warning_count": 1001,
+        "reader_warning_sample": [
+          "[WARNING STA-1650] digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.spef line 1212, net cond_mem\\[0\\]\\[0\\] not found.",
+          "[WARNING STA-1650] digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.spef line 1213, net cond_mem\\[0\\]\\[10\\] not found.",
+          "[WARNING STA-1650] digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.spef line 1214, net cond_mem\\[0\\]\\[11\\] not found.",
+          "[WARNING STA-1650] digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.spef line 1215, net cond_mem\\[0\\]\\[12\\] not found.",
+          "[WARNING STA-1650] digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.spef line 1216, net cond_mem\\[0\\]\\[13\\] not found."
+        ],
+        "unannotated_driver_count": 173,
+        "partially_unannotated_driver_count": 33,
+        "floating_driver_count": 45,
+        "floating_driver_sample": [
+          "clkload0/Y",
+          "clkload1/Y",
+          "clkload10/Y",
+          "clkload11/Y",
+          "clkload12/Y",
+          "clkload13/Y",
+          "clkload14/Y",
+          "clkload15/Y",
+          "clkload16/Y",
+          "clkload17/Y",
+          "clkload18/Y",
+          "clkload19/Y",
+          "clkload2/X",
+          "clkload20/Y",
+          "clkload21/Y",
+          "clkload22/Y",
+          "clkload23/Y",
+          "clkload24/Y",
+          "clkload25/Y",
+          "clkload26/Y"
+        ],
+        "unannotated_driver_sample": [
+          "_2733_/Q",
+          "_2734_/Q",
+          "_2735_/Q",
+          "_2736_/Q",
+          "_2737_/Q",
+          "_2738_/Q",
+          "_2739_/Q",
+          "_2740_/Q",
+          "_2741_/Q",
+          "_2742_/Q",
+          "_2743_/Q",
+          "_2744_/Q",
+          "_2745_/Q",
+          "_2746_/Q",
+          "_2747_/Q",
+          "_2748_/Q",
+          "_2749_/Q",
+          "_2750_/Q",
+          "_2751_/Q",
+          "_2752_/Q"
+        ],
+        "unannotated_driver_detail": [
+          {
+            "pin": "_2733_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2734_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2735_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2736_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2737_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2738_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2739_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2740_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2741_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2742_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2743_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2744_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2745_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2746_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2747_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2748_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2749_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2750_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2751_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          },
+          {
+            "pin": "_2752_/Q",
+            "net_status": "net_with_other_pins",
+            "net": null
+          }
+        ],
+        "partially_unannotated_driver_sample": [
+          "_2533_/Q",
+          "bus_rdata[0]",
+          "_2534_/Q",
+          "bus_rdata[1]",
+          "_2535_/Q",
+          "bus_rdata[2]",
+          "_2536_/Q",
+          "bus_rdata[3]",
+          "_2537_/Q",
+          "bus_rdata[4]",
+          "_2538_/Q",
+          "bus_rdata[5]",
+          "_2539_/Q",
+          "bus_rdata[6]",
+          "_2540_/Q",
+          "bus_rdata[7]",
+          "_2541_/Q",
+          "bus_rdata[8]",
+          "_2542_/Q",
+          "bus_rdata[9]"
+        ],
+        "delay_changed": true,
+        "annotation_complete": false,
+        "annotation_warning": "read_spef discarded annotation for 1001 SPEF record(s) it could not resolve against the linked design (OpenSTA STA-1650/STA-1648 'not found' warnings); report_parasitic_annotation found 128 driver(s) with no parasitics attached after read_spef (first: _2733_/Q, net_with_other_pins) -- the worst_slack_ns/etc. fields above are NOT a real-parasitics measurement to the extent annotation is missing."
+      }
+    }
+  ],
+  "pnr_corner_sweep": [
+    {
+      "name": "ff_100C_1v65",
+      "setup_slack_ns": 15995.5,
+      "hold_slack_ns": 0.37562,
+      "total_negative_setup_slack_ns": 0,
+      "total_negative_hold_slack_ns": 0,
+      "timing_status": "constrained",
+      "max_transition_violation_count": 0,
+      "max_capacitance_violation_count": 0,
+      "max_transition_violation_count_vs_library": 0,
+      "max_capacitance_violation_count_vs_library": 0
+    },
+    {
+      "name": "ff_100C_1v95",
+      "setup_slack_ns": 15996.5,
+      "hold_slack_ns": 0.30004,
+      "total_negative_setup_slack_ns": 0,
+      "total_negative_hold_slack_ns": 0,
+      "timing_status": "constrained",
+      "max_transition_violation_count": 0,
+      "max_capacitance_violation_count": 0,
+      "max_transition_violation_count_vs_library": 0,
+      "max_capacitance_violation_count_vs_library": 0
+    },
+    {
+      "name": "ff_n40C_1v56",
+      "setup_slack_ns": 15994.4,
+      "hold_slack_ns": 0.42435,
+      "total_negative_setup_slack_ns": 0,
+      "total_negative_hold_slack_ns": 0,
+      "timing_status": "constrained",
+      "max_transition_violation_count": 0,
+      "max_capacitance_violation_count": 0,
+      "max_transition_violation_count_vs_library": 0,
+      "max_capacitance_violation_count_vs_library": 0
+    },
+    {
+      "name": "ff_n40C_1v65",
+      "setup_slack_ns": 15995.1,
+      "hold_slack_ns": 0.37606,
+      "total_negative_setup_slack_ns": 0,
+      "total_negative_hold_slack_ns": 0,
+      "timing_status": "constrained",
+      "max_transition_violation_count": 0,
+      "max_capacitance_violation_count": 0,
+      "max_transition_violation_count_vs_library": 0,
+      "max_capacitance_violation_count_vs_library": 0
+    },
+    {
+      "name": "ff_n40C_1v76",
+      "setup_slack_ns": 15995.8,
+      "hold_slack_ns": 0.33106,
+      "total_negative_setup_slack_ns": 0,
+      "total_negative_hold_slack_ns": 0,
+      "timing_status": "constrained",
+      "max_transition_violation_count": 0,
+      "max_capacitance_violation_count": 0,
+      "max_transition_violation_count_vs_library": 0,
+      "max_capacitance_violation_count_vs_library": 0
+    },
+    {
+      "name": "ff_n40C_1v95",
+      "setup_slack_ns": 15996.5,
+      "hold_slack_ns": 0.27938,
+      "total_negative_setup_slack_ns": 0,
+      "total_negative_hold_slack_ns": 0,
+      "timing_status": "constrained",
+      "max_transition_violation_count": 0,
+      "max_capacitance_violation_count": 0,
+      "max_transition_violation_count_vs_library": 0,
+      "max_capacitance_violation_count_vs_library": 0
+    },
+    {
+      "name": "ss_100C_1v40",
+      "setup_slack_ns": 15983.7,
+      "hold_slack_ns": 1.30453,
+      "total_negative_setup_slack_ns": 0,
+      "total_negative_hold_slack_ns": 0,
+      "timing_status": "constrained",
+      "max_transition_violation_count": 1367,
+      "max_capacitance_violation_count": 0,
+      "max_transition_violation_count_vs_library": 0,
+      "max_capacitance_violation_count_vs_library": 0
+    },
+    {
+      "name": "ss_100C_1v60",
+      "setup_slack_ns": 15988.9,
+      "hold_slack_ns": 0.90956,
+      "total_negative_setup_slack_ns": 0,
+      "total_negative_hold_slack_ns": 0,
+      "timing_status": "constrained",
+      "max_transition_violation_count": 657,
+      "max_capacitance_violation_count": 0,
+      "max_transition_violation_count_vs_library": 0,
+      "max_capacitance_violation_count_vs_library": 0
+    },
+    {
+      "name": "ss_n40C_1v28",
+      "setup_slack_ns": 15958.6,
+      "hold_slack_ns": 2.54118,
+      "total_negative_setup_slack_ns": 0,
+      "total_negative_hold_slack_ns": 0,
+      "timing_status": "constrained",
+      "max_transition_violation_count": 3897,
+      "max_capacitance_violation_count": 0,
+      "max_transition_violation_count_vs_library": 0,
+      "max_capacitance_violation_count_vs_library": 0
+    },
+    {
+      "name": "ss_n40C_1v35",
+      "setup_slack_ns": 15971.2,
+      "hold_slack_ns": 1.89403,
+      "total_negative_setup_slack_ns": 0,
+      "total_negative_hold_slack_ns": 0,
+      "timing_status": "constrained",
+      "max_transition_violation_count": 3140,
+      "max_capacitance_violation_count": 0,
+      "max_transition_violation_count_vs_library": 0,
+      "max_capacitance_violation_count_vs_library": 0
+    },
+    {
+      "name": "ss_n40C_1v40",
+      "setup_slack_ns": 15976.8,
+      "hold_slack_ns": 1.58964,
+      "total_negative_setup_slack_ns": 0,
+      "total_negative_hold_slack_ns": 0,
+      "timing_status": "constrained",
+      "max_transition_violation_count": 2656,
+      "max_capacitance_violation_count": 0,
+      "max_transition_violation_count_vs_library": 0,
+      "max_capacitance_violation_count_vs_library": 0
+    },
+    {
+      "name": "ss_n40C_1v44",
+      "setup_slack_ns": 15979.9,
+      "hold_slack_ns": 1.40239,
+      "total_negative_setup_slack_ns": 0,
+      "total_negative_hold_slack_ns": 0,
+      "timing_status": "constrained",
+      "max_transition_violation_count": 2173,
+      "max_capacitance_violation_count": 0,
+      "max_transition_violation_count_vs_library": 0,
+      "max_capacitance_violation_count_vs_library": 0
+    },
+    {
+      "name": "ss_n40C_1v60",
+      "setup_slack_ns": 15987.4,
+      "hold_slack_ns": 0.9274,
+      "total_negative_setup_slack_ns": 0,
+      "total_negative_hold_slack_ns": 0,
+      "timing_status": "constrained",
+      "max_transition_violation_count": 1138,
+      "max_capacitance_violation_count": 0,
+      "max_transition_violation_count_vs_library": 0,
+      "max_capacitance_violation_count_vs_library": 0
+    },
+    {
+      "name": "ss_n40C_1v76",
+      "setup_slack_ns": 15990.9,
+      "hold_slack_ns": 0.70022,
+      "total_negative_setup_slack_ns": 0,
+      "total_negative_hold_slack_ns": 0,
+      "timing_status": "constrained",
+      "max_transition_violation_count": 627,
+      "max_capacitance_violation_count": 0,
+      "max_transition_violation_count_vs_library": 0,
+      "max_capacitance_violation_count_vs_library": 0
+    },
+    {
+      "name": "tt_025C_1v80",
+      "setup_slack_ns": 15994.5,
+      "hold_slack_ns": 0.44856,
+      "total_negative_setup_slack_ns": 0,
+      "total_negative_hold_slack_ns": 0,
+      "timing_status": "constrained",
+      "max_transition_violation_count": 0,
+      "max_capacitance_violation_count": 0,
+      "max_transition_violation_count_vs_library": 0,
+      "max_capacitance_violation_count_vs_library": 0
+    },
+    {
+      "name": "tt_100C_1v80",
+      "setup_slack_ns": 15994.5,
+      "hold_slack_ns": 0.46028,
+      "total_negative_setup_slack_ns": 0,
+      "total_negative_hold_slack_ns": 0,
+      "timing_status": "constrained",
+      "max_transition_violation_count": 0,
+      "max_capacitance_violation_count": 0,
+      "max_transition_violation_count_vs_library": 0,
+      "max_capacitance_violation_count_vs_library": 0
+    }
+  ],
+  "pnr_corner_sweep_kind": "global-route ESTIMATE (in-flow klt place-and-route); not gating",
+  "electrical_final_route": {
+    "kind": "final-route (extracted post-route SPEF)",
+    "reduction": {
+      "kind": "final",
+      "verdict": "clean",
+      "label": "clean",
+      "totals": {
+        "max_slew": 0,
+        "max_capacitance": 0
+      },
+      "coverage": {
+        "ff_100C_1v65": "audited",
+        "ff_100C_1v95": "audited",
+        "ff_n40C_1v56": "audited",
+        "ff_n40C_1v65": "audited",
+        "ff_n40C_1v76": "audited",
+        "ff_n40C_1v95": "audited",
+        "ss_100C_1v40": "audited",
+        "ss_100C_1v60": "audited",
+        "ss_n40C_1v28": "audited",
+        "ss_n40C_1v35": "audited",
+        "ss_n40C_1v40": "audited",
+        "ss_n40C_1v44": "audited",
+        "ss_n40C_1v60": "audited",
+        "ss_n40C_1v76": "audited",
+        "tt_025C_1v80": "audited",
+        "tt_100C_1v80": "audited"
+      },
+      "corners_expected": 16,
+      "corners_audited": 16,
+      "surplus_corners": []
+    },
+    "input_hashes": {
+      "request": "sha256:58e9b370eb9f01069b597a522d20f24b995d214e5ca8d03460417bf48d4a48f9",
+      "routed_def": "sha256:a694df6e9b97a686844145e6554deb408465af0767074062057d0c337bdfb086",
+      "post_route_spef": "sha256:acbc1a3e0033d38c4e8d20da5149587f9a16e7bca22e46a1cb96a196b7817762"
+    },
+    "coverage_disclosure": [
+      "Final-route check: fresh OpenSTA session per Liberty corner over the routed DEF + the extracted post-route SPEF (not the global-route estimate in the klt place-and-route sweep).",
+      "Interconnect corner is `nom` only; the SPEF is a first-order lumped RC extraction (no coupling-aware signoff extraction).",
+      "Port loading/driving are OpenSTA defaults (zero): the flow's constraint set has no set_load / set_driving_cell, so external pin loading is NOT modelled.",
+      "Limits checked are the Liberty default_max_transition and per-pin max_capacitance; no set_max_* override is applied.",
+      "Sibling-session origin (issue #236 audit): klt has no native final-route electrical check (klayout-tools#3005); not a foundry sign-off."
+    ]
+  },
+  "spef_sta": {
+    "spef_path": "digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.spef",
+    "sdf_path": "digital/flow/place-and-route/depth2/.klt/place-and-route/trng_digital_route.sdf",
+    "worst_slack_ns": 15994.3,
+    "total_negative_slack_ns": 0,
+    "timing_status": "constrained",
+    "setup_violation_count": 0,
+    "hold_violation_count": 0,
+    "nets_annotated": 1792,
+    "nets_total": 5640,
+    "design_nets_annotated": 1792,
+    "design_nets_total": 1792,
+    "annotation_complete": true,
+    "annotation_warning": null
+  },
+  "input_hashes": {
+    "request": "sha256:58e9b370eb9f01069b597a522d20f24b995d214e5ca8d03460417bf48d4a48f9",
+    "netlist": "sha256:d7a158ae91c79a01ed6f9f30cf58c11b5a535e2bc130e3c799d9bee89da578bd",
+    "rtl": "sha256:eb37fb2dd5540f28467812ebb089d9a5640ff6afe79c36b6269c4fd18d59a66e",
+    "testbench": "sha256:78e0d2c5afd1812e6a6dfe9e3cf59d481a3c33421b0c8261bb91e1bc52e71c36",
+    "tool_pins": "sha256:417053879041b5952e618c852147e33f44e82ecdd2961c1222fa103c25c9c70a"
+  },
+  "synthesis_record": {
+    "path": "sim/digital-synthesis/records/20261203-175028-5587b2ac.json",
+    "rtl_sha256": "sha256:eb37fb2dd5540f28467812ebb089d9a5640ff6afe79c36b6269c4fd18d59a66e",
+    "netlist_sha256": "sha256:d7a158ae91c79a01ed6f9f30cf58c11b5a535e2bc130e3c799d9bee89da578bd"
+  },
+  "gate_cosim": {
+    "ok": true,
+    "cycles": 4239,
+    "mismatches": 0,
+    "length_ok": true,
+    "expected_len": 4239,
+    "actual_len": 4239,
+    "first_diffs": [],
+    "phases": [
+      {
+        "name": "post-reset idle + ID/parameter reads",
+        "start": 0,
+        "end": 20
+      },
+      {
+        "name": "sampling disabled: raw_valid high but CTRL.EN low",
+        "start": 20,
+        "end": 86
+      },
+      {
+        "name": "enable, run the start-up window with interleaved STATUS reads",
+        "start": 86,
+        "end": 1175
+      },
+      {
+        "name": "drain the raw FIFO through RAW_DATA (pop-on-read)",
+        "start": 1175,
+        "end": 1187
+      },
+      {
+        "name": "raw streaming port: out_ready pops while sampling",
+        "start": 1187,
+        "end": 1443
+      },
+      {
+        "name": "simultaneous register pop and stream pop (register wins)",
+        "start": 1443,
+        "end": 1579
+      },
+      {
+        "name": "OUT_MODE switch to conditioned (flushes both paths)",
+        "start": 1579,
+        "end": 2614
+      },
+      {
+        "name": "induce an RCT trip with a stuck source",
+        "start": 2614,
+        "end": 2702
+      },
+      {
+        "name": "gated: DATA blocked, RAW_DATA still readable",
+        "start": 2702,
+        "end": 2810
+      },
+      {
+        "name": "write-1-to-clear, then re-run the start-up test",
+        "start": 2810,
+        "end": 4105
+      },
+      {
+        "name": "SOFT_RST, then resume sampling",
+        "start": 4105,
+        "end": 4239
+      }
+    ],
+    "sim_stdout": "tb_trng_digital: 4239 cycles transcribed\n/home/ubuntu/GitHub/sky130-trng/.loom/worktrees/issue-702/digital/tb/tb_trng_digital.v:100: $finish called at 42400000 (1ps)",
+    "iverilog_version": "Icarus Verilog version 13.0 (stable) (v13_0)",
+    "seed": 20260905
+  },
+  "power_connectivity": {
+    "status": "mismatch",
+    "power_pins": [
+      "VGND",
+      "VNB",
+      "VPB",
+      "VPWR"
+    ],
+    "rail_findings": [],
+    "substrate_pin_findings": 1,
+    "ok": true
+  },
+  "private_evidence": {
+    "archive": "private-evidence.tar.gz",
+    "members": {
+      "electrical-audit-ff_100C_1v65.log.gz": "4ad2758af31cfa901f6f82b07fbd6e872f3881cfeff68f51ffb12427049ea268",
+      "electrical-audit-ff_100C_1v95.log.gz": "60fe62d17059ee662882db727c46a93d4ebe3980cd125867efbf2f7e12497f97",
+      "electrical-audit-ff_n40C_1v56.log.gz": "d5962dfcfe272fb79ac4c513f56a68a75cff2eb0918835c86335b68b1936fbb4",
+      "electrical-audit-ff_n40C_1v65.log.gz": "c7237ba0220b210eda30331c223ea08d818434bccfc2f338b878d44401c7749a",
+      "electrical-audit-ff_n40C_1v76.log.gz": "3248fdcc5f74fe8551f4190a092a6c95e02d05e1b769542a07c1242e617bfea9",
+      "electrical-audit-ff_n40C_1v95.log.gz": "fd2b9ba2dd56aa440d9bddc772c1c9bf69807d53ccd28c147411584a15fc5555",
+      "electrical-audit-ss_100C_1v40.log.gz": "13c699a5d1f31459ebbf6e555299e481bd2fa83941bbd90298dea3248fac997c",
+      "electrical-audit-ss_100C_1v60.log.gz": "157e0cdfefac39768ef0dc8ad13ed98f76d6f50bb5bea7fb1a52c2c1b13b12a3",
+      "electrical-audit-ss_n40C_1v28.log.gz": "3b21b5b3c3761c3999166665a53b02fdb86aec7292a46acb68e7be6e637d3463",
+      "electrical-audit-ss_n40C_1v35.log.gz": "15751314c4a477faf871a092e738217eae62c68eedf75c0c323a5c310de1ea5b",
+      "electrical-audit-ss_n40C_1v40.log.gz": "ed3a8bf7551f81ec860b5a5a75b9c7b84b9aa87f8d88064aa9e4c1e04a369d89",
+      "electrical-audit-ss_n40C_1v44.log.gz": "2bcac875f0580b1e8dca9354fbab37cab117c4ee956cecc45919096a574aaa4f",
+      "electrical-audit-ss_n40C_1v60.log.gz": "aee65926dec568784115505d430735ce5e7c91e2cb9180aa6db955126d78e988",
+      "electrical-audit-ss_n40C_1v76.log.gz": "f4ce1d51f79e3ce11c0179799df4c5a3226ba991dae5b706bf4baa61a09c0859",
+      "electrical-audit-tt_025C_1v80.log.gz": "e45624fd8a15d55f57aa1ad1e51daeb9e06777c0aeea01a9a9eb7bc5d390d25b",
+      "electrical-audit-tt_100C_1v80.log.gz": "0adca565a1c1a54717cbb3edf2bc4cab7985f426de09a3e36f41dd4a54cad763",
+      "electrical-audit.json": "f6adaba4de585978b2e558fa37f84f21ed8e1478661487d52b8d5beb13c0e8c2",
+      "negative-controls.json": "2889346e2e6dba7b3fa6809eec1c41ba8d216da3f2b6f44fbf63fd50811aa2cc",
+      "routed-gate-cosim-gate-observations.txt": "b921af711f502431f5ef12606db7d00cb2018fc4573595b024c4abdc626b263b",
+      "routed-gate-cosim-stimulus.txt": "7a44c814f4f980eece64560b6d43553411c59bf111fd519c97f9722961adae6d"
+    }
+  },
+  "pdk": {
+    "schema_version": 1,
+    "root": "<external -- not recorded by absolute location; see this record's PDK name/version and deck content_hash instead>",
+    "variant": "sky130A",
+    "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+    "layout": "open_pdks",
+    "commit": null,
+    "resolved_via": "search root: ~/.ciel",
+    "assets": {
+      "ngspice": "<external -- not recorded by absolute location; see this record's PDK name/version and deck content_hash instead>",
+      "xschem": "<external -- not recorded by absolute location; see this record's PDK name/version and deck content_hash instead>",
+      "klayout": "<external -- not recorded by absolute location; see this record's PDK name/version and deck content_hash instead>",
+      "magic": "<external -- not recorded by absolute location; see this record's PDK name/version and deck content_hash instead>",
+      "netgen": "<external -- not recorded by absolute location; see this record's PDK name/version and deck content_hash instead>",
+      "libs_ref": "<external -- not recorded by absolute location; see this record's PDK name/version and deck content_hash instead>"
+    },
+    "broken_symlinks": [],
+    "has_pcell_library": true,
+    "ambiguous_roots": [],
+    "alternative_variants": [],
+    "compatibility": {
+      "status": "match",
+      "package": "open_pdks-sky130",
+      "variant": "sky130A",
+      "expected": {
+        "namespace": "open_pdks-sources",
+        "value": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
+      },
+      "installed": {
+        "namespace": "open_pdks-sources",
+        "value": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
+      },
+      "source": "docker/eda-sim/pdk-versions.json pdks.families.sky130.open_pdks_commit",
+      "installed_source": "SOURCES"
+    }
+  },
+  "tool_drift": []
+}

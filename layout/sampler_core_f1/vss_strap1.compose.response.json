@@ -1,0 +1,98 @@
+{
+  "schema_version": 1,
+  "generator": "gen-compose",
+  "cell_name": "vss_strap1",
+  "gds_path": "vss_strap1.gds",
+  "pdk": {
+    "name": "sky130A",
+    "variant": "sky130A",
+    "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
+  },
+  "dbu_um": 0.001,
+  "bbox_um": {
+    "x0": -2.265,
+    "y0": -3.585,
+    "x1": 216.485,
+    "y1": 78.355
+  },
+  "ports": [],
+  "blocks": [
+    {
+      "id": "core",
+      "source": "cell",
+      "generator": null,
+      "cell_name": "route_data",
+      "source_path": "route_data.gds",
+      "source_digest": "sha256:1f997a0fe0d73af1d7c0c819dbc5d983d31443b8332a5b5f48260858f6f893aa",
+      "offset_um": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bbox_um": {
+        "x0": -2.265,
+        "y0": -3.585,
+        "x1": 216.485,
+        "y1": 78.355
+      },
+      "orientation": "none",
+      "abuts": []
+    }
+  ],
+  "nets": [
+    {
+      "net": "vss_link_dip",
+      "pins": [
+        {
+          "block": "core",
+          "port": "vss_tap"
+        },
+        {
+          "block": "core",
+          "port": "vss_dip"
+        }
+      ],
+      "routed": true,
+      "route_length_um": 6.134999999999998,
+      "status": "routed",
+      "landed_on_block": false,
+      "legs": [
+        {
+          "pins": [
+            {
+              "block": "core",
+              "port": "vss_tap"
+            },
+            {
+              "block": "core",
+              "port": "vss_dip"
+            }
+          ],
+          "routed": true,
+          "route_length_um": 6.134999999999998,
+          "reason": null,
+          "channel_track": 0,
+          "landed_on_block": false
+        }
+      ]
+    }
+  ],
+  "pins": [],
+  "unrouted_nets": [],
+  "drc_hints": {
+    "min_spacing_um": null,
+    "matched_groups": [],
+    "notes": []
+  },
+  "warnings": [],
+  "provenance": {
+    "klt_version": "0.8.0",
+    "klayout_version": "0.30.14",
+    "pdk": {
+      "name": "sky130A",
+      "source": "search root: ~/.ciel",
+      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
+    },
+    "deck": null,
+    "input": null
+  }
+}

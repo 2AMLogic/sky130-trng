@@ -1,0 +1,179 @@
+{
+  "pdk": {
+    "variant": "sky130A"
+  },
+  "blocks": [
+    {
+      "id": "core",
+      "cell": {
+        "ports": [
+          {
+            "name": "vss_ris_m1",
+            "x_um": 51.3,
+            "y_um": 6.0,
+            "layer": {
+              "layer": 68,
+              "datatype": 20
+            },
+            "width_um": 0.17,
+            "direction_deg": 90
+          },
+          {
+            "name": "vss_ris_hi",
+            "x_um": 51.3,
+            "y_um": 8.0,
+            "layer": {
+              "layer": 69,
+              "datatype": 20
+            },
+            "width_um": 0.17,
+            "direction_deg": 90
+          },
+          {
+            "name": "vdd_ris_lo",
+            "x_um": 52.6,
+            "y_um": 7.0,
+            "layer": {
+              "layer": 68,
+              "datatype": 20
+            },
+            "width_um": 0.17,
+            "direction_deg": 90
+          },
+          {
+            "name": "vdd_ris_m1",
+            "x_um": 52.6,
+            "y_um": 21.0,
+            "layer": {
+              "layer": 69,
+              "datatype": 20
+            },
+            "width_um": 0.17,
+            "direction_deg": 90
+          },
+          {
+            "name": "clk_ris_lo",
+            "x_um": 107.3,
+            "y_um": -1.7,
+            "layer": {
+              "layer": 69,
+              "datatype": 20
+            },
+            "width_um": 0.17,
+            "direction_deg": 90
+          },
+          {
+            "name": "clk_ris_m1",
+            "x_um": 107.3,
+            "y_um": 4.0,
+            "layer": {
+              "layer": 69,
+              "datatype": 20
+            },
+            "width_um": 0.17,
+            "direction_deg": 90
+          },
+          {
+            "name": "rst_ris_lo",
+            "x_um": 108.6,
+            "y_um": 5.0,
+            "layer": {
+              "layer": 69,
+              "datatype": 20
+            },
+            "width_um": 0.17,
+            "direction_deg": 90
+          },
+          {
+            "name": "rst_ris_m1",
+            "x_um": 108.6,
+            "y_um": 21.0,
+            "layer": {
+              "layer": 69,
+              "datatype": 20
+            },
+            "width_um": 0.17,
+            "direction_deg": 90
+          }
+        ],
+        "cell_name": "riser_m1a",
+        "gds_path": "riser_m1a.gds"
+      }
+    }
+  ],
+  "placement": {
+    "strategy": "explicit",
+    "order": [
+      "core"
+    ],
+    "origins_um": {
+      "core": {
+        "x": 0.0,
+        "y": 0.0
+      }
+    }
+  },
+  "routing": {
+    "layer_role": "metal3",
+    "width_um": 0.17
+  },
+  "connectivity": [
+    {
+      "net": "vss",
+      "pins": [
+        {
+          "block": "core",
+          "port": "vss_ris_m1"
+        },
+        {
+          "block": "core",
+          "port": "vss_ris_hi"
+        }
+      ]
+    },
+    {
+      "net": "vdd",
+      "pins": [
+        {
+          "block": "core",
+          "port": "vdd_ris_lo"
+        },
+        {
+          "block": "core",
+          "port": "vdd_ris_m1"
+        }
+      ]
+    },
+    {
+      "net": "clk",
+      "pins": [
+        {
+          "block": "core",
+          "port": "clk_ris_lo"
+        },
+        {
+          "block": "core",
+          "port": "clk_ris_m1"
+        }
+      ]
+    },
+    {
+      "net": "rst_n",
+      "pins": [
+        {
+          "block": "core",
+          "port": "rst_ris_lo"
+        },
+        {
+          "block": "core",
+          "port": "rst_ris_m1"
+        }
+      ]
+    }
+  ],
+  "pins": [],
+  "options": {
+    "cell_name": "riser_m2a",
+    "output": "riser_m2a.gds"
+  }
+}

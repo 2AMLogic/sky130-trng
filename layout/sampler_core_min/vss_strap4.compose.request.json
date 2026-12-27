@@ -1,0 +1,74 @@
+{
+  "pdk": {
+    "variant": "sky130A"
+  },
+  "blocks": [
+    {
+      "id": "core",
+      "cell": {
+        "ports": [
+          {
+            "name": "vss_post_vdd",
+            "x_um": 218.0,
+            "y_um": 6.35,
+            "layer": {
+              "layer": 68,
+              "datatype": 20
+            },
+            "width_um": 0.17,
+            "direction_deg": 270
+          },
+          {
+            "name": "vss_rail_tap",
+            "x_um": 218.0,
+            "y_um": -3.5,
+            "layer": {
+              "layer": 68,
+              "datatype": 20
+            },
+            "width_um": 0.17,
+            "direction_deg": 270
+          }
+        ],
+        "cell_name": "vss_strap3",
+        "gds_path": "vss_strap3.gds"
+      }
+    }
+  ],
+  "placement": {
+    "strategy": "explicit",
+    "order": [
+      "core"
+    ],
+    "origins_um": {
+      "core": {
+        "x": 0.0,
+        "y": 0.0
+      }
+    }
+  },
+  "routing": {
+    "layer_role": "metal2",
+    "width_um": 0.17
+  },
+  "connectivity": [
+    {
+      "net": "vss_link",
+      "pins": [
+        {
+          "block": "core",
+          "port": "vss_post_vdd"
+        },
+        {
+          "block": "core",
+          "port": "vss_rail_tap"
+        }
+      ]
+    }
+  ],
+  "pins": [],
+  "options": {
+    "cell_name": "vss_strap4",
+    "output": "vss_strap4.gds"
+  }
+}

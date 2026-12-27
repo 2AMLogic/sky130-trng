@@ -1,0 +1,330 @@
+{
+  "record_id": "20261224-050913-a73c991c",
+  "slug": "digital-functional-verification",
+  "level": "gate (post-route as-built netlist, functional/unit-delay -- NOT SDF-timed)",
+  "claim": "The directed bit-exact trng_digital suite (4239 cycles, 11 phases) passes through the pinned native `klt functional-verification` interface (klayout-tools 0.8.0, cocotb 2.0.1, Icarus 13.0) on both the RTL and the routed sky130_fd_sc_hd netlist at functional/unit-delay level against the independent behavioural model; an xor->and routed netlist, truncated, dropped and missing observations all fail the same path. Not SDF-timed (not item 7); the digital specification is still Proposed (item 5 not claimed).",
+  "seeds": {
+    "cosim_stimulus_seed": 20260905,
+    "cocotb_random_seed": 1
+  },
+  "supersedes": null,
+  "author": "loom-builder@sky130-trng",
+  "timestamp_utc": "2026-12-24T05:09:13.416093+00:00",
+  "repo_sha": "a73c991c",
+  "repo_dirty": false,
+  "tools": {
+    "python": "3.12.3",
+    "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
+    "klt": "0.8.0",
+    "cocotb": "2.0.1",
+    "iverilog": "Icarus Verilog version 13.0 (stable) (v13_0)"
+  },
+  "artifacts": [
+    "sim/digital-functional-verification/runs/20261224-050913-a73c991c/private-evidence.tar.gz"
+  ],
+  "artifact_manifest": "manifests/artifacts/digital-functional-verification-20261224-050913-a73c991c.manifest.json",
+  "verdict": {
+    "rtl_baseline": true,
+    "routed_gate_baseline": true,
+    "negative_controls_detected": true,
+    "item5_compound_citation_allowed": false
+  },
+  "target": {
+    "name": "depth2",
+    "fifo_depth_words": 2,
+    "macro_dir": "layout/trng_digital_depth2"
+  },
+  "native_report": "klt functional-verification --format json; one report.json per run, preserved verbatim (paths sanitised)",
+  "coverage_class": "functional / unit-delay (FUNCTIONAL + UNIT_DELAY #1); NOT SDF-timed; NOT item-7 evidence",
+  "baselines": {
+    "rtl": {
+      "rc": 0,
+      "status": "pass",
+      "test_count": 13,
+      "passed": 13,
+      "failed": 0,
+      "skipped": 0,
+      "failed_tests": [],
+      "sdf": null,
+      "stderr": "",
+      "trace_lines": {
+        "stimulus": 4239,
+        "observations": 4239,
+        "model-observations": 4239
+      }
+    },
+    "routed-gate": {
+      "rc": 0,
+      "status": "pass",
+      "test_count": 13,
+      "passed": 13,
+      "failed": 0,
+      "skipped": 0,
+      "failed_tests": [],
+      "sdf": null,
+      "stderr": "",
+      "trace_lines": {
+        "stimulus": 4239,
+        "observations": 4239,
+        "model-observations": 4239
+      }
+    }
+  },
+  "negative_controls": {
+    "xor-to-and-all": {
+      "mutation": "28 xor2_1 instances rewritten to and2_1 in the routed netlist",
+      "detected": true,
+      "rc": 3,
+      "status": "fail",
+      "test_count": 13,
+      "passed": 4,
+      "failed": 9,
+      "failed_tests": [
+        "test_phase_03_enable_run_the_start_up_window_with_interleaved_",
+        "test_phase_04_drain_the_raw_fifo_through_raw_data_pop_on_read",
+        "test_phase_06_simultaneous_register_pop_and_stream_pop_registe",
+        "test_phase_07_out_mode_switch_to_conditioned_flushes_both_path",
+        "test_phase_08_induce_an_rct_trip_with_a_stuck_source",
+        "test_phase_09_gated_data_blocked_raw_data_still_readable",
+        "test_phase_10_write_1_to_clear_then_re_run_the_start_up_test",
+        "test_phase_11_soft_rst_then_resume_sampling",
+        "test_zz_trace_length_exact"
+      ]
+    },
+    "truncated-observations": {
+      "mutation": "observation record stops after 3815 of 4239 cycles (TRNG_FV_FAULT=truncate:3815)",
+      "detected": true,
+      "rc": 3,
+      "status": "fail",
+      "test_count": 13,
+      "passed": 9,
+      "failed": 4,
+      "failed_tests": [
+        "test_00_drive_program",
+        "test_phase_10_write_1_to_clear_then_re_run_the_start_up_test",
+        "test_phase_11_soft_rst_then_resume_sampling",
+        "test_zz_trace_length_exact"
+      ]
+    },
+    "dropped-observation": {
+      "mutation": "cycle 1413's observation omitted from the record (TRNG_FV_FAULT=drop:1413)",
+      "detected": true,
+      "rc": 3,
+      "status": "fail",
+      "test_count": 13,
+      "passed": 5,
+      "failed": 8,
+      "failed_tests": [
+        "test_00_drive_program",
+        "test_phase_06_simultaneous_register_pop_and_stream_pop_registe",
+        "test_phase_07_out_mode_switch_to_conditioned_flushes_both_path",
+        "test_phase_08_induce_an_rct_trip_with_a_stuck_source",
+        "test_phase_09_gated_data_blocked_raw_data_still_readable",
+        "test_phase_10_write_1_to_clear_then_re_run_the_start_up_test",
+        "test_phase_11_soft_rst_then_resume_sampling",
+        "test_zz_trace_length_exact"
+      ]
+    },
+    "no-observations": {
+      "mutation": "no observation recorded at all (TRNG_FV_FAULT=truncate:0)",
+      "detected": true,
+      "rc": 3,
+      "status": "fail",
+      "test_count": 13,
+      "passed": 0,
+      "failed": 13,
+      "failed_tests": [
+        "test_00_drive_program",
+        "test_phase_01_post_reset_idle_id_parameter_reads",
+        "test_phase_02_sampling_disabled_raw_valid_high_but_ctrl_en_low",
+        "test_phase_03_enable_run_the_start_up_window_with_interleaved_",
+        "test_phase_04_drain_the_raw_fifo_through_raw_data_pop_on_read",
+        "test_phase_05_raw_streaming_port_out_ready_pops_while_sampling",
+        "test_phase_06_simultaneous_register_pop_and_stream_pop_registe",
+        "test_phase_07_out_mode_switch_to_conditioned_flushes_both_path",
+        "test_phase_08_induce_an_rct_trip_with_a_stuck_source",
+        "test_phase_09_gated_data_blocked_raw_data_still_readable",
+        "test_phase_10_write_1_to_clear_then_re_run_the_start_up_test",
+        "test_phase_11_soft_rst_then_resume_sampling",
+        "test_zz_trace_length_exact"
+      ]
+    }
+  },
+  "mutation_testing": {
+    "rtl": {
+      "proposal_count": 2,
+      "valid_count": 2,
+      "rejected_count": 0,
+      "killed_count": 2,
+      "survived_count": 0,
+      "mutation_score": 1.0,
+      "survivors": []
+    },
+    "routed-gate": {
+      "proposal_count": 28,
+      "valid_count": 28,
+      "rejected_count": 0,
+      "killed_count": 18,
+      "survived_count": 10,
+      "mutation_score": 0.6428571428571429,
+      "survivors": [
+        "trng_digital.routed.v:1845",
+        "trng_digital.routed.v:1861",
+        "trng_digital.routed.v:1875",
+        "trng_digital.routed.v:2262",
+        "trng_digital.routed.v:2347",
+        "trng_digital.routed.v:2426",
+        "trng_digital.routed.v:2626",
+        "trng_digital.routed.v:2736",
+        "trng_digital.routed.v:2904",
+        "trng_digital.routed.v:2991"
+      ]
+    }
+  },
+  "item5_review": {
+    "sta_half": {
+      "met": true,
+      "corners": 16,
+      "evidence": "layout/trng_digital_depth2/sta.json"
+    },
+    "functional_half": {
+      "met": true,
+      "evidence": "this record (native klt functional-verification reports)"
+    },
+    "spec_ratification": {
+      "met": false,
+      "dr_0004_status": "Proposed"
+    },
+    "compound_citation_allowed": false
+  },
+  "input_hashes": {
+    "digital/rtl/trng_digital.v": "sha256:eb37fb2dd5540f28467812ebb089d9a5640ff6afe79c36b6269c4fd18d59a66e",
+    "layout/trng_digital_depth2/trng_digital.routed.v": "sha256:14abf932edb61fe6db95d12e1deb06ecaa4324b7a2bc06859c3282558381dce7",
+    "layout/trng_digital_depth2/sta.json": "sha256:7638bf965b2a0313c261bb93f95800a3f9d19c4db1d5aba5b89e4ec3174870f4",
+    "digital/tb/cocotb/sky130_fd_sc_hd_sim_defines.v": "sha256:d321676fd5523f6ff36c7218276c9d6038791dd7ca0ad555a94e350f0b00a9ca",
+    "digital/tb/cocotb/test_trng_digital_fv.py": "sha256:4d427131eb1d2b2e2f729c892bcf79832fbd71c79311a61610849341f34e3756",
+    "sim/digital-rtl-equivalence/harness/rtl-cosim.py": "sha256:ff54d886e673aaaeda6b2e93e7208e2c6678abade91f80c4a408d9ce3b06a6eb",
+    "digital/model/__init__.py": "sha256:8817cfbccef9e8e87d4a8592c5aad6a49db28b6ab00e0c7956462c35eb72a512",
+    "digital/model/conditioner.py": "sha256:276e18b4c52223d5a25c38bbb2934c5e9a84387c9bf3440db3cad11a2a692edf",
+    "digital/model/digital_top.py": "sha256:f6975e86aeff4ca7c3d60d620f4d19402e11d8bb8de80348d4495d17f98b7727",
+    "digital/model/health.py": "sha256:dcde276f8719aa6c55ab5504334750a1f08c31562bbdd22c7ce4f0ae83cac222",
+    "digital/model/lagcount.py": "sha256:8f91fbe751c4f1c01c7147d94c2526880bd1607a94a4b54fd8aa55385d4f681f",
+    "digital/model/params.py": "sha256:584dba500de140c5e57d15f88bc6f22cb84d7808440fb612ffe6963fe456d224",
+    "digital/model/regmap.py": "sha256:c9e6770ac2ae01364244a552e5f31bbfc5cd2d6f43cefdb38eaba38fc4fc2626",
+    "$PDK_LIBS_REF/sky130_fd_sc_hd/verilog/primitives.v": "sha256:7d4b1441d06b0f2b9662befa675a0484d77149e04eb42a5f1fa2d4cfded7b2ce",
+    "$PDK_LIBS_REF/sky130_fd_sc_hd/verilog/sky130_fd_sc_hd.v": "sha256:4a183a476baef9abb68d82808d24d8f2907ed7b6cdebff8d03002f45b12e7833",
+    "stimulus.txt (generated, seed 20260905)": "sha256:7a44c814f4f980eece64560b6d43553411c59bf111fd519c97f9722961adae6d",
+    "model-observations.txt (oracle trace)": "sha256:b921af711f502431f5ef12606db7d00cb2018fc4573595b024c4abdc626b263b"
+  },
+  "private_evidence": {
+    "archive": "private-evidence.tar.gz",
+    "members": {
+      "control-dropped-observation.report.json": "e03ce9b17893e54d18dbf6813c233f300587400db98ee994b2019c7d85330591",
+      "control-dropped-observation.request.json": "214c90295d5698edb49fe92532f8d1835c8d1fdf9a09d9fe9ae09a9bfa6898d0",
+      "control-dropped-observation.results.xml": "d9d799521722dde8da1fda9d1314b57075480fc12f3223c33f9efc3c7803ef6c",
+      "control-no-observations.report.json": "d7880ad907db61dc99185f9171d0163fa09c95be9401f5d4842d54efe29c51b5",
+      "control-no-observations.request.json": "214c90295d5698edb49fe92532f8d1835c8d1fdf9a09d9fe9ae09a9bfa6898d0",
+      "control-no-observations.results.xml": "ac065a11c6e5c5a501a28f5c4fccd5477379f3a729294f75f9335669332090c3",
+      "control-truncated-observations.report.json": "7b3de91c6802ca583301908405be32df3c95745a15c23746624d402a7728ce28",
+      "control-truncated-observations.request.json": "214c90295d5698edb49fe92532f8d1835c8d1fdf9a09d9fe9ae09a9bfa6898d0",
+      "control-truncated-observations.results.xml": "4d5ca4dc9a87fc8117ca5f82ae4da586975334ae7d392092ba304aa8310f4cb7",
+      "control-xor-to-and-all.report.json": "c268c99dbac69089a153919d99b58b8af02b1ce085bc516944ec3ba1079b165e",
+      "control-xor-to-and-all.request.json": "a5b4d7c38a54c032637552553cb595464bba8f4d1444386db54f3f59b3b9be28",
+      "control-xor-to-and-all.results.xml": "0086a51e6c1bc85ec95302795c84a78139900d62219ccf5a2a8a15f044194353",
+      "input-hashes.json": "1f93aa336d21fe80ac887dcd7f5475c1279af56632a5b619e75b3e307033a862",
+      "mutation-routed-gate.proposals.json": "3a5ca1c8fe8daf20f644141b2736cd0c382c4550125dd33c620bd44ac75d25ed",
+      "mutation-routed-gate.report.json": "9bc4d847104d2452a5f35b96b221b10b3eaf9632a6ddff5e5b79d54632e7aaa2",
+      "mutation-routed-gate.request.json": "214c90295d5698edb49fe92532f8d1835c8d1fdf9a09d9fe9ae09a9bfa6898d0",
+      "mutation-routed-gate.results.xml": "11524990f9d0d4103415112c740a1c01862d32d5f849a605473d00cda0ad54bb",
+      "mutation-rtl.proposals.json": "378a2359cb7247c5923a38dbece6c90bcbbac70333a368b144e548f0c0a12561",
+      "mutation-rtl.report.json": "6e6e9f7dcd66408b722838a449d87de245455ccae5dd04d28a3e4602ac716789",
+      "mutation-rtl.request.json": "9b97bc1975a1bab9ad35e96abbe3d77a59a25e7fbbe4b5317c79845a3fa6b5e4",
+      "mutation-rtl.results.xml": "accc77b57f02879d07e3ed34907001e6118df9c670eb7b13e5dcfdf7ad6ca6ec",
+      "routed-gate.model-observations.txt": "b921af711f502431f5ef12606db7d00cb2018fc4573595b024c4abdc626b263b",
+      "routed-gate.observations.txt": "b921af711f502431f5ef12606db7d00cb2018fc4573595b024c4abdc626b263b",
+      "routed-gate.report.json": "631242084944aa252d8a89a2ec9233c5679ee861a822cff931e81bfb63345217",
+      "routed-gate.request.json": "214c90295d5698edb49fe92532f8d1835c8d1fdf9a09d9fe9ae09a9bfa6898d0",
+      "routed-gate.results.xml": "03aca16fc6ce48c0c1af07da9b2e91963bbd13ef76b78f80fe987bbe164a3b3d",
+      "routed-gate.stimulus.txt": "7a44c814f4f980eece64560b6d43553411c59bf111fd519c97f9722961adae6d",
+      "rtl.model-observations.txt": "b921af711f502431f5ef12606db7d00cb2018fc4573595b024c4abdc626b263b",
+      "rtl.observations.txt": "b921af711f502431f5ef12606db7d00cb2018fc4573595b024c4abdc626b263b",
+      "rtl.report.json": "9c27d7927446449cc8c3a7fbd6980a6c9215b429d2fb70aeb45d1a85af001682",
+      "rtl.request.json": "9b97bc1975a1bab9ad35e96abbe3d77a59a25e7fbbe4b5317c79845a3fa6b5e4",
+      "rtl.results.xml": "eca76273fead13f5823e2cd39fe5296c0997f750353dd7408781979726fc64c3",
+      "rtl.stimulus.txt": "7a44c814f4f980eece64560b6d43553411c59bf111fd519c97f9722961adae6d"
+    }
+  },
+  "pins": {
+    "klt": "0.8.0",
+    "cocotb": "2.0.1",
+    "icarus": "13.0",
+    "engine": "icarus",
+    "klt_version_reported": "0.8.0",
+    "pdk": {
+      "variant": "sky130A",
+      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
+    }
+  },
+  "program": {
+    "seed": 20260905,
+    "cycles": 4239,
+    "phases": [
+      {
+        "name": "post-reset idle + ID/parameter reads",
+        "start": 0,
+        "end": 20
+      },
+      {
+        "name": "sampling disabled: raw_valid high but CTRL.EN low",
+        "start": 20,
+        "end": 86
+      },
+      {
+        "name": "enable, run the start-up window with interleaved STATUS reads",
+        "start": 86,
+        "end": 1175
+      },
+      {
+        "name": "drain the raw FIFO through RAW_DATA (pop-on-read)",
+        "start": 1175,
+        "end": 1187
+      },
+      {
+        "name": "raw streaming port: out_ready pops while sampling",
+        "start": 1187,
+        "end": 1443
+      },
+      {
+        "name": "simultaneous register pop and stream pop (register wins)",
+        "start": 1443,
+        "end": 1579
+      },
+      {
+        "name": "OUT_MODE switch to conditioned (flushes both paths)",
+        "start": 1579,
+        "end": 2614
+      },
+      {
+        "name": "induce an RCT trip with a stuck source",
+        "start": 2614,
+        "end": 2702
+      },
+      {
+        "name": "gated: DATA blocked, RAW_DATA still readable",
+        "start": 2702,
+        "end": 2810
+      },
+      {
+        "name": "write-1-to-clear, then re-run the start-up test",
+        "start": 2810,
+        "end": 4105
+      },
+      {
+        "name": "SOFT_RST, then resume sampling",
+        "start": 4105,
+        "end": 4239
+      }
+    ]
+  },
+  "reproduction": "uv venv .venv && uv pip install --python .venv/bin/python \"klayout-tools==0.8.0\" \"cocotb==2.0.1\" && python3 sim/digital-functional-verification/harness/fv-cosim.py --klt \"$PWD/.venv/bin/klt\" --emit-record"
+}

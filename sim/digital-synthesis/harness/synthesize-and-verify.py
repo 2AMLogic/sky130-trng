@@ -91,6 +91,50 @@ def synthesize(klt: str, pdk: str, request: Path, env: dict[str, str]) -> dict:
                    env=env, klt=klt)
 
 
+def resolve_netlist_path(value, *, label: str, repo_root: Path) -> Path:
+    """The on-disk netlist a ``klt synthesize`` response's ``netlist_path``
+    names -- the one place that field is read (issue #857).
+
+    ``klt synthesize`` has spelled the field two ways, and both must open,
+    since the committed records were minted under the older spelling:
+
+    * a bare path string (``schema_version`` 1, every build before
+      klayout-tools #1844): ``Path(value)`` unchanged, the pre-#857
+      behaviour -- absolute opens as is, relative anchors to the cwd.
+    * ``{"path": "<repo-relative POSIX path>", "scope": "repo"}``, the
+      envelope ``klayout_tools.env_provenance.repo_relative_path`` builds
+      (``schema_version`` 2; reader contract klayout-tools#6046). klt makes
+      that path relative to the repo root it discovered from the
+      synthesis request's own directory, which is this checkout, so it is
+      anchored at *repo_root* here and never at the cwd: the harness must
+      run the same from any directory the operator starts it in. The
+      envelope's other scopes carry ``path: null`` on purpose --
+      ``external`` (written outside the repo), ``absent`` (none resolved) --
+      so there is nothing to open.
+
+    Anything else -- a missing field, ``external``/``absent``, an unknown
+    scope, a ``repo`` envelope with no path, an empty or non-string value
+    -- raises :class:`BuildError` naming ``netlist_path`` and *label*: the
+    ``__main__`` handler turns that into a one-line ``error: ...`` (exit 1)
+    before the proof, the cosim, or artifact staging touches a path that
+    does not exist, instead of the ``TypeError`` a ``Path(dict)`` raised.
+    The response is never mutated: the record serializes ``synth`` exactly
+    as klt wrote it, envelope included.
+    """
+    if isinstance(value, str) and value:
+        return Path(value)
+    if isinstance(value, dict) and value.get("scope") == "repo":
+        relative = value.get("path")
+        if isinstance(relative, str) and relative:
+            return repo_root / relative
+    raise BuildError(
+        f"{label}: klt synthesize response carries no usable netlist_path "
+        f"({value!r}); expected a path string or a "
+        f"{{'path': <repo-relative>, 'scope': 'repo'}} envelope -- "
+        f"scope 'external'/'absent' records no path to open"
+    )
+
+
 def equiv(klt: str, gold: Path, gate_netlist: Path, liberty: Path,
          timeout_s: float, workdir: Path, env: dict[str, str]) -> dict:
     req = {
@@ -122,6 +166,9 @@ def main(argv: list[str] | None = None) -> int:
                          "--emit-record when given")
     ap.add_argument("--equiv-timeout-s", type=float, default=1800.0)
     ap.add_argument("--emit-record", action="store_true")
+    ap.add_argument("--supersedes", default=None,
+                    help="record id this run's record supersedes (a corrected "
+                         "design re-mints the mapping evidence)")
     ap.add_argument("--keep", type=Path, default=None,
                     help="keep run artifacts under this directory")
     args = ap.parse_args(argv)
@@ -148,8 +195,7 @@ def main(argv: list[str] | None = None) -> int:
     pdk_info = pdk_find(args.pdk, env=env, klt=args.klt)
     libs_ref = libs_ref_of(pdk_info)
 
-    tmp = Path(tempfile.mkdtemp(prefix="digital-synthesis-"))
-    workdir = args.keep or tmp
+    workdir = args.keep or Path(tempfile.mkdtemp(prefix="digital-synthesis-"))
     workdir.mkdir(parents=True, exist_ok=True)
 
     results = []
@@ -160,7 +206,8 @@ def main(argv: list[str] | None = None) -> int:
         cfg_dir.mkdir(parents=True, exist_ok=True)
 
         synth = synthesize(args.klt, args.pdk, cfg["request"], env)
-        netlist_path = Path(synth["netlist_path"])
+        netlist_path = resolve_netlist_path(synth.get("netlist_path"),
+                                            label=label, repo_root=REPO_ROOT)
         deck = synth["provenance"]["deck"]
         liberty_path = libs_ref / "sky130_fd_sc_hd" / "lib" / f"{deck['name']}.lib"
         if not liberty_path.exists():
@@ -253,17 +300,12 @@ def main(argv: list[str] | None = None) -> int:
           f"{co['cycles']} cycles, {co['mismatches']} mismatches, "
           f"length_ok={co['length_ok']}")
         a("")
-    a("## What this record does and does not establish")
+    # Scope notes only (issue #766): the per-configuration table above is
+    # the single place the observed outcomes appear; the guarded claim
+    # lives in the minted record's `claim` field, which only a fully
+    # passing `--emit-record` run reaches.
+    a("## Scope and caveats")
     a("")
-    a("- It establishes that `digital/rtl/trng_digital.v` maps cleanly onto "
-      "`sky130_fd_sc_hd` at `tt_025C_1v80`, both unconstrained and at this "
-      "design's own 50 kHz sample-clock period, that the mapped netlist is "
-      "*sequentially* equivalent to the source RTL (`klt equiv "
-      "yosys-sequential`, register-correspondence, not a per-cycle "
-      "simulation-only check), and that the same directed stimulus program "
-      "`sim/digital-rtl-equivalence/` uses reproduces the normative "
-      "behavioural model's trace bit-for-bit through the mapped gate "
-      "netlist.")
     a("- `timing.critical_path_ps` is ABC's own pre-layout, wire-free, "
       "largest-combinational-cone `stime -p` estimate -- not signoff STA, "
       "not a register-to-register path, no placement/no wire RCs. `klt "
@@ -342,12 +384,15 @@ def main(argv: list[str] | None = None) -> int:
                    "program bit-for-bit"),
             body_md=body,
             summary={"configs": summary_configs,
-                    "pdk": sanitize_paths(pdk_info)},
+                    "pdk": sanitize_paths(pdk_info),
+                    # the one deck both mappings and the leakage sum used
+                    "pvt": {"process": "tt", "temp_c": 25, "vdd_v": 1.8}},
             level="gate",
             seeds={"cosim_stimulus_seed": args.seed},
             tools={"klt": results[0]["synth"]["provenance"].get("klt_version"),
                   "yosys": results[0]["synth"].get("engine_version"),
                   "iverilog": results[0]["cosim"]["iverilog_version"]},
+            supersedes=args.supersedes,
             artifacts=artifacts,
         )
         print(f"\nrecord id: {rid}", file=sys.stderr)
@@ -359,9 +404,11 @@ if __name__ == "__main__":
     # Same `BuildError` -> "error: ..." on stderr, exit 1 spelling
     # layout/bin/compose-cell.py and layout/bin/pex-netlist.py use for the
     # shared helper's two fatal cases (no JSON response, or an `error`
-    # object), so a klt failure stays a one-line diagnostic rather than a
-    # traceback. Raised out of `main()` rather than swallowed inside it, so
-    # an importing caller can still handle it itself.
+    # object) -- and for an unusable `netlist_path` envelope, which
+    # `resolve_netlist_path` raises before any downstream tool runs -- so a
+    # klt failure stays a one-line diagnostic rather than a traceback.
+    # Raised out of `main()` rather than swallowed inside it, so an
+    # importing caller can still handle it itself.
     try:
         raise SystemExit(main())
     except BuildError as exc:

@@ -14,9 +14,9 @@ shifts are not tied to any time, voltage, duty cycle or temperature.
 This is a sensitivity bound, not a lifetime prediction.
 
 Per row (deck, corner, T, Vdd, dVtn, d|Vtp|) the reduction derives, with the source decks'
-own formulas:
-  ring5 : T_0 (tbar), sigma_1 raw and numerically-floor-corrected (array-sizing.py's
-          `deflate`), swing, Q_ring = sigma_1^2 * T_s / T_0^3 (T_s = array-sizing T_S_TARGET)
+own formulas (the sizing laws and the combining derivation of sim/bin/ro_array_math.py):
+  ring5 : T_0 (tbar), sigma_1 raw and numerically-floor-corrected (`deflate`), swing,
+          Q_ring = sigma_1^2 * T_s / T_0^3 (T_s = T_S_TARGET)
   array : tr1..tr4, skew_span (ladder span), edge_retention / retention_n2 / bias_xo /
           swing_frac_xo (edge and value fidelity), i_array_total, and the closest approach
           of any ring pair's frequency ratio to the DR-0005 small-rational set
@@ -44,15 +44,15 @@ REPO = SLUGDIR.parents[1]
 sys.path.insert(0, str(SLUGDIR))
 sys.path.insert(0, str(REPO / "sim" / "bin"))
 sys.path.insert(0, str(REPO / "layout" / "bin"))
-from loadmod import load_module  # noqa: E402
 from measurement_names import measurements_by_name  # noqa: E402  (#670: the array deck's names are lifted from a template)
 import aging  # noqa: E402
 import campaign as C  # noqa: E402
-from _hashing import sha256_json  # noqa: E402  (issue #669: the one canonical-JSON digest, verified byte-identically by behavioral_raw_bit.py)
+from _hashing import sha256_bytes, sha256_json  # noqa: E402  (issue #669: the one canonical-JSON digest, verified byte-identically by behavioral_raw_bit.py)
 from replay_equal import replay_equal as _replay_equal  # noqa: E402  (issue #519: one shared replay equality)
-from evidence_record import mint_record, new_record_id, read_corner_bundle, write_corner_bundle  # noqa: E402
+from evidence_record import RESERVED_RECORD_KEYS, fleet_job_ids, mint_record, new_record_id, read_corner_bundle, write_corner_bundle  # noqa: E402
 from lock_proximity import closeness as lock_closeness, ratio_label  # noqa: E402
 from request_dir import load_request_dir  # noqa: E402
+from ro_array_math import T_S_TARGET, deflate, derive_combining, h_from_q, load_convergence, q_ring  # noqa: E402  (issue #849)
 
 SLUG = C.SLUG
 SENTENCE = "This is a sensitivity bound, not a lifetime prediction."
@@ -71,13 +71,9 @@ H_FLOOR_DR0004 = 0.5                              # DR-0004 evaluates the health
 T_S_DR0003 = 20e-6
 
 
-AS = load_module("array_sizing", REPO / "sim/ro-array-sizing/analysis/array-sizing.py")
-DC = load_module("derive_combining", REPO / "sim/raw-bit-volume-campaign/derive-combining.py")
-
-
 # --------------------------------------------------------------------------- metrics
 def numerical_floor() -> float | None:
-    _rows, floors = AS.load_convergence()
+    _rows, floors = load_convergence()
     return floors.get(C.DECKS["ring5"]["tmax"])
 
 
@@ -91,9 +87,9 @@ def ring_metrics(m: dict, floor: float | None) -> dict:
         r = [(tc[j + k] - tc[j]) - k * tbar for j in range(21 - k)]
         out[f"sigma_{k}"] = math.sqrt((sum(x * x for x in r) / len(r)) / (1 - k / 20))
     out["sigma_1_raw"] = out["sigma_1"]
-    out["sigma_1_corrected"] = AS.deflate(out["sigma_1"], floor)
+    out["sigma_1_corrected"] = deflate(out["sigma_1"], floor)
     out["numerical_floor"] = floor
-    out["q_ring"] = AS.q_ring(out["sigma_1_corrected"], tbar, AS.T_S_TARGET)
+    out["q_ring"] = q_ring(out["sigma_1_corrected"], tbar, T_S_TARGET)
     return out
 
 
@@ -115,7 +111,7 @@ def closeness(periods: list[float]) -> dict:
 
 
 def array_metrics(m: dict, vdd: float) -> dict:
-    d = DC.derive({k: v for k, v in m.items() if not k.startswith("_")}, vdd)
+    d = derive_combining({k: v for k, v in m.items() if not k.startswith("_")}, vdd)
     keep = ("tr1", "tr2", "tr3", "tr4", "skew_span", "edge_retention", "retention_n2", "bias_xo",
             "swing_frac_xo", "i_array_total", "i_rings", "i_block")
     out = {k: d[k] for k in keep}
@@ -126,7 +122,8 @@ def array_metrics(m: dict, vdd: float) -> dict:
 # ------------------------------------------------------------------------------- rows
 def rows_from_response(name: str, plan: dict, resp: dict, floor: float | None) -> list[dict]:
     deck, vdd = plan["deck"], plan["vdd_v"]
-    job = (resp.get("environment", {}).get("remote") or {}).get("job_id")
+    ids = fleet_job_ids(resp)
+    job = ids[0] if len(ids) == 1 else ids
     rows = []
     for c in resp["corners"]:
         sv = c.get("supply_v") or {}
@@ -231,8 +228,8 @@ def envelope(rows: list[dict]) -> dict:
                     s1_0 = r0["metrics"]["sigma_1_corrected"]
                     q = sum(s1 ** 2 * T_S_DR0003 / ra["metrics"][f"tr{i}"] ** 3 for i in (1, 2, 3, 4))
                     q_t = sum(s1_0 ** 2 * T_S_DR0003 / ra["metrics"][f"tr{i}"] ** 3 for i in (1, 2, 3, 4))
-                    pts.append({"shift_mv": s, "q_array": q, "h_bound": AS.h_from_q(q),
-                                "q_array_period_only": q_t, "h_bound_period_only": AS.h_from_q(q_t),
+                    pts.append({"shift_mv": s, "q_array": q, "h_bound": h_from_q(q),
+                                "q_array_period_only": q_t, "h_bound_period_only": h_from_q(q_t),
                                 "lock_distance": ra["metrics"]["lock_proximity"]["distance"],
                                 "edge_retention": ra["metrics"]["edge_retention"],
                                 "bias_xo": ra["metrics"]["bias_xo"]})
@@ -275,7 +272,7 @@ def calibration_artifact(rid: str, rows: list[dict], rec_sha: str | None = None)
                     m, a = rr["metrics"], ra["metrics"]
                     entries[cal_key(c, t, v, s, s)] = {
                         "T_0": m["tbar"], "sigma_1_raw": m["sigma_1_raw"], "sigma_1_corrected": m["sigma_1_corrected"],
-                        "numerical_floor": m["numerical_floor"], "q_ring": m["q_ring"], "q_ring_t_s": AS.T_S_TARGET,
+                        "numerical_floor": m["numerical_floor"], "q_ring": m["q_ring"], "q_ring_t_s": T_S_TARGET,
                         "array_periods_s": [a[f"tr{i}"] for i in (1, 2, 3, 4)], "lock_proximity": a["lock_proximity"],
                         "source_rows": {"ring5": {"key": rr["key"], "row_sha256": sha256_json(rr), "job_id": rr["job_id"]},
                                         "array": {"key": ra["key"], "row_sha256": sha256_json(ra), "job_id": ra["job_id"]}}}
@@ -467,10 +464,10 @@ def emit_controls(ctldir):
     cdir, rdir = SLUGDIR / "corners" / rid, SLUGDIR / "records"
     write_corner_bundle(cdir, ctldir, [(n, plans[n], resps[n]) for n in names], records_dir=rdir, rid=rid)
     info = ctl_info(plans)
-    rec = {"record_id": rid, "slug": SLUG, "kind": "controls", "level": "transistor", "status": PROV,
+    rec = {"slug": SLUG, "kind": "controls", "level": "transistor", "status": PROV,
            "claim": "Vth-shift wrapper controls (DC gate-offset probe, zero-shift equivalence, tt/27C/1.8V pilot); gate the full grid. " + SENTENCE,
-           "seed": "ring5: .option seed=1 (source deck); array: deterministic", "supersedes": "(none)", "pass": res["pass"],
-           "controls": res, "provenance": info, "timestamp_utc": now.isoformat(),
+           "seed": "ring5: .option seed=1 (source deck); array: deterministic", "pass": res["pass"],
+           "controls": res, "provenance": info,
            "klt_sim": {"backend": "local", "responses": f"sim/{SLUG}/corners/{rid}/*.klt-sim.json.gz"}}
     header, body = md_controls(rid, res, info)
     out = mint_record(rdir, REPO, rid, header, body, rec, author="loom-builder@sky130-trng", now=now, sha=sha)
@@ -743,7 +740,7 @@ def emit_record(reqdir, ctl_rid):
         raise SystemExit("error: grid incomplete or has failed rows; not recording a partial grid as complete")
     now, sha, rid = new_record_id(REPO)
     cdir, rdir = SLUGDIR / "corners" / rid, SLUGDIR / "records"
-    jobs = [(rs.get("environment", {}).get("remote") or {}).get("job_id") for _, _, rs in chunks]
+    jobs = [j for _, _, rs in chunks for j in fleet_job_ids(rs)]
     write_corner_bundle(cdir, reqdir, chunks, records_dir=rdir, rid=rid)
     for nm, pl, rs in chunks:
         for ff in sorted(glob.glob(os.path.join(reqdir, nm, "resp.fail*.json"))):       # whole-request attempts that were superseded
@@ -754,8 +751,8 @@ def emit_record(reqdir, ctl_rid):
              "ladder/fidelity/current at common-mode 0/20/40/60 mV plus asymmetric (60,0)/(0,60) mV headline cases. " + SENTENCE)
     cal = calibration_artifact(rid, rows)
     cal_path = rdir / f"{rid}.calibration.json"
-    rec = {"record_id": rid, "slug": SLUG, "kind": "sensitivity", "level": "transistor", "status": PROV, "claim": claim,
-           "seed": "ring5: .option seed=1 held constant across the grid; array: deterministic", "supersedes": "(none)",
+    rec = {"slug": SLUG, "kind": "sensitivity", "level": "transistor", "status": PROV, "claim": claim,
+           "seed": "ring5: .option seed=1 held constant across the grid; array: deterministic",
            "pdk_commit": C.pdk_commit(), "controls_record": ctl_rid, "summary": summ,
            "provenance": {"generator_sha256": aging.sha256_file(SLUGDIR / "campaign.py"), "aging_sha256": aging.sha256_file(SLUGDIR / "aging.py"),
                           "wrapper_sha256": aging.sha256_text(aging.wrapper_definition()),
@@ -769,7 +766,7 @@ def emit_record(reqdir, ctl_rid):
                        "responses": f"sim/{SLUG}/corners/{rid}/*.klt-sim.json.gz"},
            "calibration_artifact": {"path": f"sim/{SLUG}/records/{rid}.calibration.json", "schema": CAL_SCHEMA,
                                     "sha256": sha256_json(cal), "n_entries": len(cal["entries"])},
-           "rows": rows, "timestamp_utc": now.isoformat()}
+           "rows": rows}
     cal_path.write_text(json.dumps(cal, indent=2, sort_keys=True) + "\n")
     header, body = md_grid(rid, rows, summ["envelope"], summ, ctl_rid, jobs, claim)
     out = mint_record(rdir, REPO, rid, header, body, rec, author="loom-builder@sky130-trng", now=now, sha=sha)
@@ -805,7 +802,9 @@ def supersede(recpath):
     shutil.copytree(ocdir, cdir, dirs_exist_ok=True)     # raw responses verbatim: a re-reduction, not a re-run
     cal = calibration_artifact(rid, rows)
     rec = dict(old)
-    rec.update(record_id=rid, supersedes=oid, summary=summ, rows=rows, timestamp_utc=now.isoformat())
+    for k in RESERVED_RECORD_KEYS:                       # writer-owned: this mint's values, never the parent's
+        rec.pop(k, None)
+    rec.update(summary=summ, rows=rows)
     # Provenance is re-derived, not copied: this record is produced by TODAY's
     # generator/wrapper/analysis over the old record's responses, and that is
     # exactly what `--check` verifies against.  (The superseded record's
@@ -931,25 +930,33 @@ def check(recpath):
     cal_committed = json.load(open(calp)) if calp.is_file() else None
     ok_cal, _n_pins = calibration_leg(rec, cal, cal_committed)
     # each stored request/netlist hash matches what the generator produces now
-    ok_gen = True
+    ok_gen = True      # stored netlist bytes == regenerated bytes
+    ok_digest = True   # response, stored-bytes and plan SHA-256 identifiers agree
     for nm, pl, rs in chunks:
         info = pl["info"]
-        nl = (cdir / f"{nm}.netlist.cir").read_text()
-        ok_gen &= aging.sha256_text(nl) == info["netlist_sha256"] == rs["provenance"]["input"]["content_hash"].split(":")[-1] or \
-            aging.sha256_text(nl) == info["netlist_sha256"]
+        nl_bytes = (cdir / f"{nm}.netlist.cir").read_bytes()
+        nl_sha = sha256_bytes(nl_bytes)
+        resp_raw = ((rs.get("provenance") or {}).get("input") or {}).get("content_hash")
+        # compare the complete tagged identifier: only a literal `sha256:` prefix
+        # is stripped, so another algorithm tag (or any other prefix) mismatches
+        resp_sha = resp_raw[len("sha256:"):] if isinstance(resp_raw, str) and resp_raw.startswith("sha256:") else resp_raw
+        if not (resp_sha == nl_sha == info["netlist_sha256"]):
+            ok_digest = False
+            print(f"response input digest mismatch for {nm}: response={resp_raw}, "
+                  f"stored netlist=sha256:{nl_sha}, plan={info['netlist_sha256']}", file=sys.stderr)
         regen, _meas, rinfo = C.build_deck(pl["deck"], pl["vdd_v"], stop=info["stop"])
-        ok_gen &= regen == nl
+        ok_gen &= regen.encode("utf-8") == nl_bytes
     prov_ok = rec["provenance"]["generator_sha256"] == aging.sha256_file(SLUGDIR / "campaign.py") and \
         rec["provenance"]["aging_sha256"] == aging.sha256_file(SLUGDIR / "aging.py")
     manifest_ok = check_manifest() == 0
     print("replay rows/summary:", "MATCH" if ok else "DIFFER", "| calibration artifact:", "MATCH" if ok_cal else "DIFFER",
-          "| netlists regenerate byte-identically:", "YES" if ok_gen else "NO", "| generator hashes:", "MATCH" if prov_ok else "DIFFER",
+          "| netlists regenerate byte-identically:", "YES" if ok_gen else "NO", "| input digests agree:", "YES" if ok_digest else "NO", "| generator hashes:", "MATCH" if prov_ok else "DIFFER",
           "| manifest:", "OK" if manifest_ok else "BAD")
     # prov_ok is reported (DIFFER above) but no longer gates the exit: the
     # record's own analysis/generator bytes moving is expected drift, not a
     # replay failure -- byte-identical netlist regeneration (ok_gen) is the
     # discriminator (DR-0019).
-    return 0 if (ok and ok_cal and ok_gen and manifest_ok) else 1
+    return 0 if (ok and ok_cal and ok_gen and ok_digest and manifest_ok) else 1
 
 
 def check_manifest():

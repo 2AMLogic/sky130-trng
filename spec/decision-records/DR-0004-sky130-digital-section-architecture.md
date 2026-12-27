@@ -31,6 +31,29 @@ related: "#20 (this record), #21 (the raw-bitstream min-entropy simulation every
   question, the host-clock CDC, and FIFO depth vs. a measured area figure
   — none of those are touched by this addendum, and this entry does not
   edit the decision text above it.
+- 2026-11-30: **FIFO depth open question discharged (#610, #701).** The
+  entry above lists "FIFO depth vs. a measured area figure" as still open;
+  that item is closed by §4.4 (depth 2, operator ruling #610) and its
+  measured area effect (`sim/digital-synthesis/records/20261123-212218-18490379`).
+  The other items in that list remain open. Place-and-route, SDF timing and
+  the derived signoff rows are *not* re-run at depth 2 (#702).
+- 2026-12-25: **#909 stream-pop repair.** The RTL and the model now qualify
+  the stream pop by the port as the receiver saw it before the edge, and a
+  register read that pops the selected FIFO owns its word (§4.5, the rule
+  §4.4 asked for). Evidence: `sim/digital-rtl-equivalence/records/20261225-183950-3efb8ad3`
+  (10,657 cycles), `sim/digital-rtl-equivalence/records/20261225-183954-3efb8ad3`
+  (receiver measurement) and `sim/digital-synthesis/records/20261225-184200-96e1db4f`
+  (both mappings). The first attempt (PR #911) predated the depth change and
+  was closed unmerged; this entry ports its design, tests and review findings.
+  The depth-2 route, its SDF-timed run and the whole-block captures predate
+  the repair (§4.5); repeating them is freshness debt on the tracker.
+- 2026-12-27: **#1002 health-trip edge.** The conditioned stream shows no
+  valid on the edge that trips RCT or APT, with or without a coincident
+  `DATA` read, so the receiver counts no conditioned word there (§2.5,
+  §4.5). Before this the RTL and the model both accepted the pre-edge word
+  on that edge and §2.5 and §4.5 said so. The mapped netlists of
+  `sim/digital-synthesis/records/20261225-184200-96e1db4f`, the depth-2
+  route and every later physical record predate the change.
 
 ## Context
 
@@ -42,7 +65,7 @@ no longer the right call now that DR-0003 has fixed an operating point
 (`N` = 4 five-stage rings, `T_s` = 20 µs, a 50 kbps raw rate), because three
 downstream facts are now *derivable* and are blocking work elsewhere:
 
-- `docs/chipalooza/challenge-4-proposal.md` rows F (time-to-first-valid),
+- `docs/chipalooza/challenge-4-proposal.md` rows F (word-formation latency),
   G (digital `Fmax`) and H (health-test cutoffs) all read "N/A — not yet
   designed", and the Challenge #4 pin budget has no health-test alarm or
   register bus to offer.
@@ -199,6 +222,14 @@ Carried over from gf180-trng's DR-0002 unchanged:
   bit can reach a post-failure word;
 - the start-up test re-arms on a trip.
 
+On the edge that trips RCT or APT, the conditioned stream shows no valid:
+`out_valid` is low whether or not a `DATA` read coincides, so the receiver
+counts no conditioned word there. The flush on that edge discards every
+waiting conditioned word, and a word taken on it could not be told apart
+from a good one or marked as the last one before a failure (#1002). A
+simultaneous `DATA` read returns zero. The raw path is never gated and
+still transfers on that edge (§4.5).
+
 **Tightened here** (a deliberate deviation, not an oversight): ungating
 requires **both** a cleared alarm *and* a start-up test that has passed
 since the trip. Neither alone is sufficient. gf180-trng's policy as written
@@ -279,18 +310,218 @@ gating state.
 The whole section, register bus included, is in the 50 kHz sample-clock
 domain. At 50 kHz there is no plausible timing pressure inside the block,
 and a single domain removes every CDC hazard from the part of the design
-that has to be *correct* rather than fast. A real SoC integration wants a
-CDC to a host bus clock; that synchroniser is explicitly out of scope here
+that has to be *correct* rather than fast. The stream receiver samples
+`out_valid` in that domain; its setup budget includes the combinational
+paths described in §4.5. A real SoC integration wants a CDC to a host bus
+clock; that synchroniser is explicitly out of scope here
 (§ "Consequences").
 
-#### 4.4 FIFO depth 4 per path
+#### 4.4 FIFO depth 2 per path
 
-Deliberately small. gf180-trng's own area row (DR-0019/DR-0020, a 2.7× miss
-against its ratified budget) is explicitly tied to FIFO depth, and
-`spec/porting-plan.md` §2.6 warns against inheriting that unresolved
-tension in either direction. Four words is 32 bit-times of consumer slack at
-either path's word rate; deeper is a decision to be made against a measured
-area figure, which does not exist yet.
+Two 32-bit words per path, selected by the operator in #610 and adopted in
+the model (`digital/model/params.py` `FIFO_DEPTH = 2`) and the RTL (both
+memories two entries; #701). From empty at a word boundary, the earlier
+four-word FIFO filled after 128 valid raw bits on the raw path or 1,024
+valid raw bits on the conditioned path after startup. It was small because gf180-trng's own
+area row (DR-0019/DR-0020, a 2.7x miss against its ratified budget) is
+explicitly tied to FIFO depth and `spec/porting-plan.md` §2.6 warns against
+inheriting that unresolved tension in either direction; the measured area
+figure it was waiting for now exists (below).
+
+Timing at 50,000 valid raw bits/s, from an empty FIFO at a word boundary
+(conditioned path counted after start-up completes):
+
+| Path | Word period | Two words full at | First drop (third word, no reads) |
+|---|---|---|---|
+| Raw (32 bits/word) | 0.64 ms | 1.28 ms | 1.92 ms |
+| Conditioned (256 bits/word) | 5.12 ms | 10.24 ms | 15.36 ms |
+
+Behaviour is otherwise unchanged: STATUS field positions and widths
+(levels stay 4-bit fields, now holding 0..2), FIFO order, sticky overflow
+that drops the *incoming* word and keeps both queued words, bus-over-stream
+pop priority, start-up gating, and flush/reset semantics.
+
+Historical November mapping comparison (`sim/digital-synthesis/records/20261123-212218-18490379`,
+klt 0.4.0, yosys 0.67, `sky130_fd_sc_hd` tt_025C_1v80): unconstrained
+2320 -> 1748 cells and 22203.80 -> 16264.35 um2 (-26.75%); 50 kHz-constrained
+22099.95 -> 16179.27 um2 (-26.79%), against record `20260910-001436-a4c3194`.
+The 27.35% figure from the #612 study is a reference measurement only. The
+December replay on the reset-corrected two-word RTL proved both netlists
+sequentially equivalent and matched the RTL and both gate traces to the model
+over all 4,239 cycles. Two-word routed timing and SDF remain pending in #702.
+[Corrected RTL, proof and trace digests](../../sim/digital-synthesis/records/20261203-175028-5587b2ac.md)
+
+The four-word baseline used Yosys 0.69+post with open_pdks `c6d73a35`.
+The original two-word run used Yosys 0.67+post with open_pdks `f6eeac7d`.
+Both used klt 0.4.0 and the same TT Liberty file. Across those records the
+sequential area fell from 11,450.9824 to 8,247.9104 µm². Removing two
+32-bit entries on each of two paths removes 128 reset flops. The baseline
+had 424 `dfrtp_1` and 32 `dfstp_1`. The two-word replay has 296 `dfrtp_1`
+and 32 `dfstp_2`. Each set-flop variant occupies 26.2752 µm² in the shared
+Liberty file. The sequential saving is exactly 128 × 25.024 = 3,203.072
+µm². The remaining measured saving is 2,736.3744 µm² unconstrained and
+2,717.6064 µm² at 50 kHz.
+
+A repeat on Yosys 0.67+post and open_pdks `f6eeac7d` mapped both RTL
+revisions. It reproduced the two-word areas above and gave four-word areas
+of 22,202.5440 µm² unconstrained and 22,099.9456 µm² at 50 kHz. The
+same-toolchain combinational savings are therefore 2,735.1232 and
+2,717.6064 µm² respectively. Both corrected two-word netlists passed
+sequential equivalence and the 4,239-cycle model comparison.
+[Mapping and reproduction](../../sim/digital-synthesis/records/20261203-170822-4eb71307.md)
+
+The register and streaming ports both consume word 0 of the selected queue.
+Depth two is the smallest depth that can hold another word behind it
+(gf180-trng DR-0020). The two-word fill times of 1.28 ms and 10.24 ms
+measure burst tolerance from empty. To avoid the first drop, a pop must
+complete **before** the third arrival at 1.92 ms or 15.36 ms respectively.
+An arrival sees the FIFO before a same-cycle pop. Sustained service must
+then average at least one pop per 0.64 ms raw or 5.12 ms conditioned.
+These millisecond intervals assume 50,000 valid raw bits/s and scale inversely
+with that rate. At the same rate the four-word queues first dropped a word
+at 3.20 ms raw or 25.60 ms conditioned. A mode change (§4.2) now discards up
+to two queued words per path, down from four, as well as any partial raw word
+(up to 31 bits) and partial conditioning block (up to 255 bits).
+
+Each FIFO holds 64 bits. OpenTitan's post-health-test observe FIFO buffers
+1,024 bits. Once full it discards further arrivals until firmware drains the
+FIFO. Here reads free individual slots and a full queue drops incoming words
+and latches overflow. TI's CC2652R exposes one 64-bit result across OUT0/OUT1
+with a ready flag and a refill mechanism. Its register width establishes no
+loss-free raw-capture deadline. The operator selected the shorter service
+windows in #610 on the measured mapped-area tradeoff.
+[OpenTitan ENTROPY_SRC programming guide](https://opentitan.org/book/hw/ip/entropy_src/doc/programmers_guide.html) · [TI CC13x2/CC26x2 TRNG registers](https://software-dl.ti.com/simplelink/esd/simplelink_cc13xx_cc26xx_sdk/7.10.02.23/exports/docs/driverlib_cc13xx_cc26xx/cc13x2_cc26x2/register_descriptions/CPU_MMAP/TRNG.html)
+
+A register host must meet both the first-pop deadline and the sustained word
+period. DR-0011's proposed 50 kHz serial read takes at least 36 clocks per
+word. Even without framing overhead it exceeds the 32-clock raw word period.
+For conditioned output, the 256-clock period leaves time for the transfer,
+but the integration still has to bound host latency.
+
+Before #909 the always-ready streaming receiver starting empty accepted
+0 of 3 raw and 0 of 3 conditioned words. The same stimulus reproduced the
+loss on the four-word RTL and the normative model. Both could pop on the
+enqueue edge before the receiver observed VALID. The earlier four-word
+Interface grade missed this failure because the model and RTL agreed on the
+lost transfers. The EE review also observed duplicate delivery when a
+register read popped the selected FIFO with `out_ready` high: the stream
+and the bus both returned that word, although the FIFO dequeued only once.
+[Receiver measurements](../../sim/digital-rtl-equivalence/records/20261204-045649-e555dda8.md)
+
+**Required pin behavior (#909, implemented 2026-12-25).** The receiver
+accepts `out_data` on every rising clock edge where `out_valid && out_ready`
+were high before the edge. The following trace applies to both paths, using
+`RAW_DATA` for the raw FIFO and `DATA` for the conditioned FIFO:
+
+- With distinct words A then B queued, a successful register read of that
+  FIFO returns A, `out_valid` is low at the pop edge, and the next stream
+  handshake delivers B exactly once.
+- With only A queued, the same read returns A and `out_valid` is low at the
+  pop edge. It stays low until another word arrives.
+
+Both cases are covered on each path by the collision regression in
+`sim/tests/test_digital_section.py` and by the equivalence program, and
+measured on the RTL: the always-ready receiver takes all three words in
+order on each path (`ba463973`, `94769f5b`, `bd70d1a4` raw;
+`5118e124`, `93d29317`, `c0acf36b` conditioned; seed 20260905), and each
+collision delivers every word exactly once.
+[Receiver measurement](../../sim/digital-rtl-equivalence/records/20261225-183954-3efb8ad3.md)
+
+The routed netlist still predates the repair. Replayed against the corrected
+program it differs from the model on 121 of 10,657 cycles, all on the
+streaming port, so interface row 10 stays unmet on the route until the
+depth-2 route is repeated.
+[Route replay](../../sim/digital-functional-verification/records/20261225-183958-3efb8ad3.md)
+
+#### 4.5 Consumer ownership of each FIFO
+
+A register read that pops the **selected** FIFO owns that word on that edge.
+`out_valid` is low on that edge, so the streaming receiver sees no handshake
+and does not count the word as a transfer; the FIFO advances once, the bus
+returns the word, and the receiver's next transfer is the following word,
+exactly once. With A then B queued, a coincident `RAW_DATA` (or `DATA`)
+read returns A, the stream shows no valid on that edge, and its next
+transfer delivers B. A single queued word is therefore delivered once, to
+the register, never twice.
+
+The stream pop is qualified by the port as the receiver saw it before the
+edge. A word this edge enqueues is not a transfer: it is visible after the
+edge and can be taken from the next cycle on. A word the receiver did see is
+taken unless a flush in the same cycle already discarded it (a mode switch
+or `SOFT_RST`). On a health trip the conditioned receiver is never shown a
+valid for that edge in the first place (below).
+
+The claim mirrors the read's own pop condition, evaluated on pre-edge state:
+
+- `RAW_DATA` claims the selected word whenever the raw FIFO is selected and
+  non-empty (raw access is never gated).
+- `DATA` claims it only when the conditioned FIFO is selected, the path is
+  ungated and started up, a word is queued, **and no health test trips on
+  this edge**. On a trip edge the health monitor flushes the conditioned
+  FIFO before the `DATA` read, so the read returns zero and pops nothing.
+- A read of the *other* FIFO, of a non-data register, or a `DATA` read while
+  the raw stream is selected, claims nothing; the other FIFO stays
+  independently readable.
+
+**Health-trip edge (#1002, implemented 2026-12-27).** Independently of any
+register read, `out_valid` is low on the conditioned path on the edge that
+trips RCT or APT, with or without a coincident `DATA` read. The gate flush
+on that edge discards every waiting conditioned word, so there is nothing
+for the receiver to take, and a word accepted there would have been
+indistinguishable from a good one: nothing marks it as the last word before
+a failure, while the `DATA` port returns zero on the same edge. Before
+#1002 the RTL and the model both kept `out_valid` high on that edge and a
+ready receiver took the word (`697f72ba` on the RCT reproduction), which is
+why the equivalence check passed; the record said the same. The raw path is
+never gated: a ready receiver still takes the raw head word on a trip edge.
+Measured on the RCT and the APT trip edge, conditioned and raw, with and
+without a `DATA` read, in the model and the RTL (`TestHealthTripEdge`); the
+RCT trip edge is also two phases of the 12,025-cycle equivalence program.
+
+This puts the bus read strobe and address, and the raw tap (through the
+RCT/APT trip comparison), on the combinational path to `out_valid`. For the
+50 kHz mapping, ABC estimates 4.76 ns for the largest combinational cone at
+TT/25 °C/1.8 V, before placement and wire delay. That figure is a wire-free
+bound on the whole design; it is not an input-to-`out_valid` timing result,
+and no host bus or raw-tap input-arrival window is stated for
+`bus_re`/`bus_addr` or `raw_bit`. Routed input-to-`out_valid` timing across
+corners, against a stated **host bus and raw-tap** input-arrival window and
+the receiver's setup budget, is a **ratification gate** for this interface.
+[Synthesis record](../../sim/digital-synthesis/records/20261225-184200-96e1db4f.md)
+That mapping and the depth-2 route were made from the pre-#1002 RTL; #1002
+adds one term to the `out_valid` cone and does not repeat them.
+
+Register priority gives each word to one consumer even when both request
+it. Repeated register reads can therefore starve the stream. An integration
+that requires fairness or a specific allocation of words can schedule reads
+externally. Replacing the block's register-priority rule would require an
+operator decision on #909. [gf180-trng DR-0013 §3](https://github.com/2AMLogic/gf180-trng/blob/1bea5f46/spec/decision-records/DR-0013-interface-register-map-and-streaming-semantics.md)
+
+Tests: `TestStreamPopQualification.test_register_read_of_the_same_fifo_owns_the_word_raw`
+and `..._conditioned` assert, for A then B queued, that the bus returns A,
+`out_valid` is low on that edge, and the stream's next transfer is B exactly
+once; `test_a_single_queued_word_is_delivered_once_on_a_collision` covers the
+one-word case on both paths; `TestHealthTripEdge` checks the RCT and the APT
+trip edge with the receiver ready, in the model and the RTL, conditioned
+(`out_valid` low, no transfer, `DATA` reads zero) and raw (the head word
+transfers), each with and without a coincident `DATA` read;
+`TestAlwaysReadyStreamingReceiver.test_rtl_streams_every_word_to_an_always_ready_receiver`
+takes the three words on each path from values derived from the input bits.
+The closing phases of `sim/digital-rtl-equivalence/harness/rtl-cosim.py`
+replay the receiver, the coincident flushes, the RCT trip edge with and
+without a `DATA` read, and the register read against the RTL. Every
+testbench that drives the block now applies a cycle's inputs before it
+records `out_valid`.
+
+The depth change also changes the digital leakage term in DR-0018's idle
+survey. At 50 kHz mapping and TT / 25 °C / 1.80 V, that term falls from
+9.9023 to 6.7978 nW. Re-summing the two-word cell inventory at each Liberty
+view gives a worst combined standby estimate of 84.87 µW including the
+125 °C extrapolation. [Idle survey replay](../../sim/ro-array-idle-leakage/records/20261203-170822-4eb71307.md)
+The #909 repair adds 26 cells (1,774 at either constraint). At the same
+view the digital term is 6.8301 nW and the worst combined standby estimate
+85.31 µW including the 125 °C extrapolation, against DR-0018's 200 µW.
+[Idle survey replay](../../sim/ro-array-idle-leakage/records/20261225-184528-b70da6f1.md)
 
 ### 5. The model is normative; the RTL is an implementation
 
@@ -304,18 +535,22 @@ expected values can only confirm what its author already believed.
 
 ### 6. Evidence
 
-Four append-only records, all `level: behavioral`, plus 31 standard-library
-unit tests (`sim/tests/test_digital_section.py`):
+Four append-only records, all `level: behavioral`, plus 52 standard-library
+unit tests (`sim/tests/test_digital_section.py`, 18 of them for the
+streaming port, #909 and #1002):
 
 | Slug | What it establishes |
 |---|---|
 | `sim/digital-health-test-parameters/` | the cutoff table over an `H` grid, the exact degeneracy floor, and the false-alarm/latency consequences at 50 kbps (§2) |
 | `sim/digital-conditioner-equivalence/` | the conditioner is bit-exact against GF(2) long division *and* against `zlib.crc32`, with per-block dependency and flush checked (§3) |
 | `sim/digital-section-behavioral/` | eight experiments over declared synthetic sources: start-up timing, an RCT trip at exactly `C_RCT`, an APT trip on a window boundary, a below-target-`H` source that correctly does *not* trip, a 10⁶-sample false-alarm floor, the raw-never-gated invariant, the ungate conjunction, and mode-switch flush (§2.5, §4) |
-| `sim/digital-rtl-equivalence/` | the RTL matches the normative model on all six observable outputs for all 4239 cycles of a directed program (§5) |
+| `sim/digital-rtl-equivalence/` | record `20261225-183950-3efb8ad3` reports agreement on all six observable outputs over 10,657 cycles on the pre-#1002 RTL (§5). Run `python3 sim/digital-rtl-equivalence/harness/rtl-cosim.py` to compare the current RTL and model over 12,025 cycles in 17 phases. Run `python3 sim/tests/test_digital_section.py` for the directed receiver cases, including RCT and APT trip edges. A fresh equivalence record is tracked as freshness debt. |
 
 Two numbers fall out that other documents were waiting on, both at
-DR-0003's 50 kHz sample clock:
+DR-0003's 50 kHz sample clock. These count valid input samples through word
+formation. An always-ready receiver takes each word in the cycle after it
+completes, so the first stream transfers land one clock later: 0.66 ms raw
+and 25.62 ms conditioned (record `20261225-183954-3efb8ad3`).
 
 - **time to first raw word: 0.64 ms** (32 samples; the raw path is never
   gated, so nothing else is in the way);
@@ -444,7 +679,7 @@ DR-0003's 50 kHz sample clock:
     (conditioning, health tests, interface) exist as designed, executable
     artifacts rather than as targets.
   - `docs/chipalooza/challenge-4-proposal.md` rows F and H move off "N/A —
-    not yet designed" to cited numbers (25.60 ms time-to-first-valid;
+    not yet designed" to cited numbers (25.60 ms to form the first conditioned word;
     `C_RCT` = 81 / `C_APT` = 824, provisional).
   - `spec/porting-plan.md` §3.3's Tier-1 "designed-for-90B" checklist gains
     its continuous-health-test item; raw access and a declared conditioning
@@ -469,8 +704,8 @@ DR-0003's 50 kHz sample clock:
     not retire.
   - **The register bus shares the 50 kHz sample clock.** Any real
     integration needs a CDC that is not designed here.
-  - **The RTL equivalence claim is directed, not exhaustive.** 4239 cycles
-    across eleven named phases, not a formal proof or a constrained-random
+  - **The RTL equivalence claim is directed, not exhaustive.** 10,657 cycles
+    across sixteen named phases, not a formal proof or a constrained-random
     campaign.
   - **No statistical test battery has been run** on any bitstream through
     this section, because there is no bitstream from the real source to run
@@ -493,7 +728,8 @@ DR-0003's 50 kHz sample clock:
     §5 question 1 leaves open whether sky130-trng adopts it at all, so it is
     deliberately absent here rather than half-designed.
   - **A host-clock CDC** for the register bus (§4.3).
-  - **FIFO depth against a measured area figure** (§4.4).
+  - **FIFO depth beyond two words** (§4.4): depth 2 is adopted; any other
+    depth is a new decision against measured area.
 
 - **Revisit if**: issue #21 measures `H` below ~0.1 (the APT
   parameterisation stops being meaningful); synthesis shows the digital

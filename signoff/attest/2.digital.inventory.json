@@ -5,25 +5,26 @@
   "partition": "digital",
   "claim": "committed routed GDS from a committed P&R flow",
   "selectors": [
-    "layout/trng_digital/trng_digital.gds",
-    "layout/trng_digital/trng_digital.def",
-    "layout/trng_digital/trng_digital.routed.v",
-    "digital/flow/place-and-route/pnr-trng-digital-50khz.json",
-    "digital/flow/place-and-route/tool-pins.json",
+    "layout/trng_digital_depth2/trng_digital.gds",
+    "layout/trng_digital_depth2/trng_digital.def",
+    "layout/trng_digital_depth2/trng_digital.routed.v",
+    "digital/flow/place-and-route/depth2/pnr-trng-digital-depth2.json",
+    "digital/flow/place-and-route/depth2/tool-pins.json",
     "sim/digital-pnr/harness/pnr-and-verify.py",
+    "sim/bin/digital_targets.py",
     "layout/bin/_hashing.py",
     "layout/bin/_klt_common.py",
     "sim/digital-pnr/records/*.json"
   ],
-  "member_count": 9,
+  "member_count": 11,
   "members": [
     {
-      "path": "digital/flow/place-and-route/pnr-trng-digital-50khz.json",
-      "sha256": "sha256:97b6cb9123e43cbacb09724dc448ec8e976a78cd46dc85a1580a66fc54232350"
+      "path": "digital/flow/place-and-route/depth2/pnr-trng-digital-depth2.json",
+      "sha256": "sha256:58e9b370eb9f01069b597a522d20f24b995d214e5ca8d03460417bf48d4a48f9"
     },
     {
-      "path": "digital/flow/place-and-route/tool-pins.json",
-      "sha256": "sha256:a8d0a3b5e427452b82d7cfc4099b8ca4ebb77009acaed0de139951ec58374841"
+      "path": "digital/flow/place-and-route/depth2/tool-pins.json",
+      "sha256": "sha256:417053879041b5952e618c852147e33f44e82ecdd2961c1222fa103c25c9c70a"
     },
     {
       "path": "layout/bin/_hashing.py",
@@ -34,24 +35,32 @@
       "sha256": "sha256:449815c2e33195d624996210f7ad4235d236befe841c77b7b0de119196d5f6ec"
     },
     {
-      "path": "layout/trng_digital/trng_digital.def",
-      "sha256": "sha256:55b59c05ed2807a5b023efe4b45dfd9d9d4c68e136907c57c84e39179ef214fa"
+      "path": "layout/trng_digital_depth2/trng_digital.def",
+      "sha256": "sha256:a694df6e9b97a686844145e6554deb408465af0767074062057d0c337bdfb086"
     },
     {
-      "path": "layout/trng_digital/trng_digital.gds",
-      "sha256": "sha256:c65e15818ebb0bf3fb2f59cab63563e88c1acebe32f0e83040c43c9ad87fa750"
+      "path": "layout/trng_digital_depth2/trng_digital.gds",
+      "sha256": "sha256:2280d2111189174a648799d1a8e472ed10379489badeb6c04ef0ffba345a3118"
     },
     {
-      "path": "layout/trng_digital/trng_digital.routed.v",
-      "sha256": "sha256:9f3956848e6e75223f75bd154df905fecbb4e988593e78d1a92e347969fbf37f"
+      "path": "layout/trng_digital_depth2/trng_digital.routed.v",
+      "sha256": "sha256:14abf932edb61fe6db95d12e1deb06ecaa4324b7a2bc06859c3282558381dce7"
+    },
+    {
+      "path": "sim/bin/digital_targets.py",
+      "sha256": "sha256:29996f381445af876df7125da08b397890fc784ed883f026ddff5c30a81fc9c3"
     },
     {
       "path": "sim/digital-pnr/harness/pnr-and-verify.py",
-      "sha256": "sha256:03336a8d4647487cbae4c3dcf90a502abcc6ab86ef9bfee6c03018cc2e8b0993"
+      "sha256": "sha256:a4ed67c2915042a9b395b7a525b8ec95f7c76ba324add3f35aa92f8b971a3870"
     },
     {
       "path": "sim/digital-pnr/records/20261003-212010-fa76b17.json",
       "sha256": "sha256:d475f06534942e7e446eaf9925ed714d787780fcaab190757e5c4e4e62c3f7c0"
+    },
+    {
+      "path": "sim/digital-pnr/records/20261224-050637-ab12ca58.json",
+      "sha256": "sha256:a77b972138c6ca10dd3670bbb58f711d1d1eaa18330735be08dda73875667539"
     }
   ]
 }

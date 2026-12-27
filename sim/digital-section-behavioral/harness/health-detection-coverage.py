@@ -7,7 +7,7 @@ DR-0004 cutoffs, nothing re-derived or relaxed) with serially-correlated and
 quasi-periodic streams whose per-bit min-entropy is known *analytically*, and
 records for each stream: the analytic min-entropy, whether the online tests
 alarm, the detection latency, and what the non-MCV SP 800-90B estimators of
-``sim/raw-bit-min-entropy/analysis/raw-bit-battery.py`` (issue #189) say.
+``sim/bin/bitstream_stats.py`` (issue #189) say.
 
 Families (all seeded, all explicitly synthetic):
 
@@ -56,15 +56,12 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO_ROOT / "digital"))
 sys.path.insert(0, str(REPO_ROOT / "sim" / "bin"))
 
+from bitstream_stats import entropy_estimates  # noqa: E402
 from evidence_record import mint_behavioral_record  # noqa: E402
-from loadmod import load_module  # noqa: E402
 from model import lagcount  # noqa: E402
 from model.health import HealthMonitor  # noqa: E402
 from model.params import C_APT, C_RCT, H_DESIGN, STARTUP_SAMPLES, W_APT  # noqa: E402
-
-_BATTERY = REPO_ROOT / "sim" / "raw-bit-min-entropy" / "analysis" / "raw-bit-battery.py"
-sys.path.insert(0, str(_BATTERY.parent))
-battery = load_module("raw_bit_battery", _BATTERY)
+from raw_bit_volume import load_ts20us_streams, stream_label  # noqa: E402
 
 DEFAULT_SEED = 20261011
 DEFAULT_N = 65536
@@ -139,7 +136,7 @@ def run_health(bits):
 
 def measure(label, family, params, h_true, bits):
     first, which, n_alarm = run_health(bits)
-    est = battery.entropy_estimates(bits)
+    est = entropy_estimates(bits)
     ests = {k: v["h_bits"] for k, v in est["estimators"].items() if v["status"] == "OK"}
     nonmcv = {k: ests[k] for k in NON_MCV if k in ests}
     bind = min(nonmcv, key=nonmcv.get)
@@ -284,7 +281,6 @@ LAG_GRID_L = (8, 16, 32, 64, 128, 256)
 LAG_GRID_W = (1024, 2048, 4096)
 #: configurations whose full per-stream table is reported
 LAG_REPORT = ((32, 4096), (256, 4096))
-_REPLAY = REPO_ROOT / "sim" / "digital-health-test-parameters" / "analysis" / "health-test-replay.py"
 #: configurations replayed over the sky130 behavioural corner streams
 REPLAY_CONFIGS = ((16, 2048), (32, 4096), (256, 4096))
 FA_SAMPLES = 1_000_000
@@ -379,14 +375,12 @@ def false_alarm_run(seed, lags, window, c_override=None, bias_p1=None, n=FA_SAMP
 
 
 def corner_replay():
-    """Lag monitor over the 18 Ts = 20 us sky130 behavioural corner streams (hash-verified loader of the replay analysis)."""
-    sys.path.insert(0, str(_REPLAY.parent))
-    mod = load_module("health_test_replay", _REPLAY)
+    """Lag monitor over the 18 Ts = 20 us sky130 behavioural corner streams (hash-verified loader of `sim/bin/raw_bit_volume.py`)."""
     out = []
-    for st in mod.load_streams():
+    for st in load_ts20us_streams(REPO_ROOT):
         bits = st["bits"]
         v = lagcount.pack(bits)
-        row = {"label": mod.label(st), "h_est": st["h"], "n": len(bits), "cfg": {}}
+        row = {"label": stream_label(st), "h_est": st["h"], "n": len(bits), "cfg": {}}
         for lags, w in REPLAY_CONFIGS:
             hits = lagcount.scan_packed(v, len(bits), lags, w)
             mx = max(lagcount.window_max_counts(v, len(bits), lags, w))

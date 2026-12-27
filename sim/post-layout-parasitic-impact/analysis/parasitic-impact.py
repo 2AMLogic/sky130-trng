@@ -451,7 +451,6 @@ def main(argv: list[str] | None = None) -> int:
     ]
 
     summary_out = {
-        "record_id": rid,
         "slug": "post-layout-parasitic-impact",
         "level": "transistor (derived)",
         "analysis": "sim/post-layout-parasitic-impact/analysis/parasitic-impact.py",
@@ -460,9 +459,6 @@ def main(argv: list[str] | None = None) -> int:
             for deck in (DECK_TIED, DECK_FLOAT, DECK_SOLO)
         }
         | {"numerical_floor": [floor_rid]},
-        "author": args.author,
-        "timestamp_utc": now.isoformat(),
-        "repo_sha": sha,
         **summary,
     }
     if mint_record(

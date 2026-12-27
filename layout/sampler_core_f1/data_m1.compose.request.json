@@ -1,0 +1,508 @@
+{
+  "pdk": {
+    "variant": "sky130A"
+  },
+  "blocks": [
+    {
+      "id": "core",
+      "cell": {
+        "ports": [
+          {
+            "name": "sb_d",
+            "x_um": 6.665,
+            "y_um": 1.2,
+            "layer": {
+              "layer": 67,
+              "datatype": 20
+            },
+            "width_um": 0.17,
+            "direction_deg": 90
+          },
+          {
+            "name": "sb_d_m1",
+            "x_um": 6.665,
+            "y_um": 6.0,
+            "layer": {
+              "layer": 68,
+              "datatype": 20
+            },
+            "width_um": 0.17,
+            "direction_deg": 90
+          },
+          {
+            "name": "sv_d",
+            "x_um": 62.325,
+            "y_um": 1.2,
+            "layer": {
+              "layer": 67,
+              "datatype": 20
+            },
+            "width_um": 0.17,
+            "direction_deg": 90
+          },
+          {
+            "name": "sr1_d",
+            "x_um": 117.985,
+            "y_um": 1.2,
+            "layer": {
+              "layer": 67,
+              "datatype": 20
+            },
+            "width_um": 0.17,
+            "direction_deg": 90
+          },
+          {
+            "name": "sr1_d_m1",
+            "x_um": 117.985,
+            "y_um": 6.0,
+            "layer": {
+              "layer": 68,
+              "datatype": 20
+            },
+            "width_um": 0.17,
+            "direction_deg": 90
+          },
+          {
+            "name": "sr2_d",
+            "x_um": 6.665,
+            "y_um": 24.835,
+            "layer": {
+              "layer": 67,
+              "datatype": 20
+            },
+            "width_um": 0.17,
+            "direction_deg": 90
+          },
+          {
+            "name": "sr2_d_m1",
+            "x_um": 6.665,
+            "y_um": 29.635,
+            "layer": {
+              "layer": 68,
+              "datatype": 20
+            },
+            "width_um": 0.17,
+            "direction_deg": 90
+          },
+          {
+            "name": "sr3_d",
+            "x_um": 62.325,
+            "y_um": 24.835,
+            "layer": {
+              "layer": 67,
+              "datatype": 20
+            },
+            "width_um": 0.17,
+            "direction_deg": 90
+          },
+          {
+            "name": "sr3_d_m1",
+            "x_um": 62.325,
+            "y_um": 29.635,
+            "layer": {
+              "layer": 68,
+              "datatype": 20
+            },
+            "width_um": 0.17,
+            "direction_deg": 90
+          },
+          {
+            "name": "sr4_d",
+            "x_um": 117.985,
+            "y_um": 24.835,
+            "layer": {
+              "layer": 67,
+              "datatype": 20
+            },
+            "width_um": 0.17,
+            "direction_deg": 90
+          },
+          {
+            "name": "sr4_d_m1",
+            "x_um": 117.985,
+            "y_um": 29.635,
+            "layer": {
+              "layer": 68,
+              "datatype": 20
+            },
+            "width_um": 0.17,
+            "direction_deg": 90
+          },
+          {
+            "name": "sv_vdd",
+            "x_um": 62.325,
+            "y_um": 7.0,
+            "layer": {
+              "layer": 68,
+              "datatype": 20
+            },
+            "width_um": 0.17,
+            "direction_deg": 90
+          },
+          {
+            "name": "ro1_tap",
+            "x_um": -0.5,
+            "y_um": 55.27,
+            "layer": {
+              "layer": 68,
+              "datatype": 20
+            },
+            "width_um": 0.17,
+            "direction_deg": 270
+          },
+          {
+            "name": "ro1_esc_m1",
+            "x_um": 165.0,
+            "y_um": 40.0,
+            "layer": {
+              "layer": 68,
+              "datatype": 20
+            },
+            "width_um": 0.17,
+            "direction_deg": 90
+          },
+          {
+            "name": "ro4_tap",
+            "x_um": 215.4,
+            "y_um": 57.27,
+            "layer": {
+              "layer": 68,
+              "datatype": 20
+            },
+            "width_um": 0.17,
+            "direction_deg": 270
+          },
+          {
+            "name": "ro4_esc_m1",
+            "x_um": 215.4,
+            "y_um": 41.2,
+            "layer": {
+              "layer": 68,
+              "datatype": 20
+            },
+            "width_um": 0.17,
+            "direction_deg": 270
+          },
+          {
+            "name": "ro2_tap",
+            "x_um": 20.5,
+            "y_um": 55.77,
+            "layer": {
+              "layer": 68,
+              "datatype": 20
+            },
+            "width_um": 0.17,
+            "direction_deg": 180
+          },
+          {
+            "name": "ro2_esc_m1",
+            "x_um": 0.3,
+            "y_um": 55.77,
+            "layer": {
+              "layer": 68,
+              "datatype": 20
+            },
+            "width_um": 0.17,
+            "direction_deg": 0
+          },
+          {
+            "name": "ro3_tap",
+            "x_um": 28.47,
+            "y_um": 56.27,
+            "layer": {
+              "layer": 68,
+              "datatype": 20
+            },
+            "width_um": 0.17,
+            "direction_deg": 180
+          },
+          {
+            "name": "ro3_hop_e",
+            "x_um": 21.6,
+            "y_um": 56.27,
+            "layer": {
+              "layer": 68,
+              "datatype": 20
+            },
+            "width_um": 0.17,
+            "direction_deg": 0
+          },
+          {
+            "name": "ro3_hop_w",
+            "x_um": 19.5,
+            "y_um": 56.27,
+            "layer": {
+              "layer": 68,
+              "datatype": 20
+            },
+            "width_um": 0.17,
+            "direction_deg": 180
+          },
+          {
+            "name": "ro3_esc_m1",
+            "x_um": 1.3,
+            "y_um": 56.27,
+            "layer": {
+              "layer": 68,
+              "datatype": 20
+            },
+            "width_um": 0.17,
+            "direction_deg": 0
+          },
+          {
+            "name": "xo_y",
+            "x_um": 66.375,
+            "y_um": 72.855,
+            "layer": {
+              "layer": 67,
+              "datatype": 20
+            },
+            "width_um": 0.42,
+            "direction_deg": 90
+          },
+          {
+            "name": "xo_m1",
+            "x_um": 66.375,
+            "y_um": 74.255,
+            "layer": {
+              "layer": 68,
+              "datatype": 20
+            },
+            "width_um": 0.42,
+            "direction_deg": 90
+          },
+          {
+            "name": "xo_dip_e",
+            "x_um": 38.2,
+            "y_um": 76.135,
+            "layer": {
+              "layer": 68,
+              "datatype": 20
+            },
+            "width_um": 0.17,
+            "direction_deg": 0
+          },
+          {
+            "name": "xo_dip_w",
+            "x_um": 36.5,
+            "y_um": 76.135,
+            "layer": {
+              "layer": 68,
+              "datatype": 20
+            },
+            "width_um": 0.17,
+            "direction_deg": 180
+          }
+        ],
+        "cell_name": "place_array",
+        "gds_path": "place_array.gds"
+      }
+    }
+  ],
+  "placement": {
+    "strategy": "explicit",
+    "order": [
+      "core"
+    ],
+    "origins_um": {
+      "core": {
+        "x": 0.0,
+        "y": 0.0
+      }
+    }
+  },
+  "routing": {
+    "layer_role": "metal2",
+    "width_um": 0.17
+  },
+  "connectivity": [
+    {
+      "net": "sb_d_stub",
+      "pins": [
+        {
+          "block": "core",
+          "port": "sb_d"
+        },
+        {
+          "block": "core",
+          "port": "sb_d_m1"
+        }
+      ]
+    },
+    {
+      "net": "sv_d_vdd_tie",
+      "pins": [
+        {
+          "block": "core",
+          "port": "sv_d"
+        },
+        {
+          "block": "core",
+          "port": "sv_vdd"
+        }
+      ]
+    },
+    {
+      "net": "sr1_d_stub",
+      "pins": [
+        {
+          "block": "core",
+          "port": "sr1_d"
+        },
+        {
+          "block": "core",
+          "port": "sr1_d_m1"
+        }
+      ]
+    },
+    {
+      "net": "sr2_d_stub",
+      "pins": [
+        {
+          "block": "core",
+          "port": "sr2_d"
+        },
+        {
+          "block": "core",
+          "port": "sr2_d_m1"
+        }
+      ]
+    },
+    {
+      "net": "sr3_d_stub",
+      "pins": [
+        {
+          "block": "core",
+          "port": "sr3_d"
+        },
+        {
+          "block": "core",
+          "port": "sr3_d_m1"
+        }
+      ]
+    },
+    {
+      "net": "sr4_d_stub",
+      "pins": [
+        {
+          "block": "core",
+          "port": "sr4_d"
+        },
+        {
+          "block": "core",
+          "port": "sr4_d_m1"
+        }
+      ]
+    },
+    {
+      "net": "ro1_esc",
+      "pins": [
+        {
+          "block": "core",
+          "port": "ro1_tap"
+        },
+        {
+          "block": "core",
+          "port": "ro1_esc_m1"
+        }
+      ],
+      "waypoints_um": [
+        [
+          -0.5,
+          55.27
+        ],
+        [
+          -0.5,
+          40.0
+        ],
+        [
+          165.0,
+          40.0
+        ]
+      ]
+    },
+    {
+      "net": "ro4_esc",
+      "pins": [
+        {
+          "block": "core",
+          "port": "ro4_tap"
+        },
+        {
+          "block": "core",
+          "port": "ro4_esc_m1"
+        }
+      ]
+    },
+    {
+      "net": "ro2_esc",
+      "pins": [
+        {
+          "block": "core",
+          "port": "ro2_tap"
+        },
+        {
+          "block": "core",
+          "port": "ro2_esc_m1"
+        }
+      ]
+    },
+    {
+      "net": "ro3_esc_e",
+      "pins": [
+        {
+          "block": "core",
+          "port": "ro3_tap"
+        },
+        {
+          "block": "core",
+          "port": "ro3_hop_e"
+        }
+      ]
+    },
+    {
+      "net": "ro3_esc_w",
+      "pins": [
+        {
+          "block": "core",
+          "port": "ro3_hop_w"
+        },
+        {
+          "block": "core",
+          "port": "ro3_esc_m1"
+        }
+      ]
+    },
+    {
+      "net": "xo_stub",
+      "pins": [
+        {
+          "block": "core",
+          "port": "xo_y"
+        },
+        {
+          "block": "core",
+          "port": "xo_m1"
+        }
+      ]
+    },
+    {
+      "net": "xo_dip",
+      "pins": [
+        {
+          "block": "core",
+          "port": "xo_dip_e"
+        },
+        {
+          "block": "core",
+          "port": "xo_dip_w"
+        }
+      ]
+    }
+  ],
+  "pins": [],
+  "options": {
+    "cell_name": "data_m1",
+    "output": "data_m1.gds"
+  }
+}

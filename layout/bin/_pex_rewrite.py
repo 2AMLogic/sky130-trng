@@ -43,6 +43,20 @@ offers two thin drivers over the same card-renaming core:
   and only element-card node tokens are renamed, so the rewritten file
   stays a drop-in ``klt sim`` netlist.
 
+The ngspice ``+``-line fold
+---------------------------
+
+:func:`join_continuations` is the repo's one ``+`` fold (#638's shared home;
+#881 and #470 moved the remaining per-script loops onto it) and
+:func:`fold_header` is its header-only read. A reader that folds a whole
+text uses the former. One that reads only a ``.subckt`` header and must
+leave the body's lines where they are -- ``compose_whole_lib``'s
+``parse_spice_pins``, ``verify_whole_lib``'s ``top_pins``, ``make-netlist.py``'s
+``canonicalise``, ``make-requests.py``'s ``_subckt_ports`` -- takes the
+header's tokens and the index where it ends from the latter. Do not grow a
+third: each private loop folded a ``+`` line onto whatever sat above it, so
+a port after a comment was folded into the comment, or dropped, unnoticed.
+
 Import it the way ``_gds_geometry`` / ``_klt_common`` are imported -- put
 this file's directory on ``sys.path`` and import by bare module name::
 
@@ -55,6 +69,7 @@ from __future__ import annotations
 
 import re
 import sys
+from collections.abc import Sequence
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -70,17 +85,97 @@ GEOM_PARAMS = ("L", "W", "AS", "AD", "PS", "PD", "NRD", "NRS")
 DEFAULT_REMEDY = "add one to the cell's descriptor entry"
 
 
+def _continuation_body(line: str) -> str | None:
+    """The text after a line-leading ``+``, or ``None`` when *line* is not a
+    continuation line. Leading whitespace before the ``+`` is accepted."""
+    stripped = line.lstrip()
+    return stripped[1:].strip() if stripped.startswith("+") else None
+
+
+def _is_filler(line: str) -> bool:
+    """True for a blank line or a ``*`` comment line: kept in the output,
+    never folded onto."""
+    stripped = line.lstrip()
+    return not stripped or stripped.startswith("*")
+
+
+def _fold(lines: Sequence[str], first: int = 0) -> tuple[list[str], list[int]]:
+    """The one ``+`` fold: ``(entries, ends)``.
+
+    ``entries`` holds one item per logical line, in the order of the lines
+    they start on: comment and blank lines right-stripped, cards with their
+    ``+`` lines folded in. ``ends[k]`` is the index of the first line after
+    entry ``k``'s span: the next line for a comment or blank line, the line
+    after the last ``+`` for a card. ``first`` is the index of ``lines[0]``
+    in the caller's list, so ``ends`` and the line number in the error name
+    the caller's lines, not the slice.
+    """
+    entries: list[str] = []
+    ends: list[int] = []
+    last_card: int | None = None
+    for i, raw in enumerate(lines):
+        body = _continuation_body(raw)
+        if body is None:
+            entries.append(raw.rstrip())
+            ends.append(first + i + 1)
+            if not _is_filler(raw):
+                last_card = len(entries) - 1
+            continue
+        if last_card is None:
+            raise BuildError(
+                f"netlist starts with a continuation line: '+' on line "
+                f"{first + i + 1} has no card before it"
+            )
+        entries[last_card] = entries[last_card].rstrip() + " " + body
+        ends[last_card] = first + i + 1
+    return entries, ends
+
+
 def join_continuations(text: str) -> list[str]:
-    """Fold ngspice ``+`` continuation lines into their logical line."""
-    out: list[str] = []
-    for raw in text.splitlines():
-        if raw.startswith("+"):
-            if not out:
-                raise BuildError("netlist starts with a continuation line")
-            out[-1] = out[-1].rstrip() + " " + raw[1:].strip()
-        else:
-            out.append(raw.rstrip())
-    return out
+    """Fold ngspice ``+`` continuation lines into their logical line.
+
+    The repo's one ``+`` fold; :func:`fold_header` is the header-only read
+    of the same rules. Three rules:
+
+    - a ``+`` line folds onto the last card before it that is neither blank
+      nor a ``*`` comment, however many comment or blank lines sit between;
+      those comment and blank lines stay in the output, in place;
+    - a ``+`` line with no card before it -- at the start of the text, or
+      after only comments and blank lines -- is a :class:`BuildError`;
+    - leading whitespace before the ``+`` is accepted.
+
+    A comment or blank line is never a fold target: a continuation's words
+    can only land on a card.
+    """
+    return _fold(text.splitlines())[0]
+
+
+def fold_header(lines: Sequence[str], start: int) -> tuple[list[str], int]:
+    """Tokens of the card at ``lines[start]`` with its ``+`` lines folded in,
+    and the index of the first line after that card.
+
+    The header-only read, for a caller that rewrites a ``.subckt`` header
+    and must leave every body line where it is: it needs the header's
+    tokens and where the header ends, not a folded text. Same rules as
+    :func:`join_continuations`, by the same code: a ``+`` line joins the
+    card across any comment or blank lines between (those lines are part of
+    the card's span and contribute no tokens), leading whitespace before
+    the ``+`` is accepted, and a ``+`` line with no card before it is a
+    :class:`BuildError`. A card with no ``+`` line after it ends at the
+    next line, blank or not. *lines* is read, never rewritten.
+    """
+    if _is_filler(lines[start]):
+        raise BuildError(
+            f"line {start + 1} is a comment or blank line, "
+            "not the start of a card"
+        )
+    stop = start + 1
+    while stop < len(lines) and (
+        _is_filler(lines[stop]) or _continuation_body(lines[stop]) is not None
+    ):
+        stop += 1
+    entries, ends = _fold(lines[start:stop], first=start)
+    return entries[0].split(), ends[0]
 
 
 class Renamer:

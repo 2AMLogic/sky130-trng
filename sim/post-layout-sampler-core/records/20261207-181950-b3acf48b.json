@@ -1,0 +1,208 @@
+{
+  "record_id": "20261207-181950-b3acf48b",
+  "slug": "post-layout-sampler-core",
+  "claim": "The extracted-leg readings of raw_bit, raw_valid, ring_bit1 and ring_bit2 in the Ts = 20 us reports under corners/ts20u-* were taken from PEX library 2aad0267... and reported under the wrong sampler names. Re-read under the design's port names, raw_valid reads VDD at both temperatures and the LOW x_snap_valid at ff / 125 C (issue #865) is the xo sampler's raw_bit. The thirteen 2026-09-08 records were measured on an earlier library and are not affected.",
+  "level": "transistor (re-read of committed klt sim reports; no new simulation)",
+  "supersedes": "(none)",
+  "issue": 942,
+  "testbench": "sim/post-layout-sampler-core/testbench/tb_post_layout_sampler_core.spice",
+  "pvt": {
+    "process": "ff",
+    "temp_c": [
+      -40.0,
+      125.0
+    ],
+    "vdd_v": 1.98
+  },
+  "re_reads": [
+    "sim/post-layout-sampler-core/corners/ts20u-m40C-1.98V",
+    "sim/post-layout-sampler-core/corners/ts20u-125C-1.98V"
+  ],
+  "inputs": {
+    "lvs": {
+      "path": "layout/sampler_core/lvs.json",
+      "sha256": "67a22bba3312460ce746db2b5f47a8fb351c2746b32ac8c972868fbdcbf1dd76",
+      "status": "match"
+    },
+    "descriptor": {
+      "path": "layout/pex-sampler-core/pex.json",
+      "sha256": "4ea4844b22f806128c72f7f6370bf197d7fad7ee61b25563c1631d4312699dfe"
+    },
+    "library": {
+      "path": "layout/pex-sampler-core/sampler_core_pex.spice",
+      "sha256": "19b865ab8d245e7e392ea12611fdfec994310dad19e620552484974ec0db93b5"
+    },
+    "misnamed_library_sha256": "2aad0267cba9c927a33ab2adfc9f869f962137ac089393a3a79b59d950f05521",
+    "fleet_wiring_snapshot": {
+      "path": "sim/sampler-core-sizing-study/analysis/fleet-wiring.json",
+      "sha256": "ac99e38faa381dea1b09f422570908916c2de80b1ae88112c8ef7b08b16d4cb8"
+    }
+  },
+  "misnamed_port_to_designed_port": {
+    "ring_bit4": "ring_bit4",
+    "ring_bit3": "ring_bit3",
+    "ring_bit2": "ring_bit1",
+    "ring_bit1": "raw_valid",
+    "raw_valid": "raw_bit",
+    "raw_bit": "ring_bit2"
+  },
+  "library_trace_input_to_port": {
+    "xo": "raw_bit",
+    "vdd": "raw_valid",
+    "ro1": "ring_bit1",
+    "ro2": "ring_bit2",
+    "ro3": "ring_bit3",
+    "ro4": "ring_bit4"
+  },
+  "raw_valid_min_v": 1.782,
+  "reports": [
+    {
+      "name": "ts20u-m40C-1.98V",
+      "path": "sim/post-layout-sampler-core/corners/ts20u-m40C-1.98V",
+      "report_sha256": "44e0935bd1e6351d9b3c7b75444c10e59d798f5683c8679a4799c2bcda0a0db7",
+      "fleet_job_ids": [
+        "klt-sim-a84860581d91"
+      ],
+      "process": "ff",
+      "temperature_c": -40.0,
+      "netlist_sha256": "36342ad55f4ec1c3a290aa455275e2fb03f791011833a66a0d412faf3b5100b9",
+      "pex_lib_sha256": "2aad0267cba9c927a33ab2adfc9f869f962137ac089393a3a79b59d950f05521",
+      "corner_status_as_recorded": "pass",
+      "snap_valid_status_as_recorded": "pass",
+      "as_recorded": {
+        "raw_bit": 1.979992910252,
+        "raw_valid": 1.980000434483,
+        "ring_bit1": 1.979999992442,
+        "ring_bit2": 1.258000570597e-07,
+        "ring_bit3": 1.980002262936,
+        "ring_bit4": 1.97999822669
+      },
+      "reread": {
+        "ring_bit4": 1.97999822669,
+        "ring_bit3": 1.980002262936,
+        "ring_bit1": 1.258000570597e-07,
+        "raw_valid": 1.979999992442,
+        "raw_bit": 1.980000434483,
+        "ring_bit2": 1.979992910252
+      },
+      "raw_valid_high_reread": true
+    },
+    {
+      "name": "ts20u-125C-1.98V",
+      "path": "sim/post-layout-sampler-core/corners/ts20u-125C-1.98V",
+      "report_sha256": "0cbfdbb280d16ba34b32efb21893396f652fde31022e70e319af7e72229b0adf",
+      "fleet_job_ids": [
+        "klt-sim-4019827a62fe"
+      ],
+      "process": "ff",
+      "temperature_c": 125.0,
+      "netlist_sha256": "36342ad55f4ec1c3a290aa455275e2fb03f791011833a66a0d412faf3b5100b9",
+      "pex_lib_sha256": "2aad0267cba9c927a33ab2adfc9f869f962137ac089393a3a79b59d950f05521",
+      "corner_status_as_recorded": "pass",
+      "snap_valid_status_as_recorded": "pass",
+      "as_recorded": {
+        "raw_bit": 1.979999788142,
+        "raw_valid": 0.0003967781204152,
+        "ring_bit1": 1.979999671212,
+        "ring_bit2": 1.979999478554,
+        "ring_bit3": 1.979999514965,
+        "ring_bit4": 1.979999728389
+      },
+      "reread": {
+        "ring_bit4": 1.979999728389,
+        "ring_bit3": 1.979999514965,
+        "ring_bit1": 1.979999478554,
+        "raw_valid": 1.979999671212,
+        "raw_bit": 0.0003967781204152,
+        "ring_bit2": 1.979999788142
+      },
+      "raw_valid_high_reread": true
+    }
+  ],
+  "raw_valid_high_in_every_report": true,
+  "snap_valid_failures_as_recorded": [],
+  "historical_records": [
+    {
+      "record_id": "20260908-032156-ef0db50",
+      "pex_lib_sha256": "2bad455e86e882ad47c42e4a62c44c7edb0ab5c78f02d00b0e2a75b995dad4f4",
+      "measured_on_misnamed_library": false
+    },
+    {
+      "record_id": "20260908-035408-ef0db50",
+      "pex_lib_sha256": "2bad455e86e882ad47c42e4a62c44c7edb0ab5c78f02d00b0e2a75b995dad4f4",
+      "measured_on_misnamed_library": false
+    },
+    {
+      "record_id": "20260908-042911-ef0db50",
+      "pex_lib_sha256": "2bad455e86e882ad47c42e4a62c44c7edb0ab5c78f02d00b0e2a75b995dad4f4",
+      "measured_on_misnamed_library": false
+    },
+    {
+      "record_id": "20260908-050034-ef0db50",
+      "pex_lib_sha256": "2bad455e86e882ad47c42e4a62c44c7edb0ab5c78f02d00b0e2a75b995dad4f4",
+      "measured_on_misnamed_library": false
+    },
+    {
+      "record_id": "20260908-053634-ef0db50",
+      "pex_lib_sha256": "2bad455e86e882ad47c42e4a62c44c7edb0ab5c78f02d00b0e2a75b995dad4f4",
+      "measured_on_misnamed_library": false
+    },
+    {
+      "record_id": "20260908-072726-084e7fa",
+      "pex_lib_sha256": "2bad455e86e882ad47c42e4a62c44c7edb0ab5c78f02d00b0e2a75b995dad4f4",
+      "measured_on_misnamed_library": false
+    },
+    {
+      "record_id": "20260908-072728-084e7fa",
+      "pex_lib_sha256": "2bad455e86e882ad47c42e4a62c44c7edb0ab5c78f02d00b0e2a75b995dad4f4",
+      "measured_on_misnamed_library": false
+    },
+    {
+      "record_id": "20260908-072730-084e7fa",
+      "pex_lib_sha256": "2bad455e86e882ad47c42e4a62c44c7edb0ab5c78f02d00b0e2a75b995dad4f4",
+      "measured_on_misnamed_library": false
+    },
+    {
+      "record_id": "20260908-072732-084e7fa",
+      "pex_lib_sha256": "2bad455e86e882ad47c42e4a62c44c7edb0ab5c78f02d00b0e2a75b995dad4f4",
+      "measured_on_misnamed_library": false
+    },
+    {
+      "record_id": "20260908-072735-084e7fa",
+      "pex_lib_sha256": "2bad455e86e882ad47c42e4a62c44c7edb0ab5c78f02d00b0e2a75b995dad4f4",
+      "measured_on_misnamed_library": false
+    },
+    {
+      "record_id": "20260908-072737-084e7fa",
+      "pex_lib_sha256": "2bad455e86e882ad47c42e4a62c44c7edb0ab5c78f02d00b0e2a75b995dad4f4",
+      "measured_on_misnamed_library": false
+    },
+    {
+      "record_id": "20260908-072739-084e7fa",
+      "pex_lib_sha256": "2bad455e86e882ad47c42e4a62c44c7edb0ab5c78f02d00b0e2a75b995dad4f4",
+      "measured_on_misnamed_library": false
+    },
+    {
+      "record_id": "20260908-072741-084e7fa",
+      "pex_lib_sha256": "2bad455e86e882ad47c42e4a62c44c7edb0ab5c78f02d00b0e2a75b995dad4f4",
+      "measured_on_misnamed_library": false
+    }
+  ],
+  "formal_pex_597": {
+    "run": "sim/pex-sampler-core/runs/20261121-001303-7330672",
+    "alias_map": "sim/pex-sampler-core/net-aliases.json",
+    "alias_map_sha256": "76b51344d9f28d4e72164842e792570c0a9cb56471c6eab6e4d505029ca418d5",
+    "carries_the_stale_table": true,
+    "outputs_are_ports_of_the_extracted_netlist": [],
+    "rows_reading_the_outputs": [
+      "sampler_reset_max_v"
+    ],
+    "sampler_reset_max_v_is_max_over_the_six": true,
+    "rows_affected": [],
+    "netlist_sha256": "6caa036367ac187fd19e6596a3845a58605e2530a9b258c9607ef82932db744f"
+  },
+  "author": "loom-builder@sky130-trng",
+  "timestamp_utc": "2026-12-07T18:19:50.788602+00:00",
+  "repo_sha": "b3acf48b",
+  "repo_dirty": false
+}

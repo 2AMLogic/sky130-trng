@@ -2,20 +2,21 @@
   "kind": "generic",
   "metrics": {
     "counts": {
-      "met": 6,
-      "not measured": 1,
+      "met": 5,
+      "not measured": 2,
       "unmet": 3
     },
     "open_rows": [
       "Raw rate",
       "Raw min-entropy per bit",
       "Power",
-      "Area"
+      "Area",
+      "Interface"
     ],
     "overall": "fail"
   },
   "schema_version": 1,
   "source": "signoff/characterization-report.json",
   "status": "fail",
-  "summary": "characterization report overall=fail: 6 met, 3 unmet, 1 not measured of 10 spec targets (simulation-derived, provisional until silicon)"
+  "summary": "characterization report overall=fail: 5 met, 3 unmet, 2 not measured of 10 spec targets (simulation-derived, provisional until silicon)"
 }

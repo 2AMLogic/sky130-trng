@@ -1,0 +1,2542 @@
+{
+  "schema_version": 4,
+  "netlist": {
+    "path": null,
+    "scope": "external"
+  },
+  "status": "pass",
+  "corner_count": 1,
+  "passed": 1,
+  "failed": 0,
+  "errored": 0,
+  "inconclusive": 0,
+  "diagnostic_counts": {
+    "by_code": {},
+    "by_severity": {},
+    "corners_with_diagnostics": 0
+  },
+  "metrics": {
+    "sim__corner__count": 1,
+    "sim__corner__passed_count": 1,
+    "sim__corner__failed_count": 0,
+    "sim__corner__errored_count": 0,
+    "sim__corner__inconclusive_count": 0
+  },
+  "environment": {
+    "engine": "ngspice",
+    "engine_version": "47",
+    "ngspice_binary": "/usr/local/bin/ngspice",
+    "engine_build": {
+      "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******",
+      "binary_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e",
+      "probe": "ok",
+      "reason": null
+    },
+    "ngspice_init": {
+      "source": "runner",
+      "lines": null,
+      "sha256": null
+    },
+    "models_lib": {
+      "path": null,
+      "scope": "external"
+    },
+    "models_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+    "models_lib_sha256_scope": "client",
+    "netlist_sha256": "99125a35454b3f950641854c721c7412d7a73c79da48b46e8c8755f753809432",
+    "netlist_sha256_scope": "client-at-collection",
+    "netlist_closure": [
+      {
+        "path": null,
+        "scope": "external",
+        "sha256": "99125a35454b3f950641854c721c7412d7a73c79da48b46e8c8755f753809432"
+      }
+    ],
+    "netlist_closure_scope": "staged",
+    "netlist_identity": "sha256:bdc674325a32526916f7c98a616f3a6c307d866571fc46cd3855492ca7b60dec",
+    "netlist_source": "extracted",
+    "remote": {
+      "provider": "aws-batch-fleet",
+      "job_id": "klt-sim-90bf04796c51",
+      "image_profile": "sim",
+      "region": "us-east-1",
+      "instance_type": "m6i.4xlarge",
+      "lifecycle": "spot",
+      "spot": true,
+      "state": "done",
+      "exit_code": "0",
+      "concurrency": "1",
+      "physical_cores": "8",
+      "elapsed_seconds": 2639,
+      "client_submitted_at": null,
+      "client_launched_at": null,
+      "client_status_terminal_at": "2026-12-19T22:17:13.349235Z",
+      "client_collected_at": "2026-12-19T22:17:14.553048Z",
+      "runner_netlist_closure": [
+        {
+          "sha256": "99125a35454b3f950641854c721c7412d7a73c79da48b46e8c8755f753809432"
+        }
+      ],
+      "netlist_closure_verified_by": "worker",
+      "runner_klt_version": "0.10.0",
+      "client_klt_version": "0.10.8.dev196+g9f3d9b03a87f",
+      "runner_compatibility": "match",
+      "runner_request_features": {
+        "required": [
+          "options.ngspice_init"
+        ],
+        "missing": [],
+        "status": "supported"
+      },
+      "worker_environment": {
+        "capture": "ok",
+        "simulator": {
+          "requested_binary": "ngspice",
+          "binary_source": "PATH",
+          "selected_path": "/usr/local/bin/ngspice",
+          "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******\n",
+          "version_probe": "ok",
+          "binary_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e"
+        },
+        "pdk": {
+          "variant": "sky130A",
+          "root": "/opt/pdk",
+          "stamp_scheme": "sources-sha256",
+          "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67",
+          "stamp_text": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+          "models_staged": false,
+          "stamp_scope": "executed",
+          "install": null,
+          "store_layout": "flat"
+        },
+        "cpu_model": "Intel(R) Xeon(R) Platinum 8375C CPU @ 2.90GHz",
+        "omp_num_threads": null,
+        "image_manifest": null,
+        "model_inputs": null,
+        "diagnostics": [],
+        "pdk_stamp_comparison": {
+          "status": "match"
+        },
+        "ngspice_init": {
+          "source": "request",
+          "lines": [
+            "set measureprec=12",
+            "set numdgt=12"
+          ],
+          "sha256": "sha256:4acb9f3e5de5df4b02db857db8264286c7f6f0dfeb862f210f24fdf04df7084d"
+        },
+        "threads_per_worker": null,
+        "engine_build_comparison": {
+          "status": "mismatch",
+          "warning": "the worker's ngspice --version banner differs from the local binary's; build options (e.g. FFT linkage) may differ, so results derived from them can differ from a local run",
+          "digest": "mismatch"
+        }
+      },
+      "runner_model_inputs": null,
+      "runner_models_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+      "runner_corner_section_libs": null,
+      "runner_osdi_preload": null,
+      "models_lib_comparison": {
+        "status": "match"
+      }
+    },
+    "engine_host": "worker",
+    "client_engine_build": {
+      "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Fri Nov 13 23:19:32 UTC 2026\n******",
+      "binary_sha256": "39ca1adb826660324c3626f72bd946ec40704f0f3fc8e243c623f76e24b3eee2",
+      "probe": "ok",
+      "reason": null
+    },
+    "backend": {
+      "resolved": "batch",
+      "source": "flag",
+      "requested": "batch"
+    },
+    "timeout_preflight_warning": "options.timeout_s (3480s) looks implausible for a tran analysis with ~8.08e+05 timepoints (50p step, 40.4u window) -- even 50 timepoints/s (a generous floor, not a real engine-rate estimate) would need 1.62e+04s per corner. This is only a coarse, advisory pre-grid heuristic -- it does not block the sweep, and a plausible-looking budget can still turn out to be too short in practice."
+  },
+  "coverage": {
+    "corners_simulated": 1,
+    "measurements_declared": 74,
+    "measurements_with_limits": 2,
+    "unrecognized_limit_keys": [],
+    "schema_version": 1,
+    "known": true,
+    "checked": [
+      "limit:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"s_snap_valid\",\"min\"]",
+      "limit:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"x_snap_valid\",\"min\"]",
+      "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"s_ib_act\"]/observation",
+      "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"s_ib_hi\"]/observation",
+      "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"s_ib_lo\"]/observation",
+      "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"s_ib_rst\"]/observation",
+      "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"s_ir1_act\"]/observation",
+      "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"s_ir1_hi\"]/observation",
+      "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"s_ir1_lo\"]/observation",
+      "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"s_ir1_rst\"]/observation",
+      "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"s_ir2_act\"]/observation",
+      "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"s_ir2_hi\"]/observation",
+      "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"s_ir2_lo\"]/observation",
+      "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"s_ir2_rst\"]/observation",
+      "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"s_ir3_act\"]/observation",
+      "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"s_ir3_hi\"]/observation",
+      "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"s_ir3_lo\"]/observation",
+      "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"s_ir3_rst\"]/observation",
+      "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"s_ir4_act\"]/observation",
+      "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"s_ir4_hi\"]/observation",
+      "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"s_ir4_lo\"]/observation",
+      "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"s_ir4_rst\"]/observation",
+      "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"s_r1a\"]/observation",
+      "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"s_r1b\"]/observation",
+      "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"s_r2a\"]/observation",
+      "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"s_r2b\"]/observation",
+      "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"s_r3a\"]/observation",
+      "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"s_r3b\"]/observation",
+      "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"s_r4a\"]/observation",
+      "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"s_r4b\"]/observation",
+      "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"s_snap_bit\"]/observation",
+      "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"s_snap_bit1\"]/observation",
+      "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"s_snap_bit2\"]/observation",
+      "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"s_snap_bit3\"]/observation",
+      "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"s_snap_bit4\"]/observation",
+      "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"s_xo_avg\"]/observation",
+      "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"s_xo_max\"]/observation",
+      "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"s_xo_min\"]/observation",
+      "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"x_ib_act\"]/observation",
+      "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"x_ib_hi\"]/observation",
+      "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"x_ib_lo\"]/observation",
+      "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"x_ib_rst\"]/observation",
+      "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"x_ir1_act\"]/observation",
+      "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"x_ir1_hi\"]/observation",
+      "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"x_ir1_lo\"]/observation",
+      "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"x_ir1_rst\"]/observation",
+      "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"x_ir2_act\"]/observation",
+      "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"x_ir2_hi\"]/observation",
+      "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"x_ir2_lo\"]/observation",
+      "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"x_ir2_rst\"]/observation",
+      "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"x_ir3_act\"]/observation",
+      "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"x_ir3_hi\"]/observation",
+      "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"x_ir3_lo\"]/observation",
+      "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"x_ir3_rst\"]/observation",
+      "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"x_ir4_act\"]/observation",
+      "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"x_ir4_hi\"]/observation",
+      "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"x_ir4_lo\"]/observation",
+      "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"x_ir4_rst\"]/observation",
+      "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"x_r1a\"]/observation",
+      "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"x_r1b\"]/observation",
+      "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"x_r2a\"]/observation",
+      "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"x_r2b\"]/observation",
+      "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"x_r3a\"]/observation",
+      "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"x_r3b\"]/observation",
+      "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"x_r4a\"]/observation",
+      "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"x_r4b\"]/observation",
+      "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"x_snap_bit\"]/observation",
+      "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"x_snap_bit1\"]/observation",
+      "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"x_snap_bit2\"]/observation",
+      "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"x_snap_bit3\"]/observation",
+      "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"x_snap_bit4\"]/observation",
+      "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"x_xo_avg\"]/observation",
+      "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"x_xo_max\"]/observation",
+      "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"x_xo_min\"]/observation"
+    ],
+    "skipped": [],
+    "inapplicable": [
+      {
+        "id": "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"s_ib_act\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"s_ib_hi\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"s_ib_lo\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"s_ib_rst\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"s_ir1_act\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"s_ir1_hi\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"s_ir1_lo\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"s_ir1_rst\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"s_ir2_act\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"s_ir2_hi\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"s_ir2_lo\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"s_ir2_rst\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"s_ir3_act\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"s_ir3_hi\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"s_ir3_lo\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"s_ir3_rst\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"s_ir4_act\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"s_ir4_hi\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"s_ir4_lo\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"s_ir4_rst\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"s_r1a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"s_r1b\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"s_r2a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"s_r2b\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"s_r3a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"s_r3b\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"s_r4a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"s_r4b\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"s_snap_bit\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"s_snap_bit1\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"s_snap_bit2\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"s_snap_bit3\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"s_snap_bit4\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"s_xo_avg\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"s_xo_max\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"s_xo_min\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"x_ib_act\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"x_ib_hi\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"x_ib_lo\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"x_ib_rst\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"x_ir1_act\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"x_ir1_hi\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"x_ir1_lo\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"x_ir1_rst\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"x_ir2_act\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"x_ir2_hi\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"x_ir2_lo\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"x_ir2_rst\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"x_ir3_act\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"x_ir3_hi\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"x_ir3_lo\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"x_ir3_rst\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"x_ir4_act\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"x_ir4_hi\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"x_ir4_lo\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"x_ir4_rst\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"x_r1a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"x_r1b\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"x_r2a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"x_r2b\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"x_r3a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"x_r3b\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"x_r4a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"x_r4b\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"x_snap_bit\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"x_snap_bit1\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"x_snap_bit2\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"x_snap_bit3\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"x_snap_bit4\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"x_xo_avg\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"x_xo_max\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C\",\"x_xo_min\"]/limits",
+        "reason": "characterization_without_limits"
+      }
+    ],
+    "unknown": [],
+    "nothing_checked": false,
+    "nothing_checked_reasons": []
+  },
+  "provenance": {
+    "klt_version": "0.10.8.dev196+g9f3d9b03a87f",
+    "klt_git_commit": "9f3d9b03a87f8646a5c77e115e3ce6824d249e85",
+    "klt_reinstall_spec": "klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@9f3d9b03a87f8646a5c77e115e3ce6824d249e85",
+    "klayout_version": "0.30.14",
+    "pdk": {
+      "name": "sky130A",
+      "source": "search root: ~/.ciel",
+      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+      "install": {
+        "sha256": "655ebdc75356ff8fc848a3238e6216453dfa3bbcbd8caa34ae4f3298156abeb8",
+        "version": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+        "via": "artifact-broker",
+        "synced": "2026-12-04T04:00:57Z"
+      },
+      "store_layout": "manager_family"
+    },
+    "deck": {
+      "name": "sky130.lib.spice",
+      "content_hash": "sha256:48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+      "released": false
+    },
+    "input": {
+      "content_hash": "sha256:99125a35454b3f950641854c721c7412d7a73c79da48b46e8c8755f753809432",
+      "role": "netlist"
+    }
+  },
+  "measurements": [
+    {
+      "name": "x_ir1_rst",
+      "unit": "A",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -1.737340263452e-05,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -1.737340263452e-05
+      },
+      "max": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -1.737340263452e-05
+      }
+    },
+    {
+      "name": "x_ir1_act",
+      "unit": "A",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -1.737351891612e-05,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -1.737351891612e-05
+      },
+      "max": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -1.737351891612e-05
+      }
+    },
+    {
+      "name": "x_ir1_lo",
+      "unit": "A",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -1.737069787882e-05,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -1.737069787882e-05
+      },
+      "max": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -1.737069787882e-05
+      }
+    },
+    {
+      "name": "x_ir1_hi",
+      "unit": "A",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -1.737632326946e-05,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -1.737632326946e-05
+      },
+      "max": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -1.737632326946e-05
+      }
+    },
+    {
+      "name": "x_ir2_rst",
+      "unit": "A",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -1.812721742948e-05,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -1.812721742948e-05
+      },
+      "max": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -1.812721742948e-05
+      }
+    },
+    {
+      "name": "x_ir2_act",
+      "unit": "A",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -1.812413699626e-05,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -1.812413699626e-05
+      },
+      "max": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -1.812413699626e-05
+      }
+    },
+    {
+      "name": "x_ir2_lo",
+      "unit": "A",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -1.81218729019e-05,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -1.81218729019e-05
+      },
+      "max": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -1.81218729019e-05
+      }
+    },
+    {
+      "name": "x_ir2_hi",
+      "unit": "A",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -1.812641347675e-05,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -1.812641347675e-05
+      },
+      "max": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -1.812641347675e-05
+      }
+    },
+    {
+      "name": "x_ir3_rst",
+      "unit": "A",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -1.888240076109e-05,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -1.888240076109e-05
+      },
+      "max": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -1.888240076109e-05
+      }
+    },
+    {
+      "name": "x_ir3_act",
+      "unit": "A",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -1.887646223849e-05,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -1.887646223849e-05
+      },
+      "max": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -1.887646223849e-05
+      }
+    },
+    {
+      "name": "x_ir3_lo",
+      "unit": "A",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -1.887446648781e-05,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -1.887446648781e-05
+      },
+      "max": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -1.887446648781e-05
+      }
+    },
+    {
+      "name": "x_ir3_hi",
+      "unit": "A",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -1.887846215839e-05,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -1.887846215839e-05
+      },
+      "max": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -1.887846215839e-05
+      }
+    },
+    {
+      "name": "x_ir4_rst",
+      "unit": "A",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -1.953528660275e-05,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -1.953528660275e-05
+      },
+      "max": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -1.953528660275e-05
+      }
+    },
+    {
+      "name": "x_ir4_act",
+      "unit": "A",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -1.954131081715e-05,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -1.954131081715e-05
+      },
+      "max": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -1.954131081715e-05
+      }
+    },
+    {
+      "name": "x_ir4_lo",
+      "unit": "A",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -1.953867240455e-05,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -1.953867240455e-05
+      },
+      "max": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -1.953867240455e-05
+      }
+    },
+    {
+      "name": "x_ir4_hi",
+      "unit": "A",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -1.954392368536e-05,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -1.954392368536e-05
+      },
+      "max": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -1.954392368536e-05
+      }
+    },
+    {
+      "name": "x_ib_rst",
+      "unit": "A",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -0.0002054759560275,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -0.0002054759560275
+      },
+      "max": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -0.0002054759560275
+      }
+    },
+    {
+      "name": "x_ib_act",
+      "unit": "A",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -0.0002243956293782,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -0.0002243956293782
+      },
+      "max": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -0.0002243956293782
+      }
+    },
+    {
+      "name": "x_ib_lo",
+      "unit": "A",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -0.0001882612690485,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -0.0001882612690485
+      },
+      "max": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -0.0001882612690485
+      }
+    },
+    {
+      "name": "x_ib_hi",
+      "unit": "A",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -0.0002605307440997,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -0.0002605307440997
+      },
+      "max": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -0.0002605307440997
+      }
+    },
+    {
+      "name": "x_r1a",
+      "unit": "s",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 1.327390055373e-08,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 1.327390055373e-08
+      },
+      "max": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 1.327390055373e-08
+      }
+    },
+    {
+      "name": "x_r1b",
+      "unit": "s",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 6.720565165276e-08,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 6.720565165276e-08
+      },
+      "max": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 6.720565165276e-08
+      }
+    },
+    {
+      "name": "x_r2a",
+      "unit": "s",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 1.295792038138e-08,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 1.295792038138e-08
+      },
+      "max": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 1.295792038138e-08
+      }
+    },
+    {
+      "name": "x_r2b",
+      "unit": "s",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 6.441775096042e-08,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 6.441775096042e-08
+      },
+      "max": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 6.441775096042e-08
+      }
+    },
+    {
+      "name": "x_r3a",
+      "unit": "s",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 1.268137700148e-08,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 1.268137700148e-08
+      },
+      "max": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 1.268137700148e-08
+      }
+    },
+    {
+      "name": "x_r3b",
+      "unit": "s",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 6.17118475918e-08,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 6.17118475918e-08
+      },
+      "max": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 6.17118475918e-08
+      }
+    },
+    {
+      "name": "x_r4a",
+      "unit": "s",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 1.2359625875e-08,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 1.2359625875e-08
+      },
+      "max": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 1.2359625875e-08
+      }
+    },
+    {
+      "name": "x_r4b",
+      "unit": "s",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 5.976276278607e-08,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 5.976276278607e-08
+      },
+      "max": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 5.976276278607e-08
+      }
+    },
+    {
+      "name": "x_xo_max",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 2.009860907742,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 2.009860907742
+      },
+      "max": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 2.009860907742
+      }
+    },
+    {
+      "name": "x_xo_min",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -0.02000571191017,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -0.02000571191017
+      },
+      "max": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -0.02000571191017
+      }
+    },
+    {
+      "name": "x_xo_avg",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 0.9513020571367,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 0.9513020571367
+      },
+      "max": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 0.9513020571367
+      }
+    },
+    {
+      "name": "x_snap_bit",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 1.979988343276,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 1.979988343276
+      },
+      "max": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 1.979988343276
+      }
+    },
+    {
+      "name": "x_snap_valid",
+      "unit": "V",
+      "limits": {
+        "min": 1.782
+      },
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 1.979999668415,
+        "margin": 0.19799966841500005
+      },
+      "min": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 1.979999668415
+      },
+      "max": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 1.979999668415
+      }
+    },
+    {
+      "name": "x_snap_bit1",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 1.979999840442,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 1.979999840442
+      },
+      "max": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 1.979999840442
+      }
+    },
+    {
+      "name": "x_snap_bit2",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 0.0003951603460672,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 0.0003951603460672
+      },
+      "max": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 0.0003951603460672
+      }
+    },
+    {
+      "name": "x_snap_bit3",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 1.979999761521,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 1.979999761521
+      },
+      "max": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 1.979999761521
+      }
+    },
+    {
+      "name": "x_snap_bit4",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 1.979999146022,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 1.979999146022
+      },
+      "max": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 1.979999146022
+      }
+    },
+    {
+      "name": "s_ir1_rst",
+      "unit": "A",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -2.04870291681e-05,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -2.04870291681e-05
+      },
+      "max": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -2.04870291681e-05
+      }
+    },
+    {
+      "name": "s_ir1_act",
+      "unit": "A",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -2.046199927026e-05,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -2.046199927026e-05
+      },
+      "max": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -2.046199927026e-05
+      }
+    },
+    {
+      "name": "s_ir1_lo",
+      "unit": "A",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -2.043181817405e-05,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -2.043181817405e-05
+      },
+      "max": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -2.043181817405e-05
+      }
+    },
+    {
+      "name": "s_ir1_hi",
+      "unit": "A",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -2.049218163155e-05,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -2.049218163155e-05
+      },
+      "max": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -2.049218163155e-05
+      }
+    },
+    {
+      "name": "s_ir2_rst",
+      "unit": "A",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -2.150535440342e-05,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -2.150535440342e-05
+      },
+      "max": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -2.150535440342e-05
+      }
+    },
+    {
+      "name": "s_ir2_act",
+      "unit": "A",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -2.147857273535e-05,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -2.147857273535e-05
+      },
+      "max": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -2.147857273535e-05
+      }
+    },
+    {
+      "name": "s_ir2_lo",
+      "unit": "A",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -2.14478319741e-05,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -2.14478319741e-05
+      },
+      "max": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -2.14478319741e-05
+      }
+    },
+    {
+      "name": "s_ir2_hi",
+      "unit": "A",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -2.150928546468e-05,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -2.150928546468e-05
+      },
+      "max": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -2.150928546468e-05
+      }
+    },
+    {
+      "name": "s_ir3_rst",
+      "unit": "A",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -2.251395476247e-05,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -2.251395476247e-05
+      },
+      "max": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -2.251395476247e-05
+      }
+    },
+    {
+      "name": "s_ir3_act",
+      "unit": "A",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -2.248560383123e-05,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -2.248560383123e-05
+      },
+      "max": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -2.248560383123e-05
+      }
+    },
+    {
+      "name": "s_ir3_lo",
+      "unit": "A",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -2.24494726484e-05,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -2.24494726484e-05
+      },
+      "max": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -2.24494726484e-05
+      }
+    },
+    {
+      "name": "s_ir3_hi",
+      "unit": "A",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -2.252173292099e-05,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -2.252173292099e-05
+      },
+      "max": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -2.252173292099e-05
+      }
+    },
+    {
+      "name": "s_ir4_rst",
+      "unit": "A",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -2.352415221992e-05,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -2.352415221992e-05
+      },
+      "max": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -2.352415221992e-05
+      }
+    },
+    {
+      "name": "s_ir4_act",
+      "unit": "A",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -2.350924817522e-05,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -2.350924817522e-05
+      },
+      "max": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -2.350924817522e-05
+      }
+    },
+    {
+      "name": "s_ir4_lo",
+      "unit": "A",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -2.349388640818e-05,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -2.349388640818e-05
+      },
+      "max": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -2.349388640818e-05
+      }
+    },
+    {
+      "name": "s_ir4_hi",
+      "unit": "A",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -2.352461493045e-05,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -2.352461493045e-05
+      },
+      "max": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -2.352461493045e-05
+      }
+    },
+    {
+      "name": "s_ib_rst",
+      "unit": "A",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -0.0001817603167839,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -0.0001817603167839
+      },
+      "max": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -0.0001817603167839
+      }
+    },
+    {
+      "name": "s_ib_act",
+      "unit": "A",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -0.0001992471731299,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -0.0001992471731299
+      },
+      "max": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -0.0001992471731299
+      }
+    },
+    {
+      "name": "s_ib_lo",
+      "unit": "A",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -0.0001608674410574,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -0.0001608674410574
+      },
+      "max": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -0.0001608674410574
+      }
+    },
+    {
+      "name": "s_ib_hi",
+      "unit": "A",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -0.0002376275041804,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -0.0002376275041804
+      },
+      "max": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -0.0002376275041804
+      }
+    },
+    {
+      "name": "s_r1a",
+      "unit": "s",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 1.134357902154e-08,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 1.134357902154e-08
+      },
+      "max": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 1.134357902154e-08
+      }
+    },
+    {
+      "name": "s_r1b",
+      "unit": "s",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 3.515752030085e-08,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 3.515752030085e-08
+      },
+      "max": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 3.515752030085e-08
+      }
+    },
+    {
+      "name": "s_r2a",
+      "unit": "s",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 1.096586086301e-08,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 1.096586086301e-08
+      },
+      "max": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 1.096586086301e-08
+      }
+    },
+    {
+      "name": "s_r2b",
+      "unit": "s",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 3.319767265788e-08,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 3.319767265788e-08
+      },
+      "max": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 3.319767265788e-08
+      }
+    },
+    {
+      "name": "s_r3a",
+      "unit": "s",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 1.061635001647e-08,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 1.061635001647e-08
+      },
+      "max": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 1.061635001647e-08
+      }
+    },
+    {
+      "name": "s_r3b",
+      "unit": "s",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 3.142266333109e-08,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 3.142266333109e-08
+      },
+      "max": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 3.142266333109e-08
+      }
+    },
+    {
+      "name": "s_r4a",
+      "unit": "s",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 1.02908443262e-08,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 1.02908443262e-08
+      },
+      "max": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 1.02908443262e-08
+      }
+    },
+    {
+      "name": "s_r4b",
+      "unit": "s",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 2.97801500872e-08,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 2.97801500872e-08
+      },
+      "max": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 2.97801500872e-08
+      }
+    },
+    {
+      "name": "s_xo_max",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 2.079928763023,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 2.079928763023
+      },
+      "max": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 2.079928763023
+      }
+    },
+    {
+      "name": "s_xo_min",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -0.1432120442798,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -0.1432120442798
+      },
+      "max": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": -0.1432120442798
+      }
+    },
+    {
+      "name": "s_xo_avg",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 0.9662594777225,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 0.9662594777225
+      },
+      "max": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 0.9662594777225
+      }
+    },
+    {
+      "name": "s_snap_bit",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 0.0004467656064582,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 0.0004467656064582
+      },
+      "max": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 0.0004467656064582
+      }
+    },
+    {
+      "name": "s_snap_valid",
+      "unit": "V",
+      "limits": {
+        "min": 1.782
+      },
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 1.979999647966,
+        "margin": 0.197999647966
+      },
+      "min": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 1.979999647966
+      },
+      "max": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 1.979999647966
+      }
+    },
+    {
+      "name": "s_snap_bit1",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 1.980003108726,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 1.980003108726
+      },
+      "max": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 1.980003108726
+      }
+    },
+    {
+      "name": "s_snap_bit2",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 1.979989551598,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 1.979989551598
+      },
+      "max": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 1.979989551598
+      }
+    },
+    {
+      "name": "s_snap_bit3",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 1.979998732539,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 1.979998732539
+      },
+      "max": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 1.979998732539
+      }
+    },
+    {
+      "name": "s_snap_bit4",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 0.0004120603925842,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 0.0004120603925842
+      },
+      "max": {
+        "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+        "value": 0.0004120603925842
+      }
+    }
+  ],
+  "corners": [
+    {
+      "corner_id": "ff/Vdd=1.980_Vddp=1.980_Vddr1=1.980_Vddr2=1.980_Vddr3=1.980_Vddr4=1.980_Vddrp1=1.980_Vddrp2=1.980_Vddrp3=1.980_Vddrp4=1.980V/125C",
+      "process": "ff",
+      "supply_v": {
+        "Vddrp1": 1.98,
+        "Vddrp2": 1.98,
+        "Vddrp3": 1.98,
+        "Vddrp4": 1.98,
+        "Vddp": 1.98,
+        "Vddr1": 1.98,
+        "Vddr2": 1.98,
+        "Vddr3": 1.98,
+        "Vddr4": 1.98,
+        "Vdd": 1.98
+      },
+      "temperature_c": 125.0,
+      "status": "pass",
+      "runtime_s": 2627.126,
+      "peak_rss_bytes": 812609536,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "x_ir1_rst",
+          "value": -1.737340263452e-05,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "x_ir1_act",
+          "value": -1.737351891612e-05,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "x_ir1_lo",
+          "value": -1.737069787882e-05,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "x_ir1_hi",
+          "value": -1.737632326946e-05,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "x_ir2_rst",
+          "value": -1.812721742948e-05,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "x_ir2_act",
+          "value": -1.812413699626e-05,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "x_ir2_lo",
+          "value": -1.81218729019e-05,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "x_ir2_hi",
+          "value": -1.812641347675e-05,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "x_ir3_rst",
+          "value": -1.888240076109e-05,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "x_ir3_act",
+          "value": -1.887646223849e-05,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "x_ir3_lo",
+          "value": -1.887446648781e-05,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "x_ir3_hi",
+          "value": -1.887846215839e-05,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "x_ir4_rst",
+          "value": -1.953528660275e-05,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "x_ir4_act",
+          "value": -1.954131081715e-05,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "x_ir4_lo",
+          "value": -1.953867240455e-05,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "x_ir4_hi",
+          "value": -1.954392368536e-05,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "x_ib_rst",
+          "value": -0.0002054759560275,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "x_ib_act",
+          "value": -0.0002243956293782,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "x_ib_lo",
+          "value": -0.0001882612690485,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "x_ib_hi",
+          "value": -0.0002605307440997,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "x_r1a",
+          "value": 1.327390055373e-08,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "x_r1b",
+          "value": 6.720565165276e-08,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "x_r2a",
+          "value": 1.295792038138e-08,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "x_r2b",
+          "value": 6.441775096042e-08,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "x_r3a",
+          "value": 1.268137700148e-08,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "x_r3b",
+          "value": 6.17118475918e-08,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "x_r4a",
+          "value": 1.2359625875e-08,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "x_r4b",
+          "value": 5.976276278607e-08,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "x_xo_max",
+          "value": 2.009860907742,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "x_xo_min",
+          "value": -0.02000571191017,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "x_xo_avg",
+          "value": 0.9513020571367,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "x_snap_bit",
+          "value": 1.979988343276,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "x_snap_valid",
+          "value": 1.979999668415,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.19799966841500005
+        },
+        {
+          "name": "x_snap_bit1",
+          "value": 1.979999840442,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "x_snap_bit2",
+          "value": 0.0003951603460672,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "x_snap_bit3",
+          "value": 1.979999761521,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "x_snap_bit4",
+          "value": 1.979999146022,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "s_ir1_rst",
+          "value": -2.04870291681e-05,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "s_ir1_act",
+          "value": -2.046199927026e-05,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "s_ir1_lo",
+          "value": -2.043181817405e-05,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "s_ir1_hi",
+          "value": -2.049218163155e-05,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "s_ir2_rst",
+          "value": -2.150535440342e-05,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "s_ir2_act",
+          "value": -2.147857273535e-05,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "s_ir2_lo",
+          "value": -2.14478319741e-05,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "s_ir2_hi",
+          "value": -2.150928546468e-05,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "s_ir3_rst",
+          "value": -2.251395476247e-05,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "s_ir3_act",
+          "value": -2.248560383123e-05,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "s_ir3_lo",
+          "value": -2.24494726484e-05,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "s_ir3_hi",
+          "value": -2.252173292099e-05,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "s_ir4_rst",
+          "value": -2.352415221992e-05,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "s_ir4_act",
+          "value": -2.350924817522e-05,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "s_ir4_lo",
+          "value": -2.349388640818e-05,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "s_ir4_hi",
+          "value": -2.352461493045e-05,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "s_ib_rst",
+          "value": -0.0001817603167839,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "s_ib_act",
+          "value": -0.0001992471731299,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "s_ib_lo",
+          "value": -0.0001608674410574,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "s_ib_hi",
+          "value": -0.0002376275041804,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "s_r1a",
+          "value": 1.134357902154e-08,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "s_r1b",
+          "value": 3.515752030085e-08,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "s_r2a",
+          "value": 1.096586086301e-08,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "s_r2b",
+          "value": 3.319767265788e-08,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "s_r3a",
+          "value": 1.061635001647e-08,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "s_r3b",
+          "value": 3.142266333109e-08,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "s_r4a",
+          "value": 1.02908443262e-08,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "s_r4b",
+          "value": 2.97801500872e-08,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "s_xo_max",
+          "value": 2.079928763023,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "s_xo_min",
+          "value": -0.1432120442798,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "s_xo_avg",
+          "value": 0.9662594777225,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "s_snap_bit",
+          "value": 0.0004467656064582,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "s_snap_valid",
+          "value": 1.979999647966,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.197999647966
+        },
+        {
+          "name": "s_snap_bit1",
+          "value": 1.980003108726,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "s_snap_bit2",
+          "value": 1.979989551598,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "s_snap_bit3",
+          "value": 1.979998732539,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "s_snap_bit4",
+          "value": 0.0004120603925842,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "/tmp/loom-nt/da655dc00ef04891/issue-921-collect-bxkndfl0/ff_Vdd1p980_Vddp1p980_Vddr11p980_Vddr21p980_Vddr31p980_Vddr41p980_Vddrp11p980_Vd_ee4fef36d171/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/tmp/loom-nt/da655dc00ef04891/issue-921-collect-bxkndfl0/ff_Vdd1p980_Vddp1p980_Vddr11p980_Vddr21p980_Vddr31p980_Vddr41p980_Vddrp11p980_Vd_ee4fef36d171/corner.cir"
+      },
+      "monte_carlo": null
+    }
+  ],
+  "diagnostics": [
+    {
+      "code": "batch_ngspice_init_unverified",
+      "severity": "warning",
+      "feature": "options.ngspice_init",
+      "simulator_application": "unverified",
+      "jobs": [
+        {
+          "job_id": "klt-sim-90bf04796c51",
+          "fleet_index": null,
+          "request_identity": "digest_reported"
+        }
+      ],
+      "message": "Worker reports do not confirm that ngspice applied options.ngspice_init. Jobs marked digest_reported reported the requested init contents. For jobs marked unverified, the request identity is also unknown."
+    }
+  ]
+}

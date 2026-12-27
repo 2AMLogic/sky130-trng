@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Unit tests for `sim/raw-bit-min-entropy/analysis/raw-bit-battery.py`.
+"""Unit tests for `sim/raw-bit-min-entropy/analysis/raw-bit-battery.py` and
+the shared statistics library it reduces with, `sim/bin/bitstream_stats.py`.
 
 Standard library only, no simulator::
 
@@ -8,6 +9,12 @@ Standard library only, no simulator::
 Synthetic streams: ideal (seeded PRNG), biased, serially correlated,
 periodic.  Each battery test must reject its targeted defect and pass ideal
 input at alpha = 0.01; short input must be INSUFFICIENT, never PASS.
+
+The only conditional case in the three issue #190 suites (this file,
+`test_raw_bit_entropy.py` and `test_digital_section.py`) is
+`test_report_on_real_record_is_insufficient`: with no campaign record on the
+tree it reports an explicit "no campaign record" skip -- a skip, not a silent
+pass.
 """
 
 from __future__ import annotations
@@ -15,8 +22,8 @@ from __future__ import annotations
 import hashlib
 import io
 import json
-import math
 import random
+import re
 import sys
 import tempfile
 import os
@@ -27,11 +34,13 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 _PATH = REPO_ROOT / "sim" / "raw-bit-min-entropy" / "analysis" / "raw-bit-battery.py"
 sys.path.insert(0, os.path.join(REPO_ROOT, "sim", "bin"))
+sys.path.insert(0, os.path.join(REPO_ROOT, "design"))
 from loadmod import load_module  # noqa: E402
-import replay_equal  # noqa: E402
+from _test_check import imports_of, sim_campaign_sources  # noqa: E402
+import bitstream_stats  # noqa: E402
+import raw_bit_volume  # noqa: E402
 B = load_module("raw_bit_battery", _PATH)
-brb = load_module("behavioral_raw_bit",
-                  REPO_ROOT / "sim/raw-bit-volume-campaign/behavioral_raw_bit.py")
+from raw_bit_model import pack_hex  # noqa: E402  (issue #797: the shared model library, not the CLI)
 
 
 def ideal(n, seed=1):
@@ -119,6 +128,54 @@ class TestBatteryRejectsDefects(unittest.TestCase):
         self.assertEqual(bad["tests"]["monobit"]["status"], "FAIL")
 
 
+class TestSerialPairEvaluatedOnce(unittest.TestCase):
+    """Issue #765: both serial rows are columns of one `_serial` pair
+    evaluation per eligible segment; below the floors the pair is never
+    invoked."""
+
+    def _run_counting(self, bits, segment_len=None):
+        orig = bitstream_stats._serial
+        calls = []
+
+        def counting(bs):
+            calls.append(len(bs))
+            return orig(bs)
+
+        bitstream_stats._serial = counting
+        try:
+            res = B.run_battery(bits, segment_len=segment_len)
+        finally:
+            bitstream_stats._serial = orig
+        return res, calls
+
+    def test_one_serial_call_per_eligible_segment(self):
+        bits = ideal(40 * 512, seed=11)
+        res, calls = self._run_counting(bits, segment_len=512)
+        self.assertEqual(calls, [512] * 40)  # one per segment, not per row
+        segs = [bits[i:i + 512] for i in range(0, len(bits), 512)]
+        for i, seg in enumerate(segs):
+            p1, p2 = bitstream_stats._serial(seg)
+            self.assertEqual(res["tests"]["serial_1"]["p_values"][i], p1)
+            self.assertEqual(res["tests"]["serial_2"]["p_values"][i], p2)
+        single = ideal(20000, seed=12)
+        res1, calls1 = self._run_counting(single)
+        self.assertEqual(calls1, [20000])  # single sequence: one call
+        self.assertEqual(res1["tests"]["serial_1"]["p_values"],
+                         [bitstream_stats._serial(single)[0]])
+        self.assertEqual(res1["tests"]["serial_2"]["p_values"],
+                         [bitstream_stats._serial(single)[1]])
+
+    def test_no_serial_calls_below_the_floors(self):
+        cases = ((ideal(127, seed=13), None),         # below the serial min_n
+                 (ideal(9 * 8192, seed=14), 8192))    # below MIN_SEGMENTS
+        for bits, seg in cases:
+            res, calls = self._run_counting(bits, segment_len=seg)
+            self.assertEqual(calls, [])
+            for name in ("serial_1", "serial_2"):
+                self.assertEqual(res["tests"][name]["status"], "INSUFFICIENT")
+                self.assertNotIn("p_values", res["tests"][name])
+
+
 class TestMinimumLengthGuards(unittest.TestCase):
     def test_short_input_insufficient_not_pass(self):
         res = B.run_battery(ideal(24))
@@ -200,7 +257,7 @@ class TestRecordCaveat(unittest.TestCase):
                       B.entropy_estimates(ideal(10))["caveat"])
 
     def test_report_on_real_record_is_insufficient(self):
-        recs = B.raw_bit_entropy.campaign_records(B.RECORDS_DIR)
+        recs = B.campaign_records(B.RECORDS_DIR)
         if not recs:
             self.skipTest("no campaign record")
         body, summary = B.analyse_record(recs[-1])
@@ -231,7 +288,7 @@ class TestVolumeAdapter(unittest.TestCase):
         self.streams = []
         for i, ts in enumerate(("Ts20us", "Ts100ns")):
             bits = ideal(self.N, seed=10 + i)
-            text = brb.pack_hex(bits)
+            text = pack_hex(bits)
             name = f"bits_tt_{ts}.hex.txt"
             (self.runs / name).write_text(text + "\n")
             self.streams.append({
@@ -281,10 +338,10 @@ class TestVolumeAdapter(unittest.TestCase):
         row = self.streams[0]
         bits = B.load_stream(self.runs / row["file"], row["n"], row["sha256_hex"])
         self.assertEqual(len(bits), self.N)
-        self.assertEqual(brb.pack_hex(bits) + "\n", (self.runs / row["file"]).read_text())
+        self.assertEqual(pack_hex(bits) + "\n", (self.runs / row["file"]).read_text())
         # same text without the newline hashes identically (newline excluded)
         f = self.runs / "nonl.txt"
-        f.write_text(brb.pack_hex(bits))
+        f.write_text(pack_hex(bits))
         self.assertEqual(B.load_stream(f, row["n"], row["sha256_hex"]), bits)
 
     def test_rejections(self):
@@ -412,39 +469,71 @@ class TestVolumeAdapter(unittest.TestCase):
         self.assertEqual(len(list(B.RECORDS_DIR.glob("*.json"))), 1)
 
 
-class ReplayTolerance(unittest.TestCase):
-    """Issue #659: `--check` replays the payload through sim/bin/replay_equal.py.
+class TestSharedStatsLibrary(unittest.TestCase):
+    """Issue #794: the pure statistics live in `sim/bin/bitstream_stats.py`.
+    The campaigns that reach them import them from there instead of executing
+    `raw-bit-battery.py` / `raw-bit-entropy.py` by path."""
 
-    The battery's chi-square and estimator constructs are float `sum()`s;
-    builtin `sum()` is naive on CPython <= 3.11 and compensated on >= 3.12,
-    so the committed volume record minted on 3.12 failed its own replay on
-    all 18/18 streams under 3.11 semantics before this."""
+    def test_library_is_stdlib_only(self):
+        self.assertEqual(imports_of(REPO_ROOT / "sim" / "bin" / "bitstream_stats.py")[0],
+                         {"__future__", "math", "collections"})
 
-    def test_uses_the_shared_rule(self):
-        self.assertIs(B.replay_equal, replay_equal.replay_equal)
+    def test_cli_reexports_the_library(self):
+        for name in ("ALPHA", "MIN_SEGMENTS", "TUPLE_CAP", "SOURCE_NOTE",
+                     "run_battery", "entropy_estimates", "render_detail_tables",
+                     "format_binding", "_failed", "igamc", "t_monobit",
+                     "t_runs"):
+            self.assertIs(getattr(B, name), getattr(bitstream_stats, name), name)
 
-    def test_replay_gate_absorbs_the_cpython_sum_split_and_still_bites(self):
-        # `t_longest_run`'s chi construct (m = 8): counts against the table's
-        # inexact decimal probabilities, sized so the naive and compensated
-        # reductions of the same terms differ.
-        nb = 831
-        counts = [195, 314, 175, 147]
-        _, _, _, probs = B._LONGEST[8]
-        terms = [(c - nb * p) ** 2 / (nb * p) for c, p in zip(counts, probs)]
-        chi_naive = 0.0
-        for t in terms:
-            chi_naive += t
-        chi_fsum = math.fsum(terms)
-        self.assertNotEqual(chi_naive, chi_fsum)
-        self.assertTrue(B.replay_equal(chi_naive, chi_fsum))
-        self.assertFalse(B.replay_equal(chi_fsum, chi_fsum * (1 + 1e-6)))
-        self.assertTrue(B.replay_equal(chi_fsum, chi_fsum * (1 + 1e-12)))
+    def test_cli_imports_the_record_helpers_from_the_shared_reader(self):
+        for name in ("campaign_records", "extract_sequence"):
+            self.assertIs(getattr(B, name), getattr(raw_bit_volume, name), name)
+        self.assertFalse(hasattr(B, "raw_bit_entropy"))
+        src = _PATH.read_text()
+        for needle in ("load_module", "loadmod", "raw_bit_entropy"):
+            self.assertNotIn(needle, src, needle)
 
-    def test_zero_versus_tiny_is_a_difference_no_absolute_floor(self):
-        self.assertFalse(B.replay_equal(0.0, 5e-324))
-        self.assertFalse(B.replay_equal(0.0, 1e-20))
-        self.assertFalse(B.replay_equal(1e-20, 0.0))
-        self.assertTrue(B.replay_equal(0.0, -0.0))
+    def test_library_analyse_stream_takes_an_explicit_segment_len(self):
+        with self.assertRaises(TypeError):
+            bitstream_stats.analyse_stream(ideal(512 * 12))
+
+    #: every script that reduces a bitstream with the battery or the MCV estimator
+    CALLERS = (
+        "sim/raw-bit-min-entropy/analysis/raw-bit-battery.py",
+        "sim/raw-bit-min-entropy/analysis/raw-bit-entropy.py",
+        "sim/digital-section-behavioral/harness/health-detection-coverage.py",
+        "sim/digital-conditioned-output/analysis/conditioned-output.py",
+        "sim/local-mismatch-monte-carlo/reduce.py",
+        "sim/wake-up-transient/restart_matrix.py",
+    )
+
+    def test_every_caller_imports_the_library(self):
+        for rel in self.CALLERS:
+            with self.subTest(caller=rel):
+                self.assertRegex((REPO_ROOT / rel).read_text(),
+                                 r"(?m)^from bitstream_stats import ")
+
+    BY_PATH = re.compile(
+        r"load_module\(\s*['\"](?:raw_bit_(?:battery|entropy)|health_test_replay)['\"]")
+
+    def test_no_campaign_executes_the_clis_by_path_for_the_math(self):
+        for rel, text in sim_campaign_sources(REPO_ROOT):
+            with self.subTest(script=rel):
+                self.assertIsNone(self.BY_PATH.search(text))
+
+    def test_the_by_path_scan_would_catch_a_re_fork(self):
+        for src in ('B = load_module("raw_bit_battery", p)\n',
+                    "load_module('raw_bit_entropy', REPO / 'x.py')\n",
+                    'm = load_module(\n    "raw_bit_battery", _BATTERY)\n',
+                    'mod = load_module("health_test_replay", _REPLAY)\n',
+                    "load_module(\n    'health_test_replay', REPLAY)\n"):
+            self.assertIsNotNone(self.BY_PATH.search(src), src)
+
+    def test_the_by_path_scan_leaves_other_by_path_loads_alone(self):
+        for src in ('mr = load_module("make_requests", p)\n',
+                    "load_module('health_detection_coverage', H)\n",
+                    "load_module('health_test_replay_v2', p)\n"):
+            self.assertIsNone(self.BY_PATH.search(src), src)
 
 
 if __name__ == "__main__":

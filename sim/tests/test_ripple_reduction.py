@@ -7,16 +7,24 @@ quiet on data that is not, independent of any SPICE run.
 
     python3 sim/tests/test_ripple_reduction.py
 """
+import io
 import json
 import math
 import os
+import shutil
 import sys
+import tempfile
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from datetime import datetime, timezone
+from pathlib import Path
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 _p = os.path.join(HERE, "..", "ro-array-supply-perturbation", "ripple.py")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(HERE, "..", "bin"))
+import evidence_record as er  # noqa: E402
 from loadmod import load_module  # noqa: E402
 from recorddiff import field_diff  # noqa: E402
 import lock_proximity as LP  # noqa: E402
@@ -342,6 +350,53 @@ class Tests(unittest.TestCase):
                 self.assertEqual(rp.check(self._record(new)), 0, new)
                 rec = json.load(open(self._record(new)))
                 self.assertEqual(rec["supersedes"], old)
+
+    #: the id `supersede()` mints under the pinned clock in the sandbox test below.
+    SANDBOX_NEW = "20990101-000000-abc1234"
+
+    def test_supersede_states_its_own_provenance_never_its_parents(self):
+        """Issue #935: the superseding JSON is cloned from its parent, so the
+        parent's writer-owned keys -- its provenance and its working-tree
+        disclosure -- are dropped before the mint, and mint_record writes this
+        mint's values from the same arguments as the footer. Runs over a sandbox
+        copy of the parent's committed bundle; the committed tree is read only."""
+        old = next(iter(self.SUPERSEDED))
+        now = datetime(2099, 1, 1, tzinfo=timezone.utc)
+        live = os.path.join(rp.REPO, "sim", rp.SLUG, "records")
+        before = sorted(os.listdir(live))
+        with tempfile.TemporaryDirectory() as td:
+            sdir = Path(td) / "sim" / rp.SLUG
+            (sdir / "records").mkdir(parents=True)
+            shutil.copytree(os.path.join(rp.REPO, "sim", rp.SLUG, "corners", old),
+                            sdir / "corners" / old)
+            parent = json.load(open(self._record(old)))
+            parent.update(author="parent", repo_sha="parentsha", repo_dirty=True, repo_dirty_paths=["f.py"])
+            recpath = Path(td) / "parent.json"
+            recpath.write_text(json.dumps(parent))
+            real = rp.REPO
+            rp.REPO = td
+            try:
+                with mock.patch.object(er, "new_record_id", return_value=(now, "abc1234", self.SANDBOX_NEW)), \
+                        redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+                    self.assertEqual(rp.supersede(str(recpath)), 0)
+            finally:
+                rp.REPO = real
+            rec = json.loads((sdir / "records" / f"{self.SANDBOX_NEW}.json").read_text())
+            self.assertEqual({k: rec[k] for k in ("record_id", "supersedes", "author", "repo_sha", "timestamp_utc")},
+                             {"record_id": self.SANDBOX_NEW, "supersedes": old,
+                              "author": "loom-builder@sky130-trng", "repo_sha": "abc1234",
+                              "timestamp_utc": now.isoformat()})
+            # the sandbox is not a git repo: the disclosure is unknown, never the parent's "dirty"
+            self.assertIsNone(rec["repo_dirty"])
+            self.assertNotIn("repo_dirty_paths", rec)
+            md = (sdir / "records" / f"{self.SANDBOX_NEW}.md").read_text()
+            self.assertIn(f"- Supersedes: {old}", md)
+            self.assertIn("- Repo commit: `abc1234`", md)
+            # everything that is not writer-owned is still the parent's content, re-reduced
+            self.assertEqual({k for k in rec if k not in er.RESERVED_RECORD_KEYS},
+                             {k for k in parent if k not in er.RESERVED_RECORD_KEYS})
+            self.assertTrue((sdir / "corners" / self.SANDBOX_NEW).is_dir())
+        self.assertEqual(sorted(os.listdir(live)), before, "the committed records directory was written to")
 
     def test_correction_moves_only_the_lock_proximity_fields(self):
         """The #200 records' re-reduction differs from what is stored ONLY in the

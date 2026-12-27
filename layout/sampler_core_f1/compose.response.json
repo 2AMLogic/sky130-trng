@@ -1,0 +1,98 @@
+{
+  "schema_version": 1,
+  "generator": "gen-compose",
+  "cell_name": "sampler_core_f1",
+  "gds_path": "sampler_core_f1.gds",
+  "pdk": {
+    "name": "sky130A",
+    "variant": "sky130A",
+    "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
+  },
+  "dbu_um": 0.001,
+  "bbox_um": {
+    "x0": -2.265,
+    "y0": -3.585,
+    "x1": 216.485,
+    "y1": 78.355
+  },
+  "ports": [],
+  "blocks": [
+    {
+      "id": "core",
+      "source": "cell",
+      "generator": null,
+      "cell_name": "vdd_strap2",
+      "source_path": "vdd_strap2.gds",
+      "source_digest": "sha256:59d638d66fa7357d343fbe083913509a28914bb9d01227f381eaff03264e4d0b",
+      "offset_um": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bbox_um": {
+        "x0": -2.265,
+        "y0": -3.585,
+        "x1": 216.485,
+        "y1": 78.355
+      },
+      "orientation": "none",
+      "abuts": []
+    }
+  ],
+  "nets": [
+    {
+      "net": "vdd_link",
+      "pins": [
+        {
+          "block": "core",
+          "port": "vdd_post_dip"
+        },
+        {
+          "block": "core",
+          "port": "sr4_vdd"
+        }
+      ],
+      "routed": true,
+      "route_length_um": 120.17999999999999,
+      "status": "routed",
+      "landed_on_block": true,
+      "legs": [
+        {
+          "pins": [
+            {
+              "block": "core",
+              "port": "vdd_post_dip"
+            },
+            {
+              "block": "core",
+              "port": "sr4_vdd"
+            }
+          ],
+          "routed": true,
+          "route_length_um": 120.17999999999999,
+          "reason": null,
+          "channel_track": 0,
+          "landed_on_block": true
+        }
+      ]
+    }
+  ],
+  "pins": [],
+  "unrouted_nets": [],
+  "drc_hints": {
+    "min_spacing_um": null,
+    "matched_groups": [],
+    "notes": []
+  },
+  "warnings": [],
+  "provenance": {
+    "klt_version": "0.8.0",
+    "klayout_version": "0.30.14",
+    "pdk": {
+      "name": "sky130A",
+      "source": "search root: ~/.ciel",
+      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
+    },
+    "deck": null,
+    "input": null
+  }
+}

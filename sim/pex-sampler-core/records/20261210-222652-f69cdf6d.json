@@ -1,0 +1,264 @@
+{
+  "slug": "pex-sampler-core",
+  "level": "transistor (klt pex schematic-vs-extracted delta, post-layout)",
+  "claim": "T1 item 7.analog evidence, re-measured on the klayout-tools 0.8.0 sampler_core layout: a native `klt pex --measure-command` schematic-vs-extracted delta report over the whole composed sampler_core (layout/sampler_core/sampler_core.gds, sha256:76d3f856..., 264 devices / 152 nets), 11 spec rows x 12 PVT corners (tt/ss/ff x 27C/1.8V, -40C/1.62V, -40C/1.98V, 125C/1.98V), both legs measured by the committed harness through `klt sim` corner requests on the batch fleet. 130/132 rows compare clean; the 2 non-pass rows are active_power_uw at ff/-40C/1.98V and ff/125C/1.98V, which fail the README Power target's 500 uW bound on BOTH legs (schematic 519.2/567.2 uW, extracted 571.4/595.3 uW) -- a pre-layout design condition the parasitics add 4.95-10.06 % to. Replaces run 20261121-001303-7330672 as the cited 7.analog evidence; that run was measured on the earlier GDS (sha256:e3ff54a9...) and is kept unedited.",
+  "run_started_utc": "2026-12-10T22:26:52+00:00",
+  "run_repo_sha": "f69cdf6d",
+  "tools": {
+    "klt": "0.8.0 (klt pex: extraction and report; git c572046be644, tag v0.8.0, is_release true) -- layout/pdk.json klt_version_pin",
+    "klt_sim_client": "0.10.0 (the harness's eight klt sim batch requests; git 9152898a, klayout-tools==0.10.0)",
+    "fleet_runner_klt": "0.10.0",
+    "klayout": "0.30.12 (klt pex); 0.30.14 (klt sim client)",
+    "ngspice": "47 (batch fleet runner, /usr/local/bin/ngspice on the executor)",
+    "python": "3.12.3 (run host)",
+    "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39 (run host)"
+  },
+  "pex_invocation": "klt pex layout/sampler_core/sampler_core.gds --deck sky130 --pdk sky130A --measure-command 'python3 sim/pex-sampler-core/harness/pex-measure.py' --reference-netlist design/sampler_core.spice --flatten-schematic --pins en1,en2,en3,en4,vddr1,vddr2,vddr3,vddr4,vdd,vss,clk,rst_n,raw_bit,raw_valid,ring_bit1,ring_bit2,ring_bit3,ring_bit4 --rename-declared-pins --backend batch --measure-timeout-s 7200 -o sim/pex-sampler-core/runs/20261210-222652-f69cdf6d/sampler_core.extracted.spice --outdir sim/pex-sampler-core/runs/20261210-222652-f69cdf6d/pex --format json > sim/pex-sampler-core/runs/20261210-222652-f69cdf6d/pex-report.json",
+  "batch_jobs": {
+    "schematic": [
+      {
+        "point": "27C/1.8V",
+        "job_id": "klt-sim-329d5a18b1e2"
+      },
+      {
+        "point": "-40C/1.62V",
+        "job_id": "klt-sim-4aa2f7d11e7f"
+      },
+      {
+        "point": "-40C/1.98V",
+        "job_id": "klt-sim-39ad4e08e4ff"
+      },
+      {
+        "point": "125C/1.98V",
+        "job_id": "klt-sim-ce83ea855c87"
+      }
+    ],
+    "extracted": [
+      {
+        "point": "27C/1.8V",
+        "job_id": "klt-sim-e500a081b65e"
+      },
+      {
+        "point": "-40C/1.62V",
+        "job_id": "klt-sim-b22c233b0cdb"
+      },
+      {
+        "point": "-40C/1.98V",
+        "job_id": "klt-sim-a2ded3bc2bbe"
+      },
+      {
+        "point": "125C/1.98V",
+        "job_id": "klt-sim-9e78a3546c66"
+      }
+    ]
+  },
+  "result": {
+    "status": "fail",
+    "passed": 130,
+    "failed": 2,
+    "errored": 0,
+    "corner_count": 12,
+    "delta_rows": 132,
+    "schematic_failed": 2,
+    "failing_rows": [
+      {
+        "corner_id": "ff/-40C/1.98V",
+        "spec_row": "active_power_uw",
+        "schematic_value": 519.18966,
+        "extracted_value": 571.4216640000001,
+        "delta_pct": 10.06
+      },
+      {
+        "corner_id": "ff/125C/1.98V",
+        "spec_row": "active_power_uw",
+        "schematic_value": 567.1713960000001,
+        "extracted_value": 595.251954,
+        "delta_pct": 4.951
+      }
+    ],
+    "delta_pct_ranges": {
+      "ring1_period_ns": [
+        121.401,
+        143.773
+      ],
+      "ring2_period_ns": [
+        122.917,
+        148.1
+      ],
+      "ring3_period_ns": [
+        123.768,
+        150.826
+      ],
+      "ring4_period_ns": [
+        127.11,
+        157.941
+      ],
+      "xo_edge_retention": [
+        -8.299,
+        22.785
+      ],
+      "raw_tap_freq_mhz": [
+        -61.115,
+        -50.667
+      ],
+      "xo_swing_frac": [
+        -15.077,
+        -7.027
+      ],
+      "xo_bias_frac": [
+        -15.443,
+        35.237
+      ],
+      "active_power_uw": [
+        4.077,
+        22.337
+      ],
+      "reset_power_uw": [
+        3.34,
+        25.674
+      ],
+      "sampler_reset_max_v": [
+        -96.84,
+        -29.432
+      ]
+    },
+    "extracted_active_power_uw_range": [
+      123.67029780000003,
+      595.251954
+    ],
+    "extracted_active_power_corners_below_500_uw": 10,
+    "peak_sampler_reset_max_v": {
+      "schematic": 0.000640919,
+      "extracted": 0.000452284
+    },
+    "comparison_with_20261121-001303-7330672": {
+      "schematic_values_identical": true,
+      "failing_rows_then": [
+        {
+          "corner_id": "ff/-40C/1.98V",
+          "spec_row": "active_power_uw",
+          "schematic_value": 519.18966,
+          "extracted_value": 585.2561219999999,
+          "delta_pct": 12.725
+        },
+        {
+          "corner_id": "ff/125C/1.98V",
+          "spec_row": "active_power_uw",
+          "schematic_value": 567.1713960000001,
+          "extracted_value": 602.603892,
+          "delta_pct": 6.247
+        }
+      ],
+      "delta_pct_ranges_then": {
+        "ring1_period_ns": [
+          115.98,
+          136.817
+        ],
+        "ring2_period_ns": [
+          117.178,
+          140.742
+        ],
+        "ring3_period_ns": [
+          118.772,
+          144.427
+        ],
+        "ring4_period_ns": [
+          121.329,
+          150.224
+        ],
+        "xo_edge_retention": [
+          -3.738,
+          37.299
+        ],
+        "raw_tap_freq_mhz": [
+          -58.065,
+          -43.554
+        ],
+        "xo_swing_frac": [
+          -15.182,
+          -7.305
+        ],
+        "xo_bias_frac": [
+          -20.601,
+          41.245
+        ],
+        "active_power_uw": [
+          5.239,
+          24.21
+        ],
+        "reset_power_uw": [
+          4.863,
+          27.876
+        ],
+        "sampler_reset_max_v": [
+          -96.691,
+          -36.168
+        ]
+      },
+      "extracted_netlist_sha256_then": "6caa036367ac187fd19e6596a3845a58605e2530a9b258c9607ef82932db744f",
+      "layout_content_hash_then": "sha256:e3ff54a9bb15122298f0d5df817612ed1caacb3b045533f9ba86d009036c2004"
+    }
+  },
+  "disclosures": {
+    "extraction_model": "first-order lumped-RC: one series R per net terminal (star), net-to-ground C for every net's own area/perimeter plus vertical-overlap coupling C unconditionally; NO lateral (same-layer sidewall) coupling (no --critical-net given); quasi-static, one frequency-independent R and C per net; no distributed RC ladder (no --distributed-rc). Verbatim in pex-report.json extraction.model. parasitic_integrity: 152 nets checked, 0 with findings.",
+    "body_bias": "biased -- every device body in the extracted netlist has a DC path (unbiased_device_count 0, no --tie-net needed).",
+    "extraction_provenance": "extraction and report by klt 0.8.0 (git c572046be644, KLayout 0.30.12), the build layout/pdk.json pins for the layout flow and the one that regenerated this GDS (PR #951); curated sky130 deck sha256:ba0f97887e3d231aec8b54f1f52f2941ded0228f0234b6759712bcaca0e942e6 (released: true); sky130A from PDK_ROOT environment variable, open_pdks c6d73a35f524... (the sim/pdk.json pin; klt 0.8.0 also lists search roots search root: ~/.ciel, search root: ~/.volare and records compatibility mismatch against its own expected f6eeac7d..., the same note layout/pex-sampler-core/reports/sampler_core_pex.extract.json carries).",
+    "simulation_provenance": "measurements by the harness's klt sim batch client klt 0.10.0 on fleet runner klt 0.10.0 (runner_compatibility match in every resp-*.json). The runner's sky130A is open_pdks c6d73a35f524... and each response carries worker_environment.pdk_stamp_comparison mismatch against the submitter's c6d73a35... stamp. Both legs of every delta row ran on that one fleet model library (models_lib_sha256 48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84 as client value, runner value and comparison in every resp-*.json), so each delta is self-consistent; absolute values carry the fleet library, not the volare pin -- the split run 20261121-001303-7330672 also disclosed.",
+    "engine_build": "ngspice 47 on the runner; the client's ngspice-47 binary is a different build (engine_build_comparison: status match on the version banner, digest mismatch). Each response also carries klt's job_ceiling warning (3 units x options.timeout_s 3600 s bound against the fleet's 3600 s whole-job ceiling), an admission-time estimate: the jobs ran 186-263 s.",
+    "measurement_mode": "measure-command, not testbench: the spec rows read DUT-internal nets the extractor names with joined multi-label spelling no .meas card can quote on both legs; klt pex itself ran the committed harness once per side and computed every delta row (the harness never compares the two sides).",
+    "public_evidence_content": "sim/README.md 'Public evidence content' (issue #708), applied by hand before this record was minted: in each resp-*.json (and its .gz twin, regenerated from the redacted JSON) the environment.remote keys instance_id, ami_id and availability_zone are removed and environment.client_ngspice_binary is null; each harness-manifest.json dut is the repo-relative path of the same file. job_id, instance_type and every provenance hash are as klt wrote them. The eight tb-*.spice decks name their DUT by its repo-relative path: as submitted they spelled it by the submitting worktree's absolute path (klt pex hands a harness absolute KLT_PEX_ARTIFACTS_DIR and KLT_PEX_NETLIST; klayout-tools#10874) and each fleet response hashed that deck (environment.netlist_sha256). The committed copies are the committed harness's rendering of the committed template with the path respelled and nothing else, so netlist_sha256 cannot be re-hashed from them; sim/tests/test_pex_sampler_core.py regenerates each committed deck and checks that each response's netlist_closure names that deck path, records the same deck digest as its own netlist_sha256, and names the committed dut.spice by sha256.",
+    "run_history": "The run was executed on 2026-12-10 by a Builder step of issue #952 at f69cdf6d and its record drafted then, but that step ended (rate-limited) before pushing, so nothing reached origin. On 2026-12-24 the Builder step that cites it recovered the run directory from the issue worktree's git objects, respelled the decks' DUT path (see Public evidence content below), verified the run against origin/main 632dff91 (input-hashes.json pins equal the working tree; the same klt 0.8.0 extraction on 632dff91 reproduces sampler_core.extracted.spice sha256:6feea5af... and pex/schematic-dut.flat.spice sha256:a62d5aff... byte for byte; the eight job ids read back from the fleet's job bucket with klt sim --job-status: done, exit 0, started 2026-12-10T22:27:30Z to 2026-12-10T22:32:10Z, c7i.4xlarge, m7i.4xlarge spot, 8 physical cores, instance types and elapsed seconds as the responses record) and minted this record. The run id keeps its start time and the HEAD of the step that ran it.",
+    "why_cited_not_rerun": "Two fresh invocations of the same command on 2026-12-23 (23:35:57Z and 23:49:29Z, at 632dff91, same klt 0.8.0 extraction venv, host klt 0.10.11.dev as the harness's sim client) reproduced the extraction byte for byte, but every one of their eight klt sim batch requests was refused before launch with batch_no_capacity: '32 vCPU already running + 448 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224 ... capacity wait budget of 600s exhausted after 6 launch attempt(s)' (16 vCPU / 480 vCPU in flight on the second). The fleet's admission ledger held five unreleased durable request- holds, 160 vCPU, the oldest written 2026-12-23T06:20Z (2AMLogic/2am#10101, operator-held), so one 32-vCPU launch at a time was admitted fleet-wide and the harness's four concurrent requests per leg piled up on it (2AMLogic/2am#10172). No fleet job of theirs launched and nothing from either invocation is part of this record; the grid was not run locally (the worker rule forbids a hand-launched local grid). A fresh fleet run is not required for freshness: every pinned input of this run equals the working tree at 632dff91.",
+    "fleet_submission_retries": "the eight jobs below are the fifth klt pex invocation of 2026-12-10; no measurement of an earlier invocation is part of this record. 22:03 and 22:07 UTC: the harness's batch client was klt 0.9.2 (the version sim/sampler-core-sizing-study/submit-ts20u.py records for the fleet on 2026-12-06) and the fleet runner, now klt 0.10.0, refused every job before running it (batch_runner_version_mismatch, exit 87 after 8-15 s; ids captured klt-sim-a3d9991bccd4, klt-sim-5851c20cf160, klt-sim-776177440be3, klt-sim-8c9ee8bb28d5). 22:09: three schematic jobs completed (klt-sim-7ecf09003cfe, klt-sim-dc8509df7715, klt-sim-524f1bc900d6) and a fourth finished (klt-sim-cda2d93c4d3d), but the client could not copy that one's outputs: the AWS CLI's instance-metadata credential lookup timed out (aws s3 cp (outputs) failed, exit 255, 'Error when retrieving credentials from Ec2InstanceMetadata: No credentials found in credential_source referenced in profile batch-runner-submit'); measured on the host 22:16-22:21 UTC, 3 failures in 38 lookups at the CLI's default single attempt and 0 in 40 with AWS_EC2_METADATA_SERVICE_NUM_ATTEMPTS=8. 22:21: three schematic jobs completed (klt-sim-826f801efc8a, klt-sim-8e2ba6bad508, klt-sim-10c6511fb1da); the fourth's launch was refused by batch-fleet-provision.sh, which could not read the running vCPU ('ec2 describe-instances failed: access denied, network or throttling'). klt aborts the whole side when one of its four concurrent jobs fails, so each attempt was run again in full. The completed schematic jobs of the 22:09 and 22:21 invocations reproduce this record's schematic values exactly (3 points x 29 raw measurements each; compared before those attempts' directories were discarded).",
+    "provisional": "simulation-derived, provisional until measured on silicon; the health-monitor/entropy verdicts live in signoff/characterization-report.md (item 8), not here."
+  },
+  "input_hashes": "runs/20261210-222652-f69cdf6d/input-hashes.json",
+  "artifacts": [
+    "sim/pex-sampler-core/runs/20261210-222652-f69cdf6d/input-hashes.json",
+    "sim/pex-sampler-core/runs/20261210-222652-f69cdf6d/pex-report.json",
+    "sim/pex-sampler-core/runs/20261210-222652-f69cdf6d/pex/measure/extracted/dut.spice",
+    "sim/pex-sampler-core/runs/20261210-222652-f69cdf6d/pex/measure/extracted/harness-manifest.json",
+    "sim/pex-sampler-core/runs/20261210-222652-f69cdf6d/pex/measure/extracted/req--40c-1.62v.json",
+    "sim/pex-sampler-core/runs/20261210-222652-f69cdf6d/pex/measure/extracted/req--40c-1.98v.json",
+    "sim/pex-sampler-core/runs/20261210-222652-f69cdf6d/pex/measure/extracted/req-125c-1.98v.json",
+    "sim/pex-sampler-core/runs/20261210-222652-f69cdf6d/pex/measure/extracted/req-27c-1.8v.json",
+    "sim/pex-sampler-core/runs/20261210-222652-f69cdf6d/pex/measure/extracted/resp--40c-1.62v.json",
+    "sim/pex-sampler-core/runs/20261210-222652-f69cdf6d/pex/measure/extracted/resp--40c-1.62v.json.gz",
+    "sim/pex-sampler-core/runs/20261210-222652-f69cdf6d/pex/measure/extracted/resp--40c-1.98v.json",
+    "sim/pex-sampler-core/runs/20261210-222652-f69cdf6d/pex/measure/extracted/resp--40c-1.98v.json.gz",
+    "sim/pex-sampler-core/runs/20261210-222652-f69cdf6d/pex/measure/extracted/resp-125c-1.98v.json",
+    "sim/pex-sampler-core/runs/20261210-222652-f69cdf6d/pex/measure/extracted/resp-125c-1.98v.json.gz",
+    "sim/pex-sampler-core/runs/20261210-222652-f69cdf6d/pex/measure/extracted/resp-27c-1.8v.json",
+    "sim/pex-sampler-core/runs/20261210-222652-f69cdf6d/pex/measure/extracted/resp-27c-1.8v.json.gz",
+    "sim/pex-sampler-core/runs/20261210-222652-f69cdf6d/pex/measure/extracted/tb--40c-1.62v.spice",
+    "sim/pex-sampler-core/runs/20261210-222652-f69cdf6d/pex/measure/extracted/tb--40c-1.98v.spice",
+    "sim/pex-sampler-core/runs/20261210-222652-f69cdf6d/pex/measure/extracted/tb-125c-1.98v.spice",
+    "sim/pex-sampler-core/runs/20261210-222652-f69cdf6d/pex/measure/extracted/tb-27c-1.8v.spice",
+    "sim/pex-sampler-core/runs/20261210-222652-f69cdf6d/pex/measure/schematic/dut.spice",
+    "sim/pex-sampler-core/runs/20261210-222652-f69cdf6d/pex/measure/schematic/harness-manifest.json",
+    "sim/pex-sampler-core/runs/20261210-222652-f69cdf6d/pex/measure/schematic/req--40c-1.62v.json",
+    "sim/pex-sampler-core/runs/20261210-222652-f69cdf6d/pex/measure/schematic/req--40c-1.98v.json",
+    "sim/pex-sampler-core/runs/20261210-222652-f69cdf6d/pex/measure/schematic/req-125c-1.98v.json",
+    "sim/pex-sampler-core/runs/20261210-222652-f69cdf6d/pex/measure/schematic/req-27c-1.8v.json",
+    "sim/pex-sampler-core/runs/20261210-222652-f69cdf6d/pex/measure/schematic/resp--40c-1.62v.json",
+    "sim/pex-sampler-core/runs/20261210-222652-f69cdf6d/pex/measure/schematic/resp--40c-1.62v.json.gz",
+    "sim/pex-sampler-core/runs/20261210-222652-f69cdf6d/pex/measure/schematic/resp--40c-1.98v.json",
+    "sim/pex-sampler-core/runs/20261210-222652-f69cdf6d/pex/measure/schematic/resp--40c-1.98v.json.gz",
+    "sim/pex-sampler-core/runs/20261210-222652-f69cdf6d/pex/measure/schematic/resp-125c-1.98v.json",
+    "sim/pex-sampler-core/runs/20261210-222652-f69cdf6d/pex/measure/schematic/resp-125c-1.98v.json.gz",
+    "sim/pex-sampler-core/runs/20261210-222652-f69cdf6d/pex/measure/schematic/resp-27c-1.8v.json",
+    "sim/pex-sampler-core/runs/20261210-222652-f69cdf6d/pex/measure/schematic/resp-27c-1.8v.json.gz",
+    "sim/pex-sampler-core/runs/20261210-222652-f69cdf6d/pex/measure/schematic/tb--40c-1.62v.spice",
+    "sim/pex-sampler-core/runs/20261210-222652-f69cdf6d/pex/measure/schematic/tb--40c-1.98v.spice",
+    "sim/pex-sampler-core/runs/20261210-222652-f69cdf6d/pex/measure/schematic/tb-125c-1.98v.spice",
+    "sim/pex-sampler-core/runs/20261210-222652-f69cdf6d/pex/measure/schematic/tb-27c-1.8v.spice",
+    "sim/pex-sampler-core/runs/20261210-222652-f69cdf6d/pex/schematic-dut.flat.spice",
+    "sim/pex-sampler-core/runs/20261210-222652-f69cdf6d/sampler_core.extracted.spice"
+  ],
+  "record_id": "20261210-222652-f69cdf6d",
+  "author": "loom-builder@sky130-trng",
+  "timestamp_utc": "2026-12-24T00:30:00.653247+00:00",
+  "repo_sha": "632dff91",
+  "supersedes": "(none) -- re-measures the klt 0.8.0 layout; compared against, not replacing, 20261121-001303-7330672 and its corrected summary 20261121-041842-fa7dd286",
+  "repo_dirty": false
+}

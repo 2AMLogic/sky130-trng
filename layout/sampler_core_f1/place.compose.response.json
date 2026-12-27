@@ -1,0 +1,403 @@
+{
+  "schema_version": 1,
+  "generator": "gen-compose",
+  "cell_name": "place",
+  "gds_path": "place.gds",
+  "pdk": {
+    "name": "sky130A",
+    "variant": "sky130A",
+    "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
+  },
+  "dbu_um": 0.001,
+  "bbox_um": {
+    "x0": -2.265,
+    "y0": -3.585,
+    "x1": 161.79,
+    "y1": 30.720000000000002
+  },
+  "ports": [
+    {
+      "name": "sb_vdd",
+      "net": "sb_vdd",
+      "layer": {
+        "layer": 68,
+        "datatype": 20
+      },
+      "x_um": 0.0,
+      "y_um": 7.0,
+      "width_um": 0.17,
+      "direction_deg": 90,
+      "block": "sb",
+      "port": "vdd"
+    },
+    {
+      "name": "sb_vss",
+      "net": "sb_vss",
+      "layer": {
+        "layer": 68,
+        "datatype": 20
+      },
+      "x_um": 0.0,
+      "y_um": -3.5,
+      "width_um": 0.17,
+      "direction_deg": 270,
+      "block": "sb",
+      "port": "vss"
+    },
+    {
+      "name": "sv_vdd",
+      "net": "sv_vdd",
+      "layer": {
+        "layer": 68,
+        "datatype": 20
+      },
+      "x_um": 55.66,
+      "y_um": 7.0,
+      "width_um": 0.17,
+      "direction_deg": 90,
+      "block": "sv",
+      "port": "vdd"
+    },
+    {
+      "name": "sv_vss",
+      "net": "sv_vss",
+      "layer": {
+        "layer": 68,
+        "datatype": 20
+      },
+      "x_um": 55.66,
+      "y_um": -3.5,
+      "width_um": 0.17,
+      "direction_deg": 270,
+      "block": "sv",
+      "port": "vss"
+    },
+    {
+      "name": "sr1_vdd",
+      "net": "sr1_vdd",
+      "layer": {
+        "layer": 68,
+        "datatype": 20
+      },
+      "x_um": 111.32,
+      "y_um": 7.0,
+      "width_um": 0.17,
+      "direction_deg": 90,
+      "block": "sr1",
+      "port": "vdd"
+    },
+    {
+      "name": "sr1_vss",
+      "net": "sr1_vss",
+      "layer": {
+        "layer": 68,
+        "datatype": 20
+      },
+      "x_um": 111.32,
+      "y_um": -3.5,
+      "width_um": 0.17,
+      "direction_deg": 270,
+      "block": "sr1",
+      "port": "vss"
+    },
+    {
+      "name": "sr2_vdd",
+      "net": "sr2_vdd",
+      "layer": {
+        "layer": 68,
+        "datatype": 20
+      },
+      "x_um": 0.0,
+      "y_um": 30.635,
+      "width_um": 0.17,
+      "direction_deg": 90,
+      "block": "sr2",
+      "port": "vdd"
+    },
+    {
+      "name": "sr2_vss",
+      "net": "sr2_vss",
+      "layer": {
+        "layer": 68,
+        "datatype": 20
+      },
+      "x_um": 0.0,
+      "y_um": 20.135,
+      "width_um": 0.17,
+      "direction_deg": 270,
+      "block": "sr2",
+      "port": "vss"
+    },
+    {
+      "name": "sr3_vdd",
+      "net": "sr3_vdd",
+      "layer": {
+        "layer": 68,
+        "datatype": 20
+      },
+      "x_um": 55.66,
+      "y_um": 30.635,
+      "width_um": 0.17,
+      "direction_deg": 90,
+      "block": "sr3",
+      "port": "vdd"
+    },
+    {
+      "name": "sr3_vss",
+      "net": "sr3_vss",
+      "layer": {
+        "layer": 68,
+        "datatype": 20
+      },
+      "x_um": 55.66,
+      "y_um": 20.135,
+      "width_um": 0.17,
+      "direction_deg": 270,
+      "block": "sr3",
+      "port": "vss"
+    },
+    {
+      "name": "sr4_vdd",
+      "net": "sr4_vdd",
+      "layer": {
+        "layer": 68,
+        "datatype": 20
+      },
+      "x_um": 111.32,
+      "y_um": 30.635,
+      "width_um": 0.17,
+      "direction_deg": 90,
+      "block": "sr4",
+      "port": "vdd"
+    },
+    {
+      "name": "sr4_vss",
+      "net": "sr4_vss",
+      "layer": {
+        "layer": 68,
+        "datatype": 20
+      },
+      "x_um": 111.32,
+      "y_um": 20.135,
+      "width_um": 0.17,
+      "direction_deg": 270,
+      "block": "sr4",
+      "port": "vss"
+    }
+  ],
+  "blocks": [
+    {
+      "id": "sb",
+      "source": "cell",
+      "generator": null,
+      "cell_name": "sampler_dff",
+      "source_path": "../sampler_dff/sampler_dff.gds",
+      "source_digest": "sha256:2818e84a7d43a041ec8c3080e500a65d80c4ce51ae16989160e8b3a0fd678717",
+      "offset_um": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bbox_um": {
+        "x0": -2.265,
+        "y0": -3.585,
+        "x1": 50.47,
+        "y1": 7.085
+      },
+      "orientation": "none",
+      "abuts": []
+    },
+    {
+      "id": "sv",
+      "source": "cell",
+      "generator": null,
+      "cell_name": "sampler_dff",
+      "source_path": "../sampler_dff/sampler_dff.gds",
+      "source_digest": "sha256:2818e84a7d43a041ec8c3080e500a65d80c4ce51ae16989160e8b3a0fd678717",
+      "offset_um": {
+        "x": 55.66,
+        "y": 0.0
+      },
+      "bbox_um": {
+        "x0": 53.394999999999996,
+        "y0": -3.585,
+        "x1": 106.13,
+        "y1": 7.085
+      },
+      "orientation": "none",
+      "abuts": []
+    },
+    {
+      "id": "sr1",
+      "source": "cell",
+      "generator": null,
+      "cell_name": "sampler_dff",
+      "source_path": "../sampler_dff/sampler_dff.gds",
+      "source_digest": "sha256:2818e84a7d43a041ec8c3080e500a65d80c4ce51ae16989160e8b3a0fd678717",
+      "offset_um": {
+        "x": 111.32,
+        "y": 0.0
+      },
+      "bbox_um": {
+        "x0": 109.05499999999999,
+        "y0": -3.585,
+        "x1": 161.79,
+        "y1": 7.085
+      },
+      "orientation": "none",
+      "abuts": []
+    },
+    {
+      "id": "sr2",
+      "source": "cell",
+      "generator": null,
+      "cell_name": "sampler_dff",
+      "source_path": "../sampler_dff/sampler_dff.gds",
+      "source_digest": "sha256:2818e84a7d43a041ec8c3080e500a65d80c4ce51ae16989160e8b3a0fd678717",
+      "offset_um": {
+        "x": 0.0,
+        "y": 23.635
+      },
+      "bbox_um": {
+        "x0": -2.265,
+        "y0": 20.05,
+        "x1": 50.47,
+        "y1": 30.720000000000002
+      },
+      "orientation": "none",
+      "abuts": []
+    },
+    {
+      "id": "sr3",
+      "source": "cell",
+      "generator": null,
+      "cell_name": "sampler_dff",
+      "source_path": "../sampler_dff/sampler_dff.gds",
+      "source_digest": "sha256:2818e84a7d43a041ec8c3080e500a65d80c4ce51ae16989160e8b3a0fd678717",
+      "offset_um": {
+        "x": 55.66,
+        "y": 23.635
+      },
+      "bbox_um": {
+        "x0": 53.394999999999996,
+        "y0": 20.05,
+        "x1": 106.13,
+        "y1": 30.720000000000002
+      },
+      "orientation": "none",
+      "abuts": []
+    },
+    {
+      "id": "sr4",
+      "source": "cell",
+      "generator": null,
+      "cell_name": "sampler_dff",
+      "source_path": "../sampler_dff/sampler_dff.gds",
+      "source_digest": "sha256:2818e84a7d43a041ec8c3080e500a65d80c4ce51ae16989160e8b3a0fd678717",
+      "offset_um": {
+        "x": 111.32,
+        "y": 23.635
+      },
+      "bbox_um": {
+        "x0": 109.05499999999999,
+        "y0": 20.05,
+        "x1": 161.79,
+        "y1": 30.720000000000002
+      },
+      "orientation": "none",
+      "abuts": []
+    }
+  ],
+  "nets": [],
+  "pins": [
+    {
+      "net": "sb_vdd",
+      "block": "sb",
+      "port": "vdd",
+      "labelled": true
+    },
+    {
+      "net": "sb_vss",
+      "block": "sb",
+      "port": "vss",
+      "labelled": true
+    },
+    {
+      "net": "sv_vdd",
+      "block": "sv",
+      "port": "vdd",
+      "labelled": true
+    },
+    {
+      "net": "sv_vss",
+      "block": "sv",
+      "port": "vss",
+      "labelled": true
+    },
+    {
+      "net": "sr1_vdd",
+      "block": "sr1",
+      "port": "vdd",
+      "labelled": true
+    },
+    {
+      "net": "sr1_vss",
+      "block": "sr1",
+      "port": "vss",
+      "labelled": true
+    },
+    {
+      "net": "sr2_vdd",
+      "block": "sr2",
+      "port": "vdd",
+      "labelled": true
+    },
+    {
+      "net": "sr2_vss",
+      "block": "sr2",
+      "port": "vss",
+      "labelled": true
+    },
+    {
+      "net": "sr3_vdd",
+      "block": "sr3",
+      "port": "vdd",
+      "labelled": true
+    },
+    {
+      "net": "sr3_vss",
+      "block": "sr3",
+      "port": "vss",
+      "labelled": true
+    },
+    {
+      "net": "sr4_vdd",
+      "block": "sr4",
+      "port": "vdd",
+      "labelled": true
+    },
+    {
+      "net": "sr4_vss",
+      "block": "sr4",
+      "port": "vss",
+      "labelled": true
+    }
+  ],
+  "unrouted_nets": [],
+  "drc_hints": {
+    "min_spacing_um": null,
+    "matched_groups": [],
+    "notes": []
+  },
+  "warnings": [],
+  "provenance": {
+    "klt_version": "0.8.0",
+    "klayout_version": "0.30.14",
+    "pdk": {
+      "name": "sky130A",
+      "source": "search root: ~/.ciel",
+      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
+    },
+    "deck": null,
+    "input": null
+  }
+}

@@ -1,14 +1,25 @@
 #!/usr/bin/env python3
-"""Derive layout/trng_digital/erc-supply-spec.json from the committed routed
-GDS and pnr.json (issue #223).  Nothing here is carried over from the analog
-sampler_core spec: the stackup comes from the layers the routed GDS actually
-draws, the supplies from pnr.json's power block, and the substrate-tie boxes
-from the p-tap geometry in the GDS.
+"""Derive a macro's erc-supply-spec.json from its committed routed GDS and
+pnr.json (issue #223; parameterised over macros by issue #979).  Nothing
+here is carried over from the analog sampler_core spec: the stackup comes
+from the layers the routed GDS actually draws, the supplies from pnr.json's
+power block, and the substrate-tie boxes from the p-tap geometry in the GDS.
 
-Cold-start (needs the `klayout` Python module, same 0.30.12 klt records):
+Two macros carry the same file set, so one generator serves both (``--macro``,
+default: the four-word macro, whose committed spec this reproduces byte for
+byte):
+
+  layout/trng_digital          the retired four-word macro (issue #223)
+  layout/trng_digital_depth2   the two-word production macro (issue #979)
+
+Cold-start (needs the `klayout` Python module, the one the pinned klt build
+depends on -- 0.30.12 for klt 0.7.0, 0.30.14 for klt 0.8.0; see each macro's
+ERC.md):
 
     uv run --no-project --with klayout==0.30.12 python -I \
         layout/trng_digital/erc-gen-supply-spec.py
+    uv run --no-project --with klayout==0.30.14 python -I \
+        layout/trng_digital/erc-gen-supply-spec.py --macro layout/trng_digital_depth2
 
 It cross-checks, and refuses to write the spec if any check fails:
   * every pnr.json power.straps[].layer is a stackup role of the spec;
@@ -17,14 +28,11 @@ It cross-checks, and refuses to write the spec if any check fails:
     p-tap count in the GDS (all taps come from the tapcell master);
   * the GDS carries the pnr.json power_net / ground_net as labels.
 """
-import gzip, hashlib, json, re, sys
+import argparse, gzip, hashlib, json, re, sys
 from pathlib import Path
 import klayout.db as db
 
 ROOT = Path(__file__).resolve().parents[2]
-D = ROOT / "layout" / "trng_digital"
-GDS, PNR, DEF = D / "trng_digital.gds", D / "pnr.json", D / "trng_digital.def"
-OUT = D / "erc-supply-spec.json"
 
 # sky130 GDS numbers: layout/pdk.json's open_pdks pin, sky130A.lyp, and
 # klayout-tools' curated sky130 deck table.
@@ -34,7 +42,17 @@ VIAS = [("licon1", "66/44", ["poly", "li1"]), ("mcon", "67/44", ["li1", "met1"])
         ("via3", "70/44", ["met3", "met4"]), ("via4", "71/44", ["met4", "met5"])]
 
 
-def main():
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--macro", default="layout/trng_digital",
+                    choices=["layout/trng_digital", "layout/trng_digital_depth2"],
+                    help="repo-relative macro directory holding trng_digital.gds, pnr.json "
+                         "and trng_digital.def (default: the four-word macro)")
+    args = ap.parse_args(argv)
+    D = ROOT / args.macro
+    GDS, PNR, DEF = D / "trng_digital.gds", D / "pnr.json", D / "trng_digital.def"
+    OUT = D / "erc-supply-spec.json"
+
     pnr = json.loads(PNR.read_text())
     pw = pnr["power"]
     assert pw["pdn"] is True and pw["tapcell_master"], "pnr.json has no PDN/tapcell"
@@ -97,7 +115,7 @@ def main():
     }
     # key order: ties entries put name/well first for readability
     # klt 0.7.0 rejects unknown top-level keys (no _comment); rationale lives in
-    # layout/trng_digital/ERC.md
+    # the macro's ERC.md
     OUT.write_text(json.dumps(spec, indent=1) + "\n")
     print(f"wrote {OUT.relative_to(ROOT)}: roles={sorted(roles)} nwells={nwell.count()} "
           f"ntaps={ntaps.count()} ptap_boxes={len(boxes)}")

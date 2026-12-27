@@ -40,3 +40,7 @@ action, not something a record self-declares.
   rows does not apply to this kind of record. Carried out 2026-11-15 by
   issue #523: local fix applied (with a `.loom/resync-ignore` pin), upstream
   report filed as [rjwalters/loom#13910](https://github.com/rjwalters/loom/issues/13910).
+  **Superseded 2026-12-07** by the operator's option-`a` ruling on issue
+  #927: the script, its pin, its test and its CI step are removed, and
+  `.loom/AGENTS.md` is delivered by resync alone — see the record's dated
+  supersession note at its end.

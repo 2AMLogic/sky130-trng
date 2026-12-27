@@ -57,6 +57,24 @@ SPEC_HEADING = "## Target specification"
 
 MET, UNMET, NOT_MEASURED = "met", "unmet", "not measured"
 
+# The #909 stream receiver measurement: always-ready from empty, and a register
+# read owning its word. The pre-fix records 20261203-200734-f094ae68 and
+# 20261204-045649-e555dda8 are history and are never read here.
+STREAM_RECEIVER = "sim/digital-rtl-equivalence/records/20261227-203813-d12917b5.json"
+# The committed routed two-word netlist replayed against the current oracle
+# (sim/digital-functional-verification/harness/routed-replay.py). The route of
+# #702 predates the #909 RTL, so this entry counts its mismatches.
+ROUTED_REPLAY = "sim/digital-functional-verification/records/20261227-203806-59edc075.json"
+# Historical #1003 results before #1002. The current suite adds a second trip edge.
+RTL_EQUIV = "sim/digital-rtl-equivalence/records/20261227-185453-695dbd54.json"
+SYNTHESIS = "sim/digital-synthesis/records/20261227-185420-695dbd54.json"
+RAW_ACCESS = {
+    "record": RTL_EQUIV,
+    "check": "historical #1003 RTL before #1002: at least one RAW_DATA read returns a nonzero word "
+             "with alarm and gate asserted",
+    "field": "health_trip_reads.raw_nonzero_responses", "op": "ge", "value": 1, "pvt": None,
+}
+
 # spec parameter -> list of evidence entries. Each entry names one committed
 # record, one comparison on one field ("a.b[].c": "[]" takes the worst case
 # over the list), and where its PVT coverage is read from.
@@ -147,13 +165,7 @@ EVIDENCE: dict[str, list[dict]] = {
     # Tier 3 claim and does not evidence the entropy-source model or any
     # validation (deferred to silicon).
     "Quality": [
-        {
-            "record": "sim/digital-section-behavioral/records/20260905-192548-2ecb0a3.json",
-            "check": "raw words stay readable while the conditioned path is gated on an alarm "
-                     "(experiment F, >= 1 raw word read while gated)",
-            "field": "experiments.F.raw_words_readable_while_gated", "op": "ge", "value": 1,
-            "pvt": None,
-        },
+        RAW_ACCESS,
         {
             "record": "sim/digital-section-behavioral/records/20260905-192548-2ecb0a3.json",
             "check": "RCT trips at the expected sample on a stuck source (experiment B ok)",
@@ -167,21 +179,17 @@ EVIDENCE: dict[str, list[dict]] = {
             "pvt": None,
         },
     ],
-    "Area": [
-        {
-            "record": "sim/digital-floorplan-compaction/records/20261009-214736-760b4d3.json",
-            "check": "target_status == met (target 0.05 mm2)",
-            "field": "target_status", "op": "eq", "value": "met", "pvt": None,
-        },
-        {
-            "record": "sim/digital-repaired-compaction/records/20261010-105914-824542d.json",
-            "check": "target_status == met (target 0.05 mm2)",
-            "field": "target_status", "op": "eq", "value": "met", "pvt": None,
-        },
-    ],
+    "Area": [{
+        "record": "sim/post-layout-whole-block/records/<pending-703>.json",
+        "check": "two-word whole-block drawn area < 0.05 mm2, pending the #702 route and #703 "
+                 "composition. The four-word block measured 0.126116 mm2 and missed the target; "
+                 "the four-word compaction records 20261009-214736-760b4d3 and "
+                 "20261010-105914-824542d also missed it.",
+        "field": "area_mm2", "op": "lt", "value": 0.05, "pvt": None,
+    }],
     # DR-0018: idle envelope ratified at <= 200 uW worst-corner. The idle half
-    # is evidenced pre-layout; the 125 C digital Liberty term is a labelled
-    # extrapolation from the ff_100C_1v95 view (no 125 C library corner).
+    # is evidenced pre-layout using the current 50 kHz mapping. The 125 C
+    # digital Liberty term is extrapolated above the hottest library view.
     # The whole-block active figure (< 500 uW) has no record yet: #308 (gated
     # on #307) must land one. Its declared path is absent on purpose -- an
     # absent record renders `not measured`; pointing at the existing
@@ -189,11 +197,10 @@ EVIDENCE: dict[str, list[dict]] = {
     # misreport "not yet measured" as "target failed".
     "Power": [
         {
-            "record": "sim/ro-array-idle-leakage/records/20261106-185750-8deaf42.json",
-            "check": "idle: worst-corner combined standby 114.87 uW (analog .op + digital Liberty "
-                     "leakage) <= 200 uW envelope (DR-0018); the 125 C digital term is a LABELLED "
-                     "EXTRAPOLATION from the ff_100C_1v95 view, not a 125 C library corner "
-                     "(38.04 uW without it). Pre-layout sampler_core; provisional until silicon.",
+            "record": "sim/ro-array-idle-leakage/records/20261227-204027-bad53a4d.json",
+            "check": "idle: worst-corner standby <= 200 uW (DR-0018). Pre-layout estimate from analog .op "
+                     "and 50 kHz mapped digital Liberty leakage, with the 125 C digital term extrapolated "
+                     "above the hottest library view. Provisional until silicon.",
             "field": "worst.combined_with_hot_extrapolation.value_uw", "op": "le", "value": 200,
             "pvt": "rows[]",
         },
@@ -260,23 +267,47 @@ EVIDENCE: dict[str, list[dict]] = {
         },
     ],
     # DR-0010 row 10: raw path never gated, two-path interface. Streaming
-    # time-to-first-valid is derived in DR-0004 section 6, not recorded.
+    # word-formation times are derived in DR-0004 section 6.
     "Interface": [
         {
-            "record": "sim/digital-rtl-equivalence/records/20260905-192519-2ecb0a3.json",
-            "check": "RTL is cycle-for-cycle equivalent to the behavioural model (0 mismatches)",
-            "field": "mismatches", "op": "le", "value": 0, "pvt": None,
+            "record": RTL_EQUIV,
+            "check": "historical #1003 RTL and model agree on the 10,657-cycle suite before #1002",
+            "field": "mismatches", "op": "eq", "value": 0, "pvt": None,
         },
         {
-            "record": "sim/digital-functional-verification/records/20261009-120511-d9f51a4.json",
-            "check": "routed gate-level netlist passes the directed suite (functional/unit-delay)",
-            "field": "verdict.routed_gate_baseline", "op": "eq", "value": True, "pvt": None,
+            "record": SYNTHESIS,
+            "check": "historical #1003 mappings (unconstrained and 50 kHz) agree with the model "
+                     "on the pre-#1002 suite. Publication of the expanded #1002 suite is pending",
+            "field": "configs[].gate_cosim.mismatches", "op": "eq", "value": 0, "pvt": "pvt",
         },
         {
-            "record": "sim/digital-section-behavioral/records/20260905-192548-2ecb0a3.json",
-            "check": "raw path never gated: no conditioned data read while gated, gate asserted "
-                     "(experiment F)",
-            "field": "experiments.F.data_read_while_gated", "op": "le", "value": 0, "pvt": None,
+            "record": ROUTED_REPLAY,
+            "check": "committed routed two-word gate-level netlist reproduces the directed suite "
+                     "bit-exact against the current #1002 and #1003 model (the route of #702 predates #909)",
+            "field": "ok", "op": "eq", "value": True, "pvt": None,
+        },
+        {
+            "record": STREAM_RECEIVER,
+            "check": "always-ready raw receiver takes all three words in order from empty (#909)",
+            "field": "paths.raw", "op": "word_transfers", "value": 3, "pvt": None,
+        },
+        {
+            "record": STREAM_RECEIVER,
+            "check": "always-ready conditioned receiver takes all three words in order after startup (#909)",
+            "field": "paths.conditioned", "op": "word_transfers", "value": 3, "pvt": None,
+        },
+        *[
+            {"record": STREAM_RECEIVER, "check": f"{mode} register pop with READY high: {requirement} (#909)",
+             "field": f"paths.{mode}.register_pop.{n}", "op": "word_transfers", "value": n, "pvt": None}
+            for mode in ("raw", "conditioned")
+            for n, requirement in ((1, "bus alone receives A, stream stays idle"),
+                                   (2, "bus alone receives A, then stream receives B exactly once"))
+        ],
+        RAW_ACCESS,
+        {
+            "record": RTL_EQUIV,
+            "check": "historical #1003 RTL before #1002: every DATA read during the health trip returns zero",
+            "field": "health_trip_reads.conditioned_responses[]", "op": "eq", "value": 0, "pvt": None,
         },
     ],
 }
@@ -362,6 +393,16 @@ def compare(values: list, op: str, want, missing: int = 0) -> tuple[bool, str]:
     if not values:
         return False, "field absent from record"
     try:
+        if op == "word_transfers":
+            if len(values) != 1:
+                return False, "expected one receiver trace"
+            path = values[0]
+            expected, received = path["expected_words"], path["received_words"]
+            if not isinstance(expected, list) or not isinstance(received, list):
+                return False, "word lists missing from receiver record"
+            ok = len(expected) == want and received == expected
+            order = "matched" if ok else "did not match"
+            return ok, f"observed {len(received)}/{want} transfers, sequence {order}"
         if op == "all_detected":
             # each value is {"detected": int, "runs": int}; met only if detected == runs > 0
             pairs = [(v["detected"], v["runs"]) for v in values]

@@ -66,97 +66,27 @@ and refuses to overwrite one.
 from __future__ import annotations
 
 import argparse
-import json
 import math
 import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-XOR_RECORDS = REPO_ROOT / "sim" / "xor-combining-bandwidth" / "records"
-RING5_RECORDS = REPO_ROOT / "sim" / "ro-ring5-swing-and-current" / "records"
-SIZING_RECORDS = REPO_ROOT / "sim" / "ro-array-sizing" / "records"
 OUT_RECORDS = REPO_ROOT / "sim" / "ro-array-operating-point" / "records"
 
 sys.path.insert(0, str(REPO_ROOT / "sim" / "bin"))
 from evidence_record import mint_record, new_record_id
-
-WIDTHS_DESC = [500, 300, 200, 140, 100, 70, 50, 35, 25]
-SWING_KEY = {w: f"swing_w{w:03d}" if w >= 100 else f"swing_w0{w}" for w in WIDTHS_DESC}
-W90_BAR = 0.90
+# The committed-record loaders are the shared ones (sim/bin/ro_array_math.py,
+# issue #849); the names bound here are the ones this CLI uses itself. The w_90
+# interpolation rule and its keys live in the same library and are not
+# re-exported: the scripts that read them import them from ro_array_math
+# directly.
+from ro_array_math import load_ring5_points, load_sizing, load_xor_points  # noqa: E402
 
 RATE_TABLE_BPS = [1.0e7, 1.0e6, 1.0e5, 7.766998e4, 5.0e4, 1.0e4]
 RATE_LABELS = {
     1.0e7: "10 Mbps", 1.0e6: "1 Mbps", 1.0e5: "100 kbps",
     7.766998e4: "combining ceiling", 5.0e4: "50 kbps (chosen)", 1.0e4: "10 kbps",
 }
-
-
-def _pvt_key(rec: dict) -> tuple[float, float]:
-    return (rec["pvt"]["temp_c"], rec["pvt"]["vdd_v"])
-
-
-def interpolate_w90(measurements: dict) -> float | None:
-    """Linear-interpolate the pulse width where swing crosses W90_BAR, walking
-    from the widest (highest-swing) pulse down to the narrowest."""
-    prev_w, prev_s = None, None
-    for w in WIDTHS_DESC:
-        s = measurements[SWING_KEY[w]]
-        if prev_s is not None and prev_s >= W90_BAR > s:
-            frac = (prev_s - W90_BAR) / (prev_s - s)
-            return prev_w + frac * (w - prev_w)
-        prev_w, prev_s = w, s
-    return None
-
-
-def load_xor_points() -> dict[tuple[float, float, str], dict]:
-    out: dict[tuple[float, float, str], dict] = {}
-    if not XOR_RECORDS.is_dir():
-        return out
-    for path in sorted(XOR_RECORDS.glob("*.json")):
-        rec = json.loads(path.read_text())
-        t, v = _pvt_key(rec)
-        for corner in rec["corners"]:
-            if not corner.get("ok"):
-                continue
-            m = corner["measurements"]
-            w90 = interpolate_w90(m)
-            out[(t, v, corner["corner"])] = {
-                "record_id": rec["record_id"],
-                "w90_s": None if w90 is None else w90 * 1e-12,
-            }
-    return out
-
-
-def load_ring5_points() -> dict[tuple[float, float, str], dict]:
-    out: dict[tuple[float, float, str], dict] = {}
-    if not RING5_RECORDS.is_dir():
-        return out
-    for path in sorted(RING5_RECORDS.glob("*.json")):
-        rec = json.loads(path.read_text())
-        t, v = _pvt_key(rec)
-        for corner in rec["corners"]:
-            if not corner.get("ok"):
-                continue
-            m = corner["measurements"]
-            out[(t, v, corner["corner"])] = {
-                "record_id": rec["record_id"],
-                "t0_loaded_s": m["tbar"],
-                "i_ring_run": m.get("i_ring_run"),
-                "i_ring_stop": m.get("i_ring_stop"),
-                "i_buf": m.get("i_buf"),
-                "swing_frac_ring": m.get("swing_frac_ring"),
-                "swing_frac_buf": m.get("swing_frac_buf"),
-            }
-    return out
-
-
-def load_sizing() -> dict | None:
-    if not SIZING_RECORDS.is_dir():
-        return None
-    latest = sorted(SIZING_RECORDS.glob("*.json"))
-    if not latest:
-        return None
-    return json.loads(latest[-1].read_text())
 
 
 def point_label(t: float, v: float, corner: str) -> str:
@@ -364,7 +294,6 @@ def main(argv: list[str] | None = None) -> int:
     header += ["", "---", ""]
 
     summary_out = {
-        "record_id": rid,
         "slug": "ro-array-operating-point",
         "level": "transistor (derived)",
         "analysis": "sim/ro-array-operating-point/analysis/operating-point.py",
@@ -373,9 +302,6 @@ def main(argv: list[str] | None = None) -> int:
             "ro_ring5_swing_and_current": sorted({d['record_id'] for d in ring5_pts.values()}),
             "ro_array_sizing": [sizing['record_id']] if sizing else [],
         },
-        "author": args.author,
-        "timestamp_utc": now.isoformat(),
-        "repo_sha": sha,
         **summary,
     }
     result = mint_record(OUT_RECORDS, REPO_ROOT, rid, header, body, summary_out,

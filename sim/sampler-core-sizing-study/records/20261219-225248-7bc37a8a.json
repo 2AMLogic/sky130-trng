@@ -1,0 +1,1006 @@
+{
+  "slug": "sampler-core-sizing-study",
+  "claim": "sampler_core G+X measured (issue #921): sampler clock gating plus the half-width XOR tree on the candidate's own extracted circuit, against a matched base control at ff / 1.98 V, -40 C and +125 C, Ts = 20 us; loaded-ring period at the entropy-binding corner over the operating interval; raw-bit check on the valid samples",
+  "level": "transistor (derived: extracted Ts = 20 us fleet reports of the candidate's own extraction and a matched control, plus two local single-corner probes)",
+  "analysis": "sim/sampler-core-sizing-study/analysis/gx.py",
+  "target_uw": 500.0,
+  "vdd_v": 1.98,
+  "layout_evidence": {
+    "cells": {
+      "xor2_min": {
+        "gds_sha256": "bd727b5f3b3a1cec80ec9b61a0bb13dc22a4b910585e25c62970bb5ac2ccf5dc",
+        "drc": "clean, 0 violations",
+        "drc_deck": "sha256:ba0f97887e3d231aec8b54f1f52f2941ded0228f0234b6759712bcaca0e942e6",
+        "devices": 12,
+        "nets": 10,
+        "lvs": "match",
+        "lvs_devices_matched": 12,
+        "lvs_nets_matched": 10,
+        "lvs_errors": 0,
+        "lvs_reference": "xor2_min.ref.spice",
+        "klt_version": "0.8.0",
+        "klayout_version": "0.30.12"
+      },
+      "ro_array_core_min": {
+        "gds_sha256": "32ebef95219c770498cb9bcda9eeb24704cffd73146b5be819531459bec12e7c",
+        "drc": "clean, 0 violations",
+        "drc_deck": "sha256:ba0f97887e3d231aec8b54f1f52f2941ded0228f0234b6759712bcaca0e942e6",
+        "devices": 132,
+        "nets": 96,
+        "lvs": "match",
+        "lvs_devices_matched": 132,
+        "lvs_nets_matched": 96,
+        "lvs_errors": 0,
+        "lvs_reference": "ro_array_core_min.ref.spice",
+        "klt_version": "0.8.0",
+        "klayout_version": "0.30.12"
+      },
+      "sampler_core_min": {
+        "gds_sha256": "ef94c04d3d9692ae88368236346d154f4434f89848e8ae5ae73774ea16ce1b6a",
+        "drc": "clean, 0 violations",
+        "drc_deck": "sha256:ba0f97887e3d231aec8b54f1f52f2941ded0228f0234b6759712bcaca0e942e6",
+        "devices": 264,
+        "nets": 152,
+        "lvs": "match",
+        "lvs_devices_matched": 264,
+        "lvs_nets_matched": 152,
+        "lvs_errors": 0,
+        "lvs_reference": "sampler_core_min.ref.spice",
+        "klt_version": "0.8.0",
+        "klayout_version": "0.30.12"
+      }
+    },
+    "lvs_negative_controls": {
+      "width": {
+        "status": "mismatch",
+        "detected": true,
+        "devices_matched": 0
+      },
+      "topology": {
+        "status": "mismatch",
+        "detected": true,
+        "devices_matched": 10
+      }
+    },
+    "lvs_positive_control_reproduces_baseline": true,
+    "extractions": {
+      "base": {
+        "library": "layout/pex-sampler-core/sampler_core_pex.spice",
+        "sha256": "aa40daac4463ad14bdbab2be0b43cc929047f8270a507a82d3178a14c38c4033",
+        "devices": 264,
+        "nets": 152,
+        "r_count": 1056,
+        "c_count": 152,
+        "cc_count": 92,
+        "total_resistance_ohm": 195858.1848,
+        "total_capacitance_ff": 900.755501,
+        "total_coupling_capacitance_ff": 4.38143,
+        "klt_version": "0.8.0",
+        "pdk_version": "open_pdks c6d73a35f524070e85faff4a6a9eef49553ebc2b",
+        "source_gds_sha256": "sha256:76d3f856930a1350efcd1357dc2d70191f6779f51f7a96121ec79aef676c347e"
+      },
+      "gx": {
+        "library": "layout/pex-sampler-core-min/sampler_core_min_pex.spice",
+        "sha256": "c3d013e9e85ecb0f36fe5653dfee57f216d7dc20b6345a8850069bdf7af0f240",
+        "devices": 264,
+        "nets": 152,
+        "r_count": 1056,
+        "c_count": 152,
+        "cc_count": 92,
+        "total_resistance_ohm": 195870.2697,
+        "total_capacitance_ff": 899.424431,
+        "total_coupling_capacitance_ff": 4.38143,
+        "klt_version": "0.8.0",
+        "pdk_version": "open_pdks c6d73a35f524070e85faff4a6a9eef49553ebc2b",
+        "source_gds_sha256": "sha256:ef94c04d3d9692ae88368236346d154f4434f89848e8ae5ae73774ea16ce1b6a"
+      }
+    }
+  },
+  "libraries": {
+    "base_pex": {
+      "path": "layout/pex-sampler-core/sampler_core_pex.spice",
+      "sha256": "aa40daac4463ad14bdbab2be0b43cc929047f8270a507a82d3178a14c38c4033"
+    },
+    "gx_pex": {
+      "path": "layout/pex-sampler-core-min/sampler_core_min_pex.spice",
+      "sha256": "c3d013e9e85ecb0f36fe5653dfee57f216d7dc20b6345a8850069bdf7af0f240",
+      "subckt": "sampler_core_min_pex"
+    },
+    "base_design": {
+      "path": "design/sampler_core.spice",
+      "sha256": "34a9af2714b7cfd71092c9733fb4007a61747b032eadcf5491ae9db811999b71"
+    },
+    "gx_design": {
+      "path": "design/candidates/xor2-min/sampler_core.spice",
+      "sha256": "3102ccbf05abe205992c48a29503b94361c9574853ce4e6ff248599f7eb9c397"
+    }
+  },
+  "power": {
+    "m40C": {
+      "temp_c": -40.0,
+      "x": {
+        "base_uw": 566.4570578113787,
+        "gx_uw": 448.2810954187434,
+        "saving_uw": 118.17596239263531,
+        "saving_pct": 20.86229852077967,
+        "base_verdict": "FAIL",
+        "gx_verdict": "PASS",
+        "headroom_uw": 51.718904581256595,
+        "base_rings_uw": 146.55203215480077,
+        "base_block_uw": 419.90502565657795,
+        "gx_rings_uw": 146.5268994862794,
+        "gx_block_uw": 301.754195932464
+      },
+      "s": {
+        "base_uw": 518.6295984821293,
+        "gx_uw": 358.64008867140296,
+        "saving_uw": 159.9895098107263,
+        "saving_pct": 30.84851120702845,
+        "base_verdict": "FAIL",
+        "gx_verdict": "PASS",
+        "headroom_uw": 141.35991132859704,
+        "base_rings_uw": 173.46062116912321,
+        "base_block_uw": 345.168977313006,
+        "gx_rings_uw": 173.04366851693462,
+        "gx_block_uw": 185.5964201544684
+      }
+    },
+    "125C": {
+      "temp_c": 125.0,
+      "x": {
+        "base_uw": 590.6558955255156,
+        "gx_uw": 475.20362420302854,
+        "saving_uw": 115.45227132248704,
+        "saving_pct": 19.546452036979566,
+        "base_verdict": "FAIL",
+        "gx_verdict": "PASS",
+        "headroom_uw": 24.79637579697146,
+        "base_rings_uw": 146.3525493566796,
+        "base_block_uw": 444.303346168836,
+        "gx_rings_uw": 146.3262371039106,
+        "gx_block_uw": 328.877387099118
+      },
+      "s": {
+        "base_uw": 568.6215423410807,
+        "gx_uw": 422.7713454473586,
+        "saving_uw": 145.8501968937221,
+        "saving_pct": 25.649783913082146,
+        "base_verdict": "FAIL",
+        "gx_verdict": "PASS",
+        "headroom_uw": 77.22865455264139,
+        "base_rings_uw": 174.1121395438788,
+        "base_block_uw": 394.50940279720203,
+        "gx_rings_uw": 173.6384112406746,
+        "gx_block_uw": 249.132934206684
+      }
+    }
+  },
+  "power_halves_uw": {
+    "m40C": {
+      "x": {
+        "gxbase": {
+          "lo": 498.339268837938,
+          "hi": 634.5740094172182
+        },
+        "gx": {
+          "lo": 446.8684785940386,
+          "hi": 449.69132625834783
+        }
+      },
+      "s": {
+        "gxbase": {
+          "lo": 442.2673541082456,
+          "hi": 594.992165660442
+        },
+        "gx": {
+          "lo": 357.21472381123317,
+          "hi": 360.064697477364
+        }
+      }
+    },
+    "125C": {
+      "x": {
+        "gxbase": {
+          "lo": 519.0906178687285,
+          "hi": 662.2226160455268
+        },
+        "gx": {
+          "lo": 473.78922687342174,
+          "hi": 476.61897268044186
+        }
+      },
+      "s": {
+        "gxbase": {
+          "lo": 492.40709151901734,
+          "hi": 644.8371318735785
+        },
+        "gx": {
+          "lo": 421.3143049773834,
+          "hi": 424.2273657007716
+        }
+      }
+    }
+  },
+  "gated_window_uw": {
+    "m40C": {
+      "x": {
+        "pregate_uw": 299.87198632512,
+        "gate_window_uw": 427.366191816432,
+        "period_uw": 448.2810954187434
+      },
+      "s": {
+        "pregate_uw": 183.8608520765742,
+        "gate_window_uw": 329.33473427467806,
+        "period_uw": 358.64008867140296
+      }
+    },
+    "125C": {
+      "x": {
+        "pregate_uw": 329.213400090498,
+        "gate_window_uw": 467.813286737082,
+        "period_uw": 475.20362420302854
+      },
+      "s": {
+        "pregate_uw": 248.05899782512202,
+        "gate_window_uw": 394.37307356040003,
+        "period_uw": 422.7713454473586
+      }
+    }
+  },
+  "study_anchor": {
+    "m40C": {
+      "study_base_pex_lib_sha256": "2aad0267cba9c927a33ab2adfc9f869f962137ac089393a3a79b59d950f05521",
+      "today_base_pex_lib_sha256": "aa40daac4463ad14bdbab2be0b43cc929047f8270a507a82d3178a14c38c4033",
+      "study_base_uw": {
+        "x": 577.1568015962497,
+        "s": 519.1236195792768
+      },
+      "control_moved_uw": {
+        "x": -10.699743785,
+        "s": -0.494021097
+      },
+      "study_gatex_projected_uw": {
+        "x": 455.5292037610644,
+        "s": 358.5177006200262
+      },
+      "measured_minus_projected_uw": {
+        "x": -7.248108342321018,
+        "s": 0.1223880513767881
+      }
+    },
+    "125C": {
+      "study_base_pex_lib_sha256": "2aad0267cba9c927a33ab2adfc9f869f962137ac089393a3a79b59d950f05521",
+      "today_base_pex_lib_sha256": "aa40daac4463ad14bdbab2be0b43cc929047f8270a507a82d3178a14c38c4033",
+      "study_base_uw": {
+        "x": 599.6160008066447,
+        "s": 569.0718708160464
+      },
+      "control_moved_uw": {
+        "x": -8.960105281,
+        "s": -0.450328475
+      },
+      "study_gatex_projected_uw": {
+        "x": 481.9198094352972,
+        "s": 422.7594063460416
+      },
+      "measured_minus_projected_uw": {
+        "x": -6.7161852322686855,
+        "s": 0.011939101317011591
+      }
+    }
+  },
+  "sampler_outputs": {
+    "gxbase-ts20u-m40C-1.98V": {
+      "x": {
+        "v": {
+          "bit": -3.106586821561e-06,
+          "valid": 1.97999999238,
+          "bit1": 1.979999320157,
+          "bit2": 5.06087529181e-07,
+          "bit3": -1.365612731146e-08,
+          "bit4": 1.979998234379
+        },
+        "raw_valid_high": true,
+        "raw_bit": 0
+      },
+      "s": {
+        "v": {
+          "bit": 1.980133834229,
+          "valid": 1.979999991616,
+          "bit1": 1.980000515864,
+          "bit2": 1.980025490281,
+          "bit3": 1.979987845559,
+          "bit4": 1.980001558705
+        },
+        "raw_valid_high": true,
+        "raw_bit": 1
+      }
+    },
+    "gxbase-ts20u-125C-1.98V": {
+      "x": {
+        "v": {
+          "bit": 1.979988343276,
+          "valid": 1.979999668415,
+          "bit1": 1.979999840442,
+          "bit2": 0.0003951603460672,
+          "bit3": 1.979999761521,
+          "bit4": 1.979999146022
+        },
+        "raw_valid_high": true,
+        "raw_bit": 1
+      },
+      "s": {
+        "v": {
+          "bit": 0.0004467656064582,
+          "valid": 1.979999647966,
+          "bit1": 1.980003108726,
+          "bit2": 1.979989551598,
+          "bit3": 1.979998732539,
+          "bit4": 0.0004120603925842
+        },
+        "raw_valid_high": true,
+        "raw_bit": 0
+      }
+    },
+    "gx-ts20u-m40C-1.98V": {
+      "x": {
+        "v": {
+          "bit": -1.064890933091e-07,
+          "valid": 1.979999992381,
+          "bit1": 1.979999988363,
+          "bit2": 9.799071987545e-08,
+          "bit3": 1.979999961996,
+          "bit4": -3.206569863338e-08
+        },
+        "raw_valid_high": true,
+        "raw_bit": 0
+      },
+      "s": {
+        "v": {
+          "bit": 1.620293586011e-05,
+          "valid": 1.979999991616,
+          "bit1": 1.980001525352,
+          "bit2": 1.980002653801,
+          "bit3": -2.56868839212e-06,
+          "bit4": 1.980001247507
+        },
+        "raw_valid_high": true,
+        "raw_bit": 0
+      }
+    },
+    "gx-ts20u-125C-1.98V": {
+      "x": {
+        "v": {
+          "bit": 0.0004058719104504,
+          "valid": 1.979999668233,
+          "bit1": 1.979999722881,
+          "bit2": 1.979999745107,
+          "bit3": 0.0004262890840806,
+          "bit4": 1.979999686929
+        },
+        "raw_valid_high": true,
+        "raw_bit": 0
+      },
+      "s": {
+        "v": {
+          "bit": 0.0004057405736936,
+          "valid": 1.979999647967,
+          "bit1": 1.979999873832,
+          "bit2": 1.979999689505,
+          "bit3": 1.980000531972,
+          "bit4": 0.0004030715568286
+        },
+        "raw_valid_high": true,
+        "raw_bit": 0
+      }
+    },
+    "gxbase-entropycorner-m40C-1.62V": {
+      "x": {
+        "v": {
+          "bit": 1.62000114856,
+          "valid": 1.619999990134,
+          "bit1": 4.13171483522e-07,
+          "bit2": 3.40800236014e-09,
+          "bit3": -1.609788211502e-06,
+          "bit4": 2.466821210235e-07
+        },
+        "raw_valid_high": true,
+        "raw_bit": 1
+      },
+      "s": {
+        "v": {
+          "bit": -7.141054896394e-06,
+          "valid": 1.619999989509,
+          "bit1": -2.036936414592e-08,
+          "bit2": 7.716137099734e-08,
+          "bit3": 1.61999600644,
+          "bit4": -1.56194963061e-05
+        },
+        "raw_valid_high": true,
+        "raw_bit": 0
+      }
+    },
+    "gx-entropycorner-m40C-1.62V": {
+      "x": {
+        "v": {
+          "bit": 5.534870718481e-09,
+          "valid": 1.619999990135,
+          "bit1": 1.619999990403,
+          "bit2": 5.885086956222e-09,
+          "bit3": 4.164062731438e-09,
+          "bit4": -9.893912300911e-09
+        },
+        "raw_valid_high": true,
+        "raw_bit": 0
+      },
+      "s": {
+        "v": {
+          "bit": 4.220859197606e-07,
+          "valid": 1.619999989509,
+          "bit1": 1.736075942723e-07,
+          "bit2": 1.619999980379,
+          "bit3": 1.620001779414,
+          "bit4": 1.445078862748e-06
+        },
+        "raw_valid_high": true,
+        "raw_bit": 0
+      }
+    }
+  },
+  "raw_valid_status": {
+    "gxbase-ts20u-m40C-1.98V": {
+      "x_snap_valid": "pass",
+      "s_snap_valid": "pass"
+    },
+    "gxbase-ts20u-125C-1.98V": {
+      "x_snap_valid": "pass",
+      "s_snap_valid": "pass"
+    },
+    "gxbase-entropycorner-m40C-1.62V": {
+      "x_snap_valid": "pass",
+      "s_snap_valid": "pass"
+    },
+    "gx-ts20u-m40C-1.98V": {
+      "x_snap_valid": "pass",
+      "s_snap_valid": "pass"
+    },
+    "gx-ts20u-125C-1.98V": {
+      "x_snap_valid": "pass",
+      "s_snap_valid": "pass"
+    },
+    "gx-entropycorner-m40C-1.62V": {
+      "x_snap_valid": "pass",
+      "s_snap_valid": "pass"
+    }
+  },
+  "raw_bit_check": {
+    "valid_samples": 3,
+    "bits": [
+      0,
+      0,
+      0
+    ],
+    "samples": [
+      {
+        "deck": "gx-ts20u-m40C-1.98V",
+        "process": "ff",
+        "temp_c": -40.0,
+        "vdd_v": 1.98,
+        "bit": 0,
+        "bit_v": -1.064890933091e-07,
+        "valid": true,
+        "valid_v": 1.979999992381
+      },
+      {
+        "deck": "gx-ts20u-125C-1.98V",
+        "process": "ff",
+        "temp_c": 125.0,
+        "vdd_v": 1.98,
+        "bit": 0,
+        "bit_v": 0.0004058719104504,
+        "valid": true,
+        "valid_v": 1.979999668233
+      },
+      {
+        "deck": "gx-entropycorner-m40C-1.62V",
+        "process": "ss",
+        "temp_c": -40.0,
+        "vdd_v": 1.62,
+        "bit": 0,
+        "bit_v": 5.534870718481e-09,
+        "valid": true,
+        "valid_v": 1.619999990135
+      }
+    ],
+    "estimator_verdict": "INSUFFICIENT",
+    "h_min_bits": null,
+    "binding_estimator": null,
+    "insufficient_estimators": [
+      "mcv",
+      "collision",
+      "markov",
+      "compression",
+      "t_tuple",
+      "lrs"
+    ],
+    "estimator_min_n": {
+      "mcv": 1000,
+      "collision": 1000,
+      "markov": 1000,
+      "compression": 12000,
+      "t_tuple": 1000,
+      "lrs": 1000
+    },
+    "target_bits_per_sample": 0.5,
+    "result": "inconclusive",
+    "caveat": "provisional until measured on silicon"
+  },
+  "baseline_raw_bits": {
+    "battery_record": "20261010-102516-3966094",
+    "volume_record": "20261010-095913-3966094",
+    "corners": [
+      {
+        "corner": "tt",
+        "temp_c": 27.0,
+        "vdd_v": 1.8,
+        "seed": 1688568649883046318,
+        "samples": 1048576
+      },
+      {
+        "corner": "ss",
+        "temp_c": 27.0,
+        "vdd_v": 1.8,
+        "seed": 5238527331812373295,
+        "samples": 1048576
+      },
+      {
+        "corner": "ff",
+        "temp_c": 27.0,
+        "vdd_v": 1.8,
+        "seed": 5497140736503316009,
+        "samples": 1048576
+      },
+      {
+        "corner": "tt",
+        "temp_c": -40.0,
+        "vdd_v": 1.62,
+        "seed": 6524114211859296708,
+        "samples": 1048576
+      },
+      {
+        "corner": "ss",
+        "temp_c": -40.0,
+        "vdd_v": 1.62,
+        "seed": 5060472842243883435,
+        "samples": 1048576
+      },
+      {
+        "corner": "ff",
+        "temp_c": -40.0,
+        "vdd_v": 1.62,
+        "seed": 13415306946565982672,
+        "samples": 1048576
+      },
+      {
+        "corner": "tt",
+        "temp_c": -40.0,
+        "vdd_v": 1.98,
+        "seed": 12435154435231406264,
+        "samples": 1048576
+      },
+      {
+        "corner": "ss",
+        "temp_c": -40.0,
+        "vdd_v": 1.98,
+        "seed": 5714861058113717576,
+        "samples": 1048576
+      },
+      {
+        "corner": "ff",
+        "temp_c": -40.0,
+        "vdd_v": 1.98,
+        "seed": 281372135484591453,
+        "samples": 1048576
+      },
+      {
+        "corner": "tt",
+        "temp_c": 125.0,
+        "vdd_v": 1.62,
+        "seed": 5617949619786547755,
+        "samples": 1048576
+      },
+      {
+        "corner": "ss",
+        "temp_c": 125.0,
+        "vdd_v": 1.62,
+        "seed": 15835675945691270576,
+        "samples": 1048576
+      },
+      {
+        "corner": "ff",
+        "temp_c": 125.0,
+        "vdd_v": 1.62,
+        "seed": 14422227079416804156,
+        "samples": 1048576
+      },
+      {
+        "corner": "tt",
+        "temp_c": 125.0,
+        "vdd_v": 1.8,
+        "seed": 7253922699012174698,
+        "samples": 1048576
+      },
+      {
+        "corner": "ss",
+        "temp_c": 125.0,
+        "vdd_v": 1.8,
+        "seed": 12357710191941960176,
+        "samples": 1048576
+      },
+      {
+        "corner": "ff",
+        "temp_c": 125.0,
+        "vdd_v": 1.8,
+        "seed": 13520476549274620550,
+        "samples": 1048576
+      },
+      {
+        "corner": "tt",
+        "temp_c": 125.0,
+        "vdd_v": 1.98,
+        "seed": 396519487919934393,
+        "samples": 1048576
+      },
+      {
+        "corner": "ss",
+        "temp_c": 125.0,
+        "vdd_v": 1.98,
+        "seed": 14180749709217116929,
+        "samples": 1048576
+      },
+      {
+        "corner": "ff",
+        "temp_c": 125.0,
+        "vdd_v": 1.98,
+        "seed": 6649574607417520948,
+        "samples": 1048576
+      }
+    ],
+    "min_entropy_bits": 0.6674109338172481
+  },
+  "digital_leakage_125c_uw": {
+    "liberty_100c_view_uw": 19.3287,
+    "extrapolated_125c_uw": 73.8013
+  },
+  "entropy_corner": {
+    "point": {
+      "process": "ss",
+      "temp_c": -40.0,
+      "vdd_v": 1.62
+    },
+    "study_schematic_ring1_ns": {
+      "base-std": 5.412246258507,
+      "gate-min": 5.41582227157
+    },
+    "late_crossings": {
+      "gxbase": {
+        "x": {
+          "1": [
+            1836,
+            3171
+          ],
+          "2": [
+            1896,
+            3276
+          ],
+          "3": [
+            1964,
+            3393
+          ],
+          "4": [
+            2010,
+            3472
+          ]
+        }
+      },
+      "gx": {
+        "x": {
+          "1": [
+            1836,
+            3171
+          ],
+          "2": [
+            1896,
+            3276
+          ],
+          "3": [
+            1964,
+            3393
+          ],
+          "4": [
+            2010,
+            3472
+          ]
+        }
+      }
+    },
+    "late_crossing_times_s": {
+      "gxbase": {
+        "1": [
+          2.198915346146e-05,
+          3.798780196019e-05
+        ],
+        "2": [
+          2.197835920918e-05,
+          3.798458906205e-05
+        ],
+        "3": [
+          2.197859331235e-05,
+          3.797891148724e-05
+        ],
+        "4": [
+          2.198366794261e-05,
+          3.798236414259e-05
+        ]
+      },
+      "gx": {
+        "1": [
+          2.199197519768e-05,
+          3.799273949573e-05
+        ],
+        "2": [
+          2.198075374676e-05,
+          3.798877218542e-05
+        ],
+        "3": [
+          2.198041191029e-05,
+          3.798205728979e-05
+        ],
+        "4": [
+          2.198620741095e-05,
+          3.798680218763e-05
+        ]
+      }
+    },
+    "power_uw": {
+      "gxbase": {
+        "x": 119.66437943132995,
+        "s": 100.31179821688242
+      },
+      "gx": {
+        "x": 93.66400500907358,
+        "s": 66.44698013051263
+      }
+    },
+    "dr0003_inputs": {
+      "operating_point_record": "20260825-093740-53f1f7a.json",
+      "q_required": 0.005946085230582815,
+      "q_array_chosen": 0.006157174619194716,
+      "t_s_min_s": 1.931433034900833e-05,
+      "sigma_1_s": 3.5478536508679384e-12,
+      "t0_loaded_ns": 5.468648
+    },
+    "late": {
+      "t0_ns": 11.985591234494384,
+      "t0_shift_pct": 0.013224862838701057,
+      "q_array": 0.006154732431480759,
+      "q_ratio": 1.035089843620942,
+      "t_s_min_us": 19.321994243549124,
+      "window": "the operating interval (late crossings inside W_ACT)",
+      "ring_oscillation_interval_s": 2e-05,
+      "base_t0_all_rings_ns": [
+        11.984006366089888,
+        11.598717284688405,
+        11.196863663324004,
+        10.943020656621066
+      ],
+      "cand_t0_all_rings_ns": [
+        11.985591234494384,
+        11.600013361347825,
+        11.197792427921627,
+        10.944319272694939
+      ],
+      "shift_all_rings_pct": [
+        0.013224862838701057,
+        0.011174310293182721,
+        0.008294863861424417,
+        0.01186707139300136
+      ],
+      "schematic_base_t0_all_rings_ns": [
+        5.412248919096,
+        5.203526826959,
+        5.005148375480999,
+        4.818987163609999
+      ],
+      "schematic_cand_t0_all_rings_ns": [
+        5.4158230733099995,
+        5.206807335813,
+        5.008704213107,
+        4.8219959333
+      ],
+      "q_array_at_dr0003_t0_if_extracted": {
+        "gxbase": 0.000585080046903856,
+        "gx": 0.0005848479801864731
+      }
+    },
+    "early": {
+      "t0_ns": 11.982381953042001,
+      "t0_shift_pct": 0.006675020861091063,
+      "q_array": 0.006155941805708636,
+      "q_ratio": 1.0352932336130087,
+      "t_s_min_us": 19.31819831392424,
+      "window": "before the first clock edge (rise 3 to 13)",
+      "ring_oscillation_interval_s": 2e-05,
+      "base_t0_all_rings_ns": [
+        11.981582179932001,
+        11.598275356200999,
+        11.198831747096,
+        10.943325119248001
+      ],
+      "cand_t0_all_rings_ns": [
+        11.982381953042001,
+        11.598496951515,
+        11.199376934634,
+        10.943549254309001
+      ],
+      "shift_all_rings_pct": [
+        0.006675020861091063,
+        0.0019105884900616488,
+        0.004868253674250589,
+        0.002048144038102606
+      ],
+      "schematic_base_t0_all_rings_ns": [
+        5.412248919096,
+        5.203526826959,
+        5.005148375480999,
+        4.818987163609999
+      ],
+      "schematic_cand_t0_all_rings_ns": [
+        5.4158230733099995,
+        5.206807335813,
+        5.008704213107,
+        4.8219959333
+      ],
+      "q_array_at_dr0003_t0_if_extracted": {
+        "gxbase": 0.0005854352495599158,
+        "gx": 0.0005853180314338237
+      }
+    }
+  },
+  "provenance": {
+    "power": {
+      "gxbase": {
+        "m40C": {
+          "name": "gxbase-ts20u-m40C-1.98V",
+          "job_id": "klt-sim-0f6e9457b468",
+          "runner_klt_version": "0.10.0",
+          "engine_version": "47",
+          "models_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+          "netlist_sha256": "99125a35454b3f950641854c721c7412d7a73c79da48b46e8c8755f753809432",
+          "pdk_version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+          "elapsed_s": 3191,
+          "report_status": "pass",
+          "job_outcome": "completed (klt exit 0)",
+          "failed_limits": []
+        },
+        "125C": {
+          "name": "gxbase-ts20u-125C-1.98V",
+          "job_id": "klt-sim-90bf04796c51",
+          "runner_klt_version": "0.10.0",
+          "engine_version": "47",
+          "models_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+          "netlist_sha256": "99125a35454b3f950641854c721c7412d7a73c79da48b46e8c8755f753809432",
+          "pdk_version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+          "elapsed_s": 2639,
+          "report_status": "pass",
+          "job_outcome": "completed (klt exit 0)",
+          "failed_limits": []
+        }
+      },
+      "gx": {
+        "m40C": {
+          "name": "gx-ts20u-m40C-1.98V",
+          "job_id": "klt-sim-e16484a0b777",
+          "runner_klt_version": "0.10.0",
+          "engine_version": "47",
+          "models_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+          "netlist_sha256": "b150866a9a22c3884c33b1bab3e01f127175fb960820b86b1fd80cc5d5a4c4e9",
+          "pdk_version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+          "elapsed_s": 3147,
+          "report_status": "pass",
+          "job_outcome": "completed (klt exit 0)",
+          "failed_limits": []
+        },
+        "125C": {
+          "name": "gx-ts20u-125C-1.98V",
+          "job_id": "klt-sim-0b592cbf8d76",
+          "runner_klt_version": "0.10.0",
+          "engine_version": "47",
+          "models_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+          "netlist_sha256": "b150866a9a22c3884c33b1bab3e01f127175fb960820b86b1fd80cc5d5a4c4e9",
+          "pdk_version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+          "elapsed_s": 2619,
+          "report_status": "pass",
+          "job_outcome": "completed (klt exit 0)",
+          "failed_limits": []
+        }
+      }
+    },
+    "entropy": {
+      "gxbase": {
+        "name": "gxbase-entropycorner-m40C-1.62V",
+        "job_id": "klt-sim-bae697f4d5ab",
+        "runner_klt_version": "0.10.0",
+        "engine_version": "47",
+        "models_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+        "netlist_sha256": "507a139dbb2cdef08514b28ca4fc90d0a3c0f502987710a662e1d39e46d57a25",
+        "pdk_version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+        "elapsed_s": 2418,
+        "report_status": "pass",
+        "job_outcome": "completed (klt exit 0)",
+        "failed_limits": [],
+        "probe": {
+          "name": "gxbase-entropycorner-probe-m40C-1.62V",
+          "netlist_sha256": "507a139dbb2cdef08514b28ca4fc90d0a3c0f502987710a662e1d39e46d57a25",
+          "engine_version": "47",
+          "models_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+          "status": "pass",
+          "early_ns": {
+            "x": [
+              11.981582179932001,
+              11.598275356200999,
+              11.198831747096,
+              10.943325119248001
+            ],
+            "s": [
+              5.412248919096,
+              5.203526826959,
+              5.005148375480999,
+              4.818987163609999
+            ]
+          }
+        }
+      },
+      "gx": {
+        "name": "gx-entropycorner-m40C-1.62V",
+        "job_id": "klt-sim-79d70ffc3c89",
+        "runner_klt_version": "0.10.0",
+        "engine_version": "47",
+        "models_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+        "netlist_sha256": "f6df4600389ebc397c289f4e2e058cfc93f6f0713f17c843b35ed0cd5ef079b8",
+        "pdk_version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+        "elapsed_s": 2317,
+        "report_status": "pass",
+        "job_outcome": "completed (klt exit 0)",
+        "failed_limits": [],
+        "probe": {
+          "name": "gx-entropycorner-probe-m40C-1.62V",
+          "netlist_sha256": "f6df4600389ebc397c289f4e2e058cfc93f6f0713f17c843b35ed0cd5ef079b8",
+          "engine_version": "47",
+          "models_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+          "status": "pass",
+          "early_ns": {
+            "x": [
+              11.982381953042001,
+              11.598496951515,
+              11.199376934634,
+              10.943549254309001
+            ],
+            "s": [
+              5.4158230733099995,
+              5.206807335813,
+              5.008704213107,
+              4.8219959333
+            ]
+          }
+        }
+      }
+    }
+  },
+  "record_id": "20261219-225248-7bc37a8a",
+  "author": "loom-doctor@sky130-trng",
+  "timestamp_utc": "2026-12-19T22:52:48.891240+00:00",
+  "repo_sha": "7bc37a8a",
+  "supersedes": "20261219-222748-51c7e8ca",
+  "repo_dirty": false
+}

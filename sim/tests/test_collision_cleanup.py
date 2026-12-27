@@ -274,7 +274,10 @@ class IdleLeakageCollision(CollisionSandbox):
         for view in idle.needed_views():
             (lib_dir / f"{view}.lib").write_text(lib_text)
         synth = sb / "synth.json"
-        synth.write_text(json.dumps({"instance_counts_by_type": {"inv_1": 10}}))
+        synth.write_text(json.dumps({"status": "ok", "hdl_toplevel": "trng_digital",
+                                     "timing": {"delay_target_ps": 20_000_000},
+                                     "provenance": {"input": {"content_hash": "sha256:" + "01" * 32}},
+                                     "instance_count": 10, "instance_counts_by_type": {"inv_1": 10}}))
         reqdir = sb / "req"
         for leg in ("idle", "leaf"):
             for proc in ("tt", "ss", "ff"):
@@ -364,9 +367,43 @@ class IdleLeakageCollision(CollisionSandbox):
             idle.emit_record(str(reqdir), lib_dir)
             idle.check(sb / "records" / f"{rid}.json", lib_dir)
         rec = json.loads((sb / "records" / f"{rid}.json").read_text())
+        md = (sb / "records" / f"{rid}.md").read_text()
+        self.assertEqual(rec["digital"]["instance_counts_by_type"], {"inv_1": 10})
+        self.assertIn("`synth.json` (`trng_digital` at 50 kHz, 10 instances)", md)
         self.assertEqual(rec["klt_sim"]["jobs"],
                          ["j-idle-ff", "j-idle-ss", "j-tt-0", "j-tt-1",
                           "j-leaf-ff", "j-leaf-ss", "j-leaf-tt"])
+
+    def test_recorded_jobs_are_the_shared_reader_over_the_stored_bundle(self):
+        """`klt_sim.jobs` is `fleet_job_ids` over the bundle the record cites -- and what
+        `write_corner_bundle` returns for it, so on a sharded unit a caller that keeps
+        the writer's return and one that reads the bundle agree (issue #930)."""
+        sb = self.sandbox()
+        reqdir, lib_dir, synth = self._stage(sb)
+        rid = fake_new_id(0)
+        with self._patched(sb, synth), deterministic_ids():
+            idle.emit_record(str(reqdir), lib_dir)
+        rec = json.loads((sb / "records" / f"{rid}.json").read_text())
+        chunks = er.read_corner_bundle(sb / "corners" / rid)
+        self.assertEqual([j for _, _, rs in chunks for j in er.fleet_job_ids(rs)], rec["klt_sim"]["jobs"])
+        self.assertEqual(er.write_corner_bundle(sb / "again", reqdir, chunks, records_dir=sb / "records", rid="again"),
+                         rec["klt_sim"]["jobs"])
+
+    def test_remap_uses_the_supplied_inventory_and_records_its_origin(self):
+        sb = self.sandbox()
+        reqdir, lib_dir, historical = self._stage(sb)
+        mapping = sb / "two-word.json"
+        mapping.write_text(json.dumps({**json.loads(historical.read_text()), "instance_count": 6,
+                                       "instance_counts_by_type": {"inv_1": 6}}))
+        with self._patched(sb, historical), deterministic_ids():
+            idle.emit_record(str(reqdir), lib_dir, mapping)
+            record = sb / "records" / f"{fake_new_id(0)}.json"
+            idle.check(record, lib_dir)
+        rec = json.loads(record.read_text())
+        self.assertEqual(rec["digital"]["instance_counts_from"], "two-word.json")
+        self.assertEqual(rec["digital"]["synthesis_output_sha256"], idle.sha256_file(mapping))
+        self.assertNotIn("source", rec["digital"])
+        self.assertEqual(set(rec["digital"]["leakage_nw_by_view"].values()), {6.0})
 
 
 if __name__ == "__main__":

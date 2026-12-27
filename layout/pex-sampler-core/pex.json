@@ -23,7 +23,19 @@
     "fresh `klt extract --parasitics` run over the same committed GDS (see",
     "this directory's README for the reproduction command and the full",
     "derivation, including why the raw_bit/raw_valid/ring_bit1-4 family",
-    "needs six explicit entries instead of one base alias)."
+    "needs six explicit entries instead of one base alias).",
+    "",
+    "Issue #942 traced four miswired outputs in the #184 library to the #181",
+    "regeneration. The extractor had renumbered the six ...|q|y nets, and",
+    "rebuilding the library from stale aliases reproduced the same wiring.",
+    "The #942 repair mapped the bare net and $1 through $5, in order, to",
+    "ring_bit2, raw_bit, raw_valid, ring_bit1, ring_bit3, ring_bit4.",
+    "",
+    "With klt 0.8.0 the regenerated LVS net_correspondence gives raw_bit",
+    "for the bare net, then raw_valid, ring_bit1, ring_bit2, ring_bit3 and",
+    "ring_bit4 for $1 through $5. layout/bin/_pex_aliases.py checks each",
+    "port alias against LVS before extraction. layout/test_pex_netlist.py",
+    "runs that comparison for every committed descriptor in CI."
   ],
   "pdk": {
     "variant": "sky130A",

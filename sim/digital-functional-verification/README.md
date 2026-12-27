@@ -1,6 +1,6 @@
 # digital-functional-verification
 
-Native `klt functional-verification` (klayout-tools 0.7.0, cocotb 2.0.1,
+Native `klt functional-verification` (klayout-tools 0.8.0, cocotb 2.0.1,
 Icarus 13.0) evidence for the digital section (`trng_digital`), issue #222.
 Records are append-only (`records/`, raw artifacts in `runs/<id>/`).
 
@@ -16,14 +16,21 @@ Records are append-only (`records/`, raw artifacts in `runs/<id>/`).
   `options.sdf`). It is NOT SDF-timed T1 item 7 evidence. T1 item 5 is not
   claimed: the digital section (DR-0004) is still `Proposed`.
 
-Cold start (touches nothing host-wide; needs `iverilog` on PATH):
+Cold start (touches nothing host-wide; needs `iverilog` on PATH). The
+harness pins its simulator to klt 0.8.0 and exits 2 before the PDK lookup on
+any other version. Pass an absolute `--klt`: the harness runs each request
+from that request's own directory, so a relative executable does not resolve.
 
 ```
 uv venv .venv
 uv pip install --python .venv/bin/python "klayout-tools==0.8.0" "cocotb==2.0.1"
-python3 sim/digital-functional-verification/harness/fv-cosim.py --klt .venv/bin/klt            # dry run
-python3 sim/digital-functional-verification/harness/fv-cosim.py --klt .venv/bin/klt --emit-record
+python3 sim/digital-functional-verification/harness/fv-cosim.py --klt "$PWD/.venv/bin/klt"            # dry run
+python3 sim/digital-functional-verification/harness/fv-cosim.py --klt "$PWD/.venv/bin/klt" --emit-record
 ```
+
+`--emit-record` publishes through the artifact-capable `klt` the ambient PATH
+resolves (with `KLT_ARTIFACT_BROKER` set), which is a separate executable from
+the simulator; see `sim/digital-sdf-timed-verification/README.md`.
 
 Rerun one native request by hand: `TRNG_FV_SEED=20260905 .venv/bin/klt
 functional-verification runs/<id>/<label>.request.json --format json` (the

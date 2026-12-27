@@ -65,9 +65,6 @@ overwrite one.
 from __future__ import annotations
 
 import argparse
-import json
-import math
-import re
 import sys
 from pathlib import Path
 
@@ -75,80 +72,19 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 RECORDS_DIR = REPO_ROOT / "sim" / "raw-bit-min-entropy" / "records"
 
 sys.path.insert(0, str(REPO_ROOT / "sim" / "bin"))
+import raw_bit_volume  # noqa: E402
+from bitstream_stats import Z_99 as Z_99, mcv_estimate as mcv_estimate  # noqa: E402
 from evidence_record import mint_record, new_record_id  # noqa: E402
-
-#: SP 800-90B section 6.3.1's 99%-confidence one-sided normal-approximation
-#: multiplier (the z-score whose upper tail is 1%).
-Z_99 = 2.5758293035489004
-
-BIT_RE = re.compile(r"^bit(\d+)$")
+from raw_bit_volume import BIT_RE as BIT_RE, extract_sequence as extract_sequence  # noqa: E402
 
 
 def campaign_records(records_dir: Path = RECORDS_DIR) -> list[dict]:
     """Raw `corner-run.py` campaign records under `records_dir`.
 
-    Distinguished from this script's own derived records by the presence of
-    a `testbench` key (every `corner-run.py` record has one; a derived
-    record minted by `evidence_record.mint_record` instead carries an
-    `analysis` key and no `testbench` key).
+    Delegates to `raw_bit_volume.campaign_records`; the default stays this
+    script's own `RECORDS_DIR`.
     """
-    out = []
-    if not records_dir.is_dir():
-        return out
-    for path in sorted(records_dir.glob("*.json")):
-        rec = json.loads(path.read_text())
-        if "testbench" in rec:
-            out.append(rec)
-    return out
-
-
-def extract_sequence(measurements: dict, vdd_v: float) -> tuple[list[int], int, int]:
-    """Recover the `raw_bit` 0/1 sequence from one corner's measurements.
-
-    Returns `(bits, n_total, n_excluded)` where `n_excluded` counts samples
-    whose paired `validK` measurement did not read as asserted (high) --
-    excluded from the returned sequence rather than coerced to a value.
-    """
-    indices = sorted(
-        int(m.group(1)) for name in measurements if (m := BIT_RE.match(name))
-    )
-    bits: list[int] = []
-    excluded = 0
-    threshold = 0.5 * vdd_v
-    for i in indices:
-        valid_key = f"valid{i}"
-        if valid_key in measurements and measurements[valid_key] <= threshold:
-            excluded += 1
-            continue
-        bits.append(1 if measurements[f"bit{i}"] > threshold else 0)
-    return bits, len(indices), excluded
-
-
-def mcv_estimate(bits: list[int]) -> dict:
-    """SP 800-90B section 6.3.1 Most-Common-Value estimate over `bits`."""
-    n = len(bits)
-    if n == 0:
-        raise ValueError("mcv_estimate: empty bit sequence")
-    ones = sum(bits)
-    zeros = n - ones
-    mode_count = max(ones, zeros)
-    p_hat = mode_count / n
-    # Naive per-sample SE -- an UNDER-estimate here; see module docstring.
-    se_naive = math.sqrt(p_hat * (1.0 - p_hat) / n) if n > 0 else float("nan")
-    if n > 1:
-        p_u = min(1.0, p_hat + Z_99 * math.sqrt(p_hat * (1.0 - p_hat) / (n - 1)))
-    else:
-        p_u = 1.0
-    h_hat = 0.0 if p_u >= 1.0 else -math.log2(p_u)
-    return {
-        "n": n,
-        "ones": ones,
-        "zeros": zeros,
-        "p_hat": p_hat,
-        "p_u_99": p_u,
-        "h_hat_bits": h_hat,
-        "se_naive": se_naive,
-    }
+    return raw_bit_volume.campaign_records(records_dir)
 
 
 def build_report(rec: dict) -> tuple[str, dict]:
@@ -306,14 +242,10 @@ def main(argv: list[str] | None = None) -> int:
         "",
     ]
     summary_out = {
-        "record_id": rid,
         "slug": "raw-bit-min-entropy",
         "level": "transistor (derived)",
         "analysis": "sim/raw-bit-min-entropy/analysis/raw-bit-entropy.py",
         "source_record": rec["record_id"],
-        "author": args.author,
-        "timestamp_utc": now.isoformat(),
-        "repo_sha": sha,
         **summary,
     }
     result = mint_record(RECORDS_DIR, REPO_ROOT, rid, header, body, summary_out,

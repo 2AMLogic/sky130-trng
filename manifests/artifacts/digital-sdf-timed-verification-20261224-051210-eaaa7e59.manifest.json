@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "kind": "evidence",
+      "media_type": "application/x-tar",
+      "name": "sim/digital-sdf-timed-verification/runs/20261224-051210-eaaa7e59/private-evidence.tar.gz",
+      "producer": {
+        "commit": "eaaa7e596054ee9780ffb14d90e18f8619d7daf8",
+        "loom.repo": "2AMLogic/sky130-trng",
+        "tool": "klt",
+        "version": "0.10.11.dev996+gb83f9a0a2bd5"
+      },
+      "sha256": "f295c25301e2e6e58024c328384fc4207e03ae2537c8d73b27acff42a6b82ab2",
+      "size": 72091,
+      "uri": "artifact:evidence/2AMLogic__sky130-trng/f2/f295c25301e2e6e58024c328384fc4207e03ae2537c8d73b27acff42a6b82ab2"
+    }
+  ],
+  "schema_version": 1
+}

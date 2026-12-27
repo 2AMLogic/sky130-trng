@@ -1,0 +1,219 @@
+{
+  "netlist": "netlist.cir",
+  "engine": "ngspice",
+  "backend": "local",
+  "netlist_source": "schematic",
+  "models": {
+    "pdk": "sky130A",
+    "lib": "libs.tech/combined/sky130.lib.spice"
+  },
+  "corners": {
+    "process": [
+      "ff"
+    ],
+    "temperature_c": [
+      125.0
+    ],
+    "supply_v": {
+      "Vr1": [
+        1.98
+      ],
+      "Vr2": [
+        1.98
+      ],
+      "Vr3": [
+        1.98
+      ],
+      "Vr4": [
+        1.98
+      ],
+      "Vb": [
+        1.98
+      ],
+      "Vx12": [
+        1.98
+      ],
+      "Vx3": [
+        1.98
+      ],
+      "Vsb": [
+        1.98
+      ],
+      "Vsr": [
+        1.98
+      ],
+      "Vsv": [
+        1.98
+      ]
+    }
+  },
+  "analysis": {
+    "kind": "tran",
+    "args": "50p 850n uic"
+  },
+  "measurements": [
+    {
+      "name": "i_vddr1_act",
+      "unit": "A",
+      "spice": ".meas tran i_vddr1_act AVG i(Vr1) FROM=420n TO=820n"
+    },
+    {
+      "name": "i_vddr1_rst",
+      "unit": "A",
+      "spice": ".meas tran i_vddr1_rst AVG i(Vr1) FROM=50n TO=250n"
+    },
+    {
+      "name": "i_vddr2_act",
+      "unit": "A",
+      "spice": ".meas tran i_vddr2_act AVG i(Vr2) FROM=420n TO=820n"
+    },
+    {
+      "name": "i_vddr2_rst",
+      "unit": "A",
+      "spice": ".meas tran i_vddr2_rst AVG i(Vr2) FROM=50n TO=250n"
+    },
+    {
+      "name": "i_vddr3_act",
+      "unit": "A",
+      "spice": ".meas tran i_vddr3_act AVG i(Vr3) FROM=420n TO=820n"
+    },
+    {
+      "name": "i_vddr3_rst",
+      "unit": "A",
+      "spice": ".meas tran i_vddr3_rst AVG i(Vr3) FROM=50n TO=250n"
+    },
+    {
+      "name": "i_vddr4_act",
+      "unit": "A",
+      "spice": ".meas tran i_vddr4_act AVG i(Vr4) FROM=420n TO=820n"
+    },
+    {
+      "name": "i_vddr4_rst",
+      "unit": "A",
+      "spice": ".meas tran i_vddr4_rst AVG i(Vr4) FROM=50n TO=250n"
+    },
+    {
+      "name": "i_vddb_act",
+      "unit": "A",
+      "spice": ".meas tran i_vddb_act AVG i(Vb) FROM=420n TO=820n"
+    },
+    {
+      "name": "i_vddb_rst",
+      "unit": "A",
+      "spice": ".meas tran i_vddb_rst AVG i(Vb) FROM=50n TO=250n"
+    },
+    {
+      "name": "i_vddx12_act",
+      "unit": "A",
+      "spice": ".meas tran i_vddx12_act AVG i(Vx12) FROM=420n TO=820n"
+    },
+    {
+      "name": "i_vddx12_rst",
+      "unit": "A",
+      "spice": ".meas tran i_vddx12_rst AVG i(Vx12) FROM=50n TO=250n"
+    },
+    {
+      "name": "i_vddx3_act",
+      "unit": "A",
+      "spice": ".meas tran i_vddx3_act AVG i(Vx3) FROM=420n TO=820n"
+    },
+    {
+      "name": "i_vddx3_rst",
+      "unit": "A",
+      "spice": ".meas tran i_vddx3_rst AVG i(Vx3) FROM=50n TO=250n"
+    },
+    {
+      "name": "i_vddsb_act",
+      "unit": "A",
+      "spice": ".meas tran i_vddsb_act AVG i(Vsb) FROM=420n TO=820n"
+    },
+    {
+      "name": "i_vddsb_rst",
+      "unit": "A",
+      "spice": ".meas tran i_vddsb_rst AVG i(Vsb) FROM=50n TO=250n"
+    },
+    {
+      "name": "i_vddsr_act",
+      "unit": "A",
+      "spice": ".meas tran i_vddsr_act AVG i(Vsr) FROM=420n TO=820n"
+    },
+    {
+      "name": "i_vddsr_rst",
+      "unit": "A",
+      "spice": ".meas tran i_vddsr_rst AVG i(Vsr) FROM=50n TO=250n"
+    },
+    {
+      "name": "i_vddsv_act",
+      "unit": "A",
+      "spice": ".meas tran i_vddsv_act AVG i(Vsv) FROM=420n TO=820n"
+    },
+    {
+      "name": "i_vddsv_rst",
+      "unit": "A",
+      "spice": ".meas tran i_vddsv_rst AVG i(Vsv) FROM=50n TO=250n"
+    },
+    {
+      "name": "r1a",
+      "unit": "s",
+      "spice": ".meas tran r1a when v(xsc.ro1)=0.99 rise=3"
+    },
+    {
+      "name": "r1b",
+      "unit": "s",
+      "spice": ".meas tran r1b when v(xsc.ro1)=0.99 rise=13"
+    },
+    {
+      "name": "r2a",
+      "unit": "s",
+      "spice": ".meas tran r2a when v(xsc.ro2)=0.99 rise=3"
+    },
+    {
+      "name": "r2b",
+      "unit": "s",
+      "spice": ".meas tran r2b when v(xsc.ro2)=0.99 rise=13"
+    },
+    {
+      "name": "r3a",
+      "unit": "s",
+      "spice": ".meas tran r3a when v(xsc.ro3)=0.99 rise=3"
+    },
+    {
+      "name": "r3b",
+      "unit": "s",
+      "spice": ".meas tran r3b when v(xsc.ro3)=0.99 rise=13"
+    },
+    {
+      "name": "r4a",
+      "unit": "s",
+      "spice": ".meas tran r4a when v(xsc.ro4)=0.99 rise=3"
+    },
+    {
+      "name": "r4b",
+      "unit": "s",
+      "spice": ".meas tran r4b when v(xsc.ro4)=0.99 rise=13"
+    },
+    {
+      "name": "xo_max",
+      "unit": "V",
+      "spice": ".meas tran xo_max MAX v(xsc.xo) FROM=420n TO=820n"
+    },
+    {
+      "name": "xo_min",
+      "unit": "V",
+      "spice": ".meas tran xo_min MIN v(xsc.xo) FROM=420n TO=820n"
+    },
+    {
+      "name": "xo_avg",
+      "unit": "V",
+      "spice": ".meas tran xo_avg AVG v(xsc.xo) FROM=420n TO=820n"
+    }
+  ],
+  "options": {
+    "keep_artifacts": false,
+    "save_mode": "netlist",
+    "ngspice_init": [
+      "set measureprec=12",
+      "set numdgt=12"
+    ]
+  }
+}

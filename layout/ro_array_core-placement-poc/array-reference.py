@@ -45,15 +45,16 @@ Usage (from this directory)::
 
 from __future__ import annotations
 
-import importlib.util
 import pathlib
 import sys
-import types
 
 HERE = pathlib.Path(__file__).resolve().parent
 REPO_ROOT = HERE.parents[1]
 SOURCE = REPO_ROOT / "design" / "ro_array_core.spice"
 OUT = HERE / "ro_array_core.ref.spice"
+
+sys.path.insert(0, str(REPO_ROOT / "layout" / "bin"))
+import compose_cell_lib as cc  # noqa: E402
 
 #: Subckts with no parameters at all: one copy, rewritten once.
 FLAT_SUBCKTS = ("ro_buf", "xor2")
@@ -82,19 +83,7 @@ RING_VARIANT = {
 }
 
 
-def load_compose_cell() -> types.ModuleType:
-    """Import ``layout/bin/compose-cell.py`` (a hyphenated, non-importable name)."""
-    path = REPO_ROOT / "layout" / "bin" / "compose-cell.py"
-    spec = importlib.util.spec_from_file_location("compose_cell", path)
-    if spec is None or spec.loader is None:  # pragma: no cover - defensive
-        raise SystemExit(f"cannot load {path}")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
 def build() -> list[str]:
-    cc = load_compose_cell()
     lines: list[str] = []
 
     for instance in RING_VARIANT["instances"]:

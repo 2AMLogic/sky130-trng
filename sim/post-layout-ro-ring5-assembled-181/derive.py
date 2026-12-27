@@ -65,14 +65,14 @@ def main(reqdir, outdir):
                 o = oldc[name][k]
                 rows.append((name, k, o, d[k], 100 * (d[k] - o) / o))
         env = resp["environment"]
+        supersedes = "(none) -- compared against, not replacing, " + old["record_id"]
         rec = {
-            "record_id": rid, "slug": "post-layout-ro-ring5-assembled-181",
+            "slug": "post-layout-ro-ring5-assembled-181",
             "claim": "re-measurement of sim/post-layout-ro-ring5-assembled on the issue #181 regenerated GDS and issue #184 re-extracted layout/pex-ring library (same template deck, run as a klt sim batch request), compared per corner against the pre-#181 record at the same PVT point",
             "level": "transistor", "seed": "N/A (deterministic transient)",
             "pvt": {"temp_c": t, "vdd_v": v},
             "tran": {"tmax": "5p", "stop": "160n"},
             "testbench": "sim/post-layout-ro-ring5-assembled/testbench/tb_post_layout_ro_ring5_assembled.spice (via make-requests.py)",
-            "supersedes": "(none) -- compared against, not replacing, " + old["record_id"],
             "compared_against": old["record_id"],
             "klt_sim": {"job_id": env["remote"]["job_id"], "backend": "batch", "remote": env["remote"],
                         "engine_version": env["engine_version"], "models_lib_sha256": env["models_lib_sha256"],
@@ -80,7 +80,6 @@ def main(reqdir, outdir):
                         "response": f"sim/{SLUG}/corners/{rid}/klt-sim.json"},
             "overall": "PASS" if resp["status"] == "pass" else "FAIL",
             "corners": corners,
-            "timestamp_utc": now.isoformat(),
         }
         cdir = Path(REPO) / "sim" / SLUG / "corners" / rid
         reserve_corner_dir(cdir, Path(outdir), rid)
@@ -94,7 +93,7 @@ def main(reqdir, outdir):
         L += [f"| {a} | {b} | {c:.6g} | {d:.6g} | {e:+.2f} |" for a, b, c, d, e in rows]
         out = mint_record(Path(outdir), Path(REPO), rid, L, "", rec,
                           author="loom-builder@sky130-trng", now=now, sha=sha,
-                          supersedes=rec["supersedes"])
+                          supersedes=supersedes)
         if out is None:
             shutil.rmtree(cdir, ignore_errors=True)
             raise SystemExit(f"error: record id {rid} already exists; wait a second and re-run")

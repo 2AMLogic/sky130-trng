@@ -1,0 +1,20 @@
+{
+  "_comment": [
+    "Pins for the depth-2 (two-word FIFO) production route, issue #702. The four-word pins stay in ../tool-pins.json untouched: they are a hash-pinned input of layout/trng_whole/report.json and of the records that cite the four-word macro.",
+    "Read by sim/digital-pnr/harness/pnr-and-verify.py --target depth2, which refuses to run (or to mint a record) when the live tools, PDK or input differ unless --allow-tool-drift is given, in which case the drift is written into the record.",
+    "klt: the tagged PyPI release used in a worktree venv (`uv pip install klayout-tools==0.8.0`); the same build is layout/pdk.json's klt_version_pin. The place-and-route/sta/lvs/extract/drc contracts used here are the 0.8.0 ones.",
+    "openroad: `openroad -version` of the digest-pinned openroad/orfs container wrapper installed at ~/.local/bin/openroad (image digest recorded below). klt runs it as a subprocess.",
+    "The input netlist is the committed-by-digest, klt-equiv-proven 50 kHz-constrained synthesis output of the current two-word RTL: record sim/digital-synthesis/records/20261203-175028-5587b2ac.json proves it equivalent to RTL eb37fb2d... (the `4eb71307` reset fix included) and matching the model over 4,239 cycles. Its bytes are in the artifact store (manifests/artifacts/digital-synthesis-20261123-212218-18490379.manifest.json), not in git: restore with `klt artifact get --all -o <repo> <that manifest>` before routing.",
+    "input_netlist_klt_content_hash is the RTL the synthesis consumed, read from the pinned record (its rtl_sha256) exactly as signoff/attest.py reads the four-word pin: for the December record it is the committed digital/rtl/trng_digital.v digest, and input_netlist_sha256 is the mapped netlist file digest the same record's 50khz-constrained config carries.",
+    "The netlist was mapped against open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7, the fleet's installed sky130A; the route ran on that same install. It differs from the open_pdks_commit the three pdk.json files pin (c6d73a35f524...), which stays unchanged here (re-pin tracked in #314/#315)."
+  ],
+  "klt_version": "0.8.0",
+  "openroad": "26Q3-1510-g6cb3f2b704",
+  "openroad_image": "openroad/orfs@sha256:bb7f31697fb8466ab61852fc796376cc16d9df38f762ccb733218b8a5e55824b",
+  "klayout": "0.30.14",
+  "open_pdks": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+  "input_netlist_sha256": "sha256:d7a158ae91c79a01ed6f9f30cf58c11b5a535e2bc130e3c799d9bee89da578bd",
+  "input_netlist_klt_content_hash": "sha256:eb37fb2dd5540f28467812ebb089d9a5640ff6afe79c36b6269c4fd18d59a66e",
+  "input_netlist_synthesis_record": "sim/digital-synthesis/records/20261203-175028-5587b2ac.json",
+  "input_rtl_sha256": "sha256:eb37fb2dd5540f28467812ebb089d9a5640ff6afe79c36b6269c4fd18d59a66e"
+}

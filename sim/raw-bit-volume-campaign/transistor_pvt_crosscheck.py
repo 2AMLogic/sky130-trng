@@ -16,9 +16,12 @@ a request: process list, temperature, supply, seed, Ts, netlist/request hashes, 
 response).  `<key>` = `pvt_<T>C_<V>V_Ts<ns>ns_seed<S>`.
 
 Every unit is reduced to one row per process corner with an explicit status; nothing is
-dropped.  Cells are keyed by (process, temp, supply) so distinct PVT points can never be
-pooled.  `matrix_complete` is true only when EVERY declared (point, process, seed) unit is
-usable; anything else is reported as incomplete with the reason per row.
+dropped.  A failed job is graded per corner only when a requested corner accounts for the
+report verdict and its exit code (3 or 4).  A report-wide failure such as `not_checked`
+or a batch failure such as a runner mismatch fails every row of the unit.  Cells are keyed
+by (process, temp, supply) so distinct PVT points can never be pooled.  `matrix_complete`
+is true only when every declared (point, process, seed) unit is usable.  Each unsuccessful
+row records its reason.
 
     transistor_pvt_crosscheck.py                       # print the reduction
     transistor_pvt_crosscheck.py --ingest REQDIR       # copy resp.json + manifest.json of each unit
@@ -42,25 +45,23 @@ sys.path.insert(0, str(REPO_ROOT / "layout" / "bin"))
 from _hashing import sha256_file  # noqa: E402
 sys.path.insert(0, str(REPO_ROOT / "sim" / "bin"))
 from evidence_record import mint_behavioral_record  # noqa: E402
-from loadmod import load_module  # noqa: E402
+from raw_bit_model import (CORNERS, ENSEMBLE, PERIOD_REL_UNC, TS_TRANSISTOR_LEVEL, _quantile,  # noqa: E402
+                           calibration, hamming_mean, stream, sub_seed)
 
-brb = load_module("behavioral_raw_bit", HERE / "behavioral_raw_bit.py")
-rbe = brb.rbe
-
-SLUG = brb.SLUG
+SLUG = "raw-bit-volume-campaign"
 PVT_DIR = HERE / "transistor" / "pvt"
 MANIFEST_SCHEMA = "raw-bit-pvt-request/1"
 
 # Bounded matrix, declared BEFORE any run (issue #289): the calibrated non-nominal points.
 DECLARED_POINTS = ((-40.0, 1.62), (-40.0, 1.98), (125.0, 1.62), (125.0, 1.8), (125.0, 1.98))
 DECLARED_SEEDS = (101, 102, 103, 104)
-CORNERS = brb.CORNERS
 TS_NS = 100
 MIN_SEEDS = 4            # usable independent seeds required for a Hamming comparison (6 pairs)
 MIN_SAMPLES = 23         # same as the nominal cross-check (ss loses its start-up sample)
 SUPPLY_TOL = 0.05        # the highest valid-high level must be within 5 % of the declared supply
 RAIL_TOL = 0.20          # a sample must be within 20 % of vdd of a rail, else indeterminate
 NBITS = 24
+CORNER_VERDICTS_BY_EXIT = {"3": ("fail",), "4": ("error", "inconclusive")}
 
 
 def pvt_key(temp, vdd, seed, ts_ns=TS_NS):
@@ -149,8 +150,18 @@ def classify(unit: dict, process: str) -> dict:
     row["netlist_sha256"] = env.get("netlist_sha256")
     row["models_lib_sha256"] = env.get("models_lib_sha256")
     row["engine_version"] = env.get("engine_version")
-    if remote and (remote.get("state") not in (None, "done") or str(remote.get("exit_code", "0")) != "0"):
-        return bad("tool_fail", f"batch job state={remote.get('state')} exit_code={remote.get('exit_code')}")
+    state, code = remote.get("state"), str(remote.get("exit_code", "0"))
+    report_status = r.get("status")
+    if report_status == "not_checked" or (r.get("coverage") or {}).get("nothing_checked") is True:
+        return bad("tool_fail", f"report status={report_status}, nothing checked")
+    if remote and (state not in (None, "done") or code != "0"):
+        requested = m.get("processes") or ()
+        corner_verdict = (state in ("done", "failed")
+                          and report_status in CORNER_VERDICTS_BY_EXIT.get(code, ())
+                          and any(c.get("status") == report_status and c.get("process") in requested
+                                  for c in r.get("corners", [])))
+        if not corner_verdict:
+            return bad("tool_fail", f"batch job state={state} exit_code={code}, report status={report_status}")
     if env.get("netlist_sha256") != m.get("netlist_sha256"):
         return bad("pvt_mismatch", "response netlist_sha256 differs from the request manifest "
                    "(response belongs to a different PVT/seed/deck)")
@@ -162,7 +173,10 @@ def classify(unit: dict, process: str) -> dict:
     if not _num(c.get("temperature_c")) or abs(c["temperature_c"] - m["temp_c"]) > 1e-9:
         return bad("pvt_mismatch", f"response temperature_c={c.get('temperature_c')} != manifest {m['temp_c']}")
     if c.get("status") != "pass":
-        return bad("tool_fail", f"corner status={c.get('status')}")
+        codes = sorted({str(d.get("code")) for d in c.get("diagnostics") or []
+                        if isinstance(d, dict) and d.get("code")})
+        reason = f"corner status={c.get('status')}" + (f" diagnostics: {', '.join(codes)}" if codes else "")
+        return bad("tool_fail", reason)
     meas = {x.get("name"): x.get("value") for x in c.get("measurements", [])}
     names = [f"bit{k}" for k in range(NBITS)] + [f"valid{k}" for k in range(NBITS)]
     miss = [n for n in names if not _num(meas.get(n))]
@@ -193,7 +207,7 @@ def classify(unit: dict, process: str) -> dict:
 
 # --------------------------------------------------------------------- reduce
 def reduce_units(units, points=DECLARED_POINTS, seeds=DECLARED_SEEDS, corners=CORNERS,
-                 ensemble: int = brb.ENSEMBLE) -> dict:
+                 ensemble: int = ENSEMBLE) -> dict:
     rows = []
     for u in units:
         procs = (u["manifest"] or {}).get("processes") or list(corners)
@@ -221,7 +235,7 @@ def reduce_units(units, points=DECLARED_POINTS, seeds=DECLARED_SEEDS, corners=CO
             cell["n_indeterminate_samples"] = sum(r["n_indeterminate"] for r in mine)
             cell["sample_counts"] = {str(r["seed"]): len(r["bits"]) for r in ok}
             try:
-                cal = brb.calibration(t, v, corner)
+                cal = calibration(t, v, corner)
             except SystemExit as e:
                 cell.update(status="no_calibration", reason=str(e))
                 cells.append(cell)
@@ -234,24 +248,24 @@ def reduce_units(units, points=DECLARED_POINTS, seeds=DECLARED_SEEDS, corners=CO
             seqs = [r["bits"][-W:] for r in ok]
             tp = [max(sum(b), W - sum(b)) / W for b in seqs]
             n = len(seqs)
-            rng = random.Random(brb.sub_seed(f"xchkpvt:{corner}:{t:g}:{v:g}:{n}:{W}"))
+            rng = random.Random(sub_seed(f"xchkpvt:{corner}:{t:g}:{v:g}:{n}:{W}"))
             phats, hams = [], []
             for _ in range(ensemble):
-                per = [T * (1 + rng.gauss(0, brb.PERIOD_REL_UNC)) for T in cal["periods_s"]]
-                ens = [brb.stream(per, cal["sigma"][1], brb.TS_TRANSISTOR_LEVEL, NBITS, rng)[NBITS - W:]
+                per = [T * (1 + rng.gauss(0, PERIOD_REL_UNC)) for T in cal["periods_s"]]
+                ens = [stream(per, cal["sigma"][1], TS_TRANSISTOR_LEVEL, NBITS, rng)[NBITS - W:]
                        for _ in range(max(n, 2))]
                 phats.append([max(sum(s), W - sum(s)) / W for s in ens])
-                hams.append(brb.hamming_mean(ens))
+                hams.append(hamming_mean(ens))
             flat = [x for rr in phats for x in rr]
-            plo, phi = brb._quantile(flat, 0.005), brb._quantile(flat, 0.995)
+            plo, phi = _quantile(flat, 0.005), _quantile(flat, 0.995)
             cell.update(window=W, n_sequences=n, transistor_phat=tp, phat_band99=[plo, phi],
-                        phat_model_median=brb._quantile(flat, 0.5),
+                        phat_model_median=_quantile(flat, 0.5),
                         phat_inside=all(plo <= x <= phi for x in tp),
                         calibration_records={"combining": cal["combining_record"], "jitter": cal["jitter_record"]})
             if n >= MIN_SEEDS:
-                th = brb.hamming_mean(seqs)
-                hlo, hhi = brb._quantile(hams, 0.005), brb._quantile(hams, 0.995)
-                cell.update(hamming=th, hamming_band99=[hlo, hhi], hamming_model_median=brb._quantile(hams, 0.5),
+                th = hamming_mean(seqs)
+                hlo, hhi = _quantile(hams, 0.005), _quantile(hams, 0.995)
+                cell.update(hamming=th, hamming_band99=[hlo, hhi], hamming_model_median=_quantile(hams, 0.5),
                             hamming_inside=hlo <= th <= hhi)
             else:
                 cell.update(hamming=None, hamming_inside=None,

@@ -21,7 +21,13 @@ Each reduction script still owns its own markdown header (claim text, source
 record listing) and JSON summary content -- those differ genuinely between
 reductions -- so this module's contract is deliberately narrow: give it a
 record id, an already-assembled header/body/summary, and it handles the
-common tail.
+common tail. That tail covers both halves of a record: the markdown footer
+and the JSON provenance keys (issue #935). Before that each caller
+hand-copied ``record_id``/``author``/``timestamp_utc``/``repo_sha``/
+``supersedes`` into its own summary for the JSON half while passing the same
+values to the writer for the footer, and the copies had drifted -- four
+reducers never wrote ``repo_sha`` or ``author`` to the JSON at all. Records
+minted before that change keep the key order they were minted with.
 
 :func:`mint_behavioral_record` is the second flavour of this scaffolding.
 ``sim/bin/corner-run.py`` mints records for ngspice runs; everything
@@ -37,6 +43,14 @@ appends the "Provisional, simulation-derived" CLAUDE.md disclaimer block.
 That convenience API now lives here as ``mint_behavioral_record``, built on
 top of the same :func:`new_record_id` this module already had, rather than
 as a second, independent reimplementation of it.
+
+:func:`fleet_job_ids` answers "which fleet jobs produced this ``klt sim``
+response" for every reduction (issue #930). It was answered in four ways --
+private copies, ``remote.job_id`` one-liners that read ``None`` for a sharded
+run, and :func:`write_corner_bundle` itself labelling one "local" -- so the
+sharded shape is read here alone;
+``sim/tests/test_evidence_record_artifacts.py`` names the legacy readers that
+still index ``environment.remote`` themselves and fails on a new one.
 """
 
 from __future__ import annotations
@@ -214,6 +228,27 @@ def reserve_corner_dir(cdir: Path, records_dir: Path, rid: str) -> None:
         raise SystemExit(f"error: {rid} exists") from None
 
 
+def fleet_job_ids(resp) -> list[str]:
+    """The fleet job ids that produced one ``klt sim`` response, one per shard.
+
+    A sharded batch run (``batch.max_units_per_job`` set) reports its jobs under
+    ``environment.remote.fleet[]`` and carries no top-level ``remote.job_id`` --
+    the shape of the committed ``sim/wake-up-transient/corners/`` responses. A
+    single-job batch run reports ``remote.job_id``. A local run has no
+    ``remote`` (as has a response whose ``environment`` is missing or ``null``):
+    that is ``[]``, never ``None`` or a placeholder. A site that records one job
+    id per response records ``ids[0]`` when there is exactly one and the whole
+    list otherwise, so an unsharded response keeps its scalar spelling.
+
+    The one reader of this: a reduction does not index ``environment.remote``
+    for a job id itself.
+    """
+    remote = ((resp or {}).get("environment") or {}).get("remote") or {}
+    fleet = remote.get("fleet")
+    ids = [f.get("job_id") for f in fleet if f.get("job_id")] if isinstance(fleet, list) else []
+    return ids or ([remote["job_id"]] if remote.get("job_id") else [])
+
+
 def write_corner_bundle(
     cdir: Path, reqdir: Path, chunks: list[tuple[str, dict, dict]],
     *, records_dir: Path, rid: str,
@@ -226,7 +261,10 @@ def write_corner_bundle(
     ``netlist.cir`` leaves nothing behind (and a failed write removes `cdir` again).
     Writes ``<name>.klt-sim.json.gz`` (indent=1), ``<name>.plan.json``,
     ``<name>.request.json`` and ``<name>.netlist.cir`` (copied from ``reqdir/<name>/``).
-    Returns the remote job ids (or "local (single-unit reference run)").
+    Returns :func:`fleet_job_ids` of every chunk -- one entry per chunk for a
+    single-job response, every shard id of a sharded one -- with
+    "local (single-unit reference run)" in place of a chunk that ran on no
+    fleet job.
     Read back with :func:`read_corner_bundle`.
     """
     cdir, reqdir, records_dir = Path(cdir), Path(reqdir), Path(records_dir)
@@ -244,7 +282,7 @@ def write_corner_bundle(
                 json.dump(plan, fh, indent=1)
             for fn, dst in (("request.json", f"{name}.request.json"), ("netlist.cir", f"{name}.netlist.cir")):
                 shutil.copyfile(reqdir / name / fn, cdir / dst)
-            jobs.append(((resp.get("environment", {}).get("remote") or {}).get("job_id")) or "local (single-unit reference run)")
+            jobs += fleet_job_ids(resp) or ["local (single-unit reference run)"]
     except BaseException:
         shutil.rmtree(cdir, ignore_errors=True)
         raise
@@ -388,6 +426,17 @@ def _publish_bundle(
     return md_path, json_path
 
 
+# JSON fields the writer itself owns in mint_record(): appended after the
+# caller's keys, from the same arguments that feed the markdown footer (issue
+# #935 for the provenance keys, #676 for the working-tree disclosure). A caller
+# summary may not use any of these names; a summary cloned from an earlier
+# record drops them first, so the new record states this mint's provenance.
+RESERVED_RECORD_KEYS = (
+    "record_id", "author", "timestamp_utc", "repo_sha", "supersedes",
+    "repo_dirty", "repo_dirty_paths",
+)
+
+
 def mint_record(
     out_records: Path,
     repo_root: Path,
@@ -405,35 +454,46 @@ def mint_record(
 
     Owns: `out_records.mkdir`, the `md_path`/`json_path` collision guard
     (refusing to overwrite an existing `rid`), the shared markdown footer,
-    and the final `json.dumps(..., indent=2, default=str)` write plus the
-    "record written" stderr print.
+    the JSON provenance keys, and the final `json.dumps(..., indent=2,
+    default=str)` write plus the "record written" stderr print.
 
     `header` and `body` are the caller's already-assembled markdown content
     (the footer is appended by this function); `summary` is the caller's
     already-assembled JSON summary dict, in whatever key order the caller
-    wants (this function writes it as-is -- it does not inject `record_id`/
-    `author`/`timestamp_utc`/`repo_sha`, since those are typically
-    interleaved with reduction-specific fields at call-site-chosen
-    positions; see each analysis script's `main()`). `supersedes` names the
-    record id this one corrects; the default footer line is unchanged.
-
-    Discloses working-tree state (issue #676): a `- Working tree:` footer line
-    and `repo_dirty` / `repo_dirty_paths` keys appended to a copy of `summary`
-    (a caller summary already holding either key raises `SystemExit`).
+    wants. The writer-owned keys come after the caller's, in
+    `RESERVED_RECORD_KEYS` order: `record_id`, `author`, `timestamp_utc`,
+    `repo_sha` and `supersedes` (issue #935) are written from the same
+    arguments that feed the footer, so the markdown and JSON halves of a
+    record cannot state different provenance; then the working-tree
+    disclosure (issue #676): a `- Working tree:` footer line and
+    `repo_dirty` / `repo_dirty_paths`. A caller summary holding any of these
+    names raises `SystemExit` and writes nothing; a summary cloned from an
+    earlier record drops them first. `supersedes` names the record id this
+    one corrects; the default footer line is unchanged.
 
     Returns `(md_path, json_path)` on success, or `None` (after printing an
     error to stderr) if a record with this `rid` already exists.
     """
-    clash = sorted(set(summary or {}) & {"repo_dirty", "repo_dirty_paths"})
+    # Checked first, before anything is sampled or created.
+    clash = sorted(set(summary or {}) & set(RESERVED_RECORD_KEYS))
     if clash:
-        raise SystemExit(f"error: summary keys {clash} collide with writer-owned working-tree "
-                         "disclosure fields; mint_record writes them itself")
+        raise SystemExit(f"error: summary keys {clash} collide with writer-owned record "
+                         f"metadata {list(RESERVED_RECORD_KEYS)}; mint_record writes them itself "
+                         "from its arguments -- pass the value through the matching argument")
     # Sample once at entry. The record's own outputs (out_records and the
     # sibling runs/ dir) are excluded so a multi-record loop does not mark
     # record n+1 dirty because of record n (issue #676).
     dirty_fields, worktree_line = worktree_disclosure(
         repo_root, exclude=(out_records, out_records.parent / "runs"))
-    summary = {**summary, **dirty_fields}
+    summary = {
+        **summary,
+        "record_id": rid,
+        "author": author,
+        "timestamp_utc": now.isoformat(),
+        "repo_sha": sha,
+        "supersedes": supersedes,
+        **dirty_fields,
+    }
 
     md_path = out_records / f"{rid}.md"
     json_path = out_records / f"{rid}.json"
@@ -474,6 +534,7 @@ def mint_behavioral_record(
     level: str = "behavioral",
     seeds: dict | None = None,
     artifacts: list[Path] | None = None,
+    public_artifacts: list[Path] | None = None,
     tools: dict | None = None,
     supersedes: str | None = None,
     author: str = "loom-builder@sky130-trng",
@@ -496,11 +557,12 @@ def mint_behavioral_record(
       flavour);
     * every stochastic run states every seed;
     * raw run artifacts stored in the fleet artifact store (issue #347):
-      only ``manifests/artifacts/<slug>-<id>.manifest.json`` and the summary
-      ``sim/<slug>/artifacts/<id>.md`` are committed, never the bytes. Fail
+      by default ``manifests/artifacts/<slug>-<id>.manifest.json`` and the summary
+      ``sim/<slug>/artifacts/<id>.md`` are committed. Fail
       closed -- no broker, no ``klt artifact put`` or an unreachable broker
       aborts with nothing written; there is no committing fallback (see
-      ``sim/bin/artifact_store.py``);
+      ``sim/bin/artifact_store.py``). Explicit ``public_artifacts`` (DR-0016)
+      are copied into the same id's runs directory only after storage succeeds;
     * append-only: a correction mints a new record and names the one it
       supersedes.
     """
@@ -533,8 +595,11 @@ def mint_behavioral_record(
     # each other while the record still listed both. Refuse before creating
     # any record or run directory (issue #273).
     seen: dict[str, Path] = {}
-    for path in artifacts or []:
-        path = Path(path)
+    art_paths = [Path(p) for p in artifacts or []]
+    public_paths = [Path(p) for p in public_artifacts or []]
+    if public_paths and not art_paths:
+        raise SystemExit("error: publishing signoff files requires private evidence in the store")
+    for path in art_paths + public_paths:
         prior = seen.get(path.name)
         if prior is not None:
             if prior.resolve() == path.resolve():
@@ -545,9 +610,9 @@ def mint_behavioral_record(
                              f"sim/{slug}/runs/{rid}/; supply uniquely named files")
         seen[path.name] = path
 
-    art_paths = [Path(p) for p in artifacts or []]
-    _check_artifacts(art_paths)
+    _check_artifacts(art_paths + public_paths)
     stored = [f"sim/{slug}/runs/{rid}/{p.name}" for p in art_paths]
+    published = [f"sim/{slug}/runs/{rid}/{p.name}" for p in public_paths]
     manifest_rel = f"manifests/artifacts/{slug}-{rid}.manifest.json"
     if art_paths:  # fail closed before any record output exists
         try:
@@ -588,6 +653,9 @@ def mint_behavioral_record(
     if stored:
         tail += [f"- Artifacts (stored in the artifact store, manifest `{manifest_rel}`):"]
         tail += [f"  - `{p}`" for p in stored]
+    if published:
+        tail += ["- Public signoff evidence:"]
+        tail += [f"  - `{p}`" for p in published]
     tail += [
         "",
         "> **Provisional, simulation-derived.** Nothing in this record is a "
@@ -610,7 +678,7 @@ def mint_behavioral_record(
         "repo_sha": sha,
         **dirty_fields,
         "tools": tool_block,
-        "artifacts": stored,
+        "artifacts": stored + published,
         "artifact_manifest": manifest_rel if stored else None,
         **(summary or {}),
     }, indent=2, sort_keys=False) + "\n"  # serialize before touching the filesystem
@@ -621,7 +689,8 @@ def mint_behavioral_record(
         except artifact_store.ArtifactStoreError as exc:
             raise SystemExit(f"error: {exc}") from None
     try:
-        _publish_bundle(records_dir, rid, md_text, json_text, what="record")
+        _publish_bundle(records_dir, rid, md_text, json_text, what="record",
+                        runs_dir=runs_dir if public_paths else None, artifacts=public_paths)
     except BaseException as exc:
         if run is not None:  # the objects stay in the store; drop the manifest this call wrote
             run.manifest.unlink(missing_ok=True)

@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "kind": "evidence",
+      "media_type": "application/x-tar",
+      "name": "sim/digital-pnr/runs/20261224-050637-ab12ca58/private-evidence.tar.gz",
+      "producer": {
+        "commit": "ab12ca5863324231692bb94f59ee125fcd9c02be",
+        "loom.repo": "2AMLogic/sky130-trng",
+        "tool": "klt",
+        "version": "0.10.11.dev996+gb83f9a0a2bd5"
+      },
+      "sha256": "d40d9bc4acb8aab6bd5ef48c89c4a040d042edc0bbf542fbb96b776172d6e6e6",
+      "size": 53779,
+      "uri": "artifact:evidence/2AMLogic__sky130-trng/d4/d40d9bc4acb8aab6bd5ef48c89c4a040d042edc0bbf542fbb96b776172d6e6e6"
+    }
+  ],
+  "schema_version": 1
+}

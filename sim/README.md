@@ -62,7 +62,7 @@ directed stimulus program against each mapped netlist via Icarus + the
 | Slug | Claim under test | Landed by |
 |---|---|---|
 | `digital-synthesis/` | cell count, area, Liberty-summed leakage and ABC's pre-layout critical-path estimate for `trng_digital.v` mapped onto `sky130_fd_sc_hd`, unconstrained and at the block's own 50 kHz sample clock; RTL↔gate equivalence; gate-level cosim against the same directed program `digital-rtl-equivalence/` uses | #117 |
-| `digital-pnr/` | placed-and-routed `trng_digital` (sky130_fd_sc_hd, 50 kHz-constrained netlist): klt-deck DRC, cell-level LVS, 16-corner post-route STA on routed DEF + extracted SPEF, routed-netlist functional cosim vs the normative model, negative controls; geometry under `layout/trng_digital/` | #166 |
+| `digital-pnr/` | placed-and-routed `trng_digital` (sky130_fd_sc_hd, 50 kHz-constrained netlist): klt-deck DRC, cell-level LVS, 16-corner post-route STA on routed DEF + extracted SPEF, routed-netlist functional cosim vs the normative model, negative controls; geometry under `layout/trng_digital/` (four-word, #166) and `layout/trng_digital_depth2/` (the two-word production macro, #702, with the final-route electrical audit) | #166, #702 |
 | `digital-floorplan-compaction/` | area feasibility only: the same netlist re-placed-and-routed at 40/55/65 % target utilisation through the `digital-pnr/` chain (DRC, LVS, 16-corner STA, cosim, controls); combined-area lower bounds and labelled estimates vs the unchanged 0.05 mm2 target. Study geometry is NOT promoted; `layout/trng_digital/` stays the 40 % baseline | #226 |
 | `digital-electrical-repair/` | isolated study of the unrepaired Liberty max-slew / max-capacitance violations in the routed `trng_digital` macro (1167 pin rows over 16 corners of the in-flow global-route estimate): constraint-driven repair requests run through the unchanged `digital-pnr/` chain, then a final-route OpenSTA audit per corner. Edits nothing in `digital/flow/`, `layout/trng_digital/` or `layout/trng_whole/`; no geometry is promoted; the 0.05 mm2 area target is untouched | #236 |
 | `digital-functional-verification/` | native `klt functional-verification` (cocotb + Icarus) of `trng_digital`: the directed program and independent model of `digital-rtl-equivalence/` against the RTL and the routed netlist, with four negative controls and single-point mutants. Functional / unit-delay only, NOT SDF-timed evidence | #222 |
@@ -100,9 +100,9 @@ Each record must be tied to the `trng_whole.gds` hash and to the extracted
 netlist's hash. Reproduction of what exists today:
 
 ```bash
-python3 sim/tests/test_digital_section.py                       # 31 unit tests
-python3 sim/digital-pnr/harness/pnr-and-verify.py --emit-record # full P&R + verify (pinned tools)
-klt drc layout/trng_digital/trng_digital.gds --deck sky130      # DRC re-check of the committed GDS
+python3 sim/tests/test_digital_section.py                       # 60 unit tests
+python3 sim/digital-pnr/harness/pnr-and-verify.py --emit-record # full P&R + verify of the two-word macro (pinned tools)
+klt drc layout/trng_digital_depth2/trng_digital.gds --deck sky130 # DRC re-check of the committed two-word GDS
 python3 layout/test_compose_whole.py                            # whole-block composition contract (no klt)
 python3 layout/bin/compose-whole.py layout/trng_whole/floorplan.json --check  # isolated rebuild + diff
 ```
@@ -151,6 +151,7 @@ Issue #200 then perturbed the supply, which every record above holds ideal and q
 | `local-mismatch-monte-carlo/` | local device-mismatch Monte Carlo (`klt sim` `monte_carlo`, `*_mm` sections) of the committed pre-layout `ro_array_core` (30 draws/corner: per-ring period spread, ring-pair proximity, `Q` ratio, combining-node bias) and of the `sampler_dff` decision offset (60 draws/corner), propagated to raw-bit bias and an `H_bias` min-entropy bound against DR-0004's H = 0.5 floor, at tt/27 C/1.8 V, ss/-40 C/1.62 V and ff/-40 C/1.98 V | #215 |
 | `wake-up-transient/` | analog wake-up transient of the committed pre-layout `ro_array_core` against DR-0004's 1024-sample start-up window: enable-gated and supply-ramp settling, first-window raw bits, and a behavioural start-up margin at 18 calibrated PVT points. **PARTIAL**: the 54-unit PVT grid and transistor noisy leg were not run (batch fleet rejected the submits); only single-corner local probes are committed. Also the restart-matrix reduction for the C5 silicon restart dataset (`restart_matrix.py`) and its behavioural 1000 x 2048 known-answer record at the 18 points (analysis path only; provisional until silicon) | #216, #267 |
 | `ro-array-idle-leakage/` | idle / leakage survey of the gated-off pre-layout `sampler_core`: `.op` standby supply current over tt/ss/ff x -40/27/125 C x 1.62/1.8/1.98 V (27 units, fleet backend), a leaf-cell-sum cross-check, the library's digital leakage mapped to each corner by a fixed rule, worst-leakage corners, and a **recommended** (not ratified) idle-target value. Simulation-derived; provisional until silicon | #201 |
+| [`raw-rate-row-options/`](raw-rate-row-options/records/20261221-053028-f83fecc8.md) | Sample-before-combine and three-stage ring study (39 schematic corner results, two controls, EE-review replay). The >1 Mbps target remains unmet per the operator ruling. The [local EE probes](raw-rate-row-options/records/20261221-055902-16d5a0f9.md) add 20 single-corner runs. All ten tested DFF-loaded three-stage buffer/loading geometries fail both-rail capture at the hot corner. A bare-ring5 ss long noise-on/off pair spans 24.975 µs. Fleet PVT, loaded jitter and direct loop gain remain outstanding. | #600 |
 
 `sim/tests/test_raw_bit_entropy.py` is the fast, always-runnable unit-test
 suite behind that record's reduction step (standard library only, no
@@ -231,6 +232,7 @@ release and clock all six samplers:
 |---|---|---|
 | `post-layout-sampler-core/` | the whole composed cell's ring periods, combining-node edge retention, sampler-bank reset hold, captured-value fidelity (`raw_bit`/`raw_valid`/`ring_bit1`-`ring_bit4`), and reset-held/active supply current, with real inter-block routing and the six-sampler `d`-pin fan-out load included, against the pre-layout `design/sampler_core.spice` as a same-deck control | #22 |
 | `post-layout-sampler-core/` (two more decks, same slug) | the tied/float/solo **shared-substrate bracket** at whole-chain scope — the `sampler_core`-scope sibling of DR-0005's ring-scale and DR-0006's array-scale brackets, and the last hierarchy level DR-0006 named as having no substrate-coupling measurement of its own | #22 |
+| `sampler-core-sizing-study/` | the issue #921 sizing study of `sampler_core` at ff / 1.98 V: an instrumented split of the shared VDD into its consumers, a ranked candidate table against the DR-0003 jitter and entropy margin, and the Ts = 20 us fleet power of the two finalists against a `base` control that reproduces PR #628's reports: sampler clock gating measured on the extracted circuit, the halved-`xor2` combination as a labelled PEX-annotated projection | #921 |
 
 See "Sampler post-layout, whole composed cell" below, and
 "Whole-chain substrate bracket" after it.
@@ -274,6 +276,33 @@ Two rules from the root `CLAUDE.md` govern everything under this directory:
   `digital-floorplan-compaction/runs/{20261009-193521-760b4d3,20261009-202126-760b4d3}`,
   `digital-repaired-compaction/runs/20261010-092825-main`.
   The allowlist honours artifact paths too.
+
+  Public evidence content (issue #708): a record minted from here on omits
+  the instance-identifying fields of a `klt` response's `environment.remote`
+  block (`instance_id`, `ami_id`, `availability_zone`) and client absolute
+  paths (e.g. `environment.client_ngspice_binary`, and the `log` / `deck`
+  and other artifact paths that point into a client worktree), and keeps
+  `instance_type`, `job_id` and every other key. `instance_type` is what a
+  reader needs to interpret a runtime figure; the identifiers add no
+  reproducibility value that it, `job_id` and the provenance hashes do not
+  already carry. This is an operator decision (2026-12-06), so their
+  absence from a new record is deliberate, not missing provenance. It
+  covers new records only: records already committed keep those fields and
+  are not rewritten or redacted, this directory being append-only. The `klt`
+  emitters are being fixed upstream
+  ([klayout-tools#9187](https://github.com/2AMLogic/klayout-tools/issues/9187));
+  until that fix ships in the `klt` release a run uses, redact by hand
+  before committing: the `instance_id`, `ami_id` and `availability_zone`
+  keys, `client_ngspice_binary`, and every absolute client path wherever it
+  appears (artifact `log` / `deck` paths, `.loom/worktrees/...` locations,
+  home directories), whether in the saved response (`report.json`,
+  `*.klt-sim.json`, `klt pex --measure-command` responses) or in a record or
+  summary derived from it. Where a reference is still needed, use a
+  repo-relative path; otherwise omit the client-local location. Keep
+  `job_id`, `instance_type` and the provenance hashes. Redact the response
+  before running a reducer that hashes it into the record (`report_sha256`,
+  `response_sha256`), so the cited hash is the hash of the file as
+  committed.
 
 ## Quick start
 
@@ -1417,6 +1446,67 @@ issue-#96 analysis found (and klayout-tools#1065 / #1559 already track), not
 the value-moving class `layout/pex-array/` hit. Nothing here is superseded;
 the numbers stand against the committed library.
 
+## Re-read of the extracted-leg sampler outputs under the design's port names (issue #942)
+
+Issue #942 found that `layout/pex-sampler-core/pex.json`'s six sampler-output
+aliases had gone stale when the #181 regeneration renumbered the extractor's
+`…|q|y` nets, so the library re-extracted in #184 (`2aad0267…`) wired
+`raw_bit`, `raw_valid`, `ring_bit1` and `ring_bit2` to the wrong samplers
+while `pex-netlist.py --check` reproduced the stale table green. The aliases
+are rebuilt from `layout/sampler_core/lvs.json` and the library regenerated
+(`19b865ab…`); `pex-netlist.py` now refuses a descriptor whose port aliases
+disagree with the LVS record beside its GDS. Readings taken from the old
+library are re-labelled, never re-measured, in
+`post-layout-sampler-core/records/20261207-181950-b3acf48b.md` (PR #628's
+`corners/ts20u-*`, the readings behind #865) and
+`sampler-core-sizing-study/records/20261207-181950-b3acf48b.md` (the three
+fleet variants): under the corrected names `raw_valid` reads VDD in all
+eight Ts = 20 us reports, and every recorded `x_snap_valid` failure graded
+the `xo` sampler's `raw_bit`. The thirteen 2026-09-08 records above were
+measured on the pre-#184 library and are unaffected; rail currents and power
+never depended on the port names. The #597 `klt pex` run carries the same
+table in `pex-sampler-core/net-aliases.json`; its one row that reads the six
+outputs is a maximum over all of them, so no reported value moves.
+`python3 sim/post-layout-sampler-core/analysis/output-alias-reread.py --check
+<record>` replays either record (no simulator, no PDK). Replay checks the
+current LVS match, descriptor aliases and library connectivity. For both
+records it checks the historical LVS, descriptor and library digests against
+SHA-256 values pinned from Git revision `b3acf48b`. The regression test also
+hashes those files directly when the revision is available locally.
+
+## Sampler-core sizing study: where the ff / 1.98 V power goes and what sizing saves (issue #921)
+
+DR-0021 kept the README's `< 500 uW` whole-block active-power target and sent
+the two failing ff / 1.98 V corners to a sizing study. `sampler-core-sizing-study/`
+answers it in three levels of evidence. Pre-layout probes on this host
+(`klt sim --backend local`, one corner each) split the design's single shared
+`vdd` pin into six consumer rails and rank the candidates: sampler clock gating
+(G), a halved `xor2` main structure (X), and two ring-side levers that the
+DR-0003 margin bounds to a few per cent. The best two candidates then run on
+the batch fleet at Ts = 20 us, both legs of the #604 deck, next to a `base`
+control whose deck is PR #628's byte for byte and which reproduces PR #628's
+own reports.
+
+The study README identifies the corrected record. Section 7 reports the measured
+power shortfall and the projected headroom. The period crossings precede the
+first clock edge, so gated jitter and candidate raw-bit entropy remain open.
+All six schematic `raw_valid` snapshots are high at 35.3 us. Which clock edge
+set the output is unverified. The reducer binds the six fleet reports to
+their PVT and to the original PEX wiring evidence. Four output aliases in
+that library disagree with the contemporaneous LVS correspondence (#865).
+
+Issue #865 traced the low `raw_valid` snapshot in PR #628's hot extracted
+20 us run. A single-corner probe of that deck, run locally on the same
+open_pdks revision, reproduced all 74 archived cards to the last digit and
+showed both instrumented samplers capturing and holding correctly: the LOW
+is a sample of the combining node, because the committed PEX library names
+the `xo` sampler's output `raw_valid` and the `vdd`-tied sampler's output
+`ring_bit1` (four stale aliases in `layout/pex-sampler-core/pex.json`, #942).
+599.6 uW stands as a functioning hot-corner measurement and a recorded
+failure against `< 500 uW`. The two deterministic `*_snap_valid` snapshots
+now carry VDD +/- 50 mV limits. The evidence is in
+`post-layout-sampler-core/corners/ts20u-125C-1.98V-probe/`.
+
 ## Threshold-shift (BTI/HCI-like) sensitivity of the RO array (issue #254)
 
 `ro-vth-drift-sensitivity/` is a bounded **sensitivity** campaign: a repository-owned gate-offset
@@ -1426,10 +1516,14 @@ and the array ladder / fidelity / current / closest small-rational approach are 
 PVT against the matched zero-shift rows. Common-mode 0/20/40/60 mV over the full tt/ss/ff x
 -40/27/125 C x 1.62/1.8/1.98 V grid for both decks, plus asymmetric (60, 0) and (0, 60) mV for the
 array at the three headline PVT points. **This is a sensitivity bound, not a lifetime prediction**:
-20 mV is a finite-difference resolution, 60 mV an outer stress point, and neither maps to any time,
-stress voltage, duty cycle or temperature. It is a first-order electrical model (gate offset only) and
-makes no spec change; DR-0003/DR-0004 are only *evaluated against* the envelope, and any guard band or
-lifetime is an operator decision (`spec/README.md`).
+20 mV is a finite-difference resolution, 60 mV an outer stress point of the sweep, and neither maps
+to any time, stress voltage, duty cycle or temperature. It is a first-order electrical model (gate
+offset only) and makes no spec change; DR-0003/DR-0004 are only *evaluated against* the envelope.
+The aging question is decided: per the operator ruling of 2026-10-15, #262 is closed as decided --
+the operating point is nominal-only for aging, and end-of-life qualification requires a
+reliability-backed mission profile and a Vth guard band. The ruling sets neither a numerical guard
+band nor a lifetime and authorizes no resizing
+([October 15 ruling](https://github.com/2AMLogic/sky130-trng/issues/262#issuecomment-6202634084)).
 
 | Item | Where |
 |---|---|
@@ -1461,7 +1555,9 @@ ids and the submitting client version are in the records. See the open `2AMLogic
    `manifests/artifacts/<slug>-<record-id>.manifest.json` and the summary
    `sim/<slug>/artifacts/<record-id>.md`. The raw logs are not committed: they
    are in the artifact store, and the manifest's sha256s are what make the
-   record auditable (see "Artifact store" below).
+   record auditable (see "Artifact store" below). Nothing committed may
+   carry the instance identifiers or client paths the public-evidence rule
+   excludes ("Public evidence content", under the append-only rule above).
 
 A record id is never reused: the runner refuses to start if
 `sim/<slug>/records/<record-id>.md` (or its `.json` twin, or the matching
@@ -1471,13 +1567,14 @@ re-run.
 
 ## Artifact store (issue #347, DR-0016)
 
-New run output does not go into git. `sim/bin/corner-run.py` and
+The default destination for new run output is the fleet artifact store. `sim/bin/corner-run.py` and
 `evidence_record.mint_behavioral_record(artifacts=[...])` stage the raw files in
 the git-ignored `.artifact-staging/`, store them with `klt artifact put`, and
 commit only a manifest (`manifests/artifacts/<bench>-<run-id>.manifest.json`:
 name, size, sha256, `artifact:<key>` URI per object) and a summary
 (`sim/<bench>/artifacts/<run-id>.md`). The record JSON's `artifact_manifest`
-names the manifest.
+names the manifest. For the four public files required by digital item 7, see
+[the DR-0016 exception](../spec/decision-records/DR-0016-evidence-bytes-in-artifact-store.md#public-evidence-for-digital-item-7).
 
 - Needs klayout-tools `7e3561f` or later (`klt artifact put|get|verify`) and
   `$KLT_ARTIFACT_BROKER` (set for agent sessions on fleet workers). Never write

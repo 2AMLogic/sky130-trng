@@ -9,12 +9,12 @@
 > increment does **not** close #170, #18 AC3, DR-0003 section 8 or DR-0009.
 
 **Verdict.** On the composed stream `layout/trng_whole/trng_whole.gds`
-(`sha256:af2f8dfe…`, unchanged since #172/#181):
+(`sha256:6738c0eb…`) under klt 0.8.0:
 
 | Check | Result | Evidence |
 |---|---|---|
-| `klt drc --deck sky130` (curated deck `sha256:2bcbd625…`, 91 rules on 20 layers, `licon1.ongrid.1` enforced) | **clean, 0 violations** | `drc.request.json`, `drc.json` |
-| `klt extract` with standard cells abstracted | extracted: 264 MOSFETs (132 nfet / 132 pfet), 8605 abstracted cell instances (69 cell types), 123 declared pins, 159 warnings all classified | `extract.request.json`, `extract.json.gz` |
+| `klt drc --deck sky130` (curated deck `sha256:ba0f9788…`, 102 rules on 20 layers, `licon1.ongrid.1` enforced) | **clean, 0 violations** | `drc.request.json`, `drc.json` |
+| `klt extract` with standard cells abstracted | extracted: 264 MOSFETs (132 nfet / 132 pfet), 8605 abstracted cell instances (69 cell types), 123 declared pins, 199 warnings all classified (91 merged labels, 103 split labels, 5 individual notices) | `extract.request.json`, `extract.json.gz` |
 | Mixed-level `klt lvs` (`options.anchor_top_level_pins`) | **match, 0 error mismatches** (one warning-severity disclosure, explained); 264/264 devices, 2511/2511 nets, 123/123 pins | `lvs.request.json`, `lvs.json` |
 | Independent per-port endpoint audit | 123/123 ports: the standard-cell pins and transistor terminals on each port's layout net equal those on its reference net | `coverage.json`, `coverage.md` |
 | Fault controls (swapped signal x3, disconnected interface, distinct-supply short) | **5/5 reach LVS and fail for the intended reason**; the untouched baseline re-run afterwards matches with identical stable fields | `controls/controls.json`, `controls/controls.md` |
@@ -45,8 +45,8 @@ contains `licon1.ongrid.1`, and `test_verify_whole.py` asserts it).
   `VPWR`/`VPB` are tied to `vdd` and `VGND` to `vss`; the 6284 fill/tap
   instances (never in the Verilog) come from the routed DEF `COMPONENTS` and
   must be power-only cells. They are **compared, not pruned**.
-- **Hierarchy is flattened**; `VNB` is dropped from every stub (klt extract
-  resolves it only through the deck's global substrate net).
+- **Hierarchy is flattened**; `VNB` is carried by neither side of the
+  comparison (see "`VNB` under klt 0.8.0" below).
 - **Digital black boxes must not hide boundary defects.** Three layers keep
   them honest: every cell's signal *and* power pin is an explicit stub pin
   compared by the LVS engine; `options.anchor_top_level_pins` pairs each of the
@@ -58,6 +58,38 @@ contains `licon1.ongrid.1`, and `test_verify_whole.py` asserts it).
 The reference is generated, not hand-edited: `lvs.ref.spice` (sha256 in
 `verify.json`) is built by `layout/bin/verify-whole.py` from the #172 inputs;
 `verify-whole.py check` rebuilds it and fails on drift.
+
+### `VNB` under klt 0.8.0
+
+klt 0.6.0 dropped the substrate-only `VNB` pin from every abstracted stub. klt
+0.8.0 keeps it: the pin is merged from the PDK LEF (a `pwell`-layer box, no
+drawn conductor in the cell), its access point is the centre of that LEF box,
+and the net is whatever conductor is found there, falling back to the deck's
+global substrate net only when nothing is. Measured on this stream (klt 0.8.0,
+`verify.json` `pin_canonicalisation.substrate_pin_strip`): 68 stub types carry
+`VNB`, on 7901 instances (the 8605 placed cells less the 704 `tapvpwrvgnd_1`,
+which have no `VNB`). On 7295 the pin lands on the same net as `VGND`. On 606
+it lands on an unrelated net (`rst_n` 435, `vdd` 127, a few bus/status ports),
+because a signal or supply conductor happens to sit at the box centre.
+Connecting `VNB` to `vss` on the reference therefore gave 652 LVS errors that
+describe the access-point heuristic, not the layout.
+
+What `verify-whole.py` does: `strip_substrate_pins` removes `VNB` from every
+pin-only stub and every instance of it in the extracted netlist, after pin
+canonicalisation and before the LVS and endpoint audit; the reference has never
+carried it. The stub pin-list comparison, the endpoint audit and
+`anchor_top_level_pins` are unchanged and still run, and the removal is counted
+and recorded in `verify.json`. This restores the 0.6.0 comparison, not a weaker
+one: substrate/`VNB` connectivity was never checked (limitation L2) and still
+is not. Result: LVS match, 0 errors, 123/123 ports clean, 5/5 fault controls
+detected, baseline re-run matches.
+The tool gap is filed as 2AMLogic/klayout-tools#4571.
+
+Also new on this stream under 0.8.0: the pinned curated deck hash changed, and
+two deck rules are classed `unresolved` by the DRC coverage audit, not forced
+to a verdict: `nwell.enclosed.hvi.1` (check kind `enclosed`, unknown to the
+audit) and `urpm.width.1` (layer `79/20` not in the deck layer table). They
+were absent from the 0.6.0 deck. See `drc_coverage_audit.md`.
 
 ## Coverage matrix and limitations
 
@@ -76,7 +108,7 @@ klt defaults only; **L5** fill/tap/diode handling; **L6** `power_connectivity`
 is `unchecked` for this reference form (power is part of the ordinary compare
 instead); **L7** hierarchy flattened; **L8** pin names canonicalised (never
 repaired when zero or several ports share a net); **L9** curated deck: partial
-rule coverage. 45 deck rules not run, 19 stream layers without rules, each
+rule coverage. 48 deck rules not run, 19 stream layers without rules, each
 classified in `drc_coverage_audit.md` (see "DRC coverage audit" below). Clean
 on the curated deck is still not foundry DRC clean: no foundry sign-off runset,
 and no antenna, density, seal-ring, latch-up or foundry-only rules.
@@ -94,15 +126,15 @@ runset, and it adds no antenna, density, seal-ring or latch-up check. The
 density and antenna *estimates* that accompany it are in
 `physical_estimates.*` (see "Physical estimates" below, issue #283).
 
-- **Table 1: the 45 rules klt did not run** (`drc.json` `coverage.inapplicable`,
+- **Table 1: the 48 rules klt did not run** (`drc.json` `coverage.inapplicable`,
   reason `no_applicable_geometry`; `rules_skipped` is the legacy name of the
   same list). Each row gives the rule's check kind and deck layers from
   `klt deck rules`. Each layer is resolved to its stream layer/datatype through
   the deck's own layer table, and the row gives that layer's flattened shape
   count in `trng_whole.gds` (`klt layers --flattened --include-text`). Result:
-  **45 of 45 `vacuous-confirmed`**, 0 residual, 0 unresolved. Every rule reads
+  **46 of 48 `vacuous-confirmed`**, 0 residual, 2 unresolved (listed above). Each confirmed rule reads
   a layer with no geometry in the stream: `capm`/`capm2`, `dnwell`, the
-  HV/implant/marker layers, `pad`, and so on. For the six two-layer rules
+  HV/implant/marker layers, `pad`, and so on. For two-layer rules
   (`capm.enclosing.via3.1`, `met3.enclosing.capm.1`, ...), `via3`/`via4`/`met3`/`met4`
   do carry shapes, but the MiM-cap plate each rule also needs is empty.
 - **Table 2: the 19 stream layer/datatypes no curated rule reads.** **11 are
@@ -123,7 +155,7 @@ never vacuous.
 
 **Pinning.** The mapping is taken only from the deck that produced `drc.json`.
 `klt deck rules` must report `content_hash` equal to `drc.json`
-`provenance.deck.content_hash` (`sha256:2bcbd625…`). The layer table comes from
+`provenance.deck.content_hash` (`sha256:ba0f9788…`). The layer table comes from
 `klayout_tools.decks.get_layer_names('sky130')`, imported from a `klayout_tools`
 whose deck module hashes to that same value. If either hash differs, the audit
 refuses and names both hashes. klt exposes no layer/datatype for rule layers on
@@ -216,9 +248,8 @@ Honest findings from building the controls:
 
 ## Reproducing
 
-Pins: klt `0.6.0+g5edb557f91d0` (the `layout/pdk.json` pin; venv recipe in
-`layout/README.md`, "Regeneration on the cut-size/grid fix (issue #181)"),
-KLayout 0.30.12, python `klayout` 0.30.12, open_pdks `c6d73a35f524…` (PDK root
+Install `klayout-tools==0.8.0` and `klayout==0.30.12` in the same venv.
+The pinned inputs are open_pdks `c6d73a35f524…` (PDK root
 via `$PDK_ROOT` / `klt pdk find`), PDK LEF `sha256:3a3ea4e9…`, PDK spice
 `sha256:6dec6626…`. The interpreter must be the venv's `python` (it carries
 `klayout_tools` and `klayout`). `klt sim` is not involved; nothing here is a
@@ -235,7 +266,7 @@ python3 layout/test_verify_whole.py          # evidence contract tests, no klt n
 ```
 
 The coverage audit needs the pinned klt specifically, not just "a klt": a
-newer build ships a different curated deck (klt 0.7.0's is `sha256:f8f2c3f4…`),
+different build can ship a different curated deck (klt 0.7.0's is `sha256:f8f2c3f4…`),
 and the audit refuses it by design rather than mapping `drc.json`'s rules
 through another deck. Pass the pinned venv's binary with `--klt` if the `klt`
 on `PATH` is a different build.
@@ -286,7 +317,7 @@ pins is.
   DR-0003 section 8 / DR-0009 measurement obligation; digital cell internals
   and substrate (L1, L2); device bodies (L3); area (L12, Unmet).
 - **For a post-layout campaign:** tie each record to `trng_whole.gds`
-  `sha256:af2f8dfe…`, to `verify.json`, and to the pin set above. Multi-corner
+  `sha256:6738c0eb…`, to `verify.json`, and to the pin set above. Multi-corner
   or Monte Carlo grids go through `klt sim` (batch backend), never hand-launched.
 - **Tool friction filed (generic):** klayout-tools#2853 (mixed-level LVS needs
   a pre-extracted netlist, dropping `body_verification`/`power_connectivity`)

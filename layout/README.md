@@ -4,11 +4,61 @@ Physical layout evidence for the sky130-trng entropy source, verified with
 `klayout-tools` (`klt`) against the sky130 open PDK. See `layout/pdk.json`
 for the PDK/tool pin.
 
-**Status (issue #173, the current increment, written on top of the entries
-below): whole-block physical verification.** `layout/trng_whole/verify/`
+**Status (issue #921, G+X candidate): the half-width XOR tree is laid out,
+DRC-clean and LVS-clean, beside the committed cells.** The sampler-core
+sizing study's power candidate X is three cells under `layout/*_min/`,
+built beside the committed ones so that nothing committed moves:
+[`layout/xor2_min/`](xor2_min/README.md) is `xor2` with its four
+main-structure arrays at half width (pfet 1.68 -> 0.84 um, nfet 0.84 ->
+0.42 um), each row origin shifted so every source/drain pad keeps the
+coordinate its parents route to and the footprint is `xor2`'s database
+unit for database unit; [`layout/ro_array_core_min/`](ro_array_core_min/README.md)
+and [`layout/sampler_core_min/`](sampler_core_min/README.md) are the
+committed descriptors with their `xor2` / `ro_array_core` instance
+re-pointed at the candidate cell above them -- every placement and route
+is the committed text. All three are **DRC-clean (0 violations)** and
+**LVS-match** the candidate libraries under
+`design/candidates/xor2-min/` (12/12, 132/132 and 264/264 devices, 0
+errors), and `layout/xor2_min/lvs-negative-control.py` shows the leaf
+match is width-sensitive (the same layout mismatches the committed
+unhalved library on all 12 devices). [`layout/pex-sampler-core-min/`](pex-sampler-core-min/README.md)
+extracts `sampler_core_min`: 264 devices, 152 nets and the same parasitic
+element counts as the committed library, with exactly 24 device cards
+changed. The four candidate descriptors are generated and drift-checked
+by `layout/bin/variant-cells.py`, and `layout/test_variant_cells.py`
+pins their derivations on the PR path. **This is a candidate laid out to
+be measured, not a design change**: the committed `xor2`, `ro_array_core`
+and `sampler_core` remain the ratified baseline, `design/*.spice` is
+untouched, and adopting the candidate is an operator decision that
+awaits the measured result (`sim/sampler-core-sizing-study/records/`).
+Whole-block verification (`layout/trng_whole/`) still composes the
+committed `sampler_core`.
+
+**Status (issue #609, the F1 fold): a two-row `sampler_core` is laid out
+beside the committed cell, DRC-clean, LVS-clean and `klt erc`-clean, inside
+the fold's placement envelope.** [`layout/sampler_core_f1/`](sampler_core_f1/README.md)
+is the committed descriptor with the six-sampler bank folded from one row
+into two rows of three (sb/sv/sr1 at y = 0, sr2/sr3/sr4 at y = 23.635, the
+55.66 um pitch) and the ring array one inter-row offset higher; four new
+`riser_*` stages join the rows' supply, clock and reset chains and every
+hand-declared route downstream is re-derived. Composed frame 218.750 x
+81.940 um = 17,924.4 um2, the child-bbox envelope with no route protruding:
+**-7.1 % macro area** against the committed cell's 19,301 um2. On klt 0.8.0
+it is **`klt drc` clean (0 violations, the committed cell's 62-rule
+coverage)**, **`klt lvs` match (264/264 devices, 152/152 nets, 0 errors)**
+against the same `design/sampler_core.spice`, and **`klt erc` clean** with
+every supply in one island and all six tie declarations checked.
+`layout/test_sampler_core_f1.py` pins the descriptor, the verdicts, the
+bbox and the 18 analog access points #611 consumes. This is a floorplan
+candidate, not a design change: `layout/sampler_core/` and
+`layout/trng_whole/` are untouched, no PEX or post-layout simulation of
+this geometry exists yet, and the Area target's verdict does not move on a
+macro-only number.
+
+**Whole-block physical verification (issue #173, regenerated under klt 0.8.0).** `layout/trng_whole/verify/`
 runs DRC, extraction and a **mixed-level LVS** over the composed
-`trng_whole.gds` (an immutable #172 input, `sha256:af2f8dfe...`): **`klt drc`
-clean, 0 violations** (curated sky130 deck, 91 rules, `licon1.ongrid.1` still
+`trng_whole.gds` (`sha256:6738c0eb…`): **`klt drc`
+clean, 0 violations** (curated sky130 deck, 102 rules, `licon1.ongrid.1` still
 enforced), **`klt lvs` match, 0 error mismatches** with the analog macro at
 transistor level (264 MOSFETs) and the digital macro at standard-cell level
 (8605 placed cells as pin-only black boxes, fill/tap compared not pruned,
@@ -1450,8 +1500,9 @@ regenerated all nineteen cells. See "Regeneration on the cut-size/grid fix
 against it, and none drifted. The 0.5.0 pin could not stay: `--check` diffs
 verdict fields only, and on 2026-10-07 0.5.0 rebuilt the old off-grid,
 0.22 um-cut geometry and graded it clean on its own older deck. That would
-have been a silent pass, not drift. The grader pin is unchanged
-(`klayout-tools==0.6.0`), and the two pins still differ on purpose.
+have been a silent pass, not drift. The `signoff-check` grader pin in
+`.github/workflows/ci.yml` is unchanged, and the two pins still differ on
+purpose.
 
 The three constraints that decide a cell's floorplan, all learned building
 `ro_buf` (see [`layout/ro_buf/README.md`](ro_buf/README.md) for each one's
@@ -2286,6 +2337,99 @@ unit-suffix stripping, device-card swap) applies here too, since
 the array-scale net-aliasing technique and what the parasitic model does and
 does not contain.
 
+## `layout/trng_digital_depth2/`: the production two-word digital macro (issue #702)
+
+`layout/trng_digital_depth2/` is the placed-and-routed DR-0004 digital
+section at the **two-word FIFO depth** (#610, #701): `digital/rtl/trng_digital.v`
+(sha256 `eb37fb2d…`, the two-word RTL with the `4eb71307` reset fix) mapped
+onto `sky130_fd_sc_hd` and routed through the pinned production flow with the
+electrical repair of #236 in the request. It is **not** a `compose-cell.py`
+cell; it is reproduced by
+`python3 sim/digital-pnr/harness/pnr-and-verify.py --emit-record` (the default
+target, `depth2`; request and tool pins in
+`digital/flow/place-and-route/depth2/`, klt 0.8.0 from a worktree venv). Its
+supply ERC and signoff LVS (issue #979) are reproduced by the commands in
+`trng_digital_depth2/ERC.md`. The four-word macro in the next section
+(`layout/trng_digital/`) is retired evidence, left byte-for-byte as #166
+delivered it because
+`layout/trng_whole/report.json` and the gate-model manifest pin its hashes;
+it is not the production digital partition.
+
+Record: `sim/digital-pnr/records/20261224-050637-ab12ca58.{md,json}` (minted
+2026-12-24; it names commit `ab12ca58`, which holds the harness that produced
+it, and lists a working tree that differed from it in the macro files the
+harness stages before minting and in documentation edits since committed).
+
+| Input / tool | Value |
+|---|---|
+| Mapped netlist in | `sim/digital-synthesis/runs/20261123-212218-18490379/50khz-constrained-trng_digital_synth.v`, sha256 `d7a158ae…`. Its bytes are in the artifact store (manifest `digital-synthesis-20261123-212218-18490379.manifest.json`), never in git: restore with `klt artifact get --all -o <repo> manifests/artifacts/<that manifest>` before routing |
+| Synthesis record | `sim/digital-synthesis/records/20261203-175028-5587b2ac.json` (netlist proven equivalent to the RTL above and matching the model over 4,239 cycles) |
+| Request | `digital/flow/place-and-route/depth2/pnr-trng-digital-depth2.json`: sky130hd, 40 % target utilisation, met3/met2 I/O, `clk` 20000 ns, input/output delay 4000 ns, **`max_transition_ns` 0.531** (the #236 repair), seed 20260905, post-route SPEF and SDF |
+| Tools | klt 0.8.0, OpenROAD `26Q3-1510-g6cb3f2b704` (image digest in the pins), KLayout 0.30.14, iverilog 13.0, sky130A `open_pdks f6eeac7d…` (the fleet install; the three `pdk.json` files still pin `c6d73a35…`, #314/#315) |
+
+| Check | Result | File |
+|---|---|---|
+| Die / core / utilisation / wirelength | 44569.5 um2 / 39914.5 um2 / 43.83 % / 50395 um; 6390 DEF components (1793 placed cells, 525 tap cells, 4072 fillers); route DRC 0 after 7 detailed-route iterations, 0 antenna violations | `trng_digital_depth2/pnr.json` |
+| `klt drc --deck sky130` (curated deck, no fill/density) | clean, 0 violations | `trng_digital_depth2/drc.json` |
+| LVS, cell-level vs signal-pin-only netlist | P&R harness run: match, 0 errors, with klt's `power_connectivity` reading `mismatch` on the substrate-only `VNB` pin alone. Signoff re-run (issue #979) with `VNB` removed from the stubs: **match, 0 errors, `power_connectivity` match** over `VPWR`, `VGND` and `VPB` on all 6390 instances; rail-swap and signal-swap controls detected | `trng_digital_depth2/lvs.json`, `lvs-run.json` (harness run: the record's `power_connectivity`) |
+| Supply ERC, `klt erc --findings-only --compact` (klt 0.8.0) | `VPWR`, `VGND` one island each, 0 findings; the nwell tie (37 wells) and the substrate tie (525 asserted boxes) are both checked, nothing skipped; 5/5 negative controls detected | `trng_digital_depth2/erc.json`, `erc-supply-spec.json`, `erc-negative-controls.json` |
+| Post-route STA, 16 Liberty corners, extracted SPEF | 0 setup and 0 hold violations; worst setup slack 15957.6 ns (`ss_n40C_1v28`), worst hold slack 0.285 ns (`ff_n40C_1v95`); 1792/1792 design nets annotated | `trng_digital_depth2/sta.json` |
+| Final-route max-slew / max-capacitance audit, Liberty limits, 16 corners | clean: 0 and 0 violations at every corner | record, `electrical_final_route` |
+| Routed gate co-simulation (functional / unit-delay) vs the normative model | 4239 cycles, 0 mismatches | record, `gate_cosim` |
+| Negative controls (LVS pin swap, LVS deleted instance, 1 ns clock, xor-to-and co-simulation mutant) | 4/4 detected | record, `controls` |
+| Functional verification through `klt functional-verification` (RTL and routed netlist) | routed gate-level baseline passes bit-exact; negative and mutation controls detected | `sim/digital-functional-verification/records/20261224-050913-a73c991c` |
+| SDF-annotated routed netlist through `klt functional-verification` | 20000 ns and 8 ns pass byte-exact with the SDF annotated; mistargeted, removed, exact +137 ps shift, +15000 ns shift and 3 ns clock controls all detected | `sim/digital-sdf-timed-verification/records/20261224-051210-eaaa7e59` |
+
+**The `VNB` power-connectivity finding, and the signoff LVS.** klt 0.8.0 keeps
+the substrate-only `VNB` pin on abstracted standard-cell stubs and binds it to
+whatever conductor sits at the centre of its LEF box (klayout-tools#4571,
+measured in `trng_whole/verify/README.md`). On this macro the pin reaches
+`VGND` on 4457 of its 5865 instances and unrelated nets on the other 1408, so
+the P&R harness's own compare reads `power_connectivity.status: mismatch`, with
+one finding, on `VNB` only. No rail pin carries a finding: the harness gates on
+exactly that (a finding on `VPWR`, `VGND` or `VPB` fails the run), records the
+tool's status unedited, and its record summarises it. The committed `lvs.json`
+is the signoff re-run of issue #979 (`layout/bin/lvs-digital-macro.py`): the
+same compare on the same extraction with `VNB` removed from every stub and
+instance beforehand, as the whole-block verifier does, reading `match` on both
+verdicts. The removal is counted in `lvs-run.json`, the tool's status is never
+edited, and substrate continuity is checked by neither report: the substrate
+tie is the ERC's. No klt release clears the finding without the removal (0.9.1
+and 0.10.9 were tried: `VNB` then reaches three nets, klayout-tools#10972).
+`trng_digital_depth2/ERC.md` has the full account, the reproduction and the
+limits.
+
+**What the 0.531 ns request limit means.** `repair_design` runs once, in the
+place stage, with only the `tt_025C_1v80` Liberty loaded, and the slow corners
+are analysed afterwards. The worst final-route slew is 0.53 ns at `tt` and
+3.82 ns at `ss_n40C_1v28`, where the Liberty limit is 4.96 ns: the request's
+limit is a tt-deck budget, and the gate is each corner's own Liberty limit,
+met with margin everywhere (smallest slew margin 0.30 ns at `ss_n40C_1v60`).
+
+**Where the evidence lives.** Geometry and the tool reports are committed in
+this directory: `trng_digital.gds`, `trng_digital.def`,
+`trng_digital.routed.v`, `trng_digital.spef.gz`, `trng_digital.sdf.gz`,
+`trng_digital.layout.abstract.spice` (the harness's native extraction) and
+`pnr`, `drc`, `extract`, `sta` `.json`. The signoff LVS and ERC of issue #979
+add `trng_digital.layout.lvs.spice` (that extraction minus `VNB`),
+`lvs.request.json`, `lvs.json`, `lvs-run.json`, `erc-supply-spec.json`,
+`erc.json` and `erc-negative-controls.json`. The run's negative controls,
+electrical audit with its 16 per-corner OpenSTA logs, and the co-simulation
+transcripts are one private archive in the artifact store
+(`manifests/artifacts/digital-pnr-20261224-050637-ab12ca58.manifest.json`; member digests
+in the record's `private_evidence`).
+
+**For whole-block composition (#703).** Read the digital partition from this
+directory and its record only: `trng_digital.gds` is the macro to place,
+`trng_digital.def` the placed geometry (113 pins in the record's
+`pnr.json` `pins`, with the `VPWR`/`VGND` straps on the north edge, met5),
+`trng_digital.routed.v` the as-built netlist, `trng_digital.spef.gz` and
+`trng_digital.sdf.gz` the extracted parasitics and delays of this route
+(`tt_025C_1v80`, interconnect corner `nom`), and the record's
+`geometry_sha256` binds them. `layout/trng_whole/` still composes the
+four-word `layout/trng_digital/`; recomposition is #703 and is deliberately
+not done here.
+
 ## `layout/trng_digital/` and whole-block integration status (issue #18)
 
 `layout/trng_digital/` is the placed-and-routed DR-0004 digital section
@@ -2293,8 +2437,10 @@ does not contain.
 50 kHz-constrained `sky130_fd_sc_hd` netlist. It is **not** a composed cell
 recipe like the analog cells above and is not `compose-cell.py --check`
 reproducible; it is reproduced by
-`python3 sim/digital-pnr/harness/pnr-and-verify.py --emit-record` (tool pins
-in `digital/flow/place-and-route/tool-pins.json`).
+`python3 sim/digital-pnr/harness/pnr-and-verify.py --target fourword --emit-record`
+(tool pins in `digital/flow/place-and-route/tool-pins.json`). **It is the
+pre-#701 four-word design**; the production two-word macro is
+`layout/trng_digital_depth2/` (previous section).
 
 | Check | Result | File |
 |---|---|---|
@@ -2364,7 +2510,6 @@ build the reporter used.
 - curated `sky130` deck `content_hash sha256:2bcbd625a0e36a4d1f9893b3c5d9b94963179c962b10ba01ffc4f378938c8197`
   (`licon1.ongrid.1` and `via.width.1` are both in `rules_checked`)
 
-No tagged release contains the fix: `v0.6.0` is 490 commits behind it.
 `layout/pdk.json`'s `klt_version_pin`/`ci_klt_install` and
 `.github/workflows/pdk-nightly.yml` now all name this commit.
 
@@ -2624,3 +2769,65 @@ moved from y=6.81 to y=6.29. Netlist, spec, waivers and pins are untouched.
 Reproduce: `PATH=<0.8.0 venv>/bin:$PATH PDK_ROOT=~/.volare python3 layout/bin/compose-cell.py layout/xor2/cell.json --check`
 (`compose-cell.py` calls whichever `klt` is first on `PATH`; with the host's
 newer `klt` the provenance records that version instead).
+
+### Regeneration of the composites under 0.8.0 (issue #371)
+
+Second bottom-up step of #366, on top of the leaf (#369) and nand2/xor2
+(#370) regenerations. Built with `klayout-tools==0.8.0` in a throwaway venv and
+`PDK_ROOT=~/.volare` (pinned open_pdks `c6d73a35...`; `~/.ciel` not used). The
+nightly workflow, `layout/pdk.json` and `REPRODUCE.md` now pin klt 0.8.0. No rule was waived and the spec is untouched.
+
+| cell | action | DRC | LVS | `--check` |
+|---|---|---|---|---|
+| `ro_ring5`, `ro_ring5_wstv0p44/46/48` | regenerated; hand-declared ports/waypoints moved (below) | clean | match, 22/22 devices, 19/19 nets | matches |
+| `ro_array_core` | regenerated; ports/waypoints moved (below) | clean | match, 132/132 devices, 96/96 nets | matches |
+| `sampler_dff` | regenerated; ports/waypoints moved (below) | clean | match, 22/22 devices, 14/14 nets | matches |
+| `sampler_core` | regenerated, `cell.json` unchanged | clean | match, 264/264 devices, 152/152 nets | matches |
+
+All nineteen `layout/*/cell.json` cells now pass `compose-cell.py --check` on
+0.8.0. The A-class `poly.endcap.diff.1` violations cleared with the leaf
+regeneration alone (committed `sampler_dff.gds` is 0 violations, the rule is in
+its rules checked). The C-class part was real: the leaf ports these recipes
+declare by hand (block-local coordinates) moved when the leaves grew, so every
+hand-declared port was re-measured on the new leaf GDS with `klayout.db`:
+
+- `ro_nand2`/`sampler_nand2`: `a` (4.98, 2.75 -> 3.05), `en` (3.685, 1.975 ->
+  3.55, 2.2), `y` x 4.79 -> 5.04, `vddr_m1` y 4.4 -> 4.85, nand `vdd` tap port
+  y 4.45 -> 4.9 (the tap ring's hole now sits where the old port was).
+- `ro_stage`: `a` x 3.685 -> 3.55 (the old x put the 0.42 um landing pad 0.045 um
+  from the gate strap's own leg).
+- `ro_buf`: `a` y 1.7 -> 2.35 (`ro_array_core`; the `rn` lanes still run at
+  y=1.7 and jog up at the pin, so `vdd_strap1` in `sampler_core` is not
+  crossed) / 1.18 (`sampler_dff`); `xor2`: `a`/`b` y 6.81 -> 6.29 (centre of a
+  gate pad, since a 0.42 um pad plus two spacings no longer fits between them).
+- `sampler_tg`: `ctrl` y 2.5 -> 2.35, `ctrlb` y 1.03 -> 1.18.
+- `sampler_dff` met1/met2 lanes re-derived for the grown outlines: `hop1e`/
+  `hop2e` x 14.0/44.9 -> 14.2/45.1 (the nand output blob now reaches
+  0.14 um closer, and the old pad shorted `clkb` to `mb`/`q` until LVS caught
+  it), `qb` climbs straight up at x=44.43 and runs at y=1.76, `s` runs at
+  y=1.64 / 3.5, `rst_n` at y=2.2, `q`'s last waypoint y 2.71 -> 3.01.
+- Pin labels `en1-4`/`vddr1-4` in `ro_array_core` follow the ring ports
+  (`en` at ring-local (3.55, 2.2), `vddr` at (0.0, 4.85)); the
+  `layout/trng_whole/floorplan.json` `en1-4` ports follow them
+  (x 5.74/61.04/116.34/171.64, y 25.835).
+
+`pex*/` libraries were regenerated with `pex-netlist.py` (all six
+descriptors, `pex/pex.json`, `pex/pex-sampler.json`, `pex-ring`, `pex-array`,
+`pex-sampler-core`, `pex-sampler-dff-assembled`). No sim campaign was re-run.
+
+**Whole-block verification.** The initial #371 composition routed 18 nets
+across 22 legs and promoted 107 digital pins. Whole-block verification failed because
+klt 0.8.0 retained the substrate-only `VNB` pin on the abstracted layout
+stubs. Tying `VNB` to `vss` in the reference produced 652 errors. The verifier
+now strips that pin before comparison. The committed `trng_whole/verify/verify.json`
+records a clean DRC run and an LVS match with zero errors on the regenerated
+stream (`sha256:6738c0eb…`). Substrate connectivity remains outside this check.
+See [the verification report](trng_whole/verify/README.md#vnb-under-klt-080).
+
+`trng_digital/` is an OpenROAD
+artifact, not a `compose-cell.py` cell: its GDS is unchanged and
+`klt drc --deck sky130` on it is clean on 0.8.0, so its committed evidence
+was left as is. The two-word production macro routed under 0.8.0 is
+`layout/trng_digital_depth2/` (see "`layout/trng_digital_depth2/`").
+
+Reproduce: `PATH=<0.8.0 venv>/bin:$PATH PDK_ROOT=~/.volare python3 layout/bin/compose-cell.py layout/<cell>/cell.json --check`.

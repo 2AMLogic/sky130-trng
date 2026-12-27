@@ -4,7 +4,309 @@ Chronological record of recently merged pull requests and closed issues.
 
 ## Archives
 
+- [2026-10](work_log/WORK_LOG_2026-10.md)
 - [2026-09](work_log/WORK_LOG_2026-09.md)
+
+## Entries
+
+### 2026-12-26
+
+- **PR #999**: refactor(sim): share the probe runners' saved-report decision
+- **PR #997**: sim: record the 2026-12-26 fleet jitter campaign (issue #600)
+- **Issue #998** (closed): Share the local probe runners’ saved-report policy
+- **Issue #600** (closed): Raw rate row (> 1 Mbps): evidence study of sample-before-combine and higher-jitter ring options against the rate, power and area rows
+- **Issue #307** (closed): Run and record the 12-point coupled whole-block PVT matrix on the klt batch fleet
+
+### 2026-12-25
+
+- **PR #996**: fix(digital): qualify the stream pop by the port seen before the edge (#909, two-word FIFO)
+- **PR #995**: docs(layout): drop ro_array_core's stale rebuild-failure banner
+- **Issue #909** (closed): Always-ready streaming receiver loses words when the selected FIFO starts empty
+- **Issue #749** (closed): ro_array_core recipe no longer rebuilds: 0.8.0 leaf regens moved the taps its declared ports name (compose-cell --check red)
+- **PR #993**: sim: fleet jitter campaign reducer and failed-attempt note (part of #600)
+- **Issue #771** (closed): 7.digital SDF evidence re-mint is blocked: empty-artifact staging and the post-#347 citation scheme
+- **PR #878**: fix(gate-model): emit one delay per primitive so a gate cannot lose a transition under the coupled solver
+- **PR #620**: feat(sim): raw-rate row options evidence -- sample-before-combine and 3-inversion ring study
+- **Issue #862** (closed): Re-realise the gate model so a d_genlut cannot lose a transition under the coupled solver (follow-up of #853)
+
+### 2026-12-24
+
+- **PR #990**: feat(layout): fold sampler_core's sampler bank into two rows (F1), issue #609
+- **Issue #609** (closed): Fold sampler_core's sampler bank into two rows of three (F1) and re-verify the cell
+- **PR #987**: docs(signoff): quote the two-word 3.digital DRC coverage from its own envelope
+- **PR #986**: fix(sim): stamp whole-block plans with the netlist's producing GDS
+- **PR #983**: feat(signoff): run ERC and VNB-free signoff LVS on the two-word macro
+- **Issue #985** (closed): signoff/README.md: the two-word 3.digital row discloses the four-word macro's DRC coverage
+- **Issue #982** (closed): make-requests.py stamps the current GDS hash beside a netlist derived from a different GDS
+- **Issue #979** (closed): Digital signoff: re-run ERC on the two-word macro and resolve the 4.digital VNB LVS finding
+- **PR #981**: fix(sim): report a moved GDS in the whole-block netlist --check
+- **Issue #976** (closed): make-netlist.py --check fails under its recorded producing klt build (anonymous-net numbering)
+- **PR #978**: feat: route and verify the two-word digital macro, gate and SDF replay
+- **Issue #702** (closed): Route and electrically verify the production depth-2 digital macro, including functional and SDF replay
+- **PR #975**: fix: share one SPICE + fold and keep tokens after comments
+- **PR #974**: docs(ci): move ci.yml per-suite header into test docstrings
+- **PR #972**: refactor(layout): move PDK-free verdict logic into verify_whole_lib
+- **Issue #470** (closed): Move the remaining SPICE continuation folders onto join_continuations and fix its comment-line token loss
+- **Issue #969** (closed): Move ci.yml's 506-line per-suite comment header into test docstrings, keeping a short policy header
+- **Issue #495** (closed): Continue the #173 seam: move ~500 lines of PDK-free verdict logic out of verify-whole.py into verify_whole_lib.py
+- **Issue #366** (closed): Regenerate layout cells under klayout-tools 0.8.0 and move the layout pin
+- **Issue #381** (closed): verify-whole: adapt the whole-block harness to klayout-tools 0.8.0 VNB handling
+- **Issue #371** (closed): Regenerate composite layout cells, trng_digital/trng_whole and pex libraries under klayout-tools 0.8.0
+- **PR #967**: docs(signoff): re-cite 7.analog on the 0.8.0 sampler_core PEX run
+- **Issue #952** (closed): signoff: reconcile README citation prose with the 0.8.0 manifest pins, and re-cite 7.analog against the 0.8.0 sampler_core PEX
+
+### 2026-12-23
+
+- **PR #963**: Bump Repo Skills 0.29.20 -> 0.29.29
+
+### 2026-12-22
+
+- **PR #950**: refactor(signoff): rely on milestone producer for strict item-7 checks
+- **PR #903**: feat(signoff): make routine item-7 freshness drift advisory between milestones
+- **Issue #939** (closed): Run the strict item-7 milestone checks once in the record producer
+
+### 2026-12-21
+
+- **PR #961**: docs: refresh the roadmap to 2026-12-21
+- **PR #960**: feat(sim): record the non-nominal PVT transistor raw-bit cross-check
+- **PR #924**: fix: require all three netlist digests to agree in Vth-drift replay
+- **Issue #289** (closed): Extend seeded transistor raw-bit model cross-checks beyond nominal PVT
+- **Issue #692** (closed): corner-run repo_state() reports dirty: false when git status cannot run, and mint_record has no working-tree disclosure
+- **Issue #360** (closed): T1 item 1 (Design sources, analog partition): attest schematic-to-netlist freshness with klt signoff --attest 1 where xschem runs
+- **Issue #865** (closed): sim: x_snap_valid reads logic LOW at ff/+125C/1.98V extracted in Ts=20us sampler_core run (root cause)
+- **Issue #857** (closed): Resolve scoped netlist paths in synthesize-and-verify.py with the host klt
+- **Issue #796** (closed): Remove the Vth-drift replay fallback that masks a mismatched response digest
+
+### 2026-12-20
+
+- **Issue #596** (closed): Whole-block PVT (DR-0017 option b): build the coupled analog + gate-model deck and measure one fleet run to size the 12-point matrix
+
+### 2026-12-19
+
+- **PR #959**: feat: measure the G+X sampler core on its own extracted layout
+- **Issue #773** (closed): Infra: host defaults.json (208 KB) breaks loom_resolve_config's jq merge with E2BIG
+
+### 2026-12-17
+
+- **PR #956**: Bump Repo Skills 0.27.8 -> 0.29.20
+
+### 2026-12-16
+
+- **PR #955**: fix: pin both FV harnesses to klt 0.8.0 via the shared readers
+- **Issue #502** (closed): Migrate both FV harnesses to shared klt readers and pin the simulator to 0.8.0
+
+### 2026-12-12
+
+- **Issue #372** (closed): Move the layout klt pin (pdk-nightly.yml, pdk.json, REPRODUCE.md) to klayout-tools 0.8.0
+
+### 2026-12-11
+
+- **PR #953**: docs(signoff): reconcile analog citation status and provenance
+
+### 2026-12-10
+
+- **PR #951**: fix(layout): complete klayout-tools 0.8.0 layout regeneration and nightly pin move
+- **PR #941**: chore(loom): drop the repo-owned generate-agents-md.sh fork
+- **Issue #383** (closed): pdk-nightly is red
+- **Issue #927** (closed): Drop the repo-owned generate-agents-md.sh generator: resync now delivers .loom/AGENTS.md in a format the fork cannot reproduce
+
+### 2026-12-08
+
+- **PR #931**: ci: update the nightly grader reference and simplify the characterization gate
+- **Issue #679** (closed): Two more stale klt-pin/verb-availability prose claims survive #674 (pdk-nightly.yml comment, signoff/README.md attest note)
+- **Issue #929** (closed): Drop the duplicate scratch render from the characterization CI gate
+
+### 2026-12-07
+
+- **PR #948**: feat(loom): Guide docs-PR hook re-pins signoff item 10
+- **PR #943**: sim: trace the hot extracted raw_valid LOW to a PEX port rename and grade snap_valid on the rail
+- **PR #940**: refactor(sim): mint_record owns the JSON provenance keys; the 23 call sites drop their hand-assembled tails
+- **PR #945**: fix(layout,sim): rebuild sampler_core PEX output aliases from lvs.json, refuse stale tables, re-read affected records
+- **PR #937**: docs(signoff): drop the grader-pin value from the layout/ and friction-ledger cross-references
+- **PR #944**: fix(sim): sizing study reads its job ids via fleet_job_ids
+- **PR #925**: docs: add sim evidence rule to omit instance IDs and client paths
+- **PR #933**: refactor(sim): consolidate the fleet job-id readers
+- **PR #926**: feat(sim): sampler-core sizing study, finalists measured at ff/1.98 V
+- **PR #932**: refactor(test): consolidate the sim-side library-seam probes into design/_test_check.py
+- **Issue #947** (closed): Add .loom/docs-post-stage.sh so a Guide docs PR that edits README.md re-pins signoff item 10 instead of landing red
+- **Issue #935** (closed): Let mint_record own the JSON provenance keys (as mint_behavioral_record does) and drop the 22 hand-assembled metadata tails -- 4 reducers already omit repo_sha from the JSON
+- **Issue #946** (closed): CI flake: workflow runs end startup_failure with zero jobs (CI + PDK nightly, head 003e74b)
+- **Issue #942** (closed): layout: sampler_core PEX descriptor misnames four sampler output ports (pex.json aliases stale against lvs.json since the #181 regeneration)
+- **Issue #936** (closed): Drop the grader-pin value from cross-references outside ci.yml and signoff/README.md: three layout/ prose copies still say 0.6.0 against the 0.8.0 ci.yml installs
+- **Issue #938** (closed): Fix main CI failure from sampler sizing-study job ID readers
+- **Issue #708** (closed): Committed sim evidence records carry AWS instance/AMI identifiers; two EE-key ratification passes paused on an unnamed 'disclosure issue' in simulation metadata
+- **Issue #930** (closed): Consolidate the fleet job-id readers: write_corner_bundle labels a 9-shard fleet run "local (single-unit reference run)", so 6 of its 7 callers discard its return and re-derive
+- **Issue #928** (closed): Consolidate the sim-side library-seam probes onto design/_test_check.py: five hand-rolled import collectors and three by-path needle lists that disagree on the same re-fork
+- **Issue #899** (closed): Remove the npm alias for the retired worktree return helper
+
+### 2026-12-06
+
+- **PR #628**: sim: measured sampler_core active-power budget at Ts=20us; DR-0021 corrected to measured values
+- **PR #923**: chore: remove the dangling worktree:return npm script
+- **Issue #604** (closed): Design iteration: sampler_core analog active power exceeds the 500 uW target at ff/high-Vdd corners (pre-layout already; post-layout adds +6-13%)
+- **Issue #719** (closed): attest-main: an uncaught git error leaves the SHA 'pending' forever instead of 'failure'
+- **Issue #718** (closed): Migrate the 6 open PRs that still carry item-9 attestation diffs (post-DR-0021)
+- **Issue #697** (closed): Committed signoff attestation artifacts serialize every concurrent sim/ PR into a merge-conflict treadmill
+
+### 2026-12-05
+
+- **PR #919**: docs: correct FIFO depth to 2 in digital-section campaign docstring
+- **PR #711**: feat(digital): two-word FIFOs with RTL and mapped-netlist equivalence evidence
+- **PR #918**: docs(signoff): drop the stale re-mint date from the item-10 note
+- **PR #524**: docs(signoff): pin the t1-report regeneration command to klayout-tools 0.8.0
+- **PR #917**: refactor(sim): pass lag-count synthesis parameters through klt synthesize
+- **Issue #854** (closed): Residual depth-4 artifacts after the two-word FIFO change: RTL reset-loop bound, a stale harness docstring, and the klt-version gap in the synthesis harness
+- **Issue #714** (closed): Follow-up from #711: fix 'single-word-FIFO' wording in retired 7.digital notes and consider reset-loop bound cleanup
+- **Issue #701** (closed): Adopt two-word raw and conditioned FIFOs in DR-0004 and prove the production RTL and mapped netlists
+- **Issue #636** (closed): signoff/README.md CI paragraph: orphaned close-paren and a re-mint date that is not when the committed bytes were minted
+- **Issue #514** (closed): signoff/README.md's t1-report regeneration command carries no klt version pin, so a host klt silently renders a wrong build block
+- **Issue #916** (closed): Retire the regex-specialised RTL copies in synthesize-lagcount-prototype.py (klt 0.8.0 has a parameters override)
+
+### 2026-12-04
+
+- **PR #915**: Install Repo Skills 0.27.8
+- **PR #914**: fix(sim): look up the Liberty deck map exactly in pvt_deck_map
+- **Issue #913** (closed): Remove PVT lookup rounding that aliases off-grid probes to a mapped request name
+
+### 2026-12-03
+
+- **PR #895**: fix(signoff): publish verifiable SDF evidence for the digital tier grade
+- **PR #907**: feat(signoff): generate the item-9 aggregate instead of committing it
+- **PR #905**: refactor(sim): pin each mapped Liberty deck sha256 once in pvt_deck_map
+- **PR #901**: feat(signoff): render item-9 evidence into an effective manifest
+- **PR #897**: feat: gate the item-7 signoff record behind strict milestone checks
+- **Issue #900** (closed): Stop committing the item-9 signoff aggregate; compute it instead of a bot push to main
+- **Issue #904** (closed): Store and verify each mapped Liberty deck pin once per verification pass
+- **PR #810**: docs: record generate-agents-md.sh pin as permanent, repo-owned
+- **PR #763**: docs: drop rotted no-tagged-release claim about pinned klt commit
+- **Issue #808** (closed): Loom pin for generate-agents-md.sh now describes an unreachable exit condition (retired upstream)
+- **Issue #762** (closed): pdk-nightly.yml's klt install comment still claims no tagged release contains commit 5edb557f91d0 — four releases now do
+
+### 2026-12-02
+
+- **PR #892**: fix: check whole-block netlist freshness against the committed archive
+- **PR #896**: refactor(sim): extract cross_check_lib and defer sibling-CLI loads
+- **PR #893**: refactor(sim): share parse_point from pvt_deck_map across CLIs
+- **Issue #780** (closed): Remove the local netlist override that masks stale whole-block archives in --check
+- **Issue #894** (closed): Split ~430 lines of pure extraction and comparison logic out of cross-check-icarus-sdf.py into cross_check_lib.py and defer its eager sibling-CLI loads
+- **Issue #891** (closed): Consolidate three parse_point copies into pvt_deck_map.py (closing unmapped-point drift in hold-setup-margins.py)
+- **PR #888**: refactor(sim): trim unread re-exports from four campaign CLIs
+- **Issue #884** (closed): Trim identity-only library re-exports in four campaign CLIs (operating-point, array-sizing, behavioral_raw_bit, raw-bit-battery)
+
+### 2026-12-01
+
+- **PR #886**: chore: prune two retired command paths from install-metadata manifest
+- **PR #885**: refactor(layout): import verify_whole_lib's continuation folder from _pex_rewrite
+- **PR #883**: docs(sim): correct ROUTED_V comment in make-gate-model.py and regenerate T1 item-9 attestation
+- **PR #880**: refactor(sim): trim make-gate-model.py's gate_model_lib re-exports to the names callers read
+- **PR #877**: test(sim): pin a dual-output capture flop's FIFO register attribution
+- **PR #876**: docs(ci): replace the 0.6.0 byte-identical tiers-doc claim with the measured 0.8.0 divergence
+- **PR #872**: fix(sim): keep edge-time cards out of the FIFO census and time QN launches and worst-case sampler setup
+- **PR #868**: chore: resync installed Loom surfaces to 0.20.62, adding the docs-only fast-path siblings
+- **Issue #882** (closed): make-gate-model.py's ROUTED_V comment still claims a load_module re-export no caller reads
+- **Issue #881** (closed): Remove verify_whole_lib.join_continuations: fork of _pex_rewrite.join_continuations (#638 consolidation missed it)
+- **Issue #879** (closed): Trim make-gate-model.py's gate_model_lib re-export surface: 23 of 38 names reach no load_module caller, and the comment says they are for those callers
+- **Issue #875** (closed): ci.yml:326-328 still describes the 0.6.0 wheel's bundled tiers doc in the present tense; the job installs 0.8.0
+- **Issue #874** (closed): Pin the dual-output flop's capture-side FIFO register attribution in test_hold_setup_margins.py
+- **Issue #869** (closed): install-metadata.json manifest still over-claims two retired command-surface paths after the 0.20.62 resync
+- **Issue #866** (closed): Fix minor edge-case bugs in analysis/fifo-probe.py and analysis/hold-setup-margins.py
+- **Issue #860** (closed): Installed Loom surfaces missing judge-docs-only-fast-path.md and champion-docs-only-fast-path.md, so the docs-only fast path is unreachable
+- **PR #870**: docs(friction-ledger): mark 36 rows closed upstream and place their fixes against the pins
+- **PR #863**: analysis: establish the ff/-40C/1.98V mechanism -- a lost d_genlut transition in the gate model's realisation, the design race-free
+- **PR #861**: refactor(sim): move raw-bit record and Ts20us stream loaders into sim/bin/raw_bit_volume.py
+- **Issue #864** (closed): friction-ledger: 37 of 38 rows marked "open" are closed upstream, hiding retirable workarounds
+- **Issue #855** (closed): Move raw-bit record and Ts20us stream loaders into sim/bin/raw_bit_volume.py to retire three cross-campaign load_module calls
+- **Issue #853** (closed): ff / -40 C / 1.98 V stays UNMET on the comparator deck: the first raw word is assembled six cycles early -- a timing race at the fastest Liberty deck, mechanism not established
+
+### 2026-11-30
+
+- **PR #858**: fix: resolve scoped netlist_path envelopes in the synthesis harness
+- **PR #856**: fix: make every adc_bridge a comparator, fix the x probe, and record the twelve-point re-run (11 of 12 MET)
+- **PR #851**: refactor(sim): extract shared RO-array sizing, operating-point and combining math into sim/bin/ro_array_math.py
+- **PR #850**: refactor: consolidate the standalone test harness onto Checker.raises and a shared library-seam check
+- **Issue #852** (closed): Decide the fourth 48-edge xo-frequency copy in ro-array-supply-perturbation/ripple.py: share or document as deliberate
+- **Issue #849** (closed): Extract shared RO-array sizing, operating-point and combining library from three campaign CLIs
+- **Issue #845** (closed): Finish the design/_test_check.py consolidation: retire regrown _check/_raises forks and triplicated *_lib.py seam checks
+- **Issue #843** (closed): Coupled whole-block deck: a residual UNKNOWN on the raw FIFO path keeps tt/-40C, ff/-40C and ff/125C at 1.98 V UNMET after the bandless raw-pin bridge -- fix the x-probe abort and localise it
+- **PR #844**: fix: bridge the sampler's raw pins with no adc_bridge band and record the twelve-point re-run
+- **Issue #823** (closed): Coupled whole-block deck: the digital gate model latches X at tt/-40C/1.98V, ff/-40C/1.98V and ff/125C/1.98V -- localise the first X edge, fix the deck, re-run the three points
+- **PR #841**: fix(first-x): keep the xp_ prefix on first-UNKNOWN net names (name[2:-1] of v(xp_<net>))
+- **PR #840**: refactor: split pure PEX-library logic out of pex-netlist.py into pex_netlist_lib.py
+- **PR #838**: test(first-x): extract the census reduction into census_from_measurements and pin it
+- **Issue #837** (closed): first-x.py: first_unknown net names drop one character (name[3:-1] of v(xp_<net>))
+- **Issue #836** (closed): test(post-layout-whole-block): pin analysis/first-x.py's census reduction with a minimal case
+- **Issue #834** (closed): Split ~245 lines of pure PEX-library logic out of pex-netlist.py into pex_netlist_lib.py and deduplicate _import_with_refused
+- **PR #835**: feat(post-layout-whole-block): add --set x-probe and localise the gate model's UNKNOWN to dn_raw_bit
+- **PR #833**: refactor: split pure reference-rewrite logic out of compose-cell.py
+- **PR #832**: test(sim): consolidate six per-reducer ReplayTolerance suites into one test_replay_equal.py with a repo-wide no-fork guard
+- **PR #829**: ci: run the unwired block-level cross-check suite and widen the suite-coverage guard to sim/post-layout-whole-block
+- **PR #827**: refactor(sim): consolidate the whole-block raw_bit schedule, word decoder and 3-way check into program.py
+- **PR #824**: sim: run and record the 12-point coupled whole-block PVT matrix on the fleet (9 of 12 MET)
+- **Issue #831** (closed): Split ~310 lines of PDK-free reference-rewrite and block-resolution logic out of compose-cell.py into compose_cell_lib.py
+- **Issue #830** (closed): Consolidate six duplicated ReplayTolerance test suites into one dedicated replay_equal test + no-fork guard
+- **Issue #828** (closed): CI never runs sim/post-layout-whole-block/test_cross_check_icarus_sdf.py, and the #717 coverage guard cannot see it
+- **Issue #826** (closed): Consolidate duplicated stimulus-vector building, word decoding, and 3-way comparison in post-layout-whole-block (#812 follow-up to #804)
+
+### 2026-11-29
+
+- **PR #807**: chore: resync installed Loom surfaces
+
+### 2026-11-28
+
+- **PR #820**: feat: measure the slow-corner coupled runtime, keep the grid margin
+- **PR #819**: refactor: split pure estimate logic out of physical_estimates.py
+- **Issue #818** (closed): Split ~530 lines of klayout-free estimate logic out of physical_estimates.py into physical_estimates_lib.py
+- **PR #817**: feat(sim): emit the coupled grid per matrix point and reduce sampler strobes
+- **PR #816**: feat(sim): cross-check ngspice gate model against Icarus + SDF at tt_025C_1v80
+- **Issue #815** (closed): Generate per-point coupled grid decks and reduce captured sampler strobes
+- **Issue #814** (closed): Grid unit timeout uses a 2.0x declared margin where 2.69x fits: measure or widen before submitting the 12-point matrix
+- **PR #813**: feat(sim): measure the coupled whole block, size the grid timeouts
+- **Issue #812** (closed): Cross-check one gate-model digital response against the Icarus + SDF timed run at tt_025C_1v80 (residual of #486)
+- **PR #811**: docs: record permanent, repo-owned pin in generate-agents-md.sh header
+- **Issue #809** (closed): generate-agents-md.sh header still says its pin ends when upstream lands a fix
+- **Issue #806** (closed): Dedupe MCV estimator: wakeup.py mcv() duplicates bitstream_stats.mcv_estimate
+- **PR #805**: refactor(sim): consolidate whole-block measurement builders and oracle checks into program.py
+- **Issue #804** (closed): Consolidate whole-block measurement builders and oracle checks into program.py
+- **PR #802**: fix(sim): name the shared raw-bit model library in minted tools.model
+- **Issue #800** (closed): behavioral_replay.py mints tools.model naming a file it no longer imports
+- **Issue #431** (closed): DR-0017 follow-up: analog-chain-only feasibility probe, then gate-level co-simulation generator and reducer for the whole-block PVT matrix
+
+### 2026-11-27
+
+- **PR #803**: fix(sim): attribute minted stats and MCV prose to raw_bit_model and bitstream_stats
+- **Issue #801** (closed): Correct stats and MCV attribution in behavioral record prose and campaign README
+- **Issue #799** (closed): create-pr.sh exits 126 when a Loom config tier exceeds the 128 KiB per-argument limit (jq: Argument list too long)
+- **PR #798**: refactor(sim): extract the behavioral raw-bit model into a shared sim/bin library
+- **Issue #797** (closed): Extract shared behavioral raw-bit model and calibration library from behavioral_raw_bit.py
+
+### 2026-11-26
+
+- **PR #795**: refactor(sim): extract a shared bitstream statistics library
+- **Issue #794** (closed): Extract shared SP 800-22/90B bitstream stats library from raw-bit-battery.py and raw-bit-entropy.py
+- **PR #793**: refactor(sim): share whole-block bus read measurements
+- **Issue #792** (closed): Share the bus-read measurement loop between whole-block deck generators
+- **PR #791**: refactor(sim): share the verified raw-bit volume reader
+- **Issue #790** (closed): Extract the verified volume-stream reader from the raw-bit battery CLI
+- **PR #789**: test: discover layout/bin scripts in the no-fork guards
+- **PR #788**: refactor(sim): run wake_stream and wake_ring_bits through one shared four-ring phase core
+- **Issue #787** (closed): Strip pre-DR-0021 item-9 diffs from the 5 open PRs that carry them
+- **Issue #785** (closed): Share the four-ring phase update between the wake-up margin study and noisy cross-check
+- **Issue #784** (closed): Extend the #535/#613 no-fork guards to the *_lib.py sibling libraries in layout/bin
+- **PR #783**: refactor: split PDK-free composition logic out of compose-whole.py into compose_whole_lib.py
+- **PR #782**: refactor(sim): split the Verilog/Liberty/NLDM frontend into gate_model_lib.py
+- **PR #781**: test: dispose whole-block reducer temp dirs via addCleanup
+- **Issue #779** (closed): Clean up temporary reports after whole-block reducer tests
+- **PR #778**: fix: allocate synthesis fallback workdir only when --keep is omitted
+- **Issue #777** (closed): Avoid allocating an unused synthesis scratch directory when --keep is supplied
+- **Issue #776** (closed): Split ~580 lines of stdlib-only Verilog/Liberty/NLDM parsing out of make-gate-model.py into gate_model_lib.py
+- **Issue #775** (closed): Split ~980 lines of PDK-free composition logic out of compose-whole.py into compose_whole_lib.py
+- **PR #774**: docs: write the 2026-10-15 #262 aging ruling into ROADMAP and sim docs
+- **PR #770**: refactor: share one serial pair evaluation between both battery rows
+- **Issue #769** (closed): Write the 2026-10-15 aging ruling (#262) into ROADMAP and the sim README
+- **PR #768**: fix(sim): report observed synthesis outcomes, not a fixed equivalence claim
+- **Issue #766** (closed): Remove the unconditional equivalence claim from synthesis reports
+- **Issue #765** (closed): Compute both serial-test p-values once per battery segment
+- **Issue #262** (closed): Operator decision request: end-of-life Vth-drift sensitivity vs DR-0003 Q margin and DR-0004 health cutoffs (from #254)
 
 ### 2026-11-24
 
@@ -347,198 +649,4 @@ Chronological record of recently merged pull requests and closed issues.
 - **Issue #364** (closed): Nightly compose-cell --check does not reproduce the nineteen cells under klt 0.8.0
 - **PR #367**: docs(layout): classify klayout-tools 0.8.0 drift across layout cells
 - **PR #365**: ci: move signoff grader pin to klayout-tools 0.8.0
-
-### 2026-10-24
-
-- **PR #357**: docs: scope manifest URI grep claim to manifest files
-- **Issue #350** (closed): Live-verify klt artifact verify on first real sim campaign (follow-up of #347 / PR #349)
-
-### 2026-10-23
-
-- **PR #353**: docs(sim): record ngspice-46 reproduction of ro-ring timestep-convergence points 0 and 4
-- **PR #351**: feat(sim): add timestep-convergence harness so T1 item 9 attests
-- **PR #349**: feat(sim): store new run evidence in the artifact store, commit only manifests
-- **Issue #348** (closed): T1 item 9: commit the testbench for sim/ro-ring-timestep-convergence (or declare it unclaimed) and re-attest
-
-### 2026-10-21
-
-- **PR #339**: ci: remove report-loom-ui job and OIDC permission from pdk-nightly
-- **Issue #338** (closed): Drop the report-loom-ui job from pdk-nightly (CI pushes nothing; no OIDC)
-
-### 2026-10-20
-
-- **PR #343**: refactor(sim): share one importlib path loader across sim scripts
-- **Issue #342** (closed): Consolidate 11 copy-pasted importlib _load helpers into one shared loader
-
-### 2026-10-19
-
-- **PR #336**: refactor: remove unused tautological family_false_alarm_bound
-- **Issue #335** (closed): Remove family_false_alarm_bound: unused tautology (always returns 2**-alpha)
-
-### 2026-10-18
-
-- **PR #329**: sim(whole-block): record fleet startup probe that failed at ngspice parse
-- **PR #328**: fix(sim): correct whole-block stimulus levels, probe measurements and reducer omission handling
-
-### 2026-10-17
-
-- **PR #323**: feat(signoff): cite artifact-anchored generic evidence for T1 items 1, 2, 9, 10
-- **Issue #320** (closed): T1 items 1, 2, 9, 10: cite artifact-anchored inventory envelopes for both partitions
-- **PR #322**: feat: map remaining spec rows to evidence and cite item 8 via generic envelope
-- **Issue #321** (closed): T1 item 8: map the four unmapped characterization rows to their committed records, then cite the report
-
-### 2026-10-15
-
-- **PR #318**: feat(sim): lag-count monitor study — DR-0015 Proposed, additive model, coverage and area evidence
-- **Issue #301** (closed): DR request: on-chip coverage of correlated/periodic raw streams (RCT/APT miss balanced periodic sources)
-- **PR #286**: Guard active SDF signoff evidence against changed simulation inputs
-- **Issue #285** (closed): Guard active SDF signoff evidence against changed simulation inputs
-- **PR #218**: ci: run volume-model and ripple-reduction tests in PR-blocking job
-- **Issue #217** (closed): CI: run test_raw_bit_volume_model and test_ripple_reduction in the PR-blocking lint job
-- **Issue #162** (closed): README: embed the fleet burndown chart (one line)
-
-### 2026-10-12
-
-- **PR #311**: feat(sim): lock-resolution campaign for the supply-ripple evidence (#288)
-- **Issue #288** (closed): Resolve near-frequency supply injection-lock brackets with longer observation windows
-- **PR #309**: Whole-block characterization attempt: partial static IR, 12-point matrix explicitly Unmet (Part of #174)
-- **PR #306**: ci(pdk-nightly): record nightly failures on loom-ui
-
-### 2026-10-11
-
-- **PR #303**: Whole-block verify: informational density and naive antenna-ratio estimates (#283)
-- **Issue #283** (closed): Whole-block verify: informational metal/poly density and naive antenna-ratio estimates (split from #281)
-- **PR #302**: feat(sim): health-test detection coverage on correlated/periodic streams (#300)
-- **Issue #300** (closed): Health-test detection coverage against correlated / injection-locked raw streams
-- **PR #299**: docs(sim): #289 batch retry still blocked by runner/client version mismatch
-- **PR #298**: Friction ledger: index of cited klayout-tools issues with CI coverage check
-- **Issue #295** (closed): Friction ledger: in-repo index of filed klayout-tools issues with CI coverage check
-- **PR #297**: feat(spec): index DR-0011 and add decision-record index checker (#296)
-- **Issue #296** (closed): Decision-record index consistency check (DR-0011 missing from spec/README.md)
-- **PR #294**: docs: top-level REPRODUCE.md cold-start index with CI consistency check
-- **Issue #292** (closed): Top-level REPRODUCE.md cold-start index with CI consistency check (T1 items 9/10)
-- **PR #293**: feat(signoff): aggregated characterization report + CI staleness gate (#291)
-- **Issue #291** (closed): Aggregated characterization report generator with CI staleness gate (T1 item 8)
-- **PR #290**: feat(sim): non-nominal PVT seeded transistor raw-bit cross-check (generator, reducer, controls)
-- **PR #287**: feat(sim): XOR combining-gate alternatives evidence for the raw-rate decision (#282)
-- **Issue #282** (closed): Evidence for the raw-rate decision: measure XOR combining-gate alternatives against the ~78 kbps bandwidth ceiling
-- **PR #284**: feat(verify): audit klt-inapplicable DRC rules and unruled layers against the composed GDS
-- **Issue #281** (closed): Whole-block DRC: audit the 45 klt-inapplicable deck rules and 19 unruled stream layers against the composed GDS
-- **PR #280**: fix(sim): reject summary collisions with behavioral evidence provenance
-- **Issue #276** (closed): Reject summary collisions with behavioral evidence provenance
-- **PR #279**: fix(sim): publish complete evidence bundles with exclusive id reservation
-- **Issue #277** (closed): Publish complete evidence bundles with exclusive record ID reservation
-- **PR #275**: Reject colliding artifact basenames before minting behavioral evidence
-- **Issue #273** (closed): Reject colliding artifact basenames before minting behavioral evidence
-- **Issue #278** (closed): Auditor: guard telemetry dispositions and read-only S3 refinement
-
-### 2026-10-10
-
-- **PR #272**: feat(sim): restart-matrix reduction + behavioural known-answer record for the C5 restart dataset
-- **Issue #267** (closed): Restart-matrix (SP 800-90B restart-test shape) reduction with behavioral known-answer record, ahead of silicon
-- **Issue #270** (closed): Auditor guard telemetry: cloud-cli:aws s3 (rm|rb|cp|mv|sync|mb)
-- **PR #271**: feat(sim): protect measurements/ records and raw captures with append-only guard
-- **Issue #269** (closed): Protect silicon measurement records and raw captures with the existing append-only CI guard
-- **PR #268**: ci(pdk-nightly): reproduce whole-block composition and baseline DRC/LVS (#264)
-- **Issue #264** (closed): PDK nightly: reproduce composed whole-block geometry and baseline DRC/LVS
-- **PR #266**: feat(sim): protect record-associated runs/ and corners/ artifacts in append-only guard
-- **Issue #265** (closed): Preserve raw run artifacts associated with append-only simulation records
-- **Issue #259** (closed): Auditor guard telemetry: gh-api-rawfield-body-literal-at
-- **PR #263**: feat(sim): bounded Vth-shift sensitivity of the RO array across PVT (#254)
-- **Issue #254** (closed): End-of-life drift: bounded Vth-shift (BTI/HCI) derate of the RO array across PVT
-- **Issue #258** (closed): Auditor guard telemetry: worktree-write-confinement-unresolved-var
-- **Issue #244** (closed): Decision record: DR-0004 external interface vs the assumed Challenge #4 pin budget (brief §2 re-map)
-- **Issue #208** (closed): Decision record needed: RO-array supply-quality requirement (droop/ripple) from #200 evidence
-- **Issue #250** (closed): Gate digital P&R success on extracted final-route Liberty electrical limits
-- **Issue #253** (closed): Raw-bit statistical evidence at SP 800-90B standard sample size (>= 2^20 bits per stream)
-- **Issue #251** (closed): Measure repaired digital floorplan compaction with 16-corner electrical closure
-- **Issue #256** (closed): Silicon characterization plan: claim-to-measurement table, observability audit, measurements/ layout
-- **PR #247**: docs(spec): DR-0011 Proposed -- external interface vs assumed Challenge #4 pin budget
-- **PR #248**: docs(spec): DR-0012 Proposed -- RO-array supply-quality requirement (#208)
-- **PR #252**: Gate digital P&R on extracted final-route Liberty electrical limits
-- **PR #255**: feat(sim): 2^20-bit raw-bit streams and min-H shift vs 2^17 (#253)
-- **PR #257**: sim: repaired floorplan compaction with 16-corner electrical closure (#251)
-- **PR #260**: docs(spec): silicon characterization plan, DR-0014 Proposed, measurements/ layout contract (#256)
-- **PR #245**: feat(sim): conditioned-output (DATA) battery + estimator evidence (#243)
-- **PR #241**: docs: sync sim/README slug index and Challenge #4 sign-off row 3 (#240)
-- **PR #242**: docs(spec): DR-0010 target-table reconciliation packet (Proposed)
-- **PR #238**: feat(digital): constraint-driven electrical-limit repair study with 16-corner final-route audit (#236)
-- **Issue #243** (closed): Conditioned-output (DATA) statistical evidence: run the CRC-32 conditioner over the volume-campaign raw streams
-- **Issue #240** (closed): docs: sync sim/README slug index and Challenge #4 sign-off row 3 with delivered evidence
-- **Issue #239** (closed): Spec: DR-0010 target-table reconciliation packet (rate, area, power rows) for operator ratification
-- **Issue #236** (closed): Digital physical closure: repair and audit low-voltage Liberty slew/capacitance violations
-- **Issue #235** (closed): Auditor guard telemetry: worktree-write-confinement-unresolved-var
-
-### 2026-10-09
-
-- **PR #237**: CI: enforce sim/ append-only record rule (#232)
-- **PR #234**: sim: digital floorplan-compaction feasibility study (#226)
-- **PR #229**: Add SDF-annotated routed digital verification with annotation controls (#227)
-- **PR #225**: feat(layout): native supply ERC for routed trng_digital; cite item 11.digital
-- **PR #224**: feat(sim): native klt functional-verification evidence for the digital suite
-- **PR #220**: Local-mismatch Monte Carlo of RO array spread and sampler offset/bias
-- **PR #219**: Wake-up transient campaign vs DR-0004 start-up window (partial, #216)
-- **PR #214**: Cite delivered digital DRC/LVS evidence in T1 manifest (#211)
-- **PR #213**: Refresh current sign-off status and simulated-stream documentation
-- **PR #209**: Supply-ripple and injection-lock robustness campaign for the RO array (#200)
-- **Issue #232** (closed): CI: enforce the sim/ append-only record rule (fail PRs that modify, rename or delete committed records)
-- **Issue #226** (closed): Measure digital floorplan compaction feasibility against the unchanged area target
-- **Issue #223** (closed): Verify routed digital supplies and well ties with native ERC evidence
-- **Issue #227** (closed): Add SDF-annotated routed digital verification with annotation controls
-- **Issue #210** (closed): Guard telemetry: retain containment for unresolved scratch-write variables
-- **Issue #222** (closed): Record native digital functional-verification evidence alongside routed STA
-- **Issue #207** (closed): Guard telemetry: retain shared-stash creation protection
-- **Issue #215** (closed): Local-mismatch Monte Carlo of RO array frequency spread and sampler decision offset/bias
-- **Issue #211** (closed): Refresh T1 manifest with eligible delivered digital physical evidence
-- **Issue #212** (closed): Refresh current sign-off status and simulated-stream documentation
-- **Issue #200** (closed): Supply-ripple and injection-lock robustness campaign for the RO array (transistor level)
-
-### 2026-10-08
-
-- **PR #206**: chore(signoff): klayout-tools 0.7.0 grader; 11.analog met (3/22)
-- **Issue #164** (closed): Re-grade T1 item 11 (11.analog) once klayout-tools#2405 (alias-joined LVS supply pairing) lands
-- **PR #204**: Whole-block DRC, mixed-level LVS and fault controls for trng_whole (#173)
-- **PR #203**: Re-derive and empirically validate RCT/APT cutoffs against estimated H (#196)
-- **PR #202**: Add 125 C combining evidence and hot volume record (#197)
-- **PR #199**: Hot-corner (125 C) calibration plumbing for the raw-bit volume campaign (#197, partial: batch fleet refused jobs)
-- **PR #198**: Run SP 800-22 battery and 90B estimators on the #188 volume streams
-- **PR #194**: Raw-bit volume campaign: >=1e5 behavioral bits per PVT corner (#188)
-- **PR #193**: ci: run sim/tests unit tests in the lint job
-- **PR #192**: feat(sim): SP 800-22-style battery + non-MCV SP 800-90B estimators (#189)
-- **Issue #170** (closed): Whole-block integration: compose analog+digital GDS, block DRC/LVS and post-layout PVT (remaining #18 AC3)
-- **Issue #173** (closed): Whole-block physical verification: DRC/LVS and interface/supply negative controls
-- **Issue #196** (closed): Re-derive and empirically validate RCT/APT health-test cutoffs against estimated H
-- **Issue #197** (closed): Extend raw-bit volume campaign calibration to the 125 C corner of the operating envelope
-- **Issue #195** (closed): Run the SP 800-22 battery and 90B estimators on the #188 volume streams
-- **Issue #188** (closed): Raw-bit volume campaign: >=1e5 bits per PVT corner for statistical evidence (current record has 24)
-- **Issue #190** (closed): CI: run sim/tests unit tests (test_raw_bit_entropy, test_digital_section) in the lint job
-- **Issue #189** (closed): Add SP 800-22-style battery and non-MCV SP 800-90B estimators to the raw-bit analysis
-
-### 2026-10-07
-
-- **PR #187**: Re-extract layout/pex* on #181 geometry; re-measure assembled ring via klt sim (#184)
-- **Issue #184** (closed): Re-extract post-layout netlist libraries (layout/pex*) on the regenerated #181 geometry
-- **PR #185**: fix(layout): regenerate the analog cell chain on the klt cut-size/grid fix
-- **Issue #181** (closed): Regenerate sampler_core analog cells to clear 5664 licon1.ongrid.1 violations on the current klt sky130 deck
-- **PR #182**: docs: reconcile Challenge #4 scorecard against whole-block composition (Part of #18)
-- **Issue #175** (closed): pdk-nightly is red
-
-### 2026-10-05
-
-- **PR #179**: fix(ci): pdk-nightly tracker discovery independent of loom:triage
-- **PR #177**: fix(ci): authenticate volare PDK downloads in pdk-nightly
-- **PR #176**: Whole-block composition: interface reference, routed GDS and supply distribution (#172)
-- **Issue #178** (closed): pdk-nightly failure tracker matches existing trackers only by loom:triage label
-- **Issue #172** (closed): Whole-block composition: interface reference, routed GDS and supply distribution
-
-### 2026-10-04
-
-- **PR #171**: docs: Challenge #4 proposal scorecard after #166 (Part of #18)
-
-### 2026-10-03
-
-- **PR #169**: refactor: share ro_array_core LVS negative-control logic
-- **PR #167**: Place and route the DR-0004 digital section with physical sign-off evidence
-- **Issue #168** (closed): Deduplicate the remaining LVS negative-control logic across live and PoC scripts
-- **Issue #166** (closed): Place and route the DR-0004 digital section with reproducible physical sign-off evidence
 

@@ -11,8 +11,9 @@ non-finite measurement, a failed unit, or a baseline control outside tolerance
 raises `ReductionError` and no record is emitted.
 
 Definitions (all inherited from the committed reduction,
-sim/ro-array-operating-point/analysis/operating-point.py, which is imported,
-not copied, for the w_90 interpolation rule and the committed-evidence loaders):
+sim/ro-array-operating-point/analysis/operating-point.py; its w_90 interpolation
+rule, committed-evidence loaders and the combining-array formulas are imported,
+not copied, from the shared sim/bin/ro_array_math.py):
 
   w_90                  interpolated width where the fanout-1 swing crosses
                         0.90 x Vdd, from the pulse-width bench (component).
@@ -50,11 +51,13 @@ SLUG = "xor-combining-alternatives"
 sys.path.insert(0, str(REPO / "sim" / "bin"))
 from loadmod import load_module  # noqa: E402
 from replay_equal import replay_equal as _replay_equal  # noqa: E402  (issue #519: one shared replay equality)
+from ro_array_math import (  # noqa: E402  (issue #849: the w_90 rule, the committed-evidence loaders and the combining formulas)
+    SWING_KEY, WIDTHS_DESC, derive_combining, interpolate_w90, load_ring5_points, load_sizing,
+    load_xor_points,
+)
 
-
-OP = load_module("operating_point", REPO / "sim" / "ro-array-operating-point" / "analysis" / "operating-point.py")
 MR = load_module("xor_alt_make_requests", HERE / "make-requests.py")
-from evidence_record import mint_record, new_record_id, read_corner_bundle, write_corner_bundle  # noqa: E402
+from evidence_record import fleet_job_ids, mint_record, new_record_id, read_corner_bundle, write_corner_bundle  # noqa: E402
 from request_dir import load_request_dir  # noqa: E402
 
 TOL_W90 = 0.05            # baseline control vs committed w_90
@@ -98,38 +101,36 @@ def _need(raw, names, ident):
 
 
 def derive_job(raw: dict, vdd: float, area_um2: float, ident: str = "job") -> dict:
-    """Turn the raw measurements of one unit into the per-point record."""
+    """Turn the raw measurements of one unit into the per-point record.
+
+    The w_90 rule and the combining-array formulas are the shared ones
+    (sim/bin/ro_array_math.py: `interpolate_w90`, `derive_combining`); this
+    wrapper keeps the fail-closed guards and this study's unit scaling."""
     _need(raw, PW_NAMES + ARR_NAMES, ident)
     m = {}
-    for w, i in zip(OP.WIDTHS_DESC, range(1, 10)):
-        m[OP.SWING_KEY[w]] = (raw[f"vx{i}"] - raw[f"vn{i}"]) / vdd
-    w90_ps = OP.interpolate_w90(m)
+    for w, i in zip(WIDTHS_DESC, range(1, 10)):
+        m[SWING_KEY[w]] = (raw[f"vx{i}"] - raw[f"vn{i}"]) / vdd
+    w90_ps = interpolate_w90(m)
     if w90_ps is None:
         raise ReductionError(f"{ident}: w_90 not bracketed by the swept widths (swing never crosses 0.90)")
     tr = [(raw[f"t{r}b"] - raw[f"t{r}a"]) / 10 for r in range(1, 5)]
     if any(t <= 0 for t in tr):
         raise ReductionError(f"{ident}: non-positive ring period {tr}")
-    f_ideal = sum(1 / t for t in tr)
-    f_ideal2 = 1 / tr[0] + 1 / tr[1]
-    f_xo = 48 / (raw["txo_b"] - raw["txo_a"])
-    f_t1 = 48 / (raw["tt1b"] - raw["tt1a"])
-    i_rings = -(raw["i1"] + raw["i2"] + raw["i3"] + raw["i4"])
-    i_block = -raw["ib"]
-    i_total = i_rings + i_block
+    d = derive_combining(raw, vdd)
     out = {
-        "swing_by_width": {str(w): m[OP.SWING_KEY[w]] for w in OP.WIDTHS_DESC},
+        "swing_by_width": {str(w): m[SWING_KEY[w]] for w in WIDTHS_DESC},
         "w90_ps": w90_ps,
         "ring_periods_ns": [t * 1e9 for t in tr],
         "t0_loaded_ns": tr[0] * 1e9,
-        "swing_frac_xo": (raw["vxo_max"] - raw["vxo_min"]) / vdd,
-        "edge_retention_n4": f_xo / f_ideal,
-        "edge_retention_n2": f_t1 / f_ideal2,
-        "bias_xo": raw["vxo_avg"] / vdd,
-        "bias_t1": raw["vt1_avg"] / vdd,
-        "i_rings_ua": i_rings * 1e6,
-        "i_xor_buf_ua": i_block * 1e6,
-        "i_total_ua": i_total * 1e6,
-        "p_total_uw": i_total * vdd * 1e6,
+        "swing_frac_xo": d["swing_frac_xo"],
+        "edge_retention_n4": d["edge_retention"],
+        "edge_retention_n2": d["retention_n2"],
+        "bias_xo": d["bias_xo"],
+        "bias_t1": d["bias_t1"],
+        "i_rings_ua": d["i_rings"] * 1e6,
+        "i_xor_buf_ua": d["i_block"] * 1e6,
+        "i_total_ua": d["i_array_total"] * 1e6,
+        "p_total_uw": d["p_array_total"] * 1e6,
         "xor_area_proxy_um2": area_um2,
         "c_in_first_stage_pin_a_ff": -raw["qa"] / vdd * 1e15,
         "c_in_first_stage_pin_b_ff": -raw["qb"] / vdd * 1e15,
@@ -243,9 +244,9 @@ def reduce_variant(points: dict, sigma1_s: float, q_required: float) -> dict:
 # ---------------------------------------------------------------------------
 def committed_baseline():
     """{(T,Vdd,corner): {"w90_ps","t0_loaded_ns"}} from the committed DR-0003 evidence, plus sizing inputs."""
-    xor_pts = OP.load_xor_points()
-    ring_pts = OP.load_ring5_points()
-    sizing = OP.load_sizing()
+    xor_pts = load_xor_points()
+    ring_pts = load_ring5_points()
+    sizing = load_sizing()
     if not xor_pts or not ring_pts or sizing is None:
         raise ReductionError("committed baseline evidence not found")
     pts = {}
@@ -281,9 +282,10 @@ def jobs_from_responses(chunks):
                 raise ReductionError(f"{name}: klt sim status {resp.get('status')!r}, "
                                      f"{len(bad)} unit(s) not passing")
         rem = (resp.get("environment") or {}).get("remote")
-        if not rem or not rem.get("job_id"):
+        ids = fleet_job_ids(resp)
+        if not ids:
             raise ReductionError(f"{name}: response has no environment.remote.job_id (not a batch run)")
-        jobs.append(rem["job_id"])
+        jobs += ids
         remotes.append(rem)
         for c in resp["corners"]:
             if c.get("status") not in ("pass", "ok"):
@@ -304,9 +306,9 @@ def jobs_from_responses(chunks):
 
 
 def full_reduction(variants_pts: dict) -> dict:
-    ref_w90 = {k: v["w90_s"] for k, v in OP.load_xor_points().items() if v["w90_s"] is not None}
-    ref_t0 = {k: v["t0_loaded_s"] for k, v in OP.load_ring5_points().items()}
-    sizing = OP.load_sizing()
+    ref_w90 = {k: v["w90_s"] for k, v in load_xor_points().items() if v["w90_s"] is not None}
+    ref_t0 = {k: v["t0_loaded_s"] for k, v in load_ring5_points().items()}
+    sizing = load_sizing()
     if sizing is None:
         raise ReductionError("sim/ro-array-sizing record not found")
     sigma1 = sizing["entropy_binding_corner"]["sigma_1_s"]
@@ -476,8 +478,8 @@ def emit_record(reqdir, author="loom-builder@sky130-trng"):
     red = full_reduction(pts)
     now, sha, rid = new_record_id(REPO)
     body = render_body({"variants": {v: {key_of(*k): p for k, p in pts[v].items()} for v in VARIANTS}}, red, jobs)
-    src_x = sorted({d["record_id"] for d in OP.load_xor_points().values()})
-    src_r = sorted({d["record_id"] for d in OP.load_ring5_points().values()})
+    src_x = sorted({d["record_id"] for d in load_xor_points().values()})
+    src_r = sorted({d["record_id"] for d in load_ring5_points().values()})
     header = [
         f"# {rid} -- {SLUG}", "",
         f"**Claim**: {CLAIM}", "",
@@ -497,7 +499,7 @@ def emit_record(reqdir, author="loom-builder@sky130-trng"):
     write_corner_bundle(cdir, reqdir, chunks, records_dir=REPO / "sim" / SLUG / "records", rid=rid)
     try:
         summary = {
-            "record_id": rid, "slug": SLUG, "claim": CLAIM, "level": "transistor",
+            "slug": SLUG, "claim": CLAIM, "level": "transistor",
             "status": "simulation-derived; provisional until silicon",
             "seed": "N/A (deterministic transient, no injected noise)",
             "testbench": f"sim/{SLUG}/testbench/tb_xor_alternatives.spice (via sim/{SLUG}/make-requests.py)",
@@ -508,7 +510,6 @@ def emit_record(reqdir, author="loom-builder@sky130-trng"):
             "tolerances": {"w90": TOL_W90, "t0": TOL_T0},
             "points": {v: [dict(temp_c=k[0], vdd_v=k[1], corner=k[2], **p) for k, p in pts[v].items()] for v in VARIANTS},
             "reduction": json.loads(json.dumps(red, default=str)),
-            "supersedes": "(none)", "author": author, "timestamp_utc": now.isoformat(), "repo_sha": sha,
         }
         out = mint_record(REPO / "sim" / SLUG / "records", REPO, rid, header, body, summary,
                           author=author, now=now, sha=sha)

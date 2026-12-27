@@ -5,13 +5,26 @@ Issue #201. **Idle / leakage survey** of the committed pre-layout `design/sample
 sampler idle: `.op` supply current at tt/ss/ff x -40/27/125 C x 1.62/1.8/1.98 V, combined with the library's digital
 leakage at a mapped Liberty view. Everything here is **simulation-derived and provisional until silicon**.
 
-This is a *survey*. It measures and reports a standby figure per corner and **recommends** an idle-target value; it
-ratifies nothing. `README.md` says the idle target is unset pending this survey, so no claim is made that any README
-target "holds" for idle, and the 500 uW *active* figure is context only. Adopting the recommendation, or any violation
-of an existing budget, goes to a separate decision-record issue; no spec / README edit is made here.
+The [original four-word survey](records/20261106-185750-8deaf42.md) supplied
+the 27 analog operating points and the estimate behind the 200 µW idle target
+adopted in [DR-0018](../../spec/decision-records/DR-0018-idle-power-target.md).
+The two-word FIFO replay combines those analog responses with the 1,748-cell
+digital mapping that preceded the #909 repair. It gives 84.87 µW at the worst
+corner including the 125 °C digital extrapolation.
+[Two-word standby record](records/20261203-170822-4eb71307.md)
+The repaired RTL maps to 1,774 cells; re-summed the same way it gives 85.31 µW
+at that corner, with the analog term unchanged. That record includes the
+inventory check and replay command.
+[Standby record after #909](records/20261225-184528-b70da6f1.md)
 
-Record: `records/20261106-185750-8deaf42.{md,json}` (27 assembled-deck units valid; replay with
-`python3 sim/ro-array-idle-leakage/analysis/idle_leakage.py --check records/20261106-185750-8deaf42.json`).
+The #1003 ALARM fix alone maps to 1,721 cells at 50 kHz. Replaying the same
+analog responses and Liberty views gives 85.90 µW at ff / 125 °C / 1.98 V
+including the digital extrapolation.
+[Standby record after #1003](records/20261227-195433-20240afe.md)
+
+With both #1002 and #1003, the 50 kHz mapping has 1,753 cells. The
+worst estimate is 85.96 µW at ff / 125 °C / 1.98 V including extrapolation.
+[Combined standby replay](records/20261227-204027-bad53a4d.md)
 
 | File | Role |
 |---|---|
@@ -23,13 +36,46 @@ Record: `records/20261106-185750-8deaf42.{md,json}` (27 assembled-deck units val
 | `corners/<id>/` | exactly what was submitted and the raw `klt sim` responses |
 | `../tests/test_idle_leakage.py` | unit tests: all 27 grid points map to a named view, 125 C points flagged extrapolated, tt -40 C fallback, aggregation, flags, invalid-unit rejection |
 
-Reproduce: `python3 sim/ro-array-idle-leakage/make-requests.py REQDIR`, then submit the grid as `klt sim --batch-set
+Reproduce the original four-word survey with `python3 sim/ro-array-idle-leakage/make-requests.py REQDIR`, then submit the grid as `klt sim --batch-set
 REQDIR/*/request.json` (fleet backend; never hand `ngspice` loops), save each request's report as `REQDIR/<name>/resp.json`,
 then `python3 sim/ro-array-idle-leakage/analysis/idle_leakage.py --emit-record REQDIR`.
 
+### Generate the two-word standby record
+
+From the repository root, use klayout-tools 0.4.0, Yosys 0.67+post and the
+open_pdks revision `f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`.
+Set `PDK_ROOT` to the directory containing `sky130A`. Reuse the six saved
+analog responses and select the newly synthesized 50 kHz mapping explicitly.
+
+```bash
+study=sim/ro-array-idle-leakage
+bundle="$study/corners/20261106-185750-8deaf42"
+work=$(mktemp -d)
+for plan in "$bundle"/*.plan.json; do
+  name=$(basename "$plan" .plan.json)
+  mkdir -p "$work/requests/$name"
+  for input in plan.json request.json netlist.cir; do
+    cp "$bundle/$name.$input" "$work/requests/$name/$input"
+  done
+  gzip -dc "$bundle/$name.klt-sim.json.gz" > "$work/requests/$name/resp.json"
+done
+klt synthesize digital/flow/constrained-50khz/synthesize-trng-digital-50khz.json \
+  --pdk sky130A --format json > "$work/50khz-synthesize-output.json"
+python3 "$study/analysis/idle_leakage.py" --emit-record "$work/requests" \
+  --synth-output "$work/50khz-synthesize-output.json" \
+  --liberty-dir "$PDK_ROOT/sky130A/libs.ref/sky130_fd_sc_hd/lib"
+```
+
+The writer records the selected file, its SHA-256 and its complete cell
+inventory. The pre-#909 two-word mapping has 1,748 cells and gives 84.87 µW
+combined standby at ff / 125 °C / 1.98 V with digital extrapolation; the
+repaired one has 1,774 cells and gives 85.31 µW. Omitting
+`--synth-output` selects the original 2,320-cell mapping and reproduces
+114.87 µW at that corner with the same analog responses.
+
 ## Method notes that a reader needs
 
-- **Digital term.** `cell_leakage_power` summed over the mapped `trng_digital` instance counts of
+- **Original four-word digital term.** `cell_leakage_power` summed over the mapped `trng_digital` instance counts of
   `sim/digital-synthesis/runs/20260910-001436-a4c3194/50khz-constrained-synthesize-output.json` (2320 cells). The issue
   text cites record `20261015-214950-df2fc8b` for the counts; that record is the lag-count prototype study and has no
   `trng_digital` instance list, so the `trng_digital` synthesis record is used. Liberty leakage is a flat, state-averaged

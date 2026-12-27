@@ -11,9 +11,10 @@
     "layout/sampler_core/compose.request.json",
     "layout/sampler_core/compose.response.json",
     "layout/bin/compose-cell.py",
+    "layout/bin/compose_cell_lib.py",
     "layout/bin/_klt_common.py"
   ],
-  "member_count": 7,
+  "member_count": 8,
   "members": [
     {
       "path": "layout/bin/_klt_common.py",
@@ -21,11 +22,15 @@
     },
     {
       "path": "layout/bin/compose-cell.py",
-      "sha256": "sha256:2936dc25b6cd04ac9f4b44e30ced3f998689df75bfffa49637bd24964560ac90"
+      "sha256": "sha256:f1e6462ec7576d4c1c2c4ec91b123696459ec83ef4660586bc3fac708021e041"
+    },
+    {
+      "path": "layout/bin/compose_cell_lib.py",
+      "sha256": "sha256:47e73f0013678628d2143e1820bec5bd9cc818d35a183347a2afb8a932ba7bfe"
     },
     {
       "path": "layout/sampler_core/README.md",
-      "sha256": "sha256:823cdac5fc10b1bc6792b41125ea1ec03d409e64084bfa2ea79dc2e951566ac9"
+      "sha256": "sha256:25b75d414a2d379b166c8907a90c39c4c062143e47773565471b7bf8073ffdb6"
     },
     {
       "path": "layout/sampler_core/cell.json",
@@ -37,11 +42,11 @@
     },
     {
       "path": "layout/sampler_core/compose.response.json",
-      "sha256": "sha256:4680ef55fc00cb6c0efd7df124cec78814e736cfd00c40861e4bb88f5c91cec1"
+      "sha256": "sha256:c7db16ab595a9733dcfd45e4475aeb78d7414d2bdc1ea6ca2a1f6cc100b65d73"
     },
     {
       "path": "layout/sampler_core/sampler_core.gds",
-      "sha256": "sha256:e3ff54a9bb15122298f0d5df817612ed1caacb3b045533f9ba86d009036c2004"
+      "sha256": "sha256:76d3f856930a1350efcd1357dc2d70191f6779f51f7a96121ec79aef676c347e"
     }
   ]
 }

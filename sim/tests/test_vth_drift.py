@@ -10,14 +10,19 @@ discriminating checks named, the kind/pass gate still firing first.
     python3 sim/tests/test_vth_drift.py
 """
 import copy
+import io
 import json
 import math
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from datetime import datetime, timezone
 from pathlib import Path
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
@@ -29,6 +34,7 @@ import campaign as C  # noqa: E402
 import sensitivity as S  # noqa: E402
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, str(REPO / "sim" / "bin"))
+import evidence_record as er  # noqa: E402
 from loadmod import load_module  # noqa: E402
 from recorddiff import field_diff  # noqa: E402
 import lock_proximity as LP  # noqa: E402
@@ -169,7 +175,7 @@ class MetricTests(unittest.TestCase):
         r2 = S.ring_metrics(synth_ring(jitter=j), 0.5e-12)
         self.assertAlmostEqual(r2["sigma_1_raw"], r["sigma_1"], 24)
         self.assertAlmostEqual(r2["sigma_1_corrected"], math.sqrt(r["sigma_1"] ** 2 - 0.25e-24), 18)
-        self.assertAlmostEqual(r2["q_ring"], r2["sigma_1_corrected"] ** 2 * S.AS.T_S_TARGET / r2["tbar"] ** 3, 12)
+        self.assertAlmostEqual(r2["q_ring"], r2["sigma_1_corrected"] ** 2 * S.T_S_TARGET / r2["tbar"] ** 3, 12)
         # floor larger than the estimate clamps at zero (array-sizing convention)
         self.assertEqual(S.ring_metrics(synth_ring(jitter=j), 1e-9)["sigma_1_corrected"], 0.0)
 
@@ -382,6 +388,18 @@ class ReplayTests(unittest.TestCase):
         self.assertEqual(rp.label("tt", 27.0, 1.8), rp.label("tt", 27.0, 1.8))
         self.assertEqual(BRB.sub_seed(rp.label("tt", 27.0, 1.8)), BRB.sub_seed(rp.label("tt", 27.0, 1.8)))
 
+    def test_reduction_paragraph_names_the_defining_modules(self):
+        rp = load_module("rp_t", SLUG / "analysis/behavioral_replay.py")
+        rec = json.loads((SLUG / "records/20261010-175419-7e279ab.json").read_text())
+        art = REPO / rec["calibration_artifact"]["path"]
+        md, _ = rp.body(rec["streams"], art, rec["calibration_artifact"]["file_sha256"], rec["streams"][0]["n"])
+        para = next(ln for ln in md.splitlines() if "then reduced with" in ln)
+        self.assertIn("`raw_bit_model.stats()`", para)
+        self.assertIn("`bitstream_stats.mcv_estimate`", para)
+        self.assertIn("context predictor", para)
+        self.assertNotIn("behavioral_raw_bit.stats()", md)
+        self.assertNotIn("MCV via `raw-bit-entropy.py`", md)
+
 
 class LockProximityCorrectionTests(unittest.TestCase):
     """The DR-0005 convention correction and its superseding record (issue #467)."""
@@ -420,6 +438,57 @@ class LockProximityCorrectionTests(unittest.TestCase):
         self.assertEqual(S.check(str(self._rec(self.SUPERSEDING))), 0)
         self.assertIn(f"- Supersedes: {self.SUPERSEDED}",
                       (SLUG / "records" / f"{self.SUPERSEDING}.md").read_text())
+
+    #: the id `supersede()` mints under the pinned clock in the sandbox test below.
+    SANDBOX_NEW = "20990101-000000-abc1234"
+
+    def test_supersede_states_its_own_provenance_never_its_parents(self):
+        """Issue #935: the superseding JSON is cloned from its parent, so the
+        parent's writer-owned keys -- its provenance and its working-tree
+        disclosure -- are dropped before the mint, and mint_record writes this
+        mint's values from the same arguments as the footer. The sandbox is a
+        symlink farm over the slug directory (the supersede path re-hashes the
+        generator sources) with real `records/` and `corners/` directories, so
+        the committed tree is read only."""
+        now = datetime(2099, 1, 1, tzinfo=timezone.utc)
+        before = sorted(os.listdir(SLUG / "records"))
+        with tempfile.TemporaryDirectory() as td:
+            fake_repo = Path(td)
+            sdir = fake_repo / "sim" / SLUG.name
+            sdir.mkdir(parents=True)
+            for entry in SLUG.iterdir():
+                if entry.name not in ("records", "corners"):
+                    os.symlink(entry, sdir / entry.name)
+            (sdir / "records").mkdir()
+            shutil.copytree(SLUG / "corners" / self.SUPERSEDED, sdir / "corners" / self.SUPERSEDED)
+            parent = json.load(open(self._rec(self.SUPERSEDED)))
+            parent.update(author="parent", repo_sha="parentsha", repo_dirty=True, repo_dirty_paths=["f.py"])
+            recpath = fake_repo / "parent.json"
+            recpath.write_text(json.dumps(parent))
+            real = (S.SLUGDIR, S.REPO)
+            S.SLUGDIR, S.REPO = sdir, fake_repo
+            try:
+                with mock.patch.object(S, "new_record_id", return_value=(now, "abc1234", self.SANDBOX_NEW)), \
+                        redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+                    self.assertEqual(S.supersede(str(recpath)), 0)
+                    self.assertEqual(S.check(str(sdir / "records" / f"{self.SANDBOX_NEW}.json")), 0)
+            finally:
+                S.SLUGDIR, S.REPO = real
+            rec = json.loads((sdir / "records" / f"{self.SANDBOX_NEW}.json").read_text())
+            self.assertEqual({k: rec[k] for k in ("record_id", "supersedes", "author", "repo_sha", "timestamp_utc")},
+                             {"record_id": self.SANDBOX_NEW, "supersedes": self.SUPERSEDED,
+                              "author": "loom-builder@sky130-trng", "repo_sha": "abc1234",
+                              "timestamp_utc": now.isoformat()})
+            # the sandbox is not a git repo: the disclosure is unknown, never the parent's "dirty"
+            self.assertIsNone(rec["repo_dirty"])
+            self.assertNotIn("repo_dirty_paths", rec)
+            md = (sdir / "records" / f"{self.SANDBOX_NEW}.md").read_text()
+            self.assertIn(f"- Supersedes: {self.SUPERSEDED}", md)
+            self.assertIn("- Repo commit: `abc1234`", md)
+            # everything that is not writer-owned is still the parent's content, re-reduced
+            self.assertEqual({k for k in rec if k not in er.RESERVED_RECORD_KEYS},
+                             {k for k in parent if k not in er.RESERVED_RECORD_KEYS})
+        self.assertEqual(sorted(os.listdir(SLUG / "records")), before, "the committed records directory was written to")
 
     def test_correction_moves_only_the_lock_proximity_fields(self):
         """Re-reducing the superseded record's own committed responses differs
@@ -534,64 +603,6 @@ class ControlsPinRefusalTests(unittest.TestCase):
         self.assertNotIn("bytes differ", msg)
 
 
-class ReplayToleranceTests(unittest.TestCase):
-    """Issue #519: the replay equality and the cross-version property it must keep.
-
-    `sensitivity.py --check` compares floats through the shared `replay_equal`
-    (sim/bin/replay_equal.py, rel=1e-9) instead of exact equality: builtin float
-    `sum()` is naive on CPython <= 3.11 and compensated on >= 3.12, so a record
-    minted on one side of the split re-derives ~1-ulp different on the other and
-    an exact replay verdict was a function of the interpreter.
-    """
-
-    #: Residual operands of `ring_metrics`' sigma construct (`sum(x * x for x in r)`,
-    #: sensitivity.py's `sigma_k` line), sized so the naive and the compensated
-    #: reductions of the same crossings differ.
-    R = [0.0001234567890123, -0.00009876543210987, 0.000045678901234, -0.000012345678901] * 7
-
-    @classmethod
-    def _sigma(cls, s):
-        """`ring_metrics`' sigma line verbatim for k = 1."""
-        return math.sqrt((s / len(cls.R)) / (1 - 1 / 20))
-
-    def test_replay_gate_absorbs_the_cpython_sum_split_and_still_bites(self):
-        """The delta the version split produces -- ~1 ulp in sigma -- is inside the
-        replay gate on any interpreter, while a >= 1e-6 relative change is still a
-        difference and 1e-12 relative is not (the measured gate boundary).
-
-        The naive `+=` reduction and `math.fsum` ARE the two sides the split
-        produces (builtin `sum()` equals the former on <= 3.11 and the latter on
-        >= 3.12), so comparing them here exercises the exact cross-version delta
-        without relying on which interpreter happens to run the test."""
-        s_naive = 0.0
-        for x in self.R:
-            s_naive += x * x
-        s_fsum = math.fsum(x * x for x in self.R)
-        self.assertNotEqual(s_naive, s_fsum)
-        self.assertTrue(S._replay_equal(self._sigma(s_naive), self._sigma(s_fsum)))
-        self.assertFalse(S._replay_equal(self._sigma(s_fsum), self._sigma(s_fsum) * (1 + 1e-6)))
-        self.assertTrue(S._replay_equal(self._sigma(s_fsum), self._sigma(s_fsum) * (1 + 1e-12)))
-
-    def test_zero_versus_tiny_is_a_difference_no_absolute_floor(self):
-        """DR-0020 (issue #547): the comparator has no absolute floor, so the
-        relative gate does not degrade on small magnitudes.  Exact equality
-        (`a == b`, covering `0.0 == -0.0` and int/float equal values) is the
-        only special case; one side exactly `0.0`, the other any non-zero
-        float -- however tiny, down to the smallest subnormal -- is a
-        DIFFERENCE, so a re-derivation that produces numerical dust where the
-        record committed exactly 0.0 does not slip through.  The float branch's
-        bool exclusion is unchanged (a `False` is not accepted where a `0.0`
-        was committed)."""
-        self.assertFalse(S._replay_equal(0.0, 1e-20))
-        self.assertFalse(S._replay_equal(0.0, 5e-324))
-        self.assertFalse(S._replay_equal(0.0, -1e-300))
-        self.assertFalse(S._replay_equal(1e-20, 0.0))
-        self.assertTrue(S._replay_equal(0.0, -0.0))
-        self.assertTrue(S._replay_equal(0.0, 0))
-        self.assertTrue(S._replay_equal(1.0, 1))
-        self.assertFalse(S._replay_equal(False, 0.0))
-
-
 class CalibrationPinTests(unittest.TestCase):
     """Issue #519: the record<->artifact integrity pins stay hash-exact *and bite*.
 
@@ -682,6 +693,94 @@ class CalibrationPinTests(unittest.TestCase):
                     bad["entries"][key][field] = v * factor
                     ok, _n = S.calibration_leg(rec, bad, cal_committed)
                     self.assertEqual(ok, expect_ok, (field, factor))
+
+
+class ResponseDigestReplayTests(unittest.TestCase):
+    """Issue #796: a grid replay fails when a response names another input netlist."""
+
+    TIP = "20261113-150554-fb302c35"
+
+    def _check(self, mutate=None):
+        """`S.check` on the tip record with `mutate(chunks)` applied to the loaded
+        responses in memory only; nothing on disk is touched."""
+        orig = S.load_committed
+
+        def patched(cdir, prefix=None):
+            chunks = orig(cdir, prefix=prefix)
+            if mutate:
+                mutate(chunks)
+            return chunks
+        S.load_committed = patched
+        self.addCleanup(setattr, S, "load_committed", orig)
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            rc = S.check(str(SLUG / "records" / f"{self.TIP}.json"))
+        return rc, out.getvalue(), err.getvalue()
+
+    @staticmethod
+    def _with_digest(digest):
+        def mutate(chunks):
+            chunks[0][2]["provenance"]["input"]["content_hash"] = digest
+        return mutate
+
+    def test_tip_record_replays_with_its_generator_hash_diagnostic(self):
+        rc, out, err = self._check()
+        self.assertEqual(rc, 0, out + err)
+        self.assertIn("netlists regenerate byte-identically: YES", out)
+        self.assertIn("generator hashes: DIFFER", out)
+
+    def test_a_mismatched_response_digest_fails_replay_and_names_the_request(self):
+        chunks = S.load_committed(str(SLUG / "corners" / self.TIP))
+        self.assertGreater(len(chunks), 1)
+        name, plan_sha = chunks[0][0], chunks[0][1]["info"]["netlist_sha256"]
+        self.assertEqual(chunks[0][2]["provenance"]["input"]["content_hash"].split(":")[-1], plan_sha)
+        another = chunks[1][2]["provenance"]["input"]["content_hash"]
+        self.assertNotEqual(another.split(":")[-1], plan_sha)
+        for label, digest in (("zeroed", "sha256:" + "0" * 64), ("another request's", another)):
+            with self.subTest(digest=label):
+                rc, out, err = self._check(self._with_digest(digest))
+                self.assertEqual(rc, 1, out + err)
+                self.assertIn("netlists regenerate byte-identically: YES", out)
+                self.assertIn("input digests agree: NO", out)
+                self.assertIn(name, err)
+                self.assertIn(digest, err)
+                self.assertIn(plan_sha, err)
+
+    def test_a_response_without_an_input_digest_fails_replay_and_names_the_request(self):
+        def mutate(chunks):
+            del chunks[0][2]["provenance"]["input"]["content_hash"]
+        name = S.load_committed(str(SLUG / "corners" / self.TIP))[0][0]
+        rc, out, err = self._check(mutate)
+        self.assertEqual(rc, 1, out + err)
+        self.assertIn("netlists regenerate byte-identically: YES", out)
+        self.assertIn("input digests agree: NO", out)
+        self.assertIn(name, err)
+
+    def test_a_different_digest_algorithm_with_the_same_hex_fails_replay(self):
+        chunks = S.load_committed(str(SLUG / "corners" / self.TIP))
+        name = chunks[0][0]
+        hexv = chunks[0][1]["info"]["netlist_sha256"]
+        rc, out, err = self._check(self._with_digest("sha3-256:" + hexv))
+        self.assertEqual(rc, 1, out + err)
+        self.assertIn("netlists regenerate byte-identically: YES", out)
+        self.assertIn("input digests agree: NO", out)
+        self.assertIn(name, err)
+        self.assertIn("sha3-256:" + hexv, err)
+
+    def test_changed_line_endings_in_a_stored_netlist_fail_replay(self):
+        name = S.load_committed(str(SLUG / "corners" / self.TIP))[0][0]
+        target = f"{name}.netlist.cir"
+        orig = Path.read_bytes
+
+        def crlf(self_):
+            data = orig(self_)
+            return data.replace(b"\n", b"\r\n") if self_.name == target else data
+        Path.read_bytes = crlf
+        self.addCleanup(setattr, Path, "read_bytes", orig)
+        rc, out, err = self._check()
+        self.assertEqual(rc, 1, out + err)
+        self.assertIn("netlists regenerate byte-identically: NO", out)
+        self.assertIn(name, err)
 
 
 class RecordImmutabilityTests(unittest.TestCase):

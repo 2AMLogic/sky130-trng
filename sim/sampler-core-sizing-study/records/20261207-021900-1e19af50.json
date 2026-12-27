@@ -1,0 +1,1040 @@
+{
+  "record_id": "20261207-021900-1e19af50",
+  "slug": "sampler-core-sizing-study",
+  "claim": "sampler_core sizing study (issue #921): where the ff / 1.98 V active power goes, which candidates save what against their cost in jitter and entropy, and the measured Ts = 20 us whole-core power of the clock-gated finalist against its matched baseline",
+  "level": "transistor (derived: pre-layout probes, extracted Ts = 20 us fleet reports, one labelled PEX-annotated projection)",
+  "analysis": "sim/sampler-core-sizing-study/analysis/study.py",
+  "supersedes": "20261206-235526-47c5c47d",
+  "baseline_raw_bits": {
+    "battery_record": "20261010-102516-3966094",
+    "volume_record": "20261010-095913-3966094",
+    "corners": [
+      {
+        "corner": "tt",
+        "temp_c": 27.0,
+        "vdd_v": 1.8,
+        "seed": 1688568649883046318,
+        "samples": 1048576
+      },
+      {
+        "corner": "ss",
+        "temp_c": 27.0,
+        "vdd_v": 1.8,
+        "seed": 5238527331812373295,
+        "samples": 1048576
+      },
+      {
+        "corner": "ff",
+        "temp_c": 27.0,
+        "vdd_v": 1.8,
+        "seed": 5497140736503316009,
+        "samples": 1048576
+      },
+      {
+        "corner": "tt",
+        "temp_c": -40.0,
+        "vdd_v": 1.62,
+        "seed": 6524114211859296708,
+        "samples": 1048576
+      },
+      {
+        "corner": "ss",
+        "temp_c": -40.0,
+        "vdd_v": 1.62,
+        "seed": 5060472842243883435,
+        "samples": 1048576
+      },
+      {
+        "corner": "ff",
+        "temp_c": -40.0,
+        "vdd_v": 1.62,
+        "seed": 13415306946565982672,
+        "samples": 1048576
+      },
+      {
+        "corner": "tt",
+        "temp_c": -40.0,
+        "vdd_v": 1.98,
+        "seed": 12435154435231406264,
+        "samples": 1048576
+      },
+      {
+        "corner": "ss",
+        "temp_c": -40.0,
+        "vdd_v": 1.98,
+        "seed": 5714861058113717576,
+        "samples": 1048576
+      },
+      {
+        "corner": "ff",
+        "temp_c": -40.0,
+        "vdd_v": 1.98,
+        "seed": 281372135484591453,
+        "samples": 1048576
+      },
+      {
+        "corner": "tt",
+        "temp_c": 125.0,
+        "vdd_v": 1.62,
+        "seed": 5617949619786547755,
+        "samples": 1048576
+      },
+      {
+        "corner": "ss",
+        "temp_c": 125.0,
+        "vdd_v": 1.62,
+        "seed": 15835675945691270576,
+        "samples": 1048576
+      },
+      {
+        "corner": "ff",
+        "temp_c": 125.0,
+        "vdd_v": 1.62,
+        "seed": 14422227079416804156,
+        "samples": 1048576
+      },
+      {
+        "corner": "tt",
+        "temp_c": 125.0,
+        "vdd_v": 1.8,
+        "seed": 7253922699012174698,
+        "samples": 1048576
+      },
+      {
+        "corner": "ss",
+        "temp_c": 125.0,
+        "vdd_v": 1.8,
+        "seed": 12357710191941960176,
+        "samples": 1048576
+      },
+      {
+        "corner": "ff",
+        "temp_c": 125.0,
+        "vdd_v": 1.8,
+        "seed": 13520476549274620550,
+        "samples": 1048576
+      },
+      {
+        "corner": "tt",
+        "temp_c": 125.0,
+        "vdd_v": 1.98,
+        "seed": 396519487919934393,
+        "samples": 1048576
+      },
+      {
+        "corner": "ss",
+        "temp_c": 125.0,
+        "vdd_v": 1.98,
+        "seed": 14180749709217116929,
+        "samples": 1048576
+      },
+      {
+        "corner": "ff",
+        "temp_c": 125.0,
+        "vdd_v": 1.98,
+        "seed": 6649574607417520948,
+        "samples": 1048576
+      }
+    ],
+    "min_entropy_bits": 0.6674109338172481
+  },
+  "gated_jitter_and_entropy": "open",
+  "capture_at_20_32us": "unverified",
+  "entropy_probe_window": {
+    "base-std": {
+      "rise3_s": 1.849306493337e-08,
+      "rise13_s": 7.261552751844e-08,
+      "snap4_ring_bit4_v": 1.620001961852
+    },
+    "gate-std": {
+      "rise3_s": 1.849306493337e-08,
+      "rise13_s": 7.261552751844e-08,
+      "snap4_ring_bit4_v": 1.941406378951e-07
+    },
+    "base-min": {
+      "rise3_s": 1.847889932144e-08,
+      "rise13_s": 7.263712203714e-08,
+      "snap4_ring_bit4_v": -2.774358899212e-07
+    },
+    "gate-min": {
+      "rise3_s": 1.847889932144e-08,
+      "rise13_s": 7.263712203714e-08,
+      "snap4_ring_bit4_v": 9.064116160107e-08
+    }
+  },
+  "target_uw": 500.0,
+  "vdd_v": 1.98,
+  "dr0003_inputs": {
+    "operating_point_record": "20260825-093740-53f1f7a.json",
+    "q_required": 0.005946085230582815,
+    "q_array_chosen": 0.006157174619194716,
+    "t_s_min_s": 1.931433034900833e-05,
+    "margin_ratio": 1.035500565569796,
+    "t0_loaded_s": 5.468648e-09
+  },
+  "probes": {
+    "split-base-std-m40C": {
+      "netlist_sha256": "f0374471df9bb137f1fad103120a716a156e413d86546c5a8f2d24ff4fc41df0",
+      "rings": 173.46188469495598,
+      "buffers": 105.9221120318064,
+      "xor12": 121.32736876636201,
+      "xor3": 69.9771407904756,
+      "samplers": 49.22897076187861,
+      "shared": 346.45559235052264,
+      "total": 519.9174770454786
+    },
+    "split-base-std-125C": {
+      "netlist_sha256": "f0374471df9bb137f1fad103120a716a156e413d86546c5a8f2d24ff4fc41df0",
+      "rings": 174.1126443923196,
+      "buffers": 142.6904208781326,
+      "xor12": 122.7171858704352,
+      "xor3": 70.8277254616404,
+      "samplers": 59.9340187687327,
+      "shared": 396.1693509789409,
+      "total": 570.2819953712605
+    },
+    "split-gate-std-m40C": {
+      "netlist_sha256": "be7ad9e944b8285b16cfcb75a2f30973ec05f4810f94239dd226af02c65ca959",
+      "rings": 173.30839278003901,
+      "buffers": 84.4202116932174,
+      "xor12": 121.7199095571888,
+      "xor3": 62.271127616642985,
+      "samplers": 2.260865483996922,
+      "shared": 270.6721143510461,
+      "total": 443.9805071310851
+    },
+    "split-gate-std-125C": {
+      "netlist_sha256": "be7ad9e944b8285b16cfcb75a2f30973ec05f4810f94239dd226af02c65ca959",
+      "rings": 173.900391535035,
+      "buffers": 129.5299345330386,
+      "xor12": 118.5264332117118,
+      "xor3": 63.6237748346706,
+      "samplers": 10.51184463352848,
+      "shared": 322.19198721294947,
+      "total": 496.09237874798447
+    },
+    "split-hold-std-m40C": {
+      "netlist_sha256": "553a0ba268ba16460cedad979c3516709bb7d2ecaa65d72ac9ae4a0085786314",
+      "rings": 173.29656037219019,
+      "buffers": 83.9937693213432,
+      "xor12": 122.1909377317002,
+      "xor3": 64.45402890991019,
+      "samplers": 0.006346644016732272,
+      "shared": 270.64508260697033,
+      "total": 443.9416429791605
+    },
+    "split-hold-std-125C": {
+      "netlist_sha256": "553a0ba268ba16460cedad979c3516709bb7d2ecaa65d72ac9ae4a0085786314",
+      "rings": 173.8950246336996,
+      "buffers": 129.5345904011676,
+      "xor12": 118.48472068072861,
+      "xor3": 62.045230261806005,
+      "samplers": 5.5054979613194215,
+      "shared": 315.5700393050216,
+      "total": 489.4650639387212
+    },
+    "split-base-min-m40C": {
+      "netlist_sha256": "95ce3a3a41c11efc000f611b4a475c8ca2024ddb95361c427c84a73bfd896876",
+      "rings": 173.2901621125356,
+      "buffers": 92.6930544499278,
+      "xor12": 74.5784078265072,
+      "xor3": 45.742580722495795,
+      "samplers": 47.77131659750544,
+      "shared": 260.78535959643625,
+      "total": 434.07552170897185
+    },
+    "split-base-min-125C": {
+      "netlist_sha256": "95ce3a3a41c11efc000f611b4a475c8ca2024ddb95361c427c84a73bfd896876",
+      "rings": 173.93806295917918,
+      "buffers": 134.74612157293978,
+      "xor12": 80.7943970116206,
+      "xor3": 49.0291857218988,
+      "samplers": 59.93852821259886,
+      "shared": 324.508232519058,
+      "total": 498.4462954782372
+    },
+    "split-gate-min-m40C": {
+      "netlist_sha256": "5cbe77f1aa4436224cf7eb05a142aae5eabc74e80d841458ee55610f44d69f53",
+      "rings": 173.03920757602378,
+      "buffers": 71.4802326966684,
+      "xor12": 74.8016537959152,
+      "xor3": 38.0391429850146,
+      "samplers": 2.014143825771673,
+      "shared": 186.33517330336986,
+      "total": 359.37438087939364
+    },
+    "split-gate-min-125C": {
+      "netlist_sha256": "5cbe77f1aa4436224cf7eb05a142aae5eabc74e80d841458ee55610f44d69f53",
+      "rings": 173.6448990310584,
+      "buffers": 122.18248334849038,
+      "xor12": 76.76163212022361,
+      "xor3": 41.7047364158436,
+      "samplers": 10.224134038852073,
+      "shared": 250.87298592340966,
+      "total": 424.51788495446806
+    }
+  },
+  "probes_entropy_corner": {
+    "entropycorner-base-std-m40C-1.62V": {
+      "t0_ring1_ns": 5.412246258507
+    },
+    "entropycorner-gate-std-m40C-1.62V": {
+      "t0_ring1_ns": 5.412246258507
+    },
+    "entropycorner-base-min-m40C-1.62V": {
+      "t0_ring1_ns": 5.41582227157
+    },
+    "entropycorner-gate-min-m40C-1.62V": {
+      "t0_ring1_ns": 5.41582227157
+    }
+  },
+  "probes_w90_swings": {
+    "w90-std-m40C-1.98V": {
+      "swing_w500": 1.042672193841818,
+      "swing_w300": 1.0423457891879846,
+      "swing_w200": 1.0368030015327936,
+      "swing_w140": 0.9994074694484111,
+      "swing_w100": 0.7786619345182929,
+      "swing_w070": 0.5633406725131818,
+      "swing_w050": 0.4099098902241919,
+      "swing_w035": 0.22500280559393934,
+      "swing_w025": 0.12913659422929288,
+      "tpd_lh_s": 8.032590956399977e-11
+    },
+    "w90-std-m40C-1.62V": {
+      "swing_w500": 1.0618570922461512,
+      "swing_w300": 1.0501155851676043,
+      "swing_w200": 0.7943372669471976,
+      "swing_w140": 0.5439984267513703,
+      "swing_w100": 0.3903334537220987,
+      "swing_w070": 0.20674590771358023,
+      "swing_w050": 0.1374782368524691,
+      "swing_w035": 0.11550187348888892,
+      "swing_w025": 0.09152043103395058,
+      "tpd_lh_s": 1.6095250114499945e-10
+    },
+    "w90-min-m40C-1.98V": {
+      "swing_w500": 1.0388414575474019,
+      "swing_w300": 1.036191218518649,
+      "swing_w200": 1.0125865723181176,
+      "swing_w140": 0.9195684740565303,
+      "swing_w100": 0.6839731961281011,
+      "swing_w070": 0.4933291098663131,
+      "swing_w050": 0.3632441337369697,
+      "swing_w035": 0.263554745560101,
+      "swing_w025": 0.16133899374343444,
+      "tpd_lh_s": 7.981174850699948e-11
+    },
+    "w90-min-m40C-1.62V": {
+      "swing_w500": 1.0490140880481449,
+      "swing_w300": 0.9754810945815234,
+      "swing_w200": 0.7088138882382964,
+      "swing_w140": 0.4942252033324074,
+      "swing_w100": 0.3546703657786419,
+      "swing_w070": 0.29035596982129624,
+      "swing_w050": 0.125435145658642,
+      "swing_w035": 0.12314544510555551,
+      "swing_w025": 0.10221169061851854,
+      "tpd_lh_s": 1.6220740116000004e-10
+    }
+  },
+  "candidates_projected_schematic_uw": {
+    "G": {
+      "m40C": {
+        "total_uw": 75.93696991439344,
+        "rings_uw": 0.15349191491696956,
+        "buffers_uw": 21.50190033858901,
+        "xor12_uw": -0.3925407908267857,
+        "xor3_uw": 7.706013173832616,
+        "samplers_uw": 46.96810527788168,
+        "pct": 14.605581321466337
+      },
+      "125C": {
+        "total_uw": 74.18961662327598,
+        "rings_uw": 0.21225285728459653,
+        "buffers_uw": 13.160486345094,
+        "xor12_uw": 4.190752658723397,
+        "xor3_uw": 7.2039506269697995,
+        "samplers_uw": 49.422174135204216,
+        "pct": 13.009286147106511
+      }
+    },
+    "X": {
+      "m40C": {
+        "total_uw": 85.84195533650671,
+        "rings_uw": 0.17172258242038652,
+        "buffers_uw": 13.229057581878607,
+        "xor12_uw": 46.74896093985481,
+        "xor3_uw": 24.234560067979807,
+        "samplers_uw": 1.4576541643731673,
+        "pct": 16.51068854702068
+      },
+      "125C": {
+        "total_uw": 71.83569989302327,
+        "rings_uw": 0.17458143314041763,
+        "buffers_uw": 7.944299305192828,
+        "xor12_uw": 41.9227888588146,
+        "xor3_uw": 21.7985397397416,
+        "samplers_uw": -0.004509443866162144,
+        "pct": 12.596522505722344
+      }
+    },
+    "GX": {
+      "m40C": {
+        "total_uw": 160.54309616608492,
+        "rings_uw": 0.4226771189321994,
+        "buffers_uw": 34.44187933513801,
+        "xor12_uw": 46.52571497044681,
+        "xor3_uw": 31.937997805461002,
+        "samplers_uw": 47.21482693610693,
+        "pct": 30.87857270703785
+      },
+      "125C": {
+        "total_uw": 145.7641104167924,
+        "rings_uw": 0.46774536126119415,
+        "buffers_uw": 20.507937529642234,
+        "xor12_uw": 45.95555375021159,
+        "xor3_uw": 29.1229890457968,
+        "samplers_uw": 49.70988472988063,
+        "pct": 25.560005681381924
+      }
+    }
+  },
+  "combining_bound": {
+    "std": {
+      "w90_ps": 121.98695715772813,
+      "tpd_ps": 80.32590956399977,
+      "n_max_ring1": 6.566804485559307,
+      "n_max_fastest": 5.634970664259267
+    },
+    "min": {
+      "w90_ps": 136.67761183864218,
+      "tpd_ps": 79.81174850699948,
+      "n_max_ring1": 5.856474597684937,
+      "n_max_fastest": 5.044675145966464
+    }
+  },
+  "entropy_corner": {
+    "base-std": {
+      "t0_ns": 5.412246258507,
+      "t0_shift_pct": 0.0,
+      "q_array": 0.006157174619194716,
+      "q_ratio": 1.035500565569796,
+      "t_s_min_us": 19.31433034900833,
+      "t0_all_rings_ns": [
+        5.412246258507,
+        5.203524130779,
+        5.005144788371,
+        4.818983263387001
+      ],
+      "t0_shift_all_rings_pct": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "dr0003_t0_loaded_ns": 5.468648
+    },
+    "gate-std": {
+      "t0_ns": 5.412246258507,
+      "t0_shift_pct": 0.0,
+      "q_array": 0.006157174619194716,
+      "q_ratio": 1.035500565569796,
+      "t_s_min_us": 19.31433034900833,
+      "t0_all_rings_ns": [
+        5.412246258507,
+        5.203524130779,
+        5.005144788371,
+        4.818983263387001
+      ],
+      "t0_shift_all_rings_pct": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "dr0003_t0_loaded_ns": 5.468648
+    },
+    "base-min": {
+      "t0_ns": 5.41582227157,
+      "t0_shift_pct": 0.0660726229405828,
+      "q_array": 0.0061449861089678875,
+      "q_ratio": 1.0334507277766647,
+      "t_s_min_us": 19.352640104117405,
+      "t0_all_rings_ns": [
+        5.41582227157,
+        5.206805925679,
+        5.00870440003,
+        4.82199863785
+      ],
+      "t0_shift_all_rings_pct": [
+        0.0660726229405828,
+        0.06306869762722211,
+        0.07111905468291102,
+        0.0625728353511601
+      ],
+      "dr0003_t0_loaded_ns": 5.468648
+    },
+    "gate-min": {
+      "t0_ns": 5.41582227157,
+      "t0_shift_pct": 0.0660726229405828,
+      "q_array": 0.0061449861089678875,
+      "q_ratio": 1.0334507277766647,
+      "t_s_min_us": 19.352640104117405,
+      "t0_all_rings_ns": [
+        5.41582227157,
+        5.206805925679,
+        5.00870440003,
+        4.82199863785
+      ],
+      "t0_shift_all_rings_pct": [
+        0.0660726229405828,
+        0.06306869762722211,
+        0.07111905468291102,
+        0.0625728353511601
+      ],
+      "dr0003_t0_loaded_ns": 5.468648
+    }
+  },
+  "refuted_by_dr0003": {
+    "duty_floor": 0.9657165174504164,
+    "t0_growth_max_pct": 1.1696187700567462,
+    "ring_gate_max_save_uw": {
+      "m40C": 17.824581751512184,
+      "125C": 19.55125283665231
+    },
+    "bias_fixed_sigma_max_save_uw": {
+      "m40C": 2.0288427622863954,
+      "125C": 2.036454169854725
+    },
+    "bias_proportional_sigma_max_save_uw": {
+      "m40C": 17.824581751512184,
+      "125C": 19.55125283665231
+    }
+  },
+  "pr628_agreement_uw": {
+    "m40C-x_uw": 0.0,
+    "m40C-s_uw": 0.0,
+    "125C-x_uw": 0.0,
+    "125C-s_uw": 0.0
+  },
+  "pex_wiring": {
+    "source_commit": "47c5c47d095d4892691a5e78582fc937bc214591",
+    "pex_lib_sha256": "2aad0267cba9c927a33ab2adfc9f869f962137ac089393a3a79b59d950f05521",
+    "descriptor_sha256": "9a4427987964e4d1f470c504136336c8b235003f9debebb7ce3682c97383ef76",
+    "lvs_sha256": "67a22bba3312460ce746db2b5f47a8fb351c2746b32ac8c972868fbdcbf1dd76"
+  },
+  "sampler_output_aliases": {
+    "ring_bit4": {
+      "lvs_reference": "ring_bit4",
+      "agrees": true
+    },
+    "ring_bit3": {
+      "lvs_reference": "ring_bit3",
+      "agrees": true
+    },
+    "ring_bit2": {
+      "lvs_reference": "ring_bit1",
+      "agrees": false
+    },
+    "ring_bit1": {
+      "lvs_reference": "raw_valid",
+      "agrees": false
+    },
+    "raw_valid": {
+      "lvs_reference": "raw_bit",
+      "agrees": false
+    },
+    "raw_bit": {
+      "lvs_reference": "ring_bit2",
+      "agrees": false
+    }
+  },
+  "digital_leakage_125c_uw": {
+    "liberty_100c_view_uw": 19.3287,
+    "extrapolated_125c_uw": 73.8013
+  },
+  "ts20u": {
+    "base": {
+      "m40C": {
+        "name": "base-ts20u-m40C-1.98V",
+        "job_id": "klt-sim-0e116883060c",
+        "runner_klt_version": "0.9.0",
+        "engine_version": "47",
+        "models_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+        "netlist_sha256": "36342ad55f4ec1c3a290aa455275e2fb03f791011833a66a0d412faf3b5100b9",
+        "pdk_version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+        "elapsed_s": 3051,
+        "report_status": "pass",
+        "job_outcome": "completed (klt exit 0)",
+        "failed_limits": [],
+        "snap_valid_status": {
+          "x_snap_valid": "pass",
+          "s_snap_valid": "pass"
+        },
+        "legs": {
+          "x": {
+            "i_rings_a": 7.473443358332e-05,
+            "i_block_a": 0.0002167589005562,
+            "rings_uw": 147.9741784949736,
+            "block_uw": 429.18262310127596,
+            "rst_uw": 556.3014602492359,
+            "periods_ns": [
+              3.768027899854,
+              3.6267820277489995,
+              3.498858477341,
+              3.404181423202
+            ],
+            "xo_max_v": 2.017341374223,
+            "xo_min_v": -0.03503867356457,
+            "xo_avg_v": 0.8722877750818,
+            "snap_valid_v": 1.980000434483,
+            "snap_bit_v": 1.979992910252,
+            "snap_v": {
+              "bit": 1.979992910252,
+              "valid": 1.980000434483,
+              "bit1": 1.979999992442,
+              "bit2": 1.258000570597e-07,
+              "bit3": 1.980002262936,
+              "bit4": 1.97999822669
+            },
+            "total_uw": 577.1568015962496
+          },
+          "s": {
+            "i_rings_a": 8.760770719246e-05,
+            "i_block_a": 0.0001745759390597,
+            "rings_uw": 173.4632602410708,
+            "block_uw": 345.66035933820604,
+            "rst_uw": 492.7343941825865,
+            "periods_ns": [
+              1.6041942797808997,
+              1.5179547925744,
+              1.4472055062355,
+              1.3752592378047
+            ],
+            "xo_max_v": 2.130816205755,
+            "xo_min_v": -0.2487612993223,
+            "xo_avg_v": 0.9016793426371,
+            "snap_valid_v": 1.979999991616,
+            "snap_bit_v": 1.979988859704,
+            "snap_v": {
+              "bit": 1.979988859704,
+              "valid": 1.979999991616,
+              "bit1": 1.97996178669,
+              "bit2": 1.980051639267,
+              "bit3": 1.979996598216,
+              "bit4": 1.979995277387
+            },
+            "total_uw": 519.1236195792768
+          }
+        }
+      },
+      "125C": {
+        "name": "base-ts20u-125C-1.98V",
+        "job_id": "klt-sim-861896b22263",
+        "runner_klt_version": "0.9.0",
+        "engine_version": "47",
+        "models_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+        "netlist_sha256": "36342ad55f4ec1c3a290aa455275e2fb03f791011833a66a0d412faf3b5100b9",
+        "pdk_version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+        "elapsed_s": 2559,
+        "report_status": "fail",
+        "job_outcome": "completed; verdict fail (klt exit 3)",
+        "failed_limits": [
+          "x_snap_valid"
+        ],
+        "snap_valid_status": {
+          "x_snap_valid": "fail",
+          "s_snap_valid": "pass"
+        },
+        "legs": {
+          "x": {
+            "i_rings_a": 7.447891018506e-05,
+            "i_block_a": 0.0002283574538587,
+            "rings_uw": 147.4682421664188,
+            "block_uw": 452.14775864022596,
+            "rst_uw": 562.6638770707746,
+            "periods_ns": [
+              5.2616379630239996,
+              5.011899404176,
+              4.793111527612,
+              4.6164341609970005
+            ],
+            "xo_max_v": 2.008683182082,
+            "xo_min_v": -0.02118907824591,
+            "xo_avg_v": 0.9483757587759,
+            "snap_valid_v": 0.0003967781204152,
+            "snap_bit_v": 1.979999788142,
+            "snap_v": {
+              "bit": 1.979999788142,
+              "valid": 0.0003967781204152,
+              "bit1": 1.979999671212,
+              "bit2": 1.979999478554,
+              "bit3": 1.979999514965,
+              "bit4": 1.979999728389
+            },
+            "total_uw": 599.6160008066447
+          },
+          "s": {
+            "i_rings_a": 8.793426762788e-05,
+            "i_block_a": 0.0001994757681378,
+            "rings_uw": 174.10984990320242,
+            "block_uw": 394.962020912844,
+            "rst_uw": 534.171589613442,
+            "periods_ns": [
+              2.3813951090409997,
+              2.2231882451410003,
+              2.080615452237,
+              1.948940252236
+            ],
+            "xo_max_v": 2.084646119873,
+            "xo_min_v": -0.1442267747472,
+            "xo_avg_v": 0.9682048390473,
+            "snap_valid_v": 1.979999647967,
+            "snap_bit_v": 1.979964264944,
+            "snap_v": {
+              "bit": 1.979964264944,
+              "valid": 1.979999647967,
+              "bit1": 0.0004026023599825,
+              "bit2": 1.98000517367,
+              "bit3": 1.979996515598,
+              "bit4": 1.980011387025
+            },
+            "total_uw": 569.0718708160464
+          }
+        }
+      }
+    },
+    "gate": {
+      "m40C": {
+        "name": "gate-ts20u-m40C-1.98V",
+        "job_id": "klt-sim-2959e37a3990",
+        "runner_klt_version": "0.9.0",
+        "engine_version": "47",
+        "models_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+        "netlist_sha256": "ecc28ce11bcbd5d133ea5e7b4fbe4463d6e67228e0e1ef3a99461dde04b7bec7",
+        "pdk_version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+        "elapsed_s": 3032,
+        "report_status": "fail",
+        "job_outcome": "completed; verdict fail (klt exit 3)",
+        "failed_limits": [
+          "x_snap_valid",
+          "x_pwr_act"
+        ],
+        "snap_valid_status": {
+          "x_snap_valid": "fail",
+          "s_snap_valid": "pass"
+        },
+        "legs": {
+          "x": {
+            "i_rings_a": 7.472708909556e-05,
+            "i_block_a": 0.0001816053128722,
+            "rings_uw": 147.95963640920877,
+            "block_uw": 359.578519486956,
+            "rst_uw": 556.3014602495327,
+            "periods_ns": [
+              3.768027899854,
+              3.6267820277489995,
+              3.498858477341,
+              3.404181423202
+            ],
+            "xo_max_v": 2.017980424289,
+            "xo_min_v": -0.03268998966779,
+            "xo_avg_v": 0.852026514169,
+            "snap_valid_v": -1.468767982856e-06,
+            "snap_bit_v": 1.979999990842,
+            "snap_v": {
+              "bit": 1.979999990842,
+              "valid": -1.468767982856e-06,
+              "bit1": 1.979999992442,
+              "bit2": 1.979999995178,
+              "bit3": 1.980000019503,
+              "bit4": 1.979999125706
+            },
+            "total_uw": 507.53815589616477,
+            "helper_uw": 507.5381558961,
+            "gate_window_uw": 496.52317704033,
+            "pregate_uw": 355.82161511377797
+          },
+          "s": {
+            "i_rings_a": 8.752228426049e-05,
+            "i_block_a": 0.0001363765721693,
+            "rings_uw": 173.2941228357702,
+            "block_uw": 270.025612895214,
+            "rst_uw": 492.7343941827846,
+            "periods_ns": [
+              1.6041942797808997,
+              1.5179547925744,
+              1.4472055062355,
+              1.3752592378047
+            ],
+            "xo_max_v": 2.136879300251,
+            "xo_min_v": -0.2717700852,
+            "xo_avg_v": 0.9148674353676,
+            "snap_valid_v": 1.979999991616,
+            "snap_bit_v": 1.979992131853,
+            "snap_v": {
+              "bit": 1.979992131853,
+              "valid": 1.979999991616,
+              "bit1": 8.567312434833e-07,
+              "bit2": 2.947548958205e-07,
+              "bit3": 1.980000075423,
+              "bit4": 1.979999845769
+            },
+            "total_uw": 443.31973573098423,
+            "helper_uw": 443.31973573100004,
+            "gate_window_uw": 421.259061125628,
+            "pregate_uw": 268.327003099914
+          }
+        }
+      },
+      "125C": {
+        "name": "gate-ts20u-125C-1.98V",
+        "job_id": "klt-sim-8bf2796c6296",
+        "runner_klt_version": "0.9.0",
+        "engine_version": "47",
+        "models_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+        "netlist_sha256": "ecc28ce11bcbd5d133ea5e7b4fbe4463d6e67228e0e1ef3a99461dde04b7bec7",
+        "pdk_version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+        "elapsed_s": 2472,
+        "report_status": "fail",
+        "job_outcome": "completed; verdict fail (klt exit 3)",
+        "failed_limits": [
+          "x_pwr_act"
+        ],
+        "snap_valid_status": {
+          "x_snap_valid": "pass",
+          "s_snap_valid": "pass"
+        },
+        "legs": {
+          "x": {
+            "i_rings_a": 7.446888210657e-05,
+            "i_block_a": 0.0001917115994892,
+            "rings_uw": 147.4483865710086,
+            "block_uw": 379.58896698861594,
+            "rst_uw": 562.6638770712498,
+            "periods_ns": [
+              5.2616379630239996,
+              5.011899404176,
+              4.793111527612,
+              4.6164341609970005
+            ],
+            "xo_max_v": 2.010088942264,
+            "xo_min_v": -0.02118907824573,
+            "xo_avg_v": 0.9544065676884,
+            "snap_valid_v": 1.979999786557,
+            "snap_bit_v": 1.979999694366,
+            "snap_v": {
+              "bit": 1.979999694366,
+              "valid": 1.979999786557,
+              "bit1": 1.979999671088,
+              "bit2": 1.979999634901,
+              "bit3": 0.0003939112041477,
+              "bit4": 0.0004052421976219
+            },
+            "total_uw": 527.0373535596245,
+            "helper_uw": 527.0373535597,
+            "gate_window_uw": 524.946984112782,
+            "pregate_uw": 378.989196126948
+          },
+          "s": {
+            "i_rings_a": 8.782458052701e-05,
+            "i_block_a": 0.0001613736800331,
+            "rings_uw": 173.8926694434798,
+            "block_uw": 319.519886465538,
+            "rst_uw": 534.1715896134617,
+            "periods_ns": [
+              2.3813951090409997,
+              2.2231882451400002,
+              2.080615452237,
+              1.948940252236
+            ],
+            "xo_max_v": 2.083782224296,
+            "xo_min_v": -0.1444809597621,
+            "xo_avg_v": 0.9749164548768,
+            "snap_valid_v": 1.979999647967,
+            "snap_bit_v": 1.979989908978,
+            "snap_v": {
+              "bit": 1.979989908978,
+              "valid": 1.979999647967,
+              "bit1": 1.979999315709,
+              "bit2": 0.000404248980562,
+              "bit3": 1.980002386663,
+              "bit4": 0.0004032550231758
+            },
+            "total_uw": 493.4125559090178,
+            "helper_uw": 493.41255590910004,
+            "gate_window_uw": 473.289753566124,
+            "pregate_uw": 317.642748507612
+          }
+        }
+      }
+    },
+    "gatex": {
+      "m40C": {
+        "name": "gatex-ts20u-m40C-1.98V",
+        "job_id": "klt-sim-3c33e3187a15",
+        "runner_klt_version": "0.9.0",
+        "engine_version": "47",
+        "models_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+        "netlist_sha256": "068503d1e05eb1f61a4f12f7b88506374ab275271b758ab42aeae19ba9d90787",
+        "pdk_version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+        "elapsed_s": 2942,
+        "report_status": "fail",
+        "job_outcome": "completed; verdict fail (klt exit 3)",
+        "failed_limits": [
+          "x_snap_valid"
+        ],
+        "snap_valid_status": {
+          "x_snap_valid": "fail",
+          "s_snap_valid": "pass"
+        },
+        "legs": {
+          "x": {
+            "i_rings_a": 7.472630178158e-05,
+            "i_block_a": 0.0001553389526432,
+            "rings_uw": 147.9580775275284,
+            "block_uw": 307.571126233536,
+            "rst_uw": 498.09292587713344,
+            "periods_ns": [
+              3.7680440638419994,
+              3.6280608933860004,
+              3.5016001580009997,
+              3.403357948765
+            ],
+            "xo_max_v": 2.016362683758,
+            "xo_min_v": -0.0186219980834,
+            "xo_avg_v": 0.849806800374,
+            "snap_valid_v": 1.84576436647e-07,
+            "snap_bit_v": 1.979999966829,
+            "snap_v": {
+              "bit": 1.979999966829,
+              "valid": 1.84576436647e-07,
+              "bit1": 1.979999992442,
+              "bit2": 1.979999994977,
+              "bit3": 1.18049327182e-07,
+              "bit4": 1.817117254928e-07
+            },
+            "total_uw": 455.5292037610644,
+            "helper_uw": 455.529203761,
+            "gate_window_uw": 437.330780950734,
+            "pregate_uw": 308.668248518454
+          },
+          "s": {
+            "i_rings_a": 8.739577594379e-05,
+            "i_block_a": 9.36737698239e-05,
+            "rings_uw": 173.0436363687042,
+            "block_uw": 185.474064251322,
+            "rst_uw": 406.210143763809,
+            "periods_ns": [
+              1.6008957043922998,
+              1.5203488932166997,
+              1.4500932408559999,
+              1.3789886965371
+            ],
+            "xo_max_v": 2.130184909858,
+            "xo_min_v": -0.2341586123994,
+            "xo_avg_v": 0.9254322802182,
+            "snap_valid_v": 1.979999991616,
+            "snap_bit_v": 1.980014135786,
+            "snap_v": {
+              "bit": 1.980014135786,
+              "valid": 1.979999991616,
+              "bit1": 1.980003006486,
+              "bit2": 1.980001382078,
+              "bit3": 3.782701938622e-06,
+              "bit4": 1.980000439805
+            },
+            "total_uw": 358.5177006200262,
+            "helper_uw": 358.51770061999997,
+            "gate_window_uw": 328.75727928674394,
+            "pregate_uw": 184.4630990118576
+          }
+        }
+      },
+      "125C": {
+        "name": "gatex-ts20u-125C-1.98V",
+        "job_id": "klt-sim-9429a1cfb988",
+        "runner_klt_version": "0.9.0",
+        "engine_version": "47",
+        "models_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+        "netlist_sha256": "068503d1e05eb1f61a4f12f7b88506374ab275271b758ab42aeae19ba9d90787",
+        "pdk_version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+        "elapsed_s": 2567,
+        "report_status": "pass",
+        "job_outcome": "completed (klt exit 0)",
+        "failed_limits": [],
+        "snap_valid_status": {
+          "x_snap_valid": "pass",
+          "s_snap_valid": "pass"
+        },
+        "legs": {
+          "x": {
+            "i_rings_a": 7.446488284154e-05,
+            "i_block_a": 0.0001689289603076,
+            "rings_uw": 147.4404680262492,
+            "block_uw": 334.479341409048,
+            "rst_uw": 513.8880219139195,
+            "periods_ns": [
+              5.262162146685,
+              5.012430845367,
+              4.793639781166999,
+              4.616973702263
+            ],
+            "xo_max_v": 1.998513502859,
+            "xo_min_v": -0.01121075879721,
+            "xo_avg_v": 0.9482997321243,
+            "snap_valid_v": 1.979999657963,
+            "snap_bit_v": 0.0003825428115621,
+            "snap_v": {
+              "bit": 0.0003825428115621,
+              "valid": 1.979999657963,
+              "bit1": 1.979999671088,
+              "bit2": 1.979999654963,
+              "bit3": 1.979999673575,
+              "bit4": 0.0004054655049443
+            },
+            "total_uw": 481.9198094352972,
+            "helper_uw": 481.9198094353,
+            "gate_window_uw": 472.68453068298,
+            "pregate_uw": 334.50742111465803
+          },
+          "s": {
+            "i_rings_a": 8.769616518172e-05,
+            "i_block_a": 0.0001258186865082,
+            "rings_uw": 173.6384070598056,
+            "block_uw": 249.12099928623604,
+            "rst_uw": 458.80405276380844,
+            "periods_ns": [
+              2.3853835837219997,
+              2.227689468096,
+              2.0845598473319997,
+              1.9484578098729997
+            ],
+            "xo_max_v": 2.073464106564,
+            "xo_min_v": -0.1212062956881,
+            "xo_avg_v": 0.9758743385705,
+            "snap_valid_v": 1.979999647967,
+            "snap_bit_v": 0.0004012364240763,
+            "snap_v": {
+              "bit": 0.0004012364240763,
+              "valid": 1.979999647967,
+              "bit1": 1.979999841884,
+              "bit2": 1.979999639365,
+              "bit3": 1.98000075651,
+              "bit4": 0.0004047074949662
+            },
+            "total_uw": 422.7594063460416,
+            "helper_uw": 422.7594063461,
+            "gate_window_uw": 395.125732241658,
+            "pregate_uw": 248.495504763726
+          }
+        }
+      }
+    }
+  },
+  "author": "loom-doctor@sky130-trng",
+  "timestamp_utc": "2026-12-07T02:19:00.193916+00:00",
+  "repo_sha": "1e19af50",
+  "repo_dirty": false
+}

@@ -8,8 +8,10 @@ model only.
 
 **This is a sensitivity bound, not a lifetime prediction.** Nothing in this slug converts a
 threshold offset into a time, voltage, duty cycle or temperature, ratifies a lifetime or a
-guard band, or changes a spec. Any such decision is an operator decision record
-(see `spec/README.md`).
+guard band, or changes a spec. The operator ruled on 2026-10-15 (#262, decided): the operating
+point is nominal-only for aging, and end-of-life qualification requires a reliability-backed
+mission profile and a Vth guard band
+([October 15 ruling](https://github.com/2AMLogic/sky130-trng/issues/262#issuecomment-6202634084)).
 
 | File | Role |
 |---|---|
@@ -86,7 +88,11 @@ not numerical noise). The
 integrity pins stay hash-exact: the committed
 `.calibration.json`'s own sha256 and all 216 `source_rows.*.row_sha256` pins (under its
 `entries`) are compared with `==` on a SHA-256 against the record's own committed rows; no
-tolerance bridges a hash, and a tampered artifact or row still fails closed.
+tolerance bridges a hash, and a tampered artifact or row still fails closed. Each response's
+own input digest is gated the same way (issue #796): `provenance.input.content_hash` must
+equal the sha256 of the committed netlist *and* the plan's `netlist_sha256` — all three, no
+fallback — so a response filed against another deck fails `--check` even when the stored
+netlist still regenerates byte-identically; the request and all three digests go to stderr.
 
 `--emit-record` refuses to mint a grid record unless a PASSing controls record exists, the generator
 hashes match it, every one of the 222 keys is present exactly once, every row is usable, and every
@@ -125,12 +131,17 @@ zero-shift row, only the ring periods move); only the latter resolves the period
 | `records/20261113-150554-fb302c35.*` (+ `.calibration.json`) | the same grid re-reduced under DR-0005's own lock-proximity convention (issue #467); `Supersedes: 20261010-175052-7e279ab`. **Replay this one.** |
 | `records/20261010-175419-7e279ab.*` | matched-seed behavioral replay (108 streams, model output). Carries no lock-proximity field; not superseded |
 
-Headline (see the records for the tables): a 60 mV common-mode shift slows the ring by +9.9 % to +31 %
+Headline (see the records for the tables): a 60 mV common-mode shift -- the outer stress point of
+this sensitivity sweep, not a guard band -- slows the ring by +9.9 % to +31 %
 across the PVT grid; DR-0003's 1.036 `Q` margin is exhausted within 3-8 mV of common-mode shift at every grid
 point (period term only); the model-derived `H` bound crosses DR-0004's `H = 0.5` evaluation floor within 60 mV
 at 3 of 27 grid points; the closest small-rational approach stays above 6 % (6.15 % under DR-0005's own
-convention; the superseded record reported 6.55 % -- see below). The follow-up decision request is
-issue #262; nothing in `spec/` is changed here.
+convention; the superseded record reported 6.55 % -- see below). Issue #262 is decided (operator ruling,
+2026-10-15): the operating point is nominal-only for aging, and end-of-life qualification requires a
+reliability-backed mission profile and a Vth guard band; the ruling sets neither a numerical guard band nor a
+lifetime and authorizes no resizing
+([October 15 ruling](https://github.com/2AMLogic/sky130-trng/issues/262#issuecomment-6202634084));
+nothing in `spec/` is changed here.
 
 ## DR-0005 lock-proximity correction (issue #467)
 
@@ -220,15 +231,16 @@ How to read it:
   record from its **own** raw responses, and the byte moves do not touch those
   replay legs: the controls record's own `--check` passes, and the documented
   replay `--check records/20261113-150554-fb302c35.json` still reports
-  rows/summary, calibration artifact and "netlists regenerate byte-identically"
-  all MATCH. Since DR-0019
+  matching rows/summary and calibration, byte-identical netlist regeneration
+  and agreement among the response, stored netlist and plan digests. Since DR-0019
   (`spec/decision-records/DR-0019-provenance-pin-exit-contract.md`, resolving
   issue #528), the provenance pins are **reported, not gated**: that replay
   still prints `generator hashes: DIFFER` -- the record pins the pre-#492
-  `aging.py` bytes -- and exits 0, because `check()`'s exit folds only the
-  rows/summary, calibration, netlist-regeneration and manifest legs;
-  byte-identical netlist regeneration (`ok_gen`) is the leg that gates, which
-  is what the refusal message already tells the reader to run.
+  `aging.py` bytes -- and exits 0 because all five replay checks pass:
+  rows/summary, calibration, byte-identical netlist regeneration, input
+  digest agreement and manifest coverage. The regeneration check (`ok_gen`)
+  verifies that the current generator still produces the stored netlists
+  byte-for-byte, which is what the refusal message asks the reader to check.
   `--supersede` never applied the byte pin, because it re-reduces committed
   responses rather than admitting fresh simulation. The pin is restored whenever
   the controls campaign is next re-run for a study extension.

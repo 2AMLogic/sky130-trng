@@ -99,6 +99,7 @@ flow/build/
 .loom/account-health.json
 .loom/account-health.lock
 .loom/account-ranking.codex
+.loom/codex-quota-releases.json
 .loom/CANARY
 .loom/*.log
 .loom/*.sock
@@ -107,6 +108,7 @@ flow/build/
 .loom/.install.lock
 .loom/logs/
 .loom/.resync-in-progress
+.loom/.*-*-started
 .loom/gh-config/
 .loom/gh-config.*/
 .loom/gh-config-*/
@@ -114,12 +116,19 @@ flow/build/
 .loom/gh-config-by-owner.*/
 .loom/gh-config-by-owner-*/
 /.loom-local/
+/node_modules/
+/pnpm-lock.yaml
 # <<< loom-managed <<<
 # issue #236: retained OpenROAD logs and per-corner audit logs are committed evidence.
 !sim/digital-electrical-repair/runs/**/*.log
 
 # issue #250: transient scratch of the final-route electrical audit
 .audit-tmp-*/
+# issue #702: the two-word synthesis run's outputs are artifact-store bytes
+# (manifests/artifacts/digital-synthesis-20261123-212218-18490379.manifest.json),
+# restored before P&R with `klt artifact get --all -o <repo> <that manifest>`;
+# committing a stored object fails sim/bin/check_artifact_manifests.py.
+sim/digital-synthesis/runs/20261123-212218-18490379/
 
 # issue #174: the 15 MB plain netlist and the per-request inlined decks are
 # regenerated deterministically (make-netlist.py / make-requests.py); the
@@ -135,3 +144,20 @@ sim/post-layout-whole-block/**/corners/*/netlist.cir
 # both in the request's plan.json); the committed form of the realised model
 # is runs/20261114-gate-model-full/gate-model.cir.gz.
 sim/post-layout-whole-block/corners/*/gate-model.cir
+# issue #604: the per-request inlined decks (design + PEX libraries + the
+# derived stimulus) are regenerated deterministically by
+# sim/post-layout-sampler-core/make-ts20u-requests.py; the committed form is
+# the request/plan pair plus the sha256 in plan.json (whole-block #174 pattern).
+sim/post-layout-sampler-core/corners/*/netlist.cir
+
+# Repo Skills machine-local install metadata (absolute source path + timestamp)
+.claude/skills/repo/.install-local.json
+
+# Repo Skills Codex-side machine-local install metadata (never committed)
+.agents/skills/repo/.install-local.json
+
+# issue #921: the sizing study request decks (probe and Ts = 20 us) are
+# regenerated deterministically by sim/sampler-core-sizing-study/make-probe-requests.py
+# and make-ts20u-requests.py; the committed form is the request/plan/report
+# triple plus the sha256 in plan.json (issue #604 pattern).
+sim/sampler-core-sizing-study/corners/*/netlist.cir
