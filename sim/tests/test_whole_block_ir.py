@@ -17,10 +17,8 @@ What this pins, and why each would rot silently:
 * the independent checks: KCL and the path sum of I*R against the solved
   node voltages on a hand-built three-node network (exact), and the same
   check catching a tampered branch current;
-* the Ts = 20 us power terms from one measured point: the W1 sum, the
-  sampler clock-term bound, the missing digital switching term, and the
-  verdict (a measured failure is ``fail``; a pass of the measured terms
-  alone is ``pass_measured_terms_only``, never a whole-block pass);
+* scenario identity, verified full-stack pad membership, source PDK stamp,
+  per-corner leakage mapping and collision-safe record publication;
 * the committed ``measured-currents.json``: every point's W1 / W2 sums and
   powers recompute from its five rails, the ground return is within 0.01 %
   of the W2 rail sum, and the worst W1 point is ff / 125 C / 1.98 V.
@@ -31,13 +29,16 @@ request (``.github/workflows/ci.yml``). Nothing skips.
 from __future__ import annotations
 
 import gzip
+import io
 import hashlib
 import importlib.util
 import json
 import math
 import sys
+import tarfile
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
@@ -296,22 +297,61 @@ class IndependentChecks(unittest.TestCase):
 
 
 class PowerTerms(unittest.TestCase):
-    def test_ts20us_terms_fail_and_pass_measured_only(self):
-        self.assertEqual(R.ts20us_terms(ROW)["verdict"], "fail")
-        t = R.ts20us_terms(SMALL)
-        self.assertAlmostEqual(t["analog_and_digital_idle_w"], 1.4e-4 * 1.8)
-        i_clk = 0.5e-4 - R.CLOCK_TERM_BOUND_DUTY * 1.0e-4
-        self.assertAlmostEqual(t["sampler_clock_current_10mhz_a"], i_clk)
-        self.assertAlmostEqual(t["sampler_clock_term_bound_w"], i_clk * 100.0 / R.TS_TARGET_NS * 1.8)
-        self.assertIsNone(t["digital_switching_w"])
-        self.assertEqual(t["verdict"], "pass_measured_terms_only")
-        hot = SMALL | {"currents": SMALL["currents"] | {"vdd_w1_a": 2.4e-4}}
-        t = R.ts20us_terms(hot)
-        self.assertAlmostEqual(t["measured_total_w"], t["analog_and_digital_idle_w"] + t["sampler_clock_term_bound_w"])
-        self.assertEqual(t["verdict"], "fail")
-        flat = SMALL | {"currents": SMALL["currents"] | {"vdd_w2_a": 0.1e-4}}
-        self.assertEqual(R.ts20us_terms(flat)["sampler_clock_term_bound_w"], 0.0)
-        self.assertEqual(R.ts20us_terms(ROW, target_w=1e-9)["verdict"], "fail")
+    def test_active_period_uses_both_phases_and_rejects_a_different_deck(self):
+        experiment = _load("active-period")
+        with tempfile.TemporaryDirectory() as tmp:
+            grid = Path(tmp)
+            source = [f"Ven{i} en{i} 0 PULSE(0 1.8 5n 100p 100p 1u 2u)" for i in range(1, 5)]
+            source += ["Vrstn rst_n 0 PULSE(0 1.8 300n 100p 100p 10u 20u)",
+                       "Vclk clk 0 PULSE(0 1.8 320n 100p 100p 49.8n 100n)", ".save clk"]
+            netlist = grid / "netlist.cir"
+            netlist.write_text("\n".join(source))
+            pvt = {"process": ["ff"], "temperature_c": [125.0],
+                   "supply_v": {"V" + r: [1.98] for r in experiment.SUPPLIES}}
+            (grid / "request.json").write_text(json.dumps({"netlist": netlist.name, "options": {},
+                                                           "batch": {}, "corners": pvt}))
+            (grid / "plan.json").write_text(json.dumps({"netlist_sha256": R.sha256_file(netlist), "corners": pvt}))
+            req, deck = experiment.prepare(grid, 100)
+            self.assertEqual(deck.count("30u 60u)"), 5)
+            self.assertIn("9959.9n 20u)", deck)
+            self.assertEqual(req["analysis"]["args"], "100p 20321n")
+            measures = {m["name"]: m["spice"] for m in req["measurements"]}
+            self.assertIn("FROM=320n TO=20320n", measures["i_vdd_cycle"])
+            self.assertIn("FROM=320n TO=10280n", measures["i_vdd_high"])
+            self.assertIn("FROM=10280n TO=20320n", measures["i_vdd_low"])
+            output = grid / "output"
+            output.mkdir()
+            (output / "netlist.cir").write_text(deck)
+            (output / "request.json").write_text(json.dumps(req))
+            corner_deck = output / "run/ff/corner.cir"
+            corner_deck.parent.mkdir(parents=True)
+            cards = [*measures.values(), "tran " + req["analysis"]["args"]]
+            corner_deck.write_text("\n".join(cards))
+            results = [{"name": name, "status": "pass", "value":
+                        1.8 if name.startswith("min_") else 5e-4 if name.startswith("i_vss") else -1e-4}
+                       for name in measures]
+            corner = {"status": "pass", "process": "ff", "temperature_c": 125.0,
+                      "supply_v": {k: v[0] for k, v in pvt["supply_v"].items()}, "measurements": results}
+            env = {"netlist_sha256": experiment.sha256_text(deck), "models_lib_sha256": "library",
+                   "engine_build": {"binary_sha256": "engine"}, "engine_version": "47"}
+            report = {"status": "pass", "environment": env, "corners": [corner],
+                      "provenance": {"klt_version": "test", "pdk": {"version": "stamp"}}}
+            report_path = output / "report.json"
+            report_path.write_text(json.dumps(report))
+            observed = experiment.reduce_report(grid, output, req, deck)
+            self.assertAlmostEqual(observed["phase_power_uw"]["cycle"], 990)
+            self.assertIsNone(observed["measured_digital_switching_uw"])
+            corner_deck.write_text("\n".join(cards).replace("TO=20320n", "TO=870n"))
+            with self.assertRaisesRegex(ValueError, "measurement windows"):
+                experiment.reduce_report(grid, output, req, deck)
+            corner_deck.write_text("\n".join(cards))
+            next(m for m in results if m["name"] == "min_rst_n")["value"] = 0.0
+            report_path.write_text(json.dumps(report))
+            with self.assertRaisesRegex(ValueError, "reset/enable"):
+                experiment.reduce_report(grid, output, req, deck)
+            netlist.write_text(deck)
+            with self.assertRaisesRegex(ValueError, "hash|differs"):
+                experiment.prepare(grid, 100)
 
     def test_committed_table_recomputes(self):
         table = json.loads((IR / "measured-currents.json").read_text())
@@ -329,10 +369,6 @@ class PowerTerms(unittest.TestCase):
         self.assertEqual(worst["point"], "ff/125C/1.98V")
         self.assertAlmostEqual(worst["sum_w1_a"], 336.3786e-6, delta=1e-10)
         self.assertAlmostEqual(worst["p_w1_w"] * 1e6, 666.03, delta=0.01)
-        fails = {r["point"] for r in table["points"] if R.ts20us_terms(r)["verdict"] == "fail"}
-        self.assertEqual(fails, {"ff/-40C/1.98V", "ff/125C/1.98V", "tt/125C/1.98V"})
-        for r in table["points"]:
-            self.assertIsNone(R.ts20us_terms(r)["digital_switching_w"])
 
     def test_collect_refuses_hash_and_count_mismatch(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -361,6 +397,14 @@ class PowerTerms(unittest.TestCase):
                 C.collect(tmp / "rec.json", tmp / "grid")
             src["report_sha256"] = hashlib.sha256((grid / "report.json").read_bytes()).hexdigest()
             (tmp / "rec.json").write_text(json.dumps(rec))
+            # A fresh manifest restore has one tar.gz and a Markdown companion per run.
+            data = (grid / "report.json").read_bytes()
+            (grid / "report.json").unlink()
+            with tarfile.open(grid.with_suffix(".tar.gz"), "w:gz") as tar:
+                info = tarfile.TarInfo("grid-x/report.json")
+                info.size = len(data)
+                tar.addfile(info, io.BytesIO(data))
+            (grid.parent / "grid-x.md").write_text("summary")
             out = C.collect(tmp / "rec.json", tmp / "grid")
             row = out["points"][0]
             self.assertEqual(row["currents"]["vdd_w1_a"], 1e-6)
@@ -370,6 +414,58 @@ class PowerTerms(unittest.TestCase):
 
 
 class CommittedEvidence(unittest.TestCase):
+    def test_solver_specs_can_be_opened_at_their_recorded_paths(self):
+        for s in IR.glob("summary.*.json"):
+            spec = json.loads(s.read_text())["spec"]
+            self.assertEqual(R.sha256_file(IR / spec["path"]), spec["sha256"], s)
+
+    def test_flat_and_corner_decks_and_leakage_views(self):
+        report = json.loads((REPO / "signoff/characterization-report.json").read_text())
+        evidence = next(r for r in report["rows"] if r["parameter"] == "Power")["evidence"][1]
+        record = json.loads((REPO / evidence["record_path"]).read_text())["reduction"]
+        with gzip.open(IR.parent / "trng_whole.sim.spice.gz", "rb") as f:
+            self.assertEqual(C.sha256_bytes(f.read()), record["inputs"]["flat_whole_netlist_sha256"])
+        src = json.loads((IR.parent / "records/20261201-034131-ca14b027.json").read_text())["reduction"]
+        hashes = {s["dir"]: s["netlist_sha256"] for s in src["sources"]}
+        producer = _load("record-308")
+        for point in record["points"]:
+            self.assertEqual(point["coupled_grid_deck_sha256"], hashes[point["source"]])
+            mapping = producer.deck_row(point["process"], point["temp_c"], point["vdd_v"])
+            self.assertEqual(point["digital_leakage_estimate"]["view"], mapping["liberty_corner"])
+        cold = next(p for p in record["points"] if p["point"] == "ff/-40C/1.62V")
+        self.assertAlmostEqual(cold["digital_leakage_estimate"]["leakage_uw"] * 1000, 2.3347, places=3)
+
+    def test_duplicate_id_preserves_both_record_files(self):
+        producer = _load("record-308")
+        # Test the normal CLI publication path without requiring a PDK for the Liberty sum.
+        with tempfile.TemporaryDirectory() as tmp:
+            rid = producer.SUPERSEDES
+            src = IR.parent / "records" / rid
+            root = Path(tmp)
+            pair = [root / (rid + ext) for ext in (".md", ".json")]
+            for dst in pair:
+                dst.write_bytes(src.with_suffix(dst.suffix).read_bytes())
+            before = [R.sha256_file(p) for p in pair]
+            rec = json.loads(pair[1].read_text())
+            with mock.patch.object(producer, "build", return_value=rec), mock.patch.object(producer, "render_md", return_value="changed"):
+                rc = producer.main(["--record-id", rid, "--timestamp", rec["timestamp_utc"], "--out-dir", tmp])
+            self.assertNotEqual(rc, 0)
+            self.assertEqual([R.sha256_file(p) for p in pair], before)
+
+    def test_full_stack_connectivity_requires_pad_on_the_enclosing_solved_island(self):
+        classifier = _load("island-classify")
+        full = json.loads((IR / "summary.pads-only.full-stack.json").read_text())
+        met = json.loads((IR / "summary.pads-only.measured.json").read_text())
+        box = met["islands"]["vdd"][1]["bbox_um"]
+        self.assertEqual(classifier.full_stack_connection(full, box), ("vdd#0", True))
+        net = next(n for n in full["ir_drop_nets"] if n["net"] == "vdd")
+        net["pad_count"] = 0
+        net["islands"][0].update(solved=False, unsolved_reason="no_pad")
+        full["pads"] = [p for p in full["pads"] if p["net"] != "vdd"]
+        self.assertEqual(classifier.full_stack_connection(full, box), ("vdd#0", False))
+        net["islands"][0].update(solved=True, unsolved_reason=None)
+        self.assertEqual(classifier.full_stack_connection(full, box), ("vdd#0", None))
+
     def test_archived_assumed_load_outputs_untouched(self):
         """The historical assumed-loads outputs stay byte-stable (append-only)."""
         s = json.loads((IR / "summary.json").read_text())
@@ -387,7 +483,11 @@ class CommittedEvidence(unittest.TestCase):
         self.assertTrue(s["partial"])
         self.assertEqual(s["load_case"]["point"], "ff/125C/1.98V")
         self.assertEqual(s["load_case"]["window"], "w1")
-        self.assertTrue(s["em_limits"]["pin_verified"])
+        self.assertFalse(s["em_limits"]["pin_verified"])
+        self.assertTrue(s["em_limits"]["installed_open_pdks"].startswith("f6eeac7"))
+        for area in ("layout", "sim"):
+            pin = json.loads((REPO / area / "pdk.json").read_text())["open_pdks_commit"]
+            self.assertEqual(s["em_limits"]["repository_open_pdks"][area], pin)
         self.assertEqual(s["em_limits"]["limits"]["met1"]["tj_c"], 90.0)
         self.assertNotEqual(s["em_verdict"]["status"], "fail")
         self.assertTrue(s["warnings_unsolved"])

@@ -7,9 +7,9 @@ is quiet throughout. Average both clock phases and their edges over exactly
 one 20 us period starting at the first rising edge (320 ns).
 """
 import argparse
+import json
 import math
 import sys
-import json
 from pathlib import Path
 
 BLOCK = Path(__file__).resolve().parents[1]
@@ -78,6 +78,14 @@ def reduce_report(grid, output, request, deck):
         raise ValueError("active-period deck hash mismatch")
     if json.loads((output / "request.json").read_text()) != request:
         raise ValueError("active-period request mismatch")
+    # klt reports measurement names but omits their time intervals. Verify the
+    # runner's generated analysis and measurement cards before using the means.
+    executed, = (output / "run").glob("*/corner.cir")
+    cards = executed.read_text().splitlines()
+    expected = [m["spice"] for m in request["measurements"]]
+    if ([line for line in cards if line.startswith(".meas ")] != expected
+            or [line for line in cards if line.startswith("tran ")] != ["tran " + request["analysis"]["args"]]):
+        raise ValueError("executed transient or measurement windows differ from request")
     plan = json.loads((grid / "plan.json").read_text())
     pvt = plan["corners"]
     voltages = {k: v[0] for k, v in pvt["supply_v"].items()}
@@ -109,6 +117,7 @@ def reduce_report(grid, output, request, deck):
             "phase_power_uw": powers, "measured_digital_leakage_uw": None, "measured_digital_switching_uw": None,
             "regenerated_grid_deck_sha256": plan["netlist_sha256"], "active_deck_sha256": digest,
             "request_sha256": sha256_file(output / "request.json"), "report_sha256": sha256_file(path),
+            "executed_corner_deck_sha256": sha256_file(executed),
             "klt": report["provenance"]["klt_version"], "pdk": report["provenance"]["pdk"]["version"],
             "model_library_sha256": env["models_lib_sha256"], "ngspice": env["engine_version"],
             "ngspice_binary_sha256": env["engine_build"]["binary_sha256"]}

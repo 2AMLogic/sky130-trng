@@ -88,6 +88,7 @@ def build(record_id: str | None = None, ts: str | None = None, ir_dir: Path = IR
     verdict, detail, covered = grade(periods, TARGET_UW)
     if len(covered) != len(periods):
         raise ValueError("invalid full-period power measurement")
+
     def nets(s):
         return [{k: v for k, v in n.items() if k != "islands"} | {
             "islands": [{kk: i.get(kk) for kk in ("island_id", "solved", "unsolved_reason", "current_a", "pad_current_a",
@@ -158,9 +159,9 @@ def build(record_id: str | None = None, ts: str | None = None, ir_dir: Path = IR
                 "measured_currents_json_sha256": table_sha,
                 "summary_measured_loads_sha256": sha256_file(ir_dir / "summary.measured-loads.json"),
                 "summary_measured_loads_port_sha256": sha256_file(ir_dir / "summary.measured-loads.port.json"),
-                "summary_measured_loads_w2_sha256": sha256_file(w2_p) ,
+                "summary_measured_loads_w2_sha256": sha256_file(w2_p),
                 "summary_pads_only_measured_sha256": sha256_file(ir_dir / "summary.pads-only.measured.json"),
-                "summary_pads_only_full_stack_sha256": sha256_file(full_pads_p) ,
+                "summary_pads_only_full_stack_sha256": sha256_file(full_pads_p),
                 "summary_measured_loads_full_stack_sha256": sha256_file(full_loads_p) if full_loads else None,
                 "island_classification_sha256": sha256_file(ir_dir / "island-classification.json"),
                 "bridge_check_sha256": sha256_file(ir_dir / "bridge-check.json"),
