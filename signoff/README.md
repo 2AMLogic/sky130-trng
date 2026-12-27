@@ -31,11 +31,14 @@ local-mismatch Monte Carlo record, consistent with DR-0010 row 3 holding it
 open on #221).
 
 The two-word design meets five of the ten characterization targets. Raw rate,
-Raw min-entropy per bit and Interface are unmet. The Interface row is met at
-RTL and on both mappings since the #909 repair (the always-ready receiver
-takes all three words on each path and each register-pop collision delivers
-every word once); it is unmet on the committed route, which predates the
-repair and differs from the corrected model on 121 of 10,657 cycles. Area awaits two-word
+Raw min-entropy per bit and Interface are unmet. The committed Interface records
+show the #909 repair passing at RTL and on both mappings (the always-ready
+receiver takes all three words on each path and each register-pop collision
+delivers every word once). They predate the #1002 fix (no conditioned stream
+transfer on the edge that trips a health test): the #909 mappings passed their
+original suite, and mapped conformance to #1002 is outstanding. The row is unmet
+on the committed route, which predates #909 and differs from the #909 model on
+121 of 10,657 cycles. Area awaits two-word
 composition of the two-word macro (#703; routed in #702). Power awaits whole-block active power
 (#308), although the estimated standby draw meets DR-0018. Operating envelope
 covers the six combining-deck supply/temperature points. Quality covers raw

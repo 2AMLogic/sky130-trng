@@ -314,6 +314,22 @@ class Committed(unittest.TestCase):
             self.assertEqual(config["netlist_content_hash_input"], MAPPED_RTL_SHA256)
         self.assertEqual(equiv["cycles"], 10657)
 
+    def test_interface_presents_pre_1002_mappings_as_historical(self):
+        # the mappings' zero mismatches are valid for the RTL they were made
+        # from only; the committed report must not read as current conformance
+        self.assertNotEqual(committed_rtl_sha256(), MAPPED_RTL_SHA256,
+                            "the committed RTL is the mapped one again: drop the "
+                            "historical qualification and this test")
+        report = (REPO / "signoff/characterization-report.md").read_text()
+        section = report.split("### Interface:")[1].split("\n### ")[0]
+        self.assertIn("mapped netlists of the #909 RTL", section)
+        self.assertIn("passed their original directed suite", section)
+        self.assertIn("mapped conformance to #1002", section)
+        self.assertIn("OUTSTANDING", section)
+        self.assertNotIn("current model", section)
+        summary = " ".join((REPO / "signoff/README.md").read_text().split())
+        self.assertIn("mapped conformance to #1002 is outstanding", summary)
+
     def test_interface_requires_raw_access_and_conditioned_suppression(self):
         entries = [e for e in cr.EVIDENCE["Interface"] if e["field"].startswith("health_trip_reads.")]
         self.assertEqual(len(entries), 2)
