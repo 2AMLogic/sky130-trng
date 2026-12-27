@@ -14,8 +14,8 @@ that DR-0004 (the digital section architecture) depends on. Following
 rather than part of a pytest suite -- this repository has no pytest
 configuration.
 
-The streaming-port classes at the end (issue #909) and the alarm-clear class
-after them (issue #1003) also replay their stimulus through
+The streaming-port and alarm-clear tests (issues #909, #1002 and #1003)
+also replay their stimulus through
 ``digital/rtl/trng_digital.v`` with Icarus Verilog and skip when
 ``iverilog``/``vvp`` are not installed.
 """
@@ -29,6 +29,7 @@ import tempfile
 import unittest
 import zlib
 from pathlib import Path
+from unittest.mock import patch
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "digital"))
@@ -408,7 +409,11 @@ STREAM_SEED = 20260905
 STREAM_RAW_WORDS = [0xBA463973, 0x94769F5B, 0xBD70D1A4]
 STREAM_COND_WORDS = [0x5118E124, 0x93D29317, 0xC0ACF36B]
 FIFO_LEVELS = (0xF << rm.ST_RAW_LEVEL_SHIFT) | (0xF << rm.ST_COND_LEVEL_SHIFT)
-GATE_FLUSH_PHASE = "stream transfer in the same cycle as a gate flush and a DATA read (#909)"
+# Issue #1002: the equivalence program induces an RCT trip with the receiver
+# ready, with and without a coincident DATA read. The gate flush on that edge
+# discards every waiting conditioned word, so neither phase holds a handshake.
+TRIP_EDGE_PHASES = ("no stream transfer on the RCT trip edge, with a DATA read (#1002)",
+                    "no stream transfer on the RCT trip edge, receiver ready (#1002)")
 
 
 def stream_stimulus(conditioned: bool) -> tuple[list[tuple], list[int]]:
@@ -445,6 +450,16 @@ def received(trace: list[str], cycles: list[tuple]) -> list[int]:
     return [int(line.split()[2], 16)
             for line, c in zip(trace, cycles, strict=True)
             if int(line.split()[1]) and c[6]]
+
+
+def model_and_rtl_traces(case, cycles: list[tuple]):
+    """The model trace, then the RTL trace (``case`` skips without a simulator)."""
+    yield "model", rtl_cosim.model_trace(cycles)
+    if not IVERILOG:
+        case.skipTest("iverilog/vvp required for the RTL trace")
+    with tempfile.TemporaryDirectory() as td:
+        trace, _ = rtl_cosim.rtl_trace(cycles, Path(td))
+    yield "RTL", trace
 
 
 class TestAlwaysReadyStreamingReceiver(unittest.TestCase):
@@ -499,8 +514,9 @@ class TestAlwaysReadyStreamingReceiver(unittest.TestCase):
         self.assertEqual(reads[rm.DATA], [0] * 4)
 
     def test_directed_program_streams_through_each_coincident_flush(self):
-        # The equivalence program's #909 phases only mean something if the
-        # transfer really does coincide with the flush; pin that, per phase.
+        # The equivalence program's #909 flush phases only mean something if
+        # the transfer really does coincide with the flush; pin that, per
+        # phase.
         cycles, phases = rtl_cosim.build_program(rtl_cosim.DEFAULT_SEED)
         trace = rtl_cosim.model_trace(cycles)
         handshakes = {i for i, line in enumerate(trace)
@@ -512,75 +528,140 @@ class TestAlwaysReadyStreamingReceiver(unittest.TestCase):
 
         always = "always-ready receiver, conditioned FIFO starting empty (#909)"
         self.assertEqual(len(handshakes_in(always)), 3)
-        for name, (bit, valid, we) in (
-                ("stream transfer in the same cycle as an OUT_MODE switch (#909)", (0, 0, 1)),
-                ("stream transfer in the same cycle as SOFT_RST (#909)", (0, 0, 1)),
-                (GATE_FLUSH_PHASE, (1, 1, 0))):
+        for name in ("stream transfer in the same cycle as an OUT_MODE switch (#909)",
+                     "stream transfer in the same cycle as SOFT_RST (#909)"):
             with self.subTest(phase=name):
                 (cycle,) = handshakes_in(name)
                 c = cycles[cycle]
-                self.assertEqual((c[0], c[1], c[3]), (bit, valid, we))
-        gate = handshakes_in(GATE_FLUSH_PHASE)[0]
-        # the tripping sample landed on the handshake cycle: alarm clear
-        # before the edge, raised after it
-        self.assertEqual((trace[gate].split()[3], trace[gate + 1].split()[3]), ("0", "1"))
+                self.assertEqual((c[0], c[1], c[3]), (0, 0, 1))
 
-    def _traces(self, cycles):
-        """The model trace, then the RTL trace (skipped without a simulator)."""
-        yield "model", rtl_cosim.model_trace(cycles)
-        if not IVERILOG:
-            self.skipTest("iverilog/vvp required for the RTL trace")
-        with tempfile.TemporaryDirectory() as td:
-            trace, _ = rtl_cosim.rtl_trace(cycles, Path(td))
-        yield "RTL", trace
-
-    def test_conditioned_data_read_on_the_health_trip_edge(self):
+    def test_directed_program_counts_no_transfer_on_the_gate_flush_edge(self):
+        # The #1002 phases only mean something if a word is waiting and the
+        # receiver really is ready on the tripping edge; there the conditioned
+        # stream shows no valid from that edge on, and the phase holds no
+        # handshake.
         cycles, phases = rtl_cosim.build_program(rtl_cosim.DEFAULT_SEED)
-        start, end = next((s, e) for name, s, e in phases if name == GATE_FLUSH_PHASE)
-        (trip,) = (i for i in range(start, end) if cycles[i][6])
-        # Prime registered readback with ID so zero cannot be a stale bus value.
-        cycles = cycles[:trip] + [(0, 0, rm.ID, 0, 1, 0, 0),
-                                  (1, 1, rm.DATA, 0, 1, 0, 1),
-                                  (0, 0, 0, 0, 0, 0, 0)]
+        trace = rtl_cosim.model_trace(cycles)
+        for name in TRIP_EDGE_PHASES:
+            with self.subTest(phase=name):
+                start, end = next((s, e) for n, s, e in phases if n == name)
+                valid = [int(line.split()[1]) for line in trace[start:end]]
+                ready = [i - start for i in range(start, end) if cycles[i][6]]
+                self.assertEqual(len(ready), 2)          # the tripping edge, then the cycle after
+                trip = ready[0]
+                self.assertEqual(cycles[start + trip][:2], (1, 1))
+                self.assertEqual(valid[trip - 1], 1)     # a word was waiting, receiver not ready
+                self.assertEqual(valid[trip:], [0] * (end - start - trip))
+                # alarm clear before the edge, raised after it
+                self.assertEqual((trace[start + trip].split()[3], trace[start + trip + 1].split()[3]),
+                                 ("0", "1"))
+                self.assertFalse(any(v and c[6] for v, c in zip(valid, cycles[start:end])))
+
+
+class TestHealthTripEdge(unittest.TestCase):
+    """Issue #1002: on the edge that trips a health test the conditioned
+    stream shows no valid, with or without a coincident ``DATA`` read, so
+    the receiver counts nothing; the raw stream still transfers there."""
+
+    ID_WORD = f"{rm.ID_VALUE:08x}"
+
+    @staticmethod
+    def bits(health_test: str) -> tuple[list[int], int]:
+        """``(bits, trip_bit)``: the start-up test passes, the first word
+        queues on each path, then the run-up to the trip. The receiver is not
+        ready throughout, and the returned ``trip_bit`` is the sample that
+        trips."""
+        startup = [i & 1 for i in range(params.STARTUP_SAMPLES)]
+        if health_test == "rct":
+            # alternating bits complete the first conditioned word; 80 zeros
+            # leave RCT one short, so the next zero trips
+            return (startup + [(i & 1) for i in range(params.COND_BLOCK_BITS)]
+                    + [0] * (params.C_RCT - 1)), 0
+        # apt: window 1 was the start-up test. Window 2 takes the first
+        # conditioned word's bits (reference 1), then enough matches -- a 0
+        # every 40th sample keeps RCT quiet -- for the verdict on the last
+        # sample, a 1, to trip
+        body = [1] + [(i & 1) for i in range(1, params.COND_BLOCK_BITS)]
+        assert params.STARTUP_SAMPLES == params.W_APT
+        rest = [0 if (i % 40 == 39) else 1 for i in range(params.W_APT - 1 - len(body))]
+        return startup + body + rest, 1
+
+    def stimulus(self, health_test, conditioned, data_read):
+        """``(cycles, trip index)`` for one case."""
+        bits, trip_bit = self.bits(health_test)
+        ctrl = rm.CTRL_EN | (rm.CTRL_OUT_MODE if conditioned else 0)
+        cycles = [(0, 0, rm.CTRL, 1, 0, ctrl, 0)]
+        cycles += [(b, 1, 0, 0, 0, 0, 0) for b in bits]
+        cycles += [(0, 0, rm.ID, 0, 1, 0, 0)]               # prime the readback with ID
+        # the tripping sample: the receiver is ready, with or without a DATA read
+        cycles += [(trip_bit, 1, rm.DATA if data_read else 0, 0, int(data_read), 0, 1)]
+        cycles += [(0, 0, rm.ALARM, 0, 1, 0, 0), (0, 0, 0, 0, 0, 0, 0)]
+        return cycles, len(cycles) - 3
+
+    def _check(self, health_test, conditioned, data_read):
+        cycles, trip = self.stimulus(health_test, conditioned, data_read)
+        alarm_bit = {"rct": rm.AL_RCT, "apt": rm.AL_APT}[health_test]
+        # the first raw word, LSB-first (the raw FIFO is never gated, so it
+        # filled during start-up and overflowed; its head is still word 0)
+        raw_word = sum(c[0] << i for i, c in enumerate(cycles[1:params.WORD_BITS + 1]))
+        expected_after = "00000000" if data_read else self.ID_WORD
         traces = []
-        for implementation, trace in self._traces(cycles):
+        for implementation, trace in model_and_rtl_traces(self, cycles):
             with self.subTest(implementation=implementation):
                 traces.append(trace)
-                before, after = (line.split() for line in trace[-2:])
-                self.assertEqual(before[:2], ["54524e47", "1"])  # receiver still sees valid
-                self.assertEqual(before[3:], ["0", "0", "1"])   # alarm clear, start-up done
-                # the DATA read returned 0 and the flush emptied the FIFO
-                self.assertEqual(after[:2], ["00000000", "0"])
-                self.assertEqual(after[3:5], ["1", "1"])
+                before = trace[trip].split()
+                after = trace[trip + 1].split()
+                self.assertEqual(before[0], self.ID_WORD)       # the readback was primed
+                self.assertEqual(before[3:], ["0", "0", "1"])   # alarm clear, ungated, started up
+                self.assertEqual(after[3:5], ["1", "1"])        # alarm raised, gated by the edge
+                self.assertEqual(trace[-1].split()[0], f"{alarm_bit:08x}")
+                if conditioned:
+                    # no valid on the edge: the flush discards every waiting word
+                    self.assertEqual(before[1], "0")
+                    self.assertEqual(after[1], "0")
+                    self.assertEqual(received(trace, cycles), [])
+                else:
+                    # the raw path is never gated: the receiver takes the head word
+                    self.assertEqual(before[1:3], ["1", f"{raw_word:08x}"])
+                    self.assertEqual(received(trace, cycles), [raw_word])
+                # a DATA read on that edge returned 0, not the word nor a stale value
+                self.assertEqual(after[0], expected_after)
         self.assertEqual(traces[0], traces[1])
 
-    def test_conditioned_data_read_on_the_apt_trip_edge(self):
-        """Same contract as the RCT trip edge, for the APT window verdict."""
-        w = params.W_APT
-        ctrl = rm.CTRL_EN | rm.CTRL_OUT_MODE
-        cycles = [(0, 0, rm.CTRL, 1, 0, ctrl, 0)]
-        # window 1 (the start-up test): alternating, no trip
-        cycles += [(i & 1, 1, 0, 0, 0, 0, 0) for i in range(params.STARTUP_SAMPLES)]
-        assert params.STARTUP_SAMPLES == w
-        # window 2: reference 1; one conditioned word queues at index 256, then
-        # enough matches (a 0 every 40th sample keeps RCT quiet) for the
-        # verdict on the last sample to trip APT
-        body = [1] + [(i & 1) for i in range(1, params.COND_BLOCK_BITS)]
-        body += [0 if (i % 40 == 39) else 1 for i in range(w - 1 - len(body))]
-        cycles += [(b, 1, 0, 0, 0, 0, 0) for b in body]
-        cycles += [(0, 0, rm.ID, 0, 1, 0, 0)]               # prime the readback
-        cycles += [(1, 1, rm.DATA, 0, 1, 0, 1),             # last sample of window 2
-                   (0, 0, 0, 0, 0, 0, 0)]
-        traces = []
-        for implementation, trace in self._traces(cycles):
-            with self.subTest(implementation=implementation):
-                traces.append(trace)
-                before, after = (line.split() for line in trace[-2:])
-                self.assertEqual(before[:2], ["54524e47", "1"])  # receiver still sees valid
-                self.assertEqual(before[3:5], ["0", "0"])       # alarm clear before the edge
-                self.assertEqual(after[:2], ["00000000", "0"])  # flushed; read returned 0
-                self.assertEqual(after[3:5], ["1", "1"])        # alarm raised by the edge
-        self.assertEqual(traces[0], traces[1])
+    def test_trip_preview_only_when_it_can_change_stream_valid(self):
+        dut = TrngDigital()
+        dut.write(rm.CTRL, rm.CTRL_EN | rm.CTRL_OUT_MODE)
+        bits, trip_bit = self.bits("rct")
+        first_word_edge = params.STARTUP_SAMPLES + params.COND_BLOCK_BITS
+        with patch.object(dut, "_trips_this_edge", wraps=dut._trips_this_edge) as preview:
+            for bit in bits[:first_word_edge]:
+                dut.cycle(raw_bit=bit, raw_valid=1)
+            self.assertEqual(preview.call_count, 0, "the FIFO was empty before each edge")
+
+        for bit in bits[first_word_edge:]:
+            dut.cycle(raw_bit=bit, raw_valid=1)
+        self.assertEqual(dut.cond_fifo.level, 1)
+        self.assertEqual(dut.observe(raw_bit=1 - trip_bit, raw_valid=1)["out_valid"], 1)
+
+        with patch.object(dut, "_trips_this_edge", wraps=dut._trips_this_edge) as preview:
+            self.assertEqual(dut.observe(raw_bit=trip_bit, raw_valid=1)["out_valid"], 0)
+            preview.assert_called_once_with(trip_bit, 1)
+        with patch.object(dut, "_trips_this_edge", wraps=dut._trips_this_edge) as preview:
+            obs = dut.observe(addr=rm.DATA, re=1, raw_bit=trip_bit, raw_valid=1)
+            self.assertEqual(obs["out_valid"], 0)
+            preview.assert_not_called()
+
+    def test_conditioned_stream_counts_no_transfer_on_the_trip_edge(self):
+        for health_test in ("rct", "apt"):
+            for data_read in (True, False):
+                with self.subTest(health_test=health_test, data_read=data_read):
+                    self._check(health_test, True, data_read)
+
+    def test_raw_stream_still_transfers_on_the_trip_edge(self):
+        for health_test in ("rct", "apt"):
+            for data_read in (True, False):
+                with self.subTest(health_test=health_test, data_read=data_read):
+                    self._check(health_test, False, data_read)
 
 
 class TestStreamPopQualification(unittest.TestCase):
@@ -659,8 +740,8 @@ class TestStreamPopQualification(unittest.TestCase):
     def test_a_read_that_does_not_pop_the_selected_fifo_does_not_claim_its_word(self):
         # DATA while the raw stream is selected, and a STATUS read, do not pop
         # the selected FIFO: the receiver keeps its handshake. (The health-trip
-        # edge, where DATA returns 0, is covered by
-        # test_conditioned_data_read_on_the_health_trip_edge.)
+        # edge, where DATA returns 0 and the conditioned stream shows no
+        # valid, is covered by TestHealthTripEdge.)
         dut = self.enabled_dut()
         self.feed(dut, healthy(params.WORD_BITS))
         obs = dut.cycle(addr=rm.DATA, re=1, out_ready=1)    # DATA while raw is selected
@@ -698,13 +779,14 @@ class TestStreamPopQualification(unittest.TestCase):
         self.assertEqual(dut.read(rm.STATUS) & FIFO_LEVELS, 0)
         self.assertEqual(dut.observe()["out_valid"], 0)
 
-    def test_gate_flush_in_the_same_cycle_as_a_stream_transfer_empties_the_conditioned_fifo(self):
+    def test_health_trip_edge_shows_no_stream_valid_and_empties_the_conditioned_fifo(self):
         dut = self.enabled_dut(conditioned=True)
         self.feed(dut, healthy(params.STARTUP_SAMPLES + params.COND_BLOCK_BITS))
         self.feed(dut, [0] + [1] * (params.C_RCT - 1))
         self.assertEqual(self.levels(dut)[1], 1)
         self.assertFalse(dut.health.alarm)
-        dut.cycle(raw_bit=1, raw_valid=1, out_ready=1)      # the sample that trips RCT
+        obs = dut.cycle(raw_bit=1, raw_valid=1, out_ready=1)  # the sample that trips RCT
+        self.assertEqual(obs["out_valid"], 0)                 # no transfer on that edge (#1002)
         self.assertTrue(dut.health.alarm)
         self.assertEqual(dut.cond_fifo.level, 0)
         self.assertEqual(dut.read(rm.STATUS) & rm.ST_COND_FIFO_VALID, 0)
@@ -791,6 +873,23 @@ class TestAlarmClearOnTheTripEdge(unittest.TestCase):
                     self.assertEqual(trace[trip + 1].split()[5], "0")        # start-up (re-)armed
                     self.assertEqual(trace[trip + 2].split()[0], f"{expected:08x}")
             self.assertEqual(traces[0], traces[1])
+
+    def test_ready_receiver_on_a_trip_with_a_simultaneous_clear(self):
+        # Exercise both fixes on one edge with a word waiting on each path.
+        for test, mask in (("rct", rm.AL_RCT), ("apt", rm.AL_APT)):
+            bits, trip_bit = TestHealthTripEdge.bits(test)
+            for conditioned in (False, True):
+                cycles = trip_edge_stimulus(bits + [trip_bit], mask)
+                if not conditioned:
+                    cycles[0] = (0, 0, rm.CTRL, 1, 0, rm.CTRL_EN, 0)
+                trip = len(cycles) - 3
+                cycles[trip] = (*cycles[trip][:-1], 1)
+                for implementation, trace in self._traces(cycles):
+                    with self.subTest(test=test, conditioned=conditioned, implementation=implementation):
+                        self.assertEqual(trace[trip].split()[1], "0" if conditioned else "1")
+                        self.assertEqual(received(trace, cycles), [] if conditioned else [0xAAAAAAAA])
+                        self.assertEqual(trace[trip + 1].split()[3:5], ["1", "1"])
+                        self.assertEqual(int(trace[trip + 2].split()[0], 16), mask)
 
     def test_startup_clear_respects_the_mask_on_a_previously_latched_apt(self):
         # A running APT trip leaves APT sticky and re-arms start-up. The next

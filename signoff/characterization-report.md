@@ -61,7 +61,7 @@ Simulation-derived and provisional until measured on silicon. Aggregates committ
 ### Quality: met
 
 - `sim/digital-rtl-equivalence/records/20261227-185453-695dbd54.json`
-  - check: two-word RTL: at least one RAW_DATA read returns a nonzero word with alarm and gate asserted
+  - check: pre-#1002 two-word RTL: at least one RAW_DATA read returns a nonzero word with alarm and gate asserted
   - verdict: met (observed 2)
   - record id `20261227-185453-695dbd54`, level 'behavioral (RTL co-simulation)', sha256 `1fdcc5347e8c528a3ea2d8580adbd24ec0804c7903e76d1be32689e4dce434c2`
 - `sim/digital-section-behavioral/records/20260905-192548-2ecb0a3.json`
@@ -98,7 +98,7 @@ Simulation-derived and provisional until measured on silicon. Aggregates committ
 ### Power: not measured
 
 - `sim/ro-array-idle-leakage/records/20261227-195433-20240afe.json`
-  - check: idle: worst-corner standby <= 200 uW (DR-0018). Pre-layout estimate from analog .op and 50 kHz mapped digital Liberty leakage, with the 125 C digital term extrapolated above the hottest library view. Provisional until silicon.
+  - check: historical #1003 mapping before #1002: worst-corner standby <= 200 uW (DR-0018). Pre-layout estimate from analog .op and 50 kHz mapped digital Liberty leakage, with the 125 C digital term extrapolated above the hottest library view. Provisional until silicon.
   - verdict: met (observed 85.89581894828733)
   - record id `20261227-195433-20240afe`, level 'pre-layout (analog .op plus mapped digital Liberty leakage)', sha256 `0396cd5d81a4e69b40ea3e604faa2efe3e8290fb56ff8864c772fb0039728f80`
 - `sim/post-layout-whole-block/records/<pending-308>.json`
@@ -141,15 +141,15 @@ Simulation-derived and provisional until measured on silicon. Aggregates committ
 ### Interface: unmet
 
 - `sim/digital-rtl-equivalence/records/20261227-185453-695dbd54.json`
-  - check: two-word-FIFO RTL is cycle-for-cycle equivalent to the behavioural model (0 mismatches)
+  - check: historical #1003 RTL and model agree on the 10,657-cycle suite before #1002
   - verdict: met (observed 0)
   - record id `20261227-185453-695dbd54`, level 'behavioral (RTL co-simulation)', sha256 `1fdcc5347e8c528a3ea2d8580adbd24ec0804c7903e76d1be32689e4dce434c2`
 - `sim/digital-synthesis/records/20261227-185420-695dbd54.json`
-  - check: two-word-FIFO mapped netlists (unconstrained and 50 kHz) reproduce the directed suite in gate co-simulation (0 mismatches each)
+  - check: historical #1003 mappings (unconstrained and 50 kHz) agree with the model on the pre-#1002 suite. Publication of the expanded #1002 suite is pending
   - verdict: met (observed 0)
   - record id `20261227-185420-695dbd54`, level 'gate', sha256 `eeee10c9ddbf0bee3a4bffa21197b1bd78a7130c1d68bc4b17b7a64852f2a777`
 - `sim/digital-functional-verification/records/20261227-185006-5e1dd613.json`
-  - check: committed routed two-word gate-level netlist reproduces the directed suite bit-exact against the current model (the route of #702 predates #909)
+  - check: committed routed two-word gate-level netlist reproduces the directed suite bit-exact against the #1003 model before #1002 (the route of #702 predates #909)
   - verdict: unmet (observed False)
   - record id `20261227-185006-5e1dd613`, level 'gate (routed netlist replay, unit delay)', sha256 `98977b32e85fec4728ec2fc89d23b43f3481b25d385011db52858bb2fe83def9`
 - `sim/digital-rtl-equivalence/records/20261227-185523-695dbd54.json`
@@ -177,11 +177,11 @@ Simulation-derived and provisional until measured on silicon. Aggregates committ
   - verdict: met (observed 2/2 transfers, sequence matched)
   - record id `20261227-185523-695dbd54`, level 'functional RTL, ideal clock', sha256 `0ca4d445f82c3cf128c9c458c678abfbe24f139f8f10fbf5b2aaa6e2a337e16e`
 - `sim/digital-rtl-equivalence/records/20261227-185453-695dbd54.json`
-  - check: two-word RTL: at least one RAW_DATA read returns a nonzero word with alarm and gate asserted
+  - check: pre-#1002 two-word RTL: at least one RAW_DATA read returns a nonzero word with alarm and gate asserted
   - verdict: met (observed 2)
   - record id `20261227-185453-695dbd54`, level 'behavioral (RTL co-simulation)', sha256 `1fdcc5347e8c528a3ea2d8580adbd24ec0804c7903e76d1be32689e4dce434c2`
 - `sim/digital-rtl-equivalence/records/20261227-185453-695dbd54.json`
-  - check: two-word RTL: every DATA read during the health trip returns zero
+  - check: pre-#1002 two-word RTL: every DATA read during the health trip returns zero
   - verdict: met (observed 0)
   - record id `20261227-185453-695dbd54`, level 'behavioral (RTL co-simulation)', sha256 `1fdcc5347e8c528a3ea2d8580adbd24ec0804c7903e76d1be32689e4dce434c2`
 

@@ -97,17 +97,22 @@ is visible from the next cycle on. A register read that pops the selected
 FIFO (`RAW_DATA` in raw mode, a successful `DATA` read in conditioned mode)
 owns that word: `out_valid` is low on that edge, the bus returns the word,
 and the stream's next transfer is the following word, exactly once. The
-other FIFO stays independently readable. A `DATA` read does not claim the
-word on a health-trip edge: the trip flushes the conditioned FIFO first,
-the read returns zero and pops nothing, and a ready receiver counts the
-valid pre-edge word. `out_valid` is therefore combinational in the
-register-read strobe and address and in the raw tap.
+other FIFO stays independently readable. On the edge that trips a health
+test (RCT or APT) the conditioned stream shows no valid, with or without a
+`DATA` read (#1002): the trip flushes the conditioned FIFO first, the read
+returns zero and pops nothing, and a ready receiver counts no word. The
+raw stream is never gated and still transfers on that edge. `out_valid` is
+therefore combinational in the register-read strobe and address and in the
+raw tap.
 See [DR-0004 §4.5](../spec/decision-records/DR-0004-sky130-digital-section-architecture.md#45-consumer-ownership-of-each-fifo).
 Measured on the RTL with READY held high from reset, the receiver takes all
 three words in order on each path and every register-pop collision delivers
 each word once ([receiver record](../sim/digital-rtl-equivalence/records/20261227-185523-695dbd54.md)).
-The committed route predates this repair (below), so the interface row stays
-unmet until it is repeated.
+The #1002 trip suppresses conditioned transfers even when software writes
+the corresponding ALARM bit on that edge (#1003). The newly raised flags
+survive the clear, while other selected flags clear. The raw stream still
+transfers. The committed route predates these repairs, so the interface row
+stays unmet until the route is repeated.
 
 **Every entropy-dependent number here is provisional and
 simulation-derived.** Nothing in this directory has been measured on
@@ -138,11 +143,11 @@ python3 sim/digital-synthesis/harness/synthesize-and-verify.py --emit-record   #
 are committed `klt synthesize` requests against `sky130_fd_sc_hd` at
 `tt_025C_1v80`: one unconstrained (`clock_period_ns: null`, the reproducible
 cell-count baseline), one at this block's own 50 kHz sample-clock period
-(`clock_period_ns: 20000`). With the #1003 ALARM fix both map to 1721 instances
+(`clock_period_ns: 20000`). With the #1003 ALARM fix alone both map to 1721 instances
 (16330.66 µm² unconstrained, 16218.05 µm² at 50 kHz).
 [Synthesis and gate co-simulation record](../sim/digital-synthesis/records/20261227-185420-695dbd54.md).
 The #909 stream-pop repair mapped to 1774 instances (16279.36 µm² / 16178.02 µm²).
-The #1003 mapping gives a worst-corner standby estimate of 85.90 µW with
+That earlier #1003 mapping gives a worst-corner standby estimate of 85.90 µW with
 the digital leakage extrapolated to 125 °C.
 [Standby record](../sim/ro-array-idle-leakage/records/20261227-195433-20240afe.md).
 The pre-#909 two-word mapping was 1748
@@ -246,8 +251,7 @@ negative controls detected. The same netlist then passes the native
 post-route SDF back-annotated (`sim/digital-sdf-timed-verification/records/20261224-051210-eaaa7e59`).
 Layout detail: `layout/README.md`, "`layout/trng_digital_depth2/`".
 
-That route is of the **pre-#909** RTL (`eb37fb2d…`). The committed RTL is
-the repaired one, and replayed against the corrected program the routed
+That route is of the **pre-#909** RTL (`eb37fb2d…`). Replayed against the current program, the routed
 netlist differs from the model on 121 of 10,657 cycles, all on the
 streaming port
 ([route replay](../sim/digital-functional-verification/records/20261227-185006-5e1dd613.md)).

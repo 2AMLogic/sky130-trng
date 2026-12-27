@@ -379,7 +379,7 @@
     },
     "1.digital": {
       "file": "signoff/attest/1.digital.json",
-      "content_hash": "sha256:6781e9b32051dd3e6159884fd887cc2025b76ea37db9eff2c8ce22f13fdace05"
+      "content_hash": "sha256:304e8c5f1fbde2c03eac307c5368b5ece381716a88c72d0598bacc859f378418"
     },
     "2.analog": {
       "file": "signoff/attest/2.analog.json",

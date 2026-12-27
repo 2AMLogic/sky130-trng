@@ -192,7 +192,7 @@
     {
       "evidence": [
         {
-          "check": "two-word RTL: at least one RAW_DATA read returns a nonzero word with alarm and gate asserted",
+          "check": "pre-#1002 two-word RTL: at least one RAW_DATA read returns a nonzero word with alarm and gate asserted",
           "detail": "observed 2",
           "level": "behavioral (RTL co-simulation)",
           "pvt": [],
@@ -327,7 +327,7 @@
     {
       "evidence": [
         {
-          "check": "idle: worst-corner standby <= 200 uW (DR-0018). Pre-layout estimate from analog .op and 50 kHz mapped digital Liberty leakage, with the 125 C digital term extrapolated above the hottest library view. Provisional until silicon.",
+          "check": "historical #1003 mapping before #1002: worst-corner standby <= 200 uW (DR-0018). Pre-layout estimate from analog .op and 50 kHz mapped digital Liberty leakage, with the 125 C digital term extrapolated above the hottest library view. Provisional until silicon.",
           "detail": "observed 85.89581894828733",
           "level": "pre-layout (analog .op plus mapped digital Liberty leakage)",
           "pvt": [
@@ -519,7 +519,7 @@
     {
       "evidence": [
         {
-          "check": "two-word-FIFO RTL is cycle-for-cycle equivalent to the behavioural model (0 mismatches)",
+          "check": "historical #1003 RTL and model agree on the 10,657-cycle suite before #1002",
           "detail": "observed 0",
           "level": "behavioral (RTL co-simulation)",
           "pvt": [],
@@ -529,7 +529,7 @@
           "verdict": "met"
         },
         {
-          "check": "two-word-FIFO mapped netlists (unconstrained and 50 kHz) reproduce the directed suite in gate co-simulation (0 mismatches each)",
+          "check": "historical #1003 mappings (unconstrained and 50 kHz) agree with the model on the pre-#1002 suite. Publication of the expanded #1002 suite is pending",
           "detail": "observed 0",
           "level": "gate",
           "pvt": [
@@ -541,7 +541,7 @@
           "verdict": "met"
         },
         {
-          "check": "committed routed two-word gate-level netlist reproduces the directed suite bit-exact against the current model (the route of #702 predates #909)",
+          "check": "committed routed two-word gate-level netlist reproduces the directed suite bit-exact against the #1003 model before #1002 (the route of #702 predates #909)",
           "detail": "observed False",
           "level": "gate (routed netlist replay, unit delay)",
           "pvt": [],
@@ -611,7 +611,7 @@
           "verdict": "met"
         },
         {
-          "check": "two-word RTL: at least one RAW_DATA read returns a nonzero word with alarm and gate asserted",
+          "check": "pre-#1002 two-word RTL: at least one RAW_DATA read returns a nonzero word with alarm and gate asserted",
           "detail": "observed 2",
           "level": "behavioral (RTL co-simulation)",
           "pvt": [],
@@ -621,7 +621,7 @@
           "verdict": "met"
         },
         {
-          "check": "two-word RTL: every DATA read during the health trip returns zero",
+          "check": "pre-#1002 two-word RTL: every DATA read during the health trip returns zero",
           "detail": "observed 0",
           "level": "behavioral (RTL co-simulation)",
           "pvt": [],

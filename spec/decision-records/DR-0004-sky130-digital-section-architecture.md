@@ -47,6 +47,13 @@ related: "#20 (this record), #21 (the raw-bitstream min-entropy simulation every
   was closed unmerged; this entry ports its design, tests and review findings.
   The depth-2 route, its SDF-timed run and the whole-block captures predate
   the repair (§4.5); repeating them is freshness debt on the tracker.
+- 2026-12-27: **#1002 health-trip edge.** The conditioned stream shows no
+  valid on the edge that trips RCT or APT, with or without a coincident
+  `DATA` read, so the receiver counts no conditioned word there (§2.5,
+  §4.5). Before this the RTL and the model both accepted the pre-edge word
+  on that edge and §2.5 and §4.5 said so. The mapped netlists of
+  `sim/digital-synthesis/records/20261225-184200-96e1db4f`, the depth-2
+  route and every later physical record predate the change.
 
 ## Context
 
@@ -215,10 +222,13 @@ Carried over from gf180-trng's DR-0002 unchanged:
   bit can reach a post-failure word;
 - the start-up test re-arms on a trip.
 
-On the edge that trips RCT or APT, the receiver counts a conditioned word
-if `out_valid` and `out_ready` were high before the edge. The alarm does
-not cancel that transfer. A simultaneous `DATA` read returns zero, and the
-flush discards the remaining conditioned words (§4.5).
+On the edge that trips RCT or APT, the conditioned stream shows no valid:
+`out_valid` is low whether or not a `DATA` read coincides, so the receiver
+counts no conditioned word there. The flush on that edge discards every
+waiting conditioned word, and a word taken on it could not be told apart
+from a good one or marked as the last one before a failure (#1002). A
+simultaneous `DATA` read returns zero. The raw path is never gated and
+still transfers on that edge (§4.5).
 
 **Tightened here** (a deliberate deviation, not an oversight): ungating
 requires **both** a cleared alarm *and* a start-up test that has passed
@@ -437,8 +447,9 @@ the register, never twice.
 The stream pop is qualified by the port as the receiver saw it before the
 edge. A word this edge enqueues is not a transfer: it is visible after the
 edge and can be taken from the next cycle on. A word the receiver did see is
-taken unless a flush in the same cycle already discarded it (a mode switch,
-`SOFT_RST`, or a health trip on the conditioned path).
+taken unless a flush in the same cycle already discarded it (a mode switch
+or `SOFT_RST`). On a health trip the conditioned receiver is never shown a
+valid for that edge in the first place (below).
 
 The claim mirrors the read's own pop condition, evaluated on pre-edge state:
 
@@ -447,11 +458,25 @@ The claim mirrors the read's own pop condition, evaluated on pre-edge state:
 - `DATA` claims it only when the conditioned FIFO is selected, the path is
   ungated and started up, a word is queued, **and no health test trips on
   this edge**. On a trip edge the health monitor flushes the conditioned
-  FIFO before the `DATA` read, so the read returns zero and pops nothing;
-  a ready receiver accepts the valid pre-edge conditioned word it saw.
+  FIFO before the `DATA` read, so the read returns zero and pops nothing.
 - A read of the *other* FIFO, of a non-data register, or a `DATA` read while
   the raw stream is selected, claims nothing; the other FIFO stays
   independently readable.
+
+**Health-trip edge (#1002, implemented 2026-12-27).** Independently of any
+register read, `out_valid` is low on the conditioned path on the edge that
+trips RCT or APT, with or without a coincident `DATA` read. The gate flush
+on that edge discards every waiting conditioned word, so there is nothing
+for the receiver to take, and a word accepted there would have been
+indistinguishable from a good one: nothing marks it as the last word before
+a failure, while the `DATA` port returns zero on the same edge. Before
+#1002 the RTL and the model both kept `out_valid` high on that edge and a
+ready receiver took the word (`697f72ba` on the RCT reproduction), which is
+why the equivalence check passed; the record said the same. The raw path is
+never gated: a ready receiver still takes the raw head word on a trip edge.
+Measured on the RCT and the APT trip edge, conditioned and raw, with and
+without a `DATA` read, in the model and the RTL (`TestHealthTripEdge`); the
+RCT trip edge is also two phases of the 12,025-cycle equivalence program.
 
 This puts the bus read strobe and address, and the raw tap (through the
 RCT/APT trip comparison), on the combinational path to `out_valid`. For the
@@ -463,6 +488,8 @@ and no host bus or raw-tap input-arrival window is stated for
 corners, against a stated **host bus and raw-tap** input-arrival window and
 the receiver's setup budget, is a **ratification gate** for this interface.
 [Synthesis record](../../sim/digital-synthesis/records/20261225-184200-96e1db4f.md)
+That mapping and the depth-2 route were made from the pre-#1002 RTL; #1002
+adds one term to the `out_valid` cone and does not repeat them.
 
 Register priority gives each word to one consumer even when both request
 it. Repeated register reads can therefore starve the stream. An integration
@@ -474,14 +501,17 @@ Tests: `TestStreamPopQualification.test_register_read_of_the_same_fifo_owns_the_
 and `..._conditioned` assert, for A then B queued, that the bus returns A,
 `out_valid` is low on that edge, and the stream's next transfer is B exactly
 once; `test_a_single_queued_word_is_delivered_once_on_a_collision` covers the
-one-word case on both paths; `test_conditioned_data_read_on_the_health_trip_edge`
-and `..._apt_trip_edge` check the trip case in the model and the RTL;
+one-word case on both paths; `TestHealthTripEdge` checks the RCT and the APT
+trip edge with the receiver ready, in the model and the RTL, conditioned
+(`out_valid` low, no transfer, `DATA` reads zero) and raw (the head word
+transfers), each with and without a coincident `DATA` read;
 `TestAlwaysReadyStreamingReceiver.test_rtl_streams_every_word_to_an_always_ready_receiver`
 takes the three words on each path from values derived from the input bits.
-The last four phases of `sim/digital-rtl-equivalence/harness/rtl-cosim.py`
-replay the receiver, the coincident flushes and the register read against
-the RTL and both mapped netlists. Every testbench that drives the block
-now applies a cycle's inputs before it records `out_valid`.
+The closing phases of `sim/digital-rtl-equivalence/harness/rtl-cosim.py`
+replay the receiver, the coincident flushes, the RCT trip edge with and
+without a `DATA` read, and the register read against the RTL. Every
+testbench that drives the block now applies a cycle's inputs before it
+records `out_valid`.
 
 The depth change also changes the digital leakage term in DR-0018's idle
 survey. At 50 kHz mapping and TT / 25 °C / 1.80 V, that term falls from
@@ -505,15 +535,16 @@ expected values can only confirm what its author already believed.
 
 ### 6. Evidence
 
-Four append-only records, all `level: behavioral`, plus 50 standard-library
-unit tests (`sim/tests/test_digital_section.py`, 16 of them for #909):
+Four append-only records, all `level: behavioral`, plus 52 standard-library
+unit tests (`sim/tests/test_digital_section.py`, 18 of them for the
+streaming port, #909 and #1002):
 
 | Slug | What it establishes |
 |---|---|
 | `sim/digital-health-test-parameters/` | the cutoff table over an `H` grid, the exact degeneracy floor, and the false-alarm/latency consequences at 50 kbps (§2) |
 | `sim/digital-conditioner-equivalence/` | the conditioner is bit-exact against GF(2) long division *and* against `zlib.crc32`, with per-block dependency and flush checked (§3) |
 | `sim/digital-section-behavioral/` | eight experiments over declared synthetic sources: start-up timing, an RCT trip at exactly `C_RCT`, an APT trip on a window boundary, a below-target-`H` source that correctly does *not* trip, a 10⁶-sample false-alarm floor, the raw-never-gated invariant, the ungate conjunction, and mode-switch flush (§2.5, §4) |
-| `sim/digital-rtl-equivalence/` | the RTL matches the normative model on all six observable outputs for all 10,657 cycles of a directed program (§5; record `20261225-183950-3efb8ad3`) |
+| `sim/digital-rtl-equivalence/` | record `20261225-183950-3efb8ad3` reports agreement on all six observable outputs over 10,657 cycles on the pre-#1002 RTL (§5). Run `python3 sim/digital-rtl-equivalence/harness/rtl-cosim.py` to compare the current RTL and model over 12,025 cycles in 17 phases. Run `python3 sim/tests/test_digital_section.py` for the directed receiver cases, including RCT and APT trip edges. A fresh equivalence record is tracked as freshness debt. |
 
 Two numbers fall out that other documents were waiting on, both at
 DR-0003's 50 kHz sample clock. These count valid input samples through word

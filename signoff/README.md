@@ -31,11 +31,12 @@ local-mismatch Monte Carlo record, consistent with DR-0010 row 3 holding it
 open on #221).
 
 The two-word design meets five of the ten characterization targets. Raw rate,
-Raw min-entropy per bit and Interface are unmet. The Interface row is met at
-RTL and on both mappings since the #909 repair (the always-ready receiver
-takes all three words on each path and each register-pop collision delivers
-every word once); it is unmet on the committed route, which predates the
-repair and differs from the corrected model on 121 of 10,657 cycles. Area awaits two-word
+Raw min-entropy per bit and Interface are unmet. The committed Interface records
+show the #909 receiver taking all three words on each path and delivering
+each register-pop collision once. The historical #1003 mappings passed the
+10,657-cycle suite before #1002. Record publication of the expanded #1002
+suite is pending. The row is unmet on the committed route, which predates
+#909 and differs from the #1003 model on 121 of 10,657 cycles. Area awaits two-word
 composition of the two-word macro (#703; routed in #702). Power awaits whole-block active power
 (#308), although the estimated standby draw meets DR-0018. Operating envelope
 covers the six combining-deck supply/temperature points. Quality covers raw
@@ -640,7 +641,7 @@ being graded and never committed (issue #900, see "Rendering the report"):
 |---|---|---|---|
 | `1.digital` | `attest/1.digital.json` | `unmet` | The synthesis outputs inventoried for P&R and its tool pins still reference four-word RTL. |
 | `2.analog` | `attest/2.analog.json` | `met` | `sampler_core.gds` is the exact GDS the `3.analog` DRC pin names; `compose` request/response, cell spec and README are committed (documented provenance); the harness's `layout/bin` helper closure is inventoried (issue #650). |
-| `2.digital` | `attest/2.digital.json` | `unmet` | Re-pointed at the two-word macro (issue #702): the committed `layout/trng_digital_depth2/trng_digital.gds` and `.routed.v` are the files the newest digital-pnr record naming that directory hashed, and the `3.digital` citation pins the same GDS. Since the #909 stream-pop repair (2026-12-25) that record was routed from the **pre-#909** RTL: `input_hashes.rtl` is `eb37fb2d…`, the committed RTL is `a29632d4…`, and the row grades `unmet` ("P&R stale vs RTL") until the depth-2 route is repeated on the repaired RTL. |
+| `2.digital` | `attest/2.digital.json` | `unmet` | Re-pointed at the two-word macro (issue #702): the committed `layout/trng_digital_depth2/trng_digital.gds` and `.routed.v` are the files the newest digital-pnr record naming that directory hashed, and the `3.digital` citation pins the same GDS. Since the #909 stream-pop repair (2026-12-25) that record was routed from the **pre-#909** RTL: `input_hashes.rtl` is `eb37fb2d…`, and the row grades `unmet` ("P&R stale vs RTL") until the depth-2 route is repeated on the repaired RTL. The combined #1002 and #1003 RTL (`5095b3b9…`, re-pinned for `1.digital`) postdates the mappings in `sim/digital-synthesis/records/20261227-185420-695dbd54`. |
 | `10` | `attest/10.json` | `met` | README points to `REPRODUCE.md` and has the spec section; LICENSE is Apache-2.0; `ci.yml` runs the reproduce checker, the append-only rule and this gate. |
 | `1.analog` | `attest/1.analog.json` | `met` | Not built by `attest.py` (issue #360). `attest/1.analog.inventory.json` is a klt-format inventory (19 `.sch`/`.sym` sources plus the four derived `design/*.spice`, each declaring `python3 design/netlist.py --check --top <cell>` as its freshness check). `klt signoff --attest 1` (klayout-tools 0.9.1, needs xschem and `klt netlist`) runs only in `pdk-nightly.yml` `netlist-check`, which mints the envelope (uploaded as the `attest-1-analog` artifact) and re-attests the committed `attest/1.analog.json` with `--check`, failing on drift. After a deliberate schematic change, dispatch `pdk-nightly` and commit the artifact as `attest/1.analog.json`; then **copy the new envelope's `provenance.input.content_hash` into `block-manifest.json`'s `evidence["1.analog"].content_hash` by hand** — `attest.py` does not own this row, so neither `--write` nor `--check` updates that pin, and a stale pin grades the item `unmet` / `stale_evidence` — then run `attest.py --write` for the rows it does own and re-render the report. |
 | `9` | generated (`attest.py --render`), not committed | `met` | Every record-bearing `sim/` family has a committed testbench/harness/script outside `records/`, `runs/`, `corners/` (`sim/ro-ring-timestep-convergence` via `harness/run-convergence.py`), the three `pdk.json` pins agree, and `REPRODUCE.md` states the pin. The envelope is rebuilt from the tree at every check and render; `block-manifest.json` declares the producer under `generated_evidence` instead of pinning `evidence["9"]`. |

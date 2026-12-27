@@ -20,6 +20,15 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "sim" / "bin"))
 import characterization_report as cr  # noqa: E402
 
+# The #1003-only mapping predates the #1002 trip-edge change.
+MAPPED_RTL_SHA256 = "sha256:a8d35a21691c8074705dad9c9def68a224771878eee638d944f601d31beb07f6"
+
+
+def committed_rtl_sha256() -> str:
+    return "sha256:" + hashlib.sha256(
+        (REPO / "digital" / "rtl" / "trng_digital.v").read_bytes()).hexdigest()
+
+
 SPEC = """# x
 
 ## Target specification (DRAFT)
@@ -271,15 +280,15 @@ class Committed(unittest.TestCase):
         unmet = [e for e in row["evidence"] if e["verdict"] == "unmet"]
         self.assertEqual([e["record_path"] for e in unmet], [cr.ROUTED_REPLAY])
         record = json.loads((REPO / cr.ROUTED_REPLAY).read_text())
-        # the record is the two-word macro's and names the committed RTL
         self.assertEqual(record["target"], "depth2")
         self.assertEqual(record["macro_dir"], "layout/trng_digital_depth2")
         routed_v = REPO / "layout/trng_digital_depth2/trng_digital.routed.v"
         self.assertEqual(record["routed_sha256"],
                          "sha256:" + hashlib.sha256(routed_v.read_bytes()).hexdigest())
-        rtl = REPO / "digital" / "rtl" / "trng_digital.v"
-        self.assertEqual(record["committed_rtl_sha256"],
-                         "sha256:" + hashlib.sha256(rtl.read_bytes()).hexdigest())
+        self.assertEqual(record["committed_rtl_sha256"], MAPPED_RTL_SHA256)
+        self.assertNotEqual(committed_rtl_sha256(), MAPPED_RTL_SHA256,
+                            "the committed RTL is the replayed one again: pin "
+                            "committed_rtl_sha256 to the committed file and drop this guard")
         # the stale route loses stream words and duplicates a register read's word
         self.assertGreater(record["mismatches"], 0)
         self.assertEqual(record["cycles"], 10657)
@@ -295,11 +304,24 @@ class Committed(unittest.TestCase):
         for config in replay["configs"]:
             self.assertEqual(config["equivalence"]["status"], "equivalent")
             self.assertEqual(config["gate_cosim"]["cycles"], equiv["cycles"])
-            # both netlists were mapped from the committed RTL
-            rtl = REPO / "digital" / "rtl" / "trng_digital.v"
-            self.assertEqual(config["netlist_content_hash_input"],
-                             "sha256:" + hashlib.sha256(rtl.read_bytes()).hexdigest())
+            # both netlists were mapped from the RTL the route replay names too
+            self.assertEqual(config["netlist_content_hash_input"], MAPPED_RTL_SHA256)
         self.assertEqual(equiv["cycles"], 10657)
+
+    def test_interface_presents_pre_1002_mappings_as_historical(self):
+        # the mappings' zero mismatches are valid for the RTL they were made
+        # from only; the committed report must not read as current conformance
+        self.assertNotEqual(committed_rtl_sha256(), MAPPED_RTL_SHA256,
+                            "the committed RTL is the mapped one again: drop the "
+                            "historical qualification and this test")
+        report = (REPO / "signoff/characterization-report.md").read_text()
+        section = report.split("### Interface:")[1].split("\n### ")[0]
+        self.assertIn("historical #1003 mappings", section)
+        self.assertIn("pre-#1002 suite", section)
+        self.assertIn("Publication of the expanded #1002 suite is pending", section)
+        self.assertNotIn("current model", section)
+        summary = " ".join((REPO / "signoff/README.md").read_text().split())
+        self.assertIn("publication of the expanded #1002 suite is pending", summary)
 
     def test_interface_requires_raw_access_and_conditioned_suppression(self):
         entries = [e for e in cr.EVIDENCE["Interface"] if e["field"].startswith("health_trip_reads.")]
