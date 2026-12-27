@@ -3,8 +3,9 @@
 
 For each ``vdd`` island the met1-met5 ``klt power`` census reports without a
 pad (``sim/post-layout-whole-block/ir/summary.pads-only.measured.json``),
-read the flattened records of the tested GDS around its bounding box with
-``klt inspect`` and classify it against the full-stack (li1 + mcon) census:
+locate its met1 conductor in the GDS using its extracted nodes. Count the
+distinct physical cuts joining that conductor to li1 or met2, and check
+the full-stack (li1 + mcon) census:
 
 * ``connected_via_li1_mcon`` -- the piece carries ``mcon`` cuts down to the
   cell-internal ``li1`` rail and no ``via`` (met1-met2) of its own, and the
@@ -15,30 +16,65 @@ read the flattened records of the tested GDS around its bounding box with
   reports it as its own pad-less island;
 * ``unresolved`` -- anything else.
 
-Needs klt and the GDS (not run in CI). Usage:
+Needs the KLayout Python bindings and the GDS. Usage:
   island-classify.py [--ir-dir DIR] [--format json|text]
 """
 from __future__ import annotations
 
 import argparse
+import gzip
 import json
-import subprocess
 import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / "layout/bin"))
 from _hashing import sha256_file
+from _klt_common import klayout_db
 
 GDS = REPO / "layout" / "trng_whole" / "trng_whole.gds"
 
 
-def inspect(window: str, *flags: str) -> dict:
-    out = subprocess.run(["klt", "inspect", str(GDS), "--top", "trng_whole", "--flattened", "--window", window,
-                          *flags, "--format", "json"], capture_output=True, text=True)
-    if out.returncode != 0:
-        raise SystemExit(f"klt inspect failed rc={out.returncode}: {out.stderr[-300:]}")
-    return json.loads(out.stdout)
+def island_contacts(db, layout, top, nodes, bbox):
+    """Trace contacts across both landing layers in integer layout units."""
+    if not nodes or any(n["layer"] != "met1" for n in nodes):
+        raise ValueError("expected a metal-1 island")
+    dbu = layout.dbu
+    window = db.DBox(*bbox).to_itype(dbu).enlarged(round(0.3 / dbu))
+
+    def shapes(layer, datatype):
+        return top.begin_shapes_rec_touching(layout.layer(layer, datatype), window)
+
+    def metal(layer):
+        return db.Region(shapes(layer, 20)).merged()
+
+    def labels(layer, region):
+        names = set()
+        for it in shapes(layer, 5):
+            shape = it.shape()
+            if shape.is_text():
+                point = it.trans() * db.Point(shape.text.trans.disp)
+                if any(poly.inside(point) for poly in region.each()):
+                    names.add(shape.text_string)
+        return sorted(names)
+
+    # The census bbox is the extent of the solver nodes. It can contain
+    # disconnected signal metal. Identify the merged polygon by membership.
+    points = [db.DPoint(n["x_um"], n["y_um"]).to_itype(dbu) for n in nodes]
+    conductors = [poly for poly in metal(68).each() if all(poly.inside(p) for p in points)]
+    if len(conductors) != 1:
+        raise ValueError("cannot identify a unique met1 conductor for the island nodes")
+    tie = db.Region(conductors[0])
+    li = metal(67)
+    mcon = db.Region(shapes(67, 44)).merged().overlapping(tie).overlapping(li)
+    via = db.Region(shapes(68, 44)).merged().overlapping(tie).overlapping(metal(69))
+
+    def centers(region):
+        points = [p.bbox().to_dtype(dbu).center() for p in region.each()]
+        return sorted([round(p.x, 6), round(p.y, 6)] for p in points)
+
+    return {"met1_labels": labels(68, tie), "li1_labels": labels(67, li.overlapping(mcon)),
+            "mcon_centers_um": centers(mcon), "via_m1m2_centers_um": centers(via)}
 
 
 def full_stack_connection(full, bbox):
@@ -78,19 +114,24 @@ def classify(ir_dir: Path) -> dict:
         raise ValueError("metal census does not describe the inspected GDS")
     if full and full["gds_sha256"] != met["gds_sha256"]:
         raise ValueError("censuses describe different GDS inputs")
+    with gzip.open(ir_dir / "response.measured-loads.json.gz", "rt") as f:
+        response = json.load(f)
+    if response["provenance"]["input"]["content_hash"] != "sha256:" + met["gds_sha256"]:
+        raise ValueError("island nodes and metal census describe different GDS inputs")
+    network, = (n for n in response["networks"] if n["net"] == "vdd")
+    nodes = {i["island_id"]: i["nodes"] for i in network["islands"]}
+    db = klayout_db()
+    layout = db.Layout()
+    layout.read(str(GDS))
+    top = layout.cell("trng_whole")
     padded = {p["island_id"] for p in met["pads"] if p["net"] == "vdd"}
     rows = []
     for isl in met["islands"]["vdd"]:
         if isl["island_id"] in padded:
             continue
-        x0, y0, x1, y1 = isl["bbox_um"]
-        w = f"{x0 - 0.3:.3f},{y0 - 0.3:.3f},{x1 + 0.3:.3f},{y1 + 0.3:.3f}"
-        lab = inspect(w, "--labels")["labels"]
-        cuts = inspect(w, "--shapes", "--layer", "67/44", "--layer", "68/44")["shapes"]
-        li1_labels = sorted({l["text"] for l in lab if l["layer"] == 67})
-        m1_labels = sorted({l["text"] for l in lab if l["layer"] == 68})
-        n_mcon = sum(1 for c in cuts if c["layer"] == 67)
-        n_via = sum(1 for c in cuts if c["layer"] == 68)
+        contacts = island_contacts(db, layout, top, nodes[isl["island_id"]], isl["bbox_um"])
+        n_mcon = len(contacts["mcon_centers_um"])
+        n_via = len(contacts["via_m1m2_centers_um"])
         full_id, merged = full_stack_connection(full, isl["bbox_um"])
         if n_mcon > 0 and n_via == 0 and merged:
             cls = "connected_via_li1_mcon"
@@ -100,16 +141,15 @@ def classify(ir_dir: Path) -> dict:
             cls = "unresolved"
         rows.append({"island_id": isl["island_id"], "node_count": isl["node_count"], "edge_count": isl["edge_count"],
                      "bbox_um": [round(v, 3) for v in isl["bbox_um"]], "layers": "met1 only",
-                     "met1_labels": m1_labels, "li1_labels": li1_labels,
-                     "mcon_cuts_in_window": n_mcon, "via_m1m2_in_window": n_via,
+                     **contacts, "mcon_count": n_mcon, "via_m1m2_count": n_via,
                      "merged_into_padded_vdd_in_full_stack": merged,
                      "classification": cls, "full_stack_island": full_id,
-                     "evidence": (f"met1 vdd tie carrying {', '.join(m1_labels)} over the {', '.join(li1_labels)} "
-                                  f"pmos sources of a sampler-core slice; {n_mcon} mcon(s) to li1, {n_via} met1-met2 via; "
+                     "evidence": (f"met1 vdd tie with {n_mcon} distinct mcon(s) to li1 and {n_via} via(s) to met2; "
                                   + (f"connected to the pad on {full_id}" if merged else
                                      "still pad-less in the full stack" if merged is False else
                                      "full-stack pad connection unresolved"))})
     return {"gds": str(GDS.relative_to(REPO)), "gds_sha256": met["gds_sha256"],
+            "klayout_version": db.__version__,
             "met1_5_census": "summary.pads-only.measured.json",
             "full_stack_census": full_path.name if full else None,
             "pad_less_vdd_island_count": len(rows),
@@ -132,7 +172,7 @@ def main(argv: list[str]) -> int:
     else:
         print(json.dumps(res["counts_by_classification"]))
         for r in res["islands"]:
-            print(f"{r['island_id']:7} {r['bbox_um']}  mcon={r['mcon_cuts_in_window']} via={r['via_m1m2_in_window']} "
+            print(f"{r['island_id']:7} {r['bbox_um']}  mcon={r['mcon_count']} via={r['via_m1m2_count']} "
                   f"merged={r['merged_into_padded_vdd_in_full_stack']}  {r['classification']}  {r['met1_labels']} {r['li1_labels']}")
     return 0
 

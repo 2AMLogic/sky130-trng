@@ -14,7 +14,7 @@ IR inputs. Verified copies of those inputs accompany the record in
   distributed sampler), ``summary.measured-loads.port.json``,
   ``summary.pads-only.measured.json``, and the full-stack
   (li1 + mcon) pads-only census and optional loaded solution;
-* the pad-less ``vdd`` island classification (``ir/island-classification.json``).
+* the GDS contacts of the pad-less ``vdd`` islands (``ir/island-contacts.json``).
 
 Usage: record-308.py [--out-dir DIR]   (writes nothing if a required input is missing)
 """
@@ -45,7 +45,7 @@ from evidence_record import RESERVED_RECORD_KEYS, mint_record
 from pvt_deck_map import deck_row
 from replay_equal import replay_equal
 
-SUPERSEDES = "20261227-184643-c40df406"
+SUPERSEDES = "20261227-204656-5245fb35"
 SOURCE_RECORD = BLOCK / "records" / "20261201-034131-ca14b027.json"
 TARGET_UW = 500.0
 # Only scenarios consumed by this reduction can become record artifacts.
@@ -101,8 +101,14 @@ def check_scenario(R, table: dict, summary: dict, ir_dir: Path, case: str, stack
     require(replay_equal([i["current_a"] for i in loads["instances"]], want), "load currents")
 
 
+def contact_file(ir_dir: Path) -> Path:
+    path = ir_dir / "island-contacts.json"
+    return path if path.exists() else ir_dir / "island-classification.json"
+
+
 def input_files(ir_dir: Path):
-    for name in ("measured-currents.json", "bridge-check.json", "island-classification.json"):
+    yield contact_file(ir_dir)
+    for name in ("measured-currents.json", "bridge-check.json"):
         yield ir_dir / name
     period = ir_dir / "active-period.json"
     if period.exists():
@@ -147,6 +153,65 @@ def verify_period_circuits(periods: list, source_record: dict, grid_dir: Path | 
                     or point.get("regenerated_grid_deck_sha256") != sha256_bytes(measured)
                     or point.get("active_deck_sha256") != sha256_text(active.active_deck(measured))):
                 raise ValueError(f"{name}: full-period circuit differs from the expected coupled deck")
+            evidence = point.get("run_evidence")
+            if not isinstance(evidence, dict) or not point.get("attempt_id"):
+                raise ValueError(f"{name}: missing completed-run evidence")
+            request, deck = active.prepare(grid_dir / name, point.get("step_ps"), point["attempt_id"])
+            observed = active.observation(grid_dir / name, request, deck, evidence)
+            for field, value in observed.items():
+                # Digital terms are separately supplied. All coupled-transient
+                # fields must replay from the preserved native outputs.
+                if field in ("measured_digital_leakage_uw", "measured_digital_switching_uw"):
+                    continue
+                if field == "phase_power_uw" and replay_equal(point.get(field), value):
+                    continue
+                if point.get(field) != value:
+                    raise ValueError(f"{name}: {field} differs from the completed run")
+
+
+def check_current_matrix(R, table: dict, source: dict) -> None:
+    """Verify the report export before ranking loads or claiming matrix coverage."""
+    matrix = source["reduction"]
+    corners = {p["source"]: p for p in matrix["points"]}
+    sources = {s["dir"]: s for s in matrix["sources"]}
+    rows = table["points"]
+    if (table["record_id"] != source["record_id"] or len(rows) != len(corners)
+            or {row["source"] for row in rows} != corners.keys()):
+        raise ValueError("measured currents must cover every #307 point exactly once")
+
+    # #307 retains all ten supply currents. Its reduction omits the ground
+    # return and charge integrals. For those, use the report-verified export
+    # pinned in the first append-only #308 record.
+    original = json.loads((BLOCK / "records/20261227-184643-c40df406.json").read_text())
+    capture = R.MEASURED.read_bytes()
+    if sha256_bytes(capture) != original["reduction"]["inputs"]["measured_currents_json_sha256"]:
+        raise ValueError("original #307 report export digest differs from its record")
+    reference = json.loads(capture)
+    measured = {r["source"]: r for r in reference["points"]}
+    if {k: v for k, v in table.items() if k != "points"} != {
+            k: v for k, v in reference.items() if k != "points"}:
+        raise ValueError("measured current table metadata differs from the #307 export")
+
+    for row in rows:
+        name = row["source"]
+        point, archive, exported = corners[name], sources[name], measured[name]
+        if (any(row[k] != point[k] for k in ("point", "process", "temperature_c", "vdd_v", "status"))
+                or row["report_sha256"] != archive["report_sha256"]
+                or row["netlist_sha256"] != archive["netlist_sha256"]
+                or row["remote_job_id"] != [archive["remote"]["job_id"]]):
+            raise ValueError(f"{name}: measured row differs from #307 corner or source")
+        cur = R.validate_load_row(row)
+        for window in ("w1", "w2"):
+            values = [cur[f"{rail}_{window}_a"] for rail in R.SUPPLIES]
+            expected = [point["power"]["currents_a"][rail][window + "_a"] for rail in R.SUPPLIES]
+            total = sum(values)
+            if (values != expected or not replay_equal(row[f"sum_{window}_a"], total)
+                    or not replay_equal(row[f"p_{window}_w"], total * point["vdd_v"])):
+                raise ValueError(f"{name}: {window} rail measurements or totals differ from #307")
+        if (cur["vss_w2_return_a"] != exported["currents"]["vss_w2_return_a"]
+                or row["charge_w2_c"] != exported["charge_w2_c"]
+                or row["return_minus_sum_w2_a"] != cur["vss_w2_return_a"] - row["sum_w2_a"]):
+            raise ValueError(f"{name}: return or charge differs from the #307 report export")
 
 
 def read_scenarios(R, table: dict, ir_dir: Path, digests: dict, gds_sha: str) -> dict:
@@ -190,8 +255,25 @@ def build(record_id: str | None = None, ts: str | None = None, ir_dir: Path = IR
     R = _load("run-ir")
     table = json.loads((ir_dir / "measured-currents.json").read_text())
     src = json.loads(SOURCE_RECORD.read_text())
+    period_file = ir_dir / "active-period.json"
+    periods = json.loads(period_file.read_text()) if period_file.exists() else []
+    if not isinstance(periods, list):
+        raise ValueError("expected a list of full-period power measurements")
+    verdict, detail, covered = grade(periods, TARGET_UW)
+    if len(covered) != len(periods):
+        raise ValueError("invalid full-period power measurement")
+
+    verify_period_circuits(periods, src, grid_dir)
+    # The complete native evidence is preserved in the active-period.json input.
+    for point in periods:
+        point.pop("run_evidence")
+
+    check_current_matrix(R, table, src)
     bridge = json.loads((ir_dir / "bridge-check.json").read_text())
-    islands = json.loads((ir_dir / "island-classification.json").read_text())
+    contacts = contact_file(ir_dir)
+    islands = json.loads(contacts.read_text())
+    if any("mcon_centers_um" not in tie for tie in islands["islands"]):
+        raise ValueError("window-only contact census: rerun island-classify.py for this GDS")
     digests = {p.name: sha256_file(p) for p in input_files(ir_dir)}
     gds_sha = sha256_file(R.GDS)
     summaries = read_scenarios(R, table, ir_dir, digests, gds_sha)
@@ -202,15 +284,6 @@ def build(record_id: str | None = None, ts: str | None = None, ir_dir: Path = IR
     full_pads = summaries["pads-only.full-stack"]
     full_loads = summaries.get("measured-loads.full-stack")
 
-    period_file = ir_dir / "active-period.json"
-    periods = json.loads(period_file.read_text()) if period_file.exists() else []
-    if not isinstance(periods, list):
-        raise ValueError("expected a list of full-period power measurements")
-    verdict, detail, covered = grade(periods, TARGET_UW)
-    if len(covered) != len(periods):
-        raise ValueError("invalid full-period power measurement")
-
-    verify_period_circuits(periods, src, grid_dir)
     leak = json.loads(subprocess.run([sys.executable, str(IR / "digital-leakage.py")], capture_output=True, text=True, check=True).stdout)
     with gzip.open(BLOCK / "trng_whole.sim.spice.gz", "rb") as f:
         flat_sha = sha256_bytes(f.read())
@@ -292,7 +365,7 @@ def build(record_id: str | None = None, ts: str | None = None, ir_dir: Path = IR
                 "summary_pads_only_measured_sha256": digests["summary.pads-only.measured.json"],
                 "summary_pads_only_full_stack_sha256": digests["summary.pads-only.full-stack.json"],
                 "summary_measured_loads_full_stack_sha256": digests.get("summary.measured-loads.full-stack.json"),
-                "island_classification_sha256": digests["island-classification.json"],
+                "island_classification_sha256": digests[contacts.name],
                 "bridge_check_sha256": digests["bridge-check.json"],
                 "spec_measured_loads_sha256": dist["spec"]["sha256"],
                 "response_measured_loads_sha256": digests["response.measured-loads.json.gz"],
@@ -430,7 +503,7 @@ def render_md(rec: dict) -> str:
     emrows = "\n".join(f"| {net} | " + " | ".join(
         (f"{u['utilization']*100:.1f} % ({u['layer']}, {u['current_a']*1e6:.1f} uA / {u['current_limit_a']*1e6:.0f} uA)" if u else "unchecked")
         for u in (util[net]["metal"], util[net]["via"])) + " |" for net in util)
-    isl = "\n".join(f"| {i['island_id']} | {i['bbox_um']} | {i['mcon_cuts_in_window']} / {i['via_m1m2_in_window']} | "
+    isl = "\n".join(f"| {i['island_id']} | {i['bbox_um']} | {i['mcon_count']} / {i['via_m1m2_count']} | "
                     f"{', '.join(i['met1_labels'])} | {', '.join(i['li1_labels'])} | {i['merged_into_padded_vdd_in_full_stack']} | **{i['classification']}** |"
                     for i in r["island_classification"]["islands"])
     fs = r["ir"]["full_stack_pads_only"]
@@ -495,7 +568,8 @@ this issue, and the EM worst case below.
 
 **Pad-less VDD islands.** {r['island_classification']['counts_by_classification']}.
 The full-stack pads-only census has {fs['island_count']} islands and {fs['node_count']} nodes.
-The table pairs each metal-only piece with its full-stack pad status and local GDS cuts.
+The contact counts are distinct GDS cuts touching both the island conductor and li1 or met2.
+The JSON gives their center coordinates and the labels on the connected conductors.
 A full-stack solution with the measured loads remains open.
 
 | island | bbox (um) | mcon / via | met1 labels | li1 labels | merged in full stack | classification |

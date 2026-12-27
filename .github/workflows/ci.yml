@@ -340,6 +340,9 @@ jobs:
           pip install --user "klayout-tools==0.8.0"
           klt --version
 
+      - name: Whole-block VDD contact geometry and GDS replay
+        run: python3 sim/tests/test_whole_block_contacts.py
+
       # issue #285: the 7.digital citation is unpinned, so the re-render below
       # cannot see the DUT/SDF/testbench/oracle change after the simulation
       # ran. Compare the cited record's input-hashes.json with the working

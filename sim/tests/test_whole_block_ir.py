@@ -37,6 +37,7 @@ import hashlib
 import importlib.util
 import json
 import math
+import re
 import shutil
 import subprocess
 import sys
@@ -301,6 +302,62 @@ class IndependentChecks(unittest.TestCase):
         self.assertIsNone(R.path_ir_check(net, solved, "n0", "n2"))
 
 
+def completed_run(experiment, output, request, deck):
+    """Native output shapes of one successful klt/ngspice attempt."""
+    output.mkdir(parents=True, exist_ok=True)
+    (output / request["netlist"]).write_text(deck)
+    (output / "request.json").write_text(json.dumps(request))
+    corner_deck = output / "run/ff/corner.cir"
+    corner_deck.parent.mkdir(parents=True, exist_ok=True)
+    corner_deck.write_text("\n".join([m["spice"] for m in request["measurements"]]
+                                     + ["tran " + request["analysis"]["args"]]))
+    results, lines = [], []
+    for measurement in request["measurements"]:
+        name = measurement["name"]
+        value = 1.8
+        suffix = " at= 1.0e-6"
+        if name.startswith("i_"):
+            value = 5e-4 if name.startswith("i_vss") else -1e-4
+            start, stop = re.search(r"FROM=(\d+)n TO=(\d+)n", measurement["spice"]).groups()
+            suffix = f" from= {int(start) * 1e-9:e} to= {int(stop) * 1e-9:e}"
+        results.append({"name": name, "status": "pass", "value": value})
+        lines.append(f"{name} = {value}{suffix}")
+    log = corner_deck.parent / "ngspice.log"
+    log.write_text("\n".join(lines))
+    pvt = request["corners"]
+    corner = {"status": "pass", "process": pvt["process"][0], "temperature_c": pvt["temperature_c"][0],
+              "engine_exit_code": 0, "engine_killed_by_signal": None,
+              "supply_v": {k: v[0] for k, v in pvt["supply_v"].items()}, "measurements": results}
+    env = {"netlist_sha256": experiment.sha256_text(deck), "models_lib_sha256": "library",
+           "engine_build": {"binary_sha256": "engine"}, "engine_version": "47"}
+    report = {"status": "pass", "environment": env, "corners": [corner],
+              "provenance": {"klt_version": "test", "pdk": {"version": "stamp"}}}
+    report_path = output / "report.json"
+    report_path.write_text(json.dumps(report))
+    return corner_deck, report_path, report, log
+
+
+def pinned_test_grid(root, producer):
+    """Pin the coupled generator's synthetic Liberty fixture like the #307 record."""
+    from test_make_requests import run_grid
+
+    grid = root / "grid"
+    rc, error = run_grid(grid)
+    if rc:
+        raise AssertionError(error)
+    unit = grid / "grid-ff-125C-1.98V"
+    source = json.loads(producer.SOURCE_RECORD.read_text())
+    corner = next(p for p in source["reduction"]["points"] if p["source"] == unit.name)
+    plan = json.loads((unit / "plan.json").read_text())
+    deck = (unit / "netlist.cir").read_bytes()
+    archived = deck.replace(plan["liberty_deck"].encode(), corner["digital_deck"]["liberty_deck"].encode(), 1)
+    pinned = next(s for s in source["reduction"]["sources"] if s["dir"] == unit.name)
+    pinned["netlist_sha256"] = C.sha256_bytes(archived)
+    matrix = root / "matrix.json"
+    matrix.write_text(json.dumps(source))
+    return unit, source, matrix
+
+
 class PowerTerms(unittest.TestCase):
     def test_active_period_uses_both_phases_and_rejects_a_different_deck(self):
         experiment = _load("active-period")
@@ -325,24 +382,8 @@ class PowerTerms(unittest.TestCase):
             self.assertIn("FROM=320n TO=10280n", measures["i_vdd_high"])
             self.assertIn("FROM=10280n TO=20320n", measures["i_vdd_low"])
             output = grid / "output"
-            output.mkdir()
-            (output / "netlist.cir").write_text(deck)
-            (output / "request.json").write_text(json.dumps(req))
-            corner_deck = output / "run/ff/corner.cir"
-            corner_deck.parent.mkdir(parents=True)
-            cards = [*measures.values(), "tran " + req["analysis"]["args"]]
-            corner_deck.write_text("\n".join(cards))
-            results = [{"name": name, "status": "pass", "value":
-                        1.8 if name.startswith("min_") else 5e-4 if name.startswith("i_vss") else -1e-4}
-                       for name in measures]
-            corner = {"status": "pass", "process": "ff", "temperature_c": 125.0,
-                      "supply_v": {k: v[0] for k, v in pvt["supply_v"].items()}, "measurements": results}
-            env = {"netlist_sha256": experiment.sha256_text(deck), "models_lib_sha256": "library",
-                   "engine_build": {"binary_sha256": "engine"}, "engine_version": "47"}
-            report = {"status": "pass", "environment": env, "corners": [corner],
-                      "provenance": {"klt_version": "test", "pdk": {"version": "stamp"}}}
-            report_path = output / "report.json"
-            report_path.write_text(json.dumps(report))
+            corner_deck, report_path, report, log = completed_run(experiment, output, req, deck)
+            cards = corner_deck.read_text().splitlines()
             observed = experiment.reduce_report(grid, output, req, deck)
             self.assertAlmostEqual(observed["phase_power_uw"]["cycle"], 990)
             self.assertIsNone(observed["measured_digital_switching_uw"])
@@ -350,7 +391,8 @@ class PowerTerms(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "measurement windows"):
                 experiment.reduce_report(grid, output, req, deck)
             corner_deck.write_text("\n".join(cards))
-            next(m for m in results if m["name"] == "min_rst_n")["value"] = 0.0
+            next(m for m in report["corners"][0]["measurements"] if m["name"] == "min_rst_n")["value"] = 0.0
+            log.write_text(log.read_text().replace("min_rst_n = 1.8", "min_rst_n = 0.0"))
             report_path.write_text(json.dumps(report))
             with self.assertRaisesRegex(ValueError, "reset/enable"):
                 experiment.reduce_report(grid, output, req, deck)
@@ -361,15 +403,13 @@ class PowerTerms(unittest.TestCase):
     def test_record_checks_the_coupled_circuit_for_the_observed_corner(self):
         producer = _load("record-308")
         experiment = _load("active-period")
-        from test_make_requests import run_grid  # real coupled generator with synthetic pinned Liberty
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            grid = root / "grid"
-            rc, error = run_grid(grid)
-            self.assertEqual(rc, 0, error)
-            name = "grid-ff-125C-1.98V"
-            original = (grid / name / "netlist.cir").read_bytes()
+            unit, src, matrix = pinned_test_grid(root, producer)
+            grid, name = unit.parent, unit.name
+            original = (unit / "netlist.cir").read_bytes()
+            plan = json.loads((unit / "plan.json").read_text())
             # Keep the genuine point's supplies, enables, reset and clock.
             # Replace the coupled DUT with a 20 kΩ resistor on each rail.
             control = ["* resistor control", *[line for line in original.decode().splitlines()
@@ -393,25 +433,25 @@ class PowerTerms(unittest.TestCase):
             ir_dir, out = root / "ir", root / "records"
             shutil.copytree(IR, ir_dir)
             (ir_dir / "active-period.json").write_text(json.dumps([unrelated]))
-            src = json.loads(producer.SOURCE_RECORD.read_text())
-
-            # The offline generator uses synthetic Liberty tables. Pin the
-            # fixture exactly as the matrix pinned its own coupled deck.
-            corner = next(p for p in src["reduction"]["points"] if p["source"] == name)
-            plan = json.loads((grid / name / "plan.json").read_text())
-            archived = original.replace(plan["liberty_deck"].encode(),
-                                        corner["digital_deck"]["liberty_deck"].encode(), 1)
-            pinned = next(s for s in src["reduction"]["sources"] if s["dir"] == name)
-            pinned["netlist_sha256"] = C.sha256_bytes(archived)
-            matrix = root / "matrix.json"
-            matrix.write_text(json.dumps(src))
-
             with mock.patch.object(producer, "SOURCE_RECORD", matrix):
                 with self.assertRaisesRegex(ValueError, "full-period circuit"):
                     producer.main(["--ir-dir", str(ir_dir), "--out-dir", str(out), "--grid-dir", str(grid)])
                 self.assertFalse(out.exists())
-            valid = point | identity(original)
+            output = root / "period"
+
+            def observe(directory):
+                request, active = experiment.prepare(directory, 100)
+                completed_run(experiment, output, request, active)
+                return experiment.reduce_report(directory, output, request, active)
+
+            valid = observe(grid / name)
             producer.verify_period_circuits([valid], src, grid)
+            # Stale reductions from before completion evidence was required
+            # cannot be published, even with the correct grid and rail values.
+            with self.assertRaisesRegex(ValueError, "completed-run evidence"):
+                producer.verify_period_circuits([point | identity(original)], src, grid)
+            with self.assertRaisesRegex(ValueError, "delivered_cycle_a differs"):
+                producer.verify_period_circuits([valid | {"delivered_cycle_a": point["delivered_cycle_a"]}], src, grid)
             for wrong in ({"source": "grid-ss-125C-1.98V"}, {"process": "tt"},
                           {"regenerated_grid_deck_sha256": unrelated["regenerated_grid_deck_sha256"]},
                           {"active_deck_sha256": unrelated["active_deck_sha256"]}):
@@ -421,14 +461,59 @@ class PowerTerms(unittest.TestCase):
             # Accept the same circuit with the original host's path in the
             # Liberty comment. A self-consistent resistor grid still fails.
             foreign_grid = root / "foreign" / name
-            foreign_grid.mkdir(parents=True)
+            shutil.copytree(grid / name, foreign_grid)
             foreign = original.replace(b"* Liberty deck: /", b"* Liberty deck: /another/host/", 1)
             self.assertNotEqual(foreign, original)
             (foreign_grid / "netlist.cir").write_bytes(foreign)
-            producer.verify_period_circuits([point | identity(foreign)], src, foreign_grid.parent)
+            (foreign_grid / "plan.json").write_text(json.dumps(plan | {"netlist_sha256": C.sha256_bytes(foreign)}))
+            producer.verify_period_circuits([observe(foreign_grid)], src, foreign_grid.parent)
             (foreign_grid / "netlist.cir").write_bytes(resistor)
             with self.assertRaisesRegex(ValueError, "grid differs"):
                 producer.verify_period_circuits([unrelated], src, foreign_grid.parent)
+
+    def test_interrupted_full_period_retry_refuses_the_short_pilot(self):
+        producer = _load("record-308")
+        experiment = _load("active-period")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            unit, src, matrix = pinned_test_grid(root, producer)
+            output, ir_dir, out = root / "period", root / "ir", root / "records"
+            shutil.copytree(IR, ir_dir)
+            old_request, active = experiment.prepare(unit, 100)
+            completed_run(experiment, output, old_request, active)
+            valid = experiment.reduce_report(unit, output, old_request, active)
+
+            pilot = old_request | {"analysis": {"kind": "tran", "args": "100p 401n"}}
+            pilot["measurements"] = [m | {"spice": re.sub(r"FROM=\d+n TO=\d+n", "FROM=340n TO=400n",
+                                                          m["spice"].replace("AT=20320n", "AT=400n"))}
+                                     for m in old_request["measurements"]]
+            _, report, _, log = completed_run(experiment, output, pilot, active)
+            request, active = experiment.prepare(unit, 100)
+            self.assertNotEqual(experiment.attempt_id(request), experiment.attempt_id(old_request))
+            (output / "request.json").write_text(json.dumps(request))
+            # The runner writes the new corner deck, then dies before replacing
+            # the previous attempt's log or report.
+            cards = "\n".join([m["spice"] for m in request["measurements"]] + ["tran " + request["analysis"]["args"]])
+            interrupted = subprocess.run([sys.executable, "-c",
+                "import os, signal, sys; from pathlib import Path; Path(sys.argv[1]).write_text(sys.stdin.read()); "
+                "os.kill(os.getpid(), signal.SIGTERM)", str(output / "run/ff/corner.cir")], input=cards, text=True)
+            self.assertLess(interrupted.returncode, 0)
+            with self.assertRaisesRegex(ValueError, "this attempt"):
+                experiment.reduce_report(unit, output, request, active)
+            stale = valid | {"attempt_id": experiment.attempt_id(request),
+                             "run_evidence": {"request": json.dumps(request), "corner_deck": cards,
+                                              "report": report.read_text(), "engine_log": log.read_text()}}
+            (ir_dir / "active-period.json").write_text(json.dumps([stale]))
+            with mock.patch.object(producer, "SOURCE_RECORD", matrix):
+                with self.assertRaisesRegex(ValueError, "this attempt"):
+                    producer.main(["--ir-dir", str(ir_dir), "--out-dir", str(out), "--grid-dir", str(unit.parent)])
+            self.assertFalse(out.exists())
+            # Even if both runs used the same completion name, the engine's
+            # measured intervals must independently substantiate the report.
+            evidence = valid["run_evidence"].copy()
+            evidence["engine_log"] = evidence["engine_log"].replace("2.032000e-05", "4.0e-07")
+            with self.assertRaisesRegex(ValueError, "ngspice measurement window"):
+                producer.verify_period_circuits([valid | {"run_evidence": evidence}], src, unit.parent)
 
     def test_committed_table_recomputes(self):
         table = json.loads((IR / "measured-currents.json").read_text())
@@ -446,6 +531,40 @@ class PowerTerms(unittest.TestCase):
         self.assertEqual(worst["point"], "ff/125C/1.98V")
         self.assertAlmostEqual(worst["sum_w1_a"], 336.3786e-6, delta=1e-10)
         self.assertAlmostEqual(worst["p_w1_w"] * 1e6, 666.03, delta=0.01)
+
+    def test_matrix_publication_requires_all_source_rows_and_recomputed_totals(self):
+        producer = _load("record-308")
+        table = json.loads(R.MEASURED.read_text())
+        rows = table["points"]
+        first, second = rows[:2]
+        source = json.loads(producer.SOURCE_RECORD.read_text())
+        producer.check_current_matrix(R, table | {"points": rows[::-1]}, source)
+        altered = [
+            ([first], "exactly once"),
+            ([first, first, *rows[2:]], "exactly once"),
+            ([first | {"source": "grid-other"}, *rows[1:]], "exactly once"),
+        ]
+        for field in ("process", "point", "temperature_c", "vdd_v", "report_sha256", "netlist_sha256", "remote_job_id"):
+            value = next(r[field] for r in rows if r[field] != first[field])
+            altered.append(([first | {field: value}, *rows[1:]], "corner or source"))
+        for field in ("sum_w1_a", "sum_w2_a", "p_w1_w", "p_w2_w"):
+            altered.append(([first | {field: 1.}, *rows[1:]], "rail measurements or totals"))
+        for field in ("vdd_w1_a", "vddr1_w2_a", "vss_w2_return_a"):
+            cur = first["currents"] | {field: second["currents"][field]}
+            altered.append(([first | {"currents": cur}, *rows[1:]], "rail measurements|return or charge"))
+        altered.append(([first | {"charge_w2_c": second["charge_w2_c"]}, *rows[1:]], "return or charge"))
+        with tempfile.TemporaryDirectory() as tmp:
+            ir_dir, out = Path(tmp) / "ir", Path(tmp) / "records"
+            shutil.copytree(IR, ir_dir)
+            for changed, message in altered:
+                with self.subTest(message=message), self.assertRaisesRegex(ValueError, message):
+                    (ir_dir / R.MEASURED.name).write_text(json.dumps(table | {"points": changed}))
+                    producer.main(["--ir-dir", str(ir_dir), "--out-dir", str(out)])
+                self.assertFalse(out.exists())
+        # Ranking itself uses the five rail measurements even if a caller
+        # supplies a mistaken cached sum for an otherwise valid point.
+        bad_sum = [first | {"sum_w1_a": 1.}, *rows[1:]]
+        self.assertEqual(R.select_point({"points": bad_sum}, None, "w1")["point"], "ff/125C/1.98V")
 
     def test_collect_refuses_hash_and_count_mismatch(self):
         with tempfile.TemporaryDirectory() as tmp:

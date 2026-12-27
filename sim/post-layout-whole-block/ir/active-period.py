@@ -9,7 +9,9 @@ one 20 us period starting at the first rising edge (320 ns).
 import argparse
 import json
 import math
+import re
 import sys
+import uuid
 from pathlib import Path
 
 BLOCK = Path(__file__).resolve().parents[1]
@@ -21,6 +23,8 @@ from _hashing import sha256_bytes, sha256_file, sha256_text
 from replay_equal import replay_equal
 
 RAILS = (*SUPPLIES, "vss")
+WINDOWS_NS = {"cycle": (320, 20320), "high": (320, 10280), "low": (10280, 20320), "w1": (50, 250)}
+STEPS_PS = (20, 50, 100)
 
 
 def active_deck(source: bytes) -> str:
@@ -50,7 +54,12 @@ def active_deck(source: bytes) -> str:
     return "\n".join(lines) + "\n"
 
 
-def prepare(grid, step_ps):
+def prepare(grid, step_ps, attempt=None):
+    if step_ps not in STEPS_PS:
+        raise ValueError("unsupported transient step")
+    attempt = attempt if attempt is not None else uuid.uuid4().hex
+    if not isinstance(attempt, str) or not re.fullmatch("[0-9a-f]{32}", attempt):
+        raise ValueError("invalid active-period attempt identifier")
     request = json.loads((grid / "request.json").read_text())
     source = (grid / request["netlist"]).read_bytes()
     point = json.loads((grid / "plan.json").read_text())
@@ -58,37 +67,82 @@ def prepare(grid, step_ps):
         raise ValueError(f"{grid.name}: grid deck differs from its generated plan")
     deck = active_deck(source)
     measures = []
-    for name, start, stop in (("cycle", "320n", "20320n"), ("high", "320n", "10280n"),
-                              ("low", "10280n", "20320n"), ("w1", "50n", "250n")):
+    for name, (start, stop) in WINDOWS_NS.items():
         for rail in RAILS:
             key = f"i_{rail}_{name}"
-            measures.append({"name": key, "spice": f".meas tran {key} AVG i(V{rail}) FROM={start} TO={stop}"})
+            measures.append({"name": key, "spice": f".meas tran {key} AVG i(V{rail}) FROM={start}n TO={stop}n"})
     for node in ("rst_n", "en1"):
         key = f"min_{node}"
         measures.append({"name": key, "spice": f".meas tran {key} MIN v({node}) FROM=320n TO=20320n"})
+    # klt carries measurement names into both the corner deck and the report.
+    # ngspice emits this name only after it reaches the end of this attempt.
+    key = f"completed_{attempt}"
+    measures.append({"name": key, "spice": f".meas tran {key} FIND v(rst_n) AT=20320n"})
     request.pop("batch")
     request.update(backend="local", measurements=measures, analysis={"kind": "tran", "args": f"{step_ps}p 20321n"})
     request["options"].update(timeout_s=7200, ngspice_init=["set num_threads=1", "set ng_nomodcheck"])
     return request, deck
 
 
+def attempt_id(request):
+    names = [m["name"].removeprefix("completed_") for m in request["measurements"] if m["name"].startswith("completed_")]
+    if len(names) != 1 or not re.fullmatch("[0-9a-f]{32}", names[0]):
+        raise ValueError("request has no unique completion measurement")
+    return names[0]
+
+
+def check_engine_measurements(log, values, step_ps):
+    """Match the report to ngspice's completed measurements and actual intervals."""
+    matches = {}
+    for line in log.splitlines():
+        fields = line.split("=", 1)
+        name = fields[0].strip()
+        if len(fields) == 2 and name in values:
+            if name in matches:
+                raise ValueError(f"duplicate ngspice measurement: {name}")
+            matches[name] = fields[1].strip()
+    if set(matches) != set(values):
+        raise ValueError("ngspice log lacks this attempt's completed measurements")
+    for name, result in matches.items():
+        if not result or float(result.split()[0]) != values[name]:
+            raise ValueError(f"{name}: report value differs from the ngspice log")
+        if name.startswith("i_"):
+            interval = re.fullmatch(r".+?\s+from=\s*(\S+)\s+to=\s*(\S+)", result)
+            start, stop = WINDOWS_NS[name.rsplit("_", 1)[1]]
+            # ngspice prints the actual endpoint on its integration mesh and
+            # rounds timestamps to six significant digits.
+            tolerance = step_ps * 1e-12 + 0.05e-9
+            if not interval or not all(math.isclose(float(actual), expected * 1e-9,
+                                                     abs_tol=tolerance, rel_tol=0)
+                                       for actual, expected in zip(interval.groups(), (start, stop))):
+                raise ValueError(f"{name}: ngspice measurement window differs from request")
+
+
 def reduce_report(grid, output, request, deck):
-    """Verify the report is from this full-period deck at the requested PVT."""
-    path = output / "report.json"
-    report = json.loads(path.read_text())
+    executed, = (output / "run").glob("*/corner.cir")
+    if sha256_text(deck) != sha256_file(output / request["netlist"]):
+        raise ValueError("active-period deck hash mismatch")
+    files = {"request": output / "request.json", "report": output / "report.json",
+             "corner_deck": executed, "engine_log": executed.parent / "ngspice.log"}
+    # Preserve line endings so each digest identifies the original file bytes.
+    evidence = {key: path.read_bytes().decode() for key, path in files.items()}
+    return observation(grid, request, deck, evidence) | {"run_evidence": evidence}
+
+
+def observation(grid, request, deck, evidence):
+    """Reduce one captured run. The record producer replays these same bytes."""
+    report = json.loads(evidence["report"])
     corner, = report["corners"]
     env = report["environment"]
-    if report["status"] != "pass" or corner["status"] != "pass":
+    if (report["status"] != "pass" or corner["status"] != "pass"
+            or corner["engine_exit_code"] != 0 or corner["engine_killed_by_signal"] is not None):
         raise ValueError(f"{grid.name}: incomplete transient")
     digest = sha256_text(deck)
-    if digest != env["netlist_sha256"] or digest != sha256_file(output / request["netlist"]):
+    if digest != env["netlist_sha256"]:
         raise ValueError("active-period deck hash mismatch")
-    if json.loads((output / "request.json").read_text()) != request:
+    if json.loads(evidence["request"]) != request:
         raise ValueError("active-period request mismatch")
-    # klt reports measurement names but omits their time intervals. Verify the
-    # runner's generated analysis and measurement cards before using the means.
-    executed, = (output / "run").glob("*/corner.cir")
-    cards = executed.read_text().splitlines()
+    cards = evidence["corner_deck"].splitlines()
     expected = [m["spice"] for m in request["measurements"]]
     if ([line for line in cards if line.startswith(".meas ")] != expected
             or [line for line in cards if line.startswith("tran ")] != ["tran " + request["analysis"]["args"]]):
@@ -101,9 +155,15 @@ def reduce_report(grid, output, request, deck):
         raise ValueError("report corner differs from grid point")
     volts = voltages["Vvdd"]
     values = {m["name"]: m["value"] for m in corner["measurements"] if m["status"] == "pass"}
-    if set(values) != {m["name"] for m in request["measurements"]}:
-        raise ValueError("missing full-period measurements")
-    if not all(math.isfinite(v) for v in values.values()) or min(values["min_rst_n"], values["min_en1"]) < 1.75:
+    if (len(values) != len(corner["measurements"])
+            or set(values) != {m["name"] for m in request["measurements"]}):
+        raise ValueError("report lacks this attempt's full-period measurements")
+    attempt = attempt_id(request)
+    completion = "completed_" + attempt
+    step_ps = int(request["analysis"]["args"].split("p ", 1)[0])
+    check_engine_measurements(evidence["engine_log"], values, step_ps)
+    if (not all(math.isfinite(v) for v in values.values())
+            or min(values["min_rst_n"], values["min_en1"], values[completion]) < 1.75):
         raise ValueError("unresolved reset/enable or non-finite measurements")
     currents, powers = {}, {}
     for window in ("high", "low", "cycle", "w1"):
@@ -123,8 +183,10 @@ def reduce_report(grid, output, request, deck):
             "delivered_low_a": currents["low"], "return_cycle_a": values["i_vss_cycle"],
             "phase_power_uw": powers, "measured_digital_leakage_uw": None, "measured_digital_switching_uw": None,
             "regenerated_grid_deck_sha256": plan["netlist_sha256"], "active_deck_sha256": digest,
-            "request_sha256": sha256_file(output / "request.json"), "report_sha256": sha256_file(path),
-            "executed_corner_deck_sha256": sha256_file(executed),
+            "attempt_id": attempt, "step_ps": step_ps,
+            "request_sha256": sha256_text(evidence["request"]), "report_sha256": sha256_text(evidence["report"]),
+            "executed_corner_deck_sha256": sha256_text(evidence["corner_deck"]),
+            "ngspice_log_sha256": sha256_text(evidence["engine_log"]),
             "klt": report["provenance"]["klt_version"], "pdk": report["provenance"]["pdk"]["version"],
             "model_library_sha256": env["models_lib_sha256"], "ngspice": env["engine_version"],
             "ngspice_binary_sha256": env["engine_build"]["binary_sha256"]}
@@ -134,10 +196,11 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("grid", type=Path)
     parser.add_argument("output", type=Path)
-    parser.add_argument("--step-ps", type=int, choices=(20, 50, 100), default=50)
+    parser.add_argument("--step-ps", type=int, choices=STEPS_PS, default=50)
     parser.add_argument("--reduce", action="store_true", help="read report.json and print verified cycle data")
     args = parser.parse_args()
-    req, deck = prepare(args.grid, args.step_ps)
+    attempt = attempt_id(json.loads((args.output / "request.json").read_text())) if args.reduce else None
+    req, deck = prepare(args.grid, args.step_ps, attempt)
     if args.reduce:
         print(json.dumps(reduce_report(args.grid, args.output, req, deck), indent=2))
     else:

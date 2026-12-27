@@ -128,7 +128,8 @@ def select_point(table: dict, point: str | None, window: str) -> dict:
             if row["point"] == point:
                 return row
         raise ValueError(f"point {point!r} not in the measured table")
-    return max(table["points"], key=lambda r: r[f"sum_{window}_a"])
+    return max(table["points"], key=lambda row: sum(
+        _finite(row["currents"].get(f"{rail}_{window}_a"), f"{rail}_{window}_a") for rail in SUPPLIES))
 
 
 # ------------------------------------------------------------------------ EM limits
