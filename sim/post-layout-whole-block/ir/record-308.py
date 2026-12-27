@@ -40,6 +40,7 @@ sys.path.insert(0, str(REPO / "sim/bin"))
 from active_power import grade
 from evidence_record import RESERVED_RECORD_KEYS, mint_record
 from pvt_deck_map import deck_row
+from replay_equal import replay_equal
 
 SUPERSEDES = "20261227-184643-c40df406"
 SOURCE_RECORD = BLOCK / "records" / "20261201-034131-ca14b027.json"
@@ -53,6 +54,41 @@ def _load(name: str):
     return mod
 
 
+def check_scenario(R, table: dict, summary: dict, ir_dir: Path, case: str, stack: str,
+                   window: str | None = None, placement: str | None = None) -> None:
+    """Refuse a solver result that is not the scenario its record field names.
+
+    Hash checks alone accept one genuine summary copied over another. Pads-only
+    cases carry no load window or placement (both ``None``).
+    """
+    def require(ok: bool, what: str) -> None:
+        if not ok:
+            raise ValueError(f"expected the {case} solver result: {what} differs")
+
+    load = summary["load_case"]
+    require(summary["case"] == case, "case")
+    require(summary["stack_scope"] == stack, "stack scope")
+    require(summary["spec"]["path"] == f"spec.{case}.json", "spec path")
+    row = R.select_point(table, None, window or "w1")
+    require(load["point"] == row["point"], "load point")
+    spec = json.loads((ir_dir / summary["spec"]["path"]).read_text())
+    if window is None:
+        require("loads" not in summary and "current_model" not in spec, "pads-only load model")
+        return
+    require(load["window"] == window, "window")
+    loads = summary["loads"]
+    require(loads["sampler_placement"] == placement, "sampler placement")
+    require(spec["current_model"]["instances"] == loads["instances"], "spec load instances")
+    taps = ["port"] if placement == "port" else [f"{j:02d}" for j in range(16)]
+    sampler = [f"sampler_{window}_{t}" for t in taps]
+    require([i["name"] for i in loads["instances"]]
+            == [f"ring{k}_{window}" for k in (1, 2, 3, 4)] + sampler, "load instance names")
+    cur = R.validate_load_row(row)
+    want = [cur[f"vddr{k}_{window}_a"] for k in (1, 2, 3, 4)]
+    want += [cur[f"vdd_{window}_a"] / len(sampler)] * len(sampler)
+    require(replay_equal([i["current_a"] for i in loads["instances"]], want), "load currents")
+
+
 def short_git(*args: str) -> str:
     return subprocess.run(["git", "-C", str(REPO), *args], capture_output=True, text=True).stdout.strip()
 
@@ -63,7 +99,6 @@ def build(record_id: str | None = None, ts: str | None = None, ir_dir: Path = IR
     src = json.loads(SOURCE_RECORD.read_text())
     bridge = json.loads((ir_dir / "bridge-check.json").read_text())
     islands = json.loads((ir_dir / "island-classification.json").read_text())
-    leak = json.loads(subprocess.run([sys.executable, str(IR / "digital-leakage.py")], capture_output=True, text=True, check=True).stdout)
     dist = json.loads((ir_dir / "summary.measured-loads.json").read_text())
     port = json.loads((ir_dir / "summary.measured-loads.port.json").read_text())
     pads = json.loads((ir_dir / "summary.pads-only.measured.json").read_text())
@@ -81,6 +116,16 @@ def build(record_id: str | None = None, ts: str | None = None, ir_dir: Path = IR
     for summary in (dist, port, pads, full_pads, full_loads, w2):
         if summary and sha256_file(ir_dir / summary["spec"]["path"]) != summary["spec"]["sha256"]:
             raise ValueError(f'{summary["case"]}: solver spec hash mismatch')
+    for summary, case, stack, window, placement in (
+            (dist, "measured-loads", "met1-5", "w1", "distributed"),
+            (port, "measured-loads.port", "met1-5", "w1", "port"),
+            (w2, "measured-loads.w2", "met1-5", "w2", "distributed"),
+            (full_loads, "measured-loads.full-stack", "full", "w1", "distributed"),
+            (pads, "pads-only.measured", "met1-5", None, None),
+            (full_pads, "pads-only.full-stack", "full", None, None)):
+        if summary:
+            check_scenario(R, table, summary, ir_dir, case, stack, window, placement)
+    leak = json.loads(subprocess.run([sys.executable, str(IR / "digital-leakage.py")], capture_output=True, text=True, check=True).stdout)
     with gzip.open(BLOCK / "trng_whole.sim.spice.gz", "rb") as f:
         flat_sha = sha256_bytes(f.read())
     period_file = ir_dir / "active-period.json"

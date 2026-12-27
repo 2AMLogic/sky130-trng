@@ -34,6 +34,7 @@ import hashlib
 import importlib.util
 import json
 import math
+import shutil
 import sys
 import tarfile
 import tempfile
@@ -451,6 +452,37 @@ class CommittedEvidence(unittest.TestCase):
                 rc = producer.main(["--record-id", rid, "--timestamp", rec["timestamp_utc"], "--out-dir", tmp])
             self.assertNotEqual(rc, 0)
             self.assertEqual([R.sha256_file(p) for p in pair], before)
+
+    def test_swapped_placement_summaries_mint_no_record(self):
+        producer = _load("record-308")
+        with tempfile.TemporaryDirectory() as tmp:
+            ir_dir, out = Path(tmp) / "ir", Path(tmp) / "records"
+            shutil.copytree(IR, ir_dir)
+            dist, port = (ir_dir / f"summary.measured-loads{s}.json" for s in ("", ".port"))
+            a, b = dist.read_bytes(), port.read_bytes()
+            for first, second in ((b, a), (b, b), (a, a)):
+                dist.write_bytes(first)
+                port.write_bytes(second)
+                with self.assertRaisesRegex(ValueError, "expected the measured-loads"):
+                    producer.main(["--ir-dir", str(ir_dir), "--out-dir", str(out)])
+                self.assertFalse(out.exists())
+
+    def test_committed_solver_results_match_their_scenarios(self):
+        producer = _load("record-308")
+        table = json.loads((IR / "measured-currents.json").read_text())
+        for case, stack, window, placement in (
+                ("measured-loads", "met1-5", "w1", "distributed"),
+                ("measured-loads.port", "met1-5", "w1", "port"),
+                ("measured-loads.w2", "met1-5", "w2", "distributed"),
+                ("pads-only.measured", "met1-5", None, None),
+                ("pads-only.full-stack", "full", None, None)):
+            with self.subTest(case=case):
+                summary = json.loads((IR / f"summary.{case}.json").read_text())
+                producer.check_scenario(R, table, summary, IR, case, stack, window, placement)
+                if window:
+                    summary["loads"]["instances"][-1]["current_a"] *= 1.01
+                    with self.assertRaisesRegex(ValueError, "expected the"):
+                        producer.check_scenario(R, table, summary, IR, case, stack, window, placement)
 
     def test_full_stack_connectivity_requires_pad_on_the_enclosing_solved_island(self):
         classifier = _load("island-classify")

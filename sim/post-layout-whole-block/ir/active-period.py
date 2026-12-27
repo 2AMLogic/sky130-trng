@@ -15,8 +15,10 @@ from pathlib import Path
 BLOCK = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BLOCK))
 sys.path.insert(0, str(BLOCK.parents[1] / "layout/bin"))
+sys.path.insert(0, str(BLOCK.parents[0] / "bin"))
 from active_power import SUPPLIES, nonnegative
 from _hashing import sha256_bytes, sha256_file, sha256_text
+from replay_equal import replay_equal
 
 RAILS = (*SUPPLIES, "vss")
 
@@ -106,7 +108,7 @@ def reduce_report(grid, output, request, deck):
         powers[window] = volts * sum(rails.values()) * 1e6
         currents[window] = rails
     # ngspice rounds its measurement text; allow for the last integration step.
-    if not math.isclose(powers["cycle"], .498 * powers["high"] + .502 * powers["low"], rel_tol=1e-4):
+    if not replay_equal(powers["cycle"], .498 * powers["high"] + .502 * powers["low"], rel=1e-4):
         raise ValueError("full-cycle power disagrees with the two phase integrals")
     return {"process": corner["process"], "temp_c": corner["temperature_c"], "vdd_v": volts,
             "source": grid.name, "clock_period_ns": 20000, "window_ns": [320, 20320],
