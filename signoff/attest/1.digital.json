@@ -5,14 +5,14 @@
   "status": "fail",
   "source": "signoff/attest.py",
   "failures": [
-    "RTL sha256 sha256:a29632d4b325dcf110f983dc25c26eac956d67984b5b6b21977e16e7e35a6e76 != input content_hash sha256:219738aae7c5fd3bfede92ae20bebe38e843f7341690eed151d1545a93db90ef pinned by sim/digital-synthesis/runs/20260910-001436-a4c3194/unconstrained-synthesize-output.json (synthesis stale)",
-    "RTL sha256 sha256:a29632d4b325dcf110f983dc25c26eac956d67984b5b6b21977e16e7e35a6e76 != input content_hash sha256:219738aae7c5fd3bfede92ae20bebe38e843f7341690eed151d1545a93db90ef pinned by sim/digital-synthesis/runs/20260910-001436-a4c3194/50khz-constrained-synthesize-output.json (synthesis stale)",
+    "RTL sha256 sha256:a8d35a21691c8074705dad9c9def68a224771878eee638d944f601d31beb07f6 != input content_hash sha256:219738aae7c5fd3bfede92ae20bebe38e843f7341690eed151d1545a93db90ef pinned by sim/digital-synthesis/runs/20260910-001436-a4c3194/unconstrained-synthesize-output.json (synthesis stale)",
+    "RTL sha256 sha256:a8d35a21691c8074705dad9c9def68a224771878eee638d944f601d31beb07f6 != input content_hash sha256:219738aae7c5fd3bfede92ae20bebe38e843f7341690eed151d1545a93db90ef pinned by sim/digital-synthesis/runs/20260910-001436-a4c3194/50khz-constrained-synthesize-output.json (synthesis stale)",
     "tool-pins.json input_netlist_klt_content_hash != current RTL sha256"
   ],
   "provenance": {
     "input": {
       "path": "signoff/attest/1.digital.inventory.json",
-      "content_hash": "sha256:b699f16abfe8237425a90e94f22b58d6db8b0762d8928ce7c9669845aa7b55bd"
+      "content_hash": "sha256:6781e9b32051dd3e6159884fd887cc2025b76ea37db9eff2c8ce22f13fdace05"
     }
   }
 }
