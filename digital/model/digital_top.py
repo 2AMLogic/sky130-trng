@@ -26,7 +26,9 @@ makes the two comparable:
 3. **Gate.** If this sample raised an alarm, the conditioner and the
    conditioned FIFO are flushed.
 4. **Bus write.** ``CTRL`` (a mode change flushes both paths), ``ALARM``
-   write-1-to-clear.
+   write-1-to-clear -- except for a bit this edge's sample raised in step
+   2: a failure is never erased by the write that would have acknowledged
+   it on the very edge that detected it (issue #1003).
 5. **Bus read.** ``RAW_DATA`` / ``DATA`` pop; the value lands in
    ``bus_rdata`` for the next cycle.
 6. **Stream pop.** ``out_ready`` with the start-of-cycle ``out_valid`` pops
@@ -269,6 +271,7 @@ class TrngDigital:
 
         # 2/3. sample + gate
         self.raw_tap_valid = bool(raw_valid)
+        raised = 0
         if (self.ctrl & rm.CTRL_EN) and raw_valid:
             bit = raw_bit & 1
             gated_before = self.health.gated
@@ -309,7 +312,7 @@ class TrngDigital:
                 else:
                     self.ctrl = new
             elif a == rm.ALARM:
-                self.health.clear_alarm(wdata & rm.AL_MASK)
+                self.health.clear_alarm(wdata & rm.AL_MASK, raised)
 
         # 5. bus read
         popped = None

@@ -192,13 +192,13 @@
     {
       "evidence": [
         {
-          "check": "two-word RTL: at least one RAW_DATA read returns a nonzero word with alarm and gate asserted",
+          "check": "historical #1003 RTL before #1002: at least one RAW_DATA read returns a nonzero word with alarm and gate asserted",
           "detail": "observed 2",
           "level": "behavioral (RTL co-simulation)",
           "pvt": [],
-          "record_id": "20261225-183950-3efb8ad3",
-          "record_path": "sim/digital-rtl-equivalence/records/20261225-183950-3efb8ad3.json",
-          "sha256": "41c991ea097ee4232f15d355dcb6c940a6a8a69bfbbe5365f2de5c850c5d5014",
+          "record_id": "20261227-185453-695dbd54",
+          "record_path": "sim/digital-rtl-equivalence/records/20261227-185453-695dbd54.json",
+          "sha256": "1fdcc5347e8c528a3ea2d8580adbd24ec0804c7903e76d1be32689e4dce434c2",
           "verdict": "met"
         },
         {
@@ -327,8 +327,8 @@
     {
       "evidence": [
         {
-          "check": "idle: two-word FIFO worst-corner standby 84.87 uW (analog .op + digital Liberty leakage) <= 200 uW envelope (DR-0018); the 125 C digital term is a LABELLED EXTRAPOLATION from the ff_100C_1v95 view, not a 125 C library corner (30.40 uW with the hottest Liberty view). Pre-layout sampler_core; provisional until silicon.",
-          "detail": "observed 84.8695306090469",
+          "check": "idle: worst-corner standby <= 200 uW (DR-0018). Pre-layout estimate from analog .op and 50 kHz mapped digital Liberty leakage, with the 125 C digital term extrapolated above the hottest library view. Provisional until silicon.",
+          "detail": "observed 85.96200788267495",
           "level": "pre-layout (analog .op plus mapped digital Liberty leakage)",
           "pvt": [
             "ff -40C 1.62V",
@@ -359,9 +359,9 @@
             "tt 27C 1.8V",
             "tt 27C 1.98V"
           ],
-          "record_id": "20261203-170822-4eb71307",
-          "record_path": "sim/ro-array-idle-leakage/records/20261203-170822-4eb71307.json",
-          "sha256": "7b306706543d5b9f34611f190f2fae6866f730de1c53fd6e4fab69616969797a",
+          "record_id": "20261227-204027-bad53a4d",
+          "record_path": "sim/ro-array-idle-leakage/records/20261227-204027-bad53a4d.json",
+          "sha256": "f73ca5639fdc224964fe7599208428825c64f390b61d30d698a2597c733a161d",
           "verdict": "met"
         },
         {
@@ -519,35 +519,35 @@
     {
       "evidence": [
         {
-          "check": "#909 two-word-FIFO RTL is cycle-for-cycle equivalent to the #909 behavioural model (0 mismatches; predates the #1002 trip-edge fix, not re-recorded)",
+          "check": "historical #1003 RTL and model agree on the 10,657-cycle suite before #1002",
           "detail": "observed 0",
           "level": "behavioral (RTL co-simulation)",
           "pvt": [],
-          "record_id": "20261225-183950-3efb8ad3",
-          "record_path": "sim/digital-rtl-equivalence/records/20261225-183950-3efb8ad3.json",
-          "sha256": "41c991ea097ee4232f15d355dcb6c940a6a8a69bfbbe5365f2de5c850c5d5014",
+          "record_id": "20261227-185453-695dbd54",
+          "record_path": "sim/digital-rtl-equivalence/records/20261227-185453-695dbd54.json",
+          "sha256": "1fdcc5347e8c528a3ea2d8580adbd24ec0804c7903e76d1be32689e4dce434c2",
           "verdict": "met"
         },
         {
-          "check": "two-word-FIFO mapped netlists of the #909 RTL (unconstrained and 50 kHz) passed their original directed suite in gate co-simulation (0 mismatches each); mapped conformance to #1002 (no conditioned transfer on the health-trip edge) is OUTSTANDING",
+          "check": "historical #1003 mappings (unconstrained and 50 kHz) agree with the model on the pre-#1002 suite. Publication of the expanded #1002 suite is pending",
           "detail": "observed 0",
           "level": "gate",
           "pvt": [
             "tt 25C 1.8V"
           ],
-          "record_id": "20261225-184200-96e1db4f",
-          "record_path": "sim/digital-synthesis/records/20261225-184200-96e1db4f.json",
-          "sha256": "826224780a0355d6fb21c0d97d03c1291d2010e090b969337a5fec6538efd448",
+          "record_id": "20261227-185420-695dbd54",
+          "record_path": "sim/digital-synthesis/records/20261227-185420-695dbd54.json",
+          "sha256": "eeee10c9ddbf0bee3a4bffa21197b1bd78a7130c1d68bc4b17b7a64852f2a777",
           "verdict": "met"
         },
         {
-          "check": "committed routed two-word gate-level netlist reproduces the directed suite bit-exact against the #909 model (the route of #702 predates #909; not replayed against the #1002 model)",
+          "check": "committed routed two-word gate-level netlist reproduces the directed suite bit-exact against the current #1002 and #1003 model (the route of #702 predates #909)",
           "detail": "observed False",
           "level": "gate (routed netlist replay, unit delay)",
           "pvt": [],
-          "record_id": "20261225-183958-3efb8ad3",
-          "record_path": "sim/digital-functional-verification/records/20261225-183958-3efb8ad3.json",
-          "sha256": "0ee44beb4442122779fda30cd97e5b3ce763e8ad20e858546dd7f846cfecbc69",
+          "record_id": "20261227-203806-59edc075",
+          "record_path": "sim/digital-functional-verification/records/20261227-203806-59edc075.json",
+          "sha256": "5e81b4eb5091e417a58f8025833bd6a651e45510aa99022b540c95a264198ad0",
           "verdict": "unmet"
         },
         {
@@ -555,9 +555,9 @@
           "detail": "observed 3/3 transfers, sequence matched",
           "level": "functional RTL, ideal clock",
           "pvt": [],
-          "record_id": "20261225-183954-3efb8ad3",
-          "record_path": "sim/digital-rtl-equivalence/records/20261225-183954-3efb8ad3.json",
-          "sha256": "79d73c44995b6e6a8ad72cc24ba1ef0a080ea22b03cbd23c06b9cb98afe3b4a3",
+          "record_id": "20261227-203813-d12917b5",
+          "record_path": "sim/digital-rtl-equivalence/records/20261227-203813-d12917b5.json",
+          "sha256": "b75e5255dd0803606d64dc52372aab58d340a871172eaf3e9fb28cac23670ffe",
           "verdict": "met"
         },
         {
@@ -565,9 +565,9 @@
           "detail": "observed 3/3 transfers, sequence matched",
           "level": "functional RTL, ideal clock",
           "pvt": [],
-          "record_id": "20261225-183954-3efb8ad3",
-          "record_path": "sim/digital-rtl-equivalence/records/20261225-183954-3efb8ad3.json",
-          "sha256": "79d73c44995b6e6a8ad72cc24ba1ef0a080ea22b03cbd23c06b9cb98afe3b4a3",
+          "record_id": "20261227-203813-d12917b5",
+          "record_path": "sim/digital-rtl-equivalence/records/20261227-203813-d12917b5.json",
+          "sha256": "b75e5255dd0803606d64dc52372aab58d340a871172eaf3e9fb28cac23670ffe",
           "verdict": "met"
         },
         {
@@ -575,9 +575,9 @@
           "detail": "observed 1/1 transfers, sequence matched",
           "level": "functional RTL, ideal clock",
           "pvt": [],
-          "record_id": "20261225-183954-3efb8ad3",
-          "record_path": "sim/digital-rtl-equivalence/records/20261225-183954-3efb8ad3.json",
-          "sha256": "79d73c44995b6e6a8ad72cc24ba1ef0a080ea22b03cbd23c06b9cb98afe3b4a3",
+          "record_id": "20261227-203813-d12917b5",
+          "record_path": "sim/digital-rtl-equivalence/records/20261227-203813-d12917b5.json",
+          "sha256": "b75e5255dd0803606d64dc52372aab58d340a871172eaf3e9fb28cac23670ffe",
           "verdict": "met"
         },
         {
@@ -585,9 +585,9 @@
           "detail": "observed 2/2 transfers, sequence matched",
           "level": "functional RTL, ideal clock",
           "pvt": [],
-          "record_id": "20261225-183954-3efb8ad3",
-          "record_path": "sim/digital-rtl-equivalence/records/20261225-183954-3efb8ad3.json",
-          "sha256": "79d73c44995b6e6a8ad72cc24ba1ef0a080ea22b03cbd23c06b9cb98afe3b4a3",
+          "record_id": "20261227-203813-d12917b5",
+          "record_path": "sim/digital-rtl-equivalence/records/20261227-203813-d12917b5.json",
+          "sha256": "b75e5255dd0803606d64dc52372aab58d340a871172eaf3e9fb28cac23670ffe",
           "verdict": "met"
         },
         {
@@ -595,9 +595,9 @@
           "detail": "observed 1/1 transfers, sequence matched",
           "level": "functional RTL, ideal clock",
           "pvt": [],
-          "record_id": "20261225-183954-3efb8ad3",
-          "record_path": "sim/digital-rtl-equivalence/records/20261225-183954-3efb8ad3.json",
-          "sha256": "79d73c44995b6e6a8ad72cc24ba1ef0a080ea22b03cbd23c06b9cb98afe3b4a3",
+          "record_id": "20261227-203813-d12917b5",
+          "record_path": "sim/digital-rtl-equivalence/records/20261227-203813-d12917b5.json",
+          "sha256": "b75e5255dd0803606d64dc52372aab58d340a871172eaf3e9fb28cac23670ffe",
           "verdict": "met"
         },
         {
@@ -605,29 +605,29 @@
           "detail": "observed 2/2 transfers, sequence matched",
           "level": "functional RTL, ideal clock",
           "pvt": [],
-          "record_id": "20261225-183954-3efb8ad3",
-          "record_path": "sim/digital-rtl-equivalence/records/20261225-183954-3efb8ad3.json",
-          "sha256": "79d73c44995b6e6a8ad72cc24ba1ef0a080ea22b03cbd23c06b9cb98afe3b4a3",
+          "record_id": "20261227-203813-d12917b5",
+          "record_path": "sim/digital-rtl-equivalence/records/20261227-203813-d12917b5.json",
+          "sha256": "b75e5255dd0803606d64dc52372aab58d340a871172eaf3e9fb28cac23670ffe",
           "verdict": "met"
         },
         {
-          "check": "two-word RTL: at least one RAW_DATA read returns a nonzero word with alarm and gate asserted",
+          "check": "historical #1003 RTL before #1002: at least one RAW_DATA read returns a nonzero word with alarm and gate asserted",
           "detail": "observed 2",
           "level": "behavioral (RTL co-simulation)",
           "pvt": [],
-          "record_id": "20261225-183950-3efb8ad3",
-          "record_path": "sim/digital-rtl-equivalence/records/20261225-183950-3efb8ad3.json",
-          "sha256": "41c991ea097ee4232f15d355dcb6c940a6a8a69bfbbe5365f2de5c850c5d5014",
+          "record_id": "20261227-185453-695dbd54",
+          "record_path": "sim/digital-rtl-equivalence/records/20261227-185453-695dbd54.json",
+          "sha256": "1fdcc5347e8c528a3ea2d8580adbd24ec0804c7903e76d1be32689e4dce434c2",
           "verdict": "met"
         },
         {
-          "check": "two-word RTL: every DATA read during the health trip returns zero",
+          "check": "historical #1003 RTL before #1002: every DATA read during the health trip returns zero",
           "detail": "observed 0",
           "level": "behavioral (RTL co-simulation)",
           "pvt": [],
-          "record_id": "20261225-183950-3efb8ad3",
-          "record_path": "sim/digital-rtl-equivalence/records/20261225-183950-3efb8ad3.json",
-          "sha256": "41c991ea097ee4232f15d355dcb6c940a6a8a69bfbbe5365f2de5c850c5d5014",
+          "record_id": "20261227-185453-695dbd54",
+          "record_path": "sim/digital-rtl-equivalence/records/20261227-185453-695dbd54.json",
+          "sha256": "1fdcc5347e8c528a3ea2d8580adbd24ec0804c7903e76d1be32689e4dce434c2",
           "verdict": "met"
         }
       ],
