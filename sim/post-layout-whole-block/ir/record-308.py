@@ -41,11 +41,12 @@ IR = BLOCK / "ir"
 sys.path.insert(0, str(BLOCK))
 sys.path.insert(0, str(REPO / "sim/bin"))
 from active_power import grade
+from evidence_paths import redact_sim_metadata
 from evidence_record import RESERVED_RECORD_KEYS, mint_record
 from pvt_deck_map import deck_row
 from replay_equal import replay_equal
 
-SUPERSEDES = "20261227-204656-5245fb35"
+SUPERSEDES = "20261227-222208-99931183"
 SOURCE_RECORD = BLOCK / "records" / "20261201-034131-ca14b027.json"
 TARGET_UW = 500.0
 # Only scenarios consumed by this reduction can become record artifacts.
@@ -88,6 +89,17 @@ def check_scenario(R, table: dict, summary: dict, ir_dir: Path, case: str, stack
         require("loads" not in summary and "current_model" not in spec, "pads-only load model")
         return
     require(load["window"] == window, "window")
+    limits = summary["em_limits"]
+    declared = limits["limits"] if limits else {}
+    missing = []
+    for role in (*spec["stackup"], *spec["vias"]):
+        name = role["name"]
+        current_limit = role.get("current_limit_a_per_um", role.get("current_limit_a"))
+        require(current_limit == declared.get(name, {}).get("limit"), f"{name} EM limit")
+        if current_limit is None:
+            missing.append(name)
+    if limits:
+        require(set(missing) == set(limits["roles_without_limit"]), "unchecked EM roles")
     loads = summary["loads"]
     require(loads["sampler_placement"] == placement, "sampler placement")
     require(spec["current_model"]["instances"] == loads["instances"], "spec load instances")
@@ -159,14 +171,12 @@ def verify_period_circuits(periods: list, source_record: dict, grid_dir: Path | 
             request, deck = active.prepare(grid_dir / name, point.get("step_ps"), point["attempt_id"])
             observed = active.observation(grid_dir / name, request, deck, evidence)
             for field, value in observed.items():
-                # Digital terms are separately supplied. All coupled-transient
-                # fields must replay from the preserved native outputs.
-                if field in ("measured_digital_leakage_uw", "measured_digital_switching_uw"):
-                    continue
                 if field == "phase_power_uw" and replay_equal(point.get(field), value):
                     continue
                 if point.get(field) != value:
                     raise ValueError(f"{name}: {field} differs from the completed run")
+            if point.keys() != observed.keys() | {"run_evidence"}:
+                raise ValueError(f"{name}: unexpected fields in the full-period observation")
 
 
 def check_current_matrix(R, table: dict, source: dict) -> None:
@@ -237,10 +247,20 @@ def read_scenarios(R, table: dict, ir_dir: Path, digests: dict, gds_sha: str) ->
             with gzip.open(response, "rt") as f:
                 raw = json.load(f)
             R.check_response(raw, spec_sha, gds_sha)
+            if raw.get("file") != str(R.GDS.relative_to(REPO)) or raw.get("spec") != summary["spec"]["path"]:
+                raise ValueError(f"{case}: response must use public GDS and spec paths")
             if (raw["worst_case_droop_mv"] != summary["worst_case_droop_mv"]
                     or raw["provenance"]["klt_version"] != summary["klt_version"]
                     or raw["provenance"]["klayout_version"] != summary["klayout_version"]):
                 raise ValueError(f"{case}: solver response differs from summary")
+            # The first summaries predate the reason histogram. Recover it
+            # from the solver's retained edge coverage for those inputs.
+            replayed_em = R.em_summary(raw)
+            if (sum(replayed_em["unchecked_reasons"].values()) != replayed_em["unchecked_edge_count"]
+                    or not replay_equal(R.em_utilization(raw), summary["em_utilization"])
+                    or not all(replayed_em[k] == v for k, v in summary["em_verdict"].items())):
+                raise ValueError(f"{case}: EM verdict differs from retained response")
+            summary["em_verdict"] = replayed_em
             del raw
         summaries[case] = summary
     return summaries
@@ -264,7 +284,7 @@ def build(record_id: str | None = None, ts: str | None = None, ir_dir: Path = IR
         raise ValueError("invalid full-period power measurement")
 
     verify_period_circuits(periods, src, grid_dir)
-    # The complete native evidence is preserved in the active-period.json input.
+    # The public measurement evidence is preserved in the active-period.json input.
     for point in periods:
         point.pop("run_evidence")
 
@@ -282,7 +302,9 @@ def build(record_id: str | None = None, ts: str | None = None, ir_dir: Path = IR
     w2 = summaries["measured-loads.w2"]
     pads = summaries["pads-only.measured"]
     full_pads = summaries["pads-only.full-stack"]
+    _load("island-classify").verify_saved(islands, pads, full_pads, digests)
     full_loads = summaries.get("measured-loads.full-stack")
+    limits = dist["em_limits"]
 
     leak = json.loads(subprocess.run([sys.executable, str(IR / "digital-leakage.py")], capture_output=True, text=True, check=True).stdout)
     with gzip.open(BLOCK / "trng_whole.sim.spice.gz", "rb") as f:
@@ -297,6 +319,7 @@ def build(record_id: str | None = None, ts: str | None = None, ir_dir: Path = IR
     def em(s):
         return {"status": s["em_verdict"]["status"], "checked_edge_count": s["em_verdict"]["checked_edge_count"],
                 "unchecked_edge_count": s["em_verdict"]["unchecked_edge_count"], "fail_count": s["em_verdict"]["fail_count"],
+                "unchecked_reasons": s["em_verdict"].get("unchecked_reasons"),
                 "worst_edge": s["em_verdict"]["worst_case"], "utilization_by_net": s["em_utilization"]}
 
     points = []
@@ -330,7 +353,7 @@ def build(record_id: str | None = None, ts: str | None = None, ir_dir: Path = IR
                   "reused from 20261201-034131-ca14b027 + klt power static IR / EM on the composed GDS (met1-met5, "
                   "and li1+mcon full stack for the census); digital switching current unmeasured"),
         "claim": ("Measured reset-held W1 and directed-program W2 rail currents, scenario-based "
-                  "static IR and 90 C EM on the composed four-word layout. "
+                  "static IR and EM coverage on the composed four-word layout. "
                   f"Whole-block active power at Ts = 20 us: {verdict}."),
         "seeds": {},
         "supersedes": SUPERSEDES,
@@ -369,7 +392,7 @@ def build(record_id: str | None = None, ts: str | None = None, ir_dir: Path = IR
                 "bridge_check_sha256": digests["bridge-check.json"],
                 "spec_measured_loads_sha256": dist["spec"]["sha256"],
                 "response_measured_loads_sha256": digests["response.measured-loads.json.gz"],
-                "lef_sha256": dist["em_limits"]["sha256"],
+                "lef_sha256": limits["sha256"] if limits else None,
             },
             "program": {
                 "deck": "DR-0017 option (b) coupled deck: extracted analog partition (264 transistors, connectivity-only "
@@ -462,12 +485,12 @@ def build(record_id: str | None = None, ts: str | None = None, ir_dir: Path = IR
                                      "pad-to-worst-node path against the solved node voltages (|diff| < 1e-9 V)",
             },
             "island_classification": islands,
-            "em": {"limits": dist["em_limits"], "verdict_met1_5": dist["em_verdict"]["status"],
+            "em": {"limits": limits, "verdict_met1_5": dist["em_verdict"]["status"],
                    "verdict_port": port["em_verdict"]["status"], "verdict_full_stack": full_loads["em_verdict"]["status"] if full_loads else None,
-                   "applicability": dist["em_limits"]["applicability"],
+                   "applicability": limits["applicability"] if limits else "No EM limits were applied.",
                    "worst_edges": {"distributed": dist["em_utilization"], "port": port["em_utilization"]},
                    "caveats": ["one merged via polygon = one via's limit (klt power's per-shape model): a via array is "
-                               "judged pessimistically", "met1-met5 model: the 12 pad-less tie pieces' 1 092 edges are unchecked"]},
+                               "judged pessimistically"]},
             "obligations": [
                 {"id": "O5a", "status": "MET", "reason": "ring currents transistor-level at 12 points (unchanged)"},
                 {"id": "O5d", "status": "UNMET", "reason": "sampler's own vdd current is now transistor-level (bridge check) but the "
@@ -481,6 +504,17 @@ def build(record_id: str | None = None, ts: str | None = None, ir_dir: Path = IR
         },
     }
     return rec
+
+
+def most_utilized_via(em: dict) -> str:
+    candidates = ((net, u["via"]) for net, u in em["utilization_by_net"].items() if u["via"])
+    worst = max(candidates, key=lambda item: item[1]["utilization"], default=None)
+    if worst is None:
+        return "No via had a checked current limit."
+    net, via = worst
+    return (f"The highest via utilization is on {net} role `{via['layer']}`: "
+            f"{via['current_a']*1e6:.1f} uA of {via['current_limit_a']*1e6:g} uA "
+            f"({via['utilization']:.1%}).")
 
 
 def render_md(rec: dict) -> str:
@@ -500,6 +534,26 @@ def render_md(rec: dict) -> str:
                      for n in d["nets"])
     em = d["em"]
     util = em["utilization_by_net"]
+    limits = r["em"]["limits"]
+    limit_text = "No EM limits were applied."
+    if limits:
+        installed = limits["installed_open_pdks"] or "unverified"
+        values = ", ".join(f"{role} {v['average']:g} {v['unit'].replace('_per_via', ' per via')}"
+                           for role, v in limits["limits"].items())
+        missing = ", ".join(limits["roles_without_limit"]) or "none"
+        limit_text = (f"LEF `{limits['source']}` (sha256 `{limits['sha256']}`, installed open_pdks "
+                      f"`{installed}`, repository pin `{limits['repository_open_pdks']['layout']}`). "
+                      f"DCCURRENTDENSITY AVERAGE limits: {values}. Roles without a limit in this stack: {missing}. "
+                      f"{limits['applicability']}.")
+    skipped = ", ".join(f"{reason.replace('_', ' ')}: {count}"
+                        for reason, count in sorted(em["unchecked_reasons"].items())) or "none"
+    edge = em["worst_edge"]
+    worst = "No edge had a checked current limit."
+    if edge:
+        current, limit = abs(edge["current_a"]), edge["current_limit_a"]
+        worst = (f"The smallest current margin is on {edge['net']} {edge['kind']} edge "
+                 f"`{edge['edge_id']}` ({edge['island_id']}, role `{edge['layer']}`): "
+                 f"{current*1e6:.1f} uA of {limit*1e6:g} uA ({current/limit:.1%}).")
     emrows = "\n".join(f"| {net} | " + " | ".join(
         (f"{u['utilization']*100:.1f} % ({u['layer']}, {u['current_a']*1e6:.1f} uA / {u['current_limit_a']*1e6:.0f} uA)" if u else "unchecked")
         for u in (util[net]["metal"], util[net]["via"])) + " |" for net in util)
@@ -517,7 +571,7 @@ def render_md(rec: dict) -> str:
 
 {rec['claim']} The JSON companion includes each input digest, the coupled grid deck at
 each corner, and the uncompressed flat netlist hash. The [IR input files]({rec['record_id']}.inputs/)
-are stored beside this record. Supersedes `{SUPERSEDES}` for #308.
+are stored beside this record. Supersedes `{rec['supersedes']}` for #308.
 
 **Active power at Ts = 20 µs: {active['verdict']}.** {active['detail'].capitalize()}.
 The coupled deck measures the rings and sampler at transistor level. Its digital gate
@@ -556,15 +610,11 @@ the pad-to-worst-node path against the solved voltages, e.g. `vss`: {d['independ
 (difference {d['independent_checks']['vss']['path']['difference_v']*1e9:.2f} nV). With the sampler load concentrated at the
 macro's `vdd` port instead (`summary.measured-loads.port.json`) the `vdd` droop is {p['nets'][0]['worst_case_droop_mv']:.4f} mV and the worst
 droop {p['worst_case_droop_mv']:.4f} mV. These are two assumed allocations of the same measured load. Other placements can produce greater droop.
-The 100 ns program's own window (W2, ff / 125 C / 1.98 V, `summary.measured-loads.w2.json`) solves
+The 100 ns program's own window (W2, {r['ir']['measured_loads_w2_program']['load_case']['point']}, `summary.measured-loads.w2.json`) solves
 separately: worst droop {r['ir']['measured_loads_w2_program']['worst_case_droop_mv']:.2f} mV, `vss` attached
 {r['ir']['measured_loads_w2_program']['reconciliation']['vss']['attached_a']*1e6:.4f} uA against the measured return
-{r['ir']['measured_loads_w2_program']['reconciliation']['vss']['measured_return_w2_a']*1e6:.4f} uA, worst via utilization
-{max(u['via']['utilization'] for u in r['ir']['measured_loads_w2_program']['em']['utilization_by_net'].values() if u['via'])*100:.0f} % -- a separate load scenario.
-In the distributed case 223.1 uA (15 of the 16 taps) runs through a chain of single-cut met1-met2
-`via` hops in series (three, at x = 115-116 um, y = 293-298 um, each a 0.15 x 0.15 um cut) on the analog
-macro's `vdd` path, which uses the met1 rail as a conductor between met2 jumps: the grid finding of
-this issue, and the EM worst case below.
+{r['ir']['measured_loads_w2_program']['reconciliation']['vss']['measured_return_w2_a']*1e6:.4f} uA.
+{most_utilized_via(r['ir']['measured_loads_w2_program']['em'])}
 
 **Pad-less VDD islands.** {r['island_classification']['counts_by_classification']}.
 The full-stack pads-only census has {fs['island_count']} islands and {fs['node_count']} nodes.
@@ -576,14 +626,11 @@ A full-stack solution with the measured loads remains open.
 |---|---|---|---|---|---|---|
 {isl}
 
-**EM.** Limits declared per role from the installed `sky130_fd_sc_hd__nom.tlef` (open_pdks
-`{r['em']['limits']['installed_open_pdks']}`, repository pin `{r['em']['limits']['repository_open_pdks']['layout']}`, sha256 `{r['em']['limits']['sha256'][:16]}`): `DCCURRENTDENSITY AVERAGE`
-met1/met2 2.8 mA/um, met3/met4 6.8, met5 10.17, mcon 0.36 mA per via, via 0.29, via2/via3 0.48, via4
-2.49 -- converted x 1e-3 to A/um and A; li1 publishes none. **Applicability: Iavg_max at Tj = 90 C** --
-conservative at -40 C and 27 C, NOT a pass at 125 C (no 125 C limit is published in the installed PDK).
-Verdict (distributed, met1-met5): **{em['status']}** -- {em['checked_edge_count']} edges checked, {em['fail_count']} fail,
-{em['unchecked_edge_count']} unchecked (the 12 tie pieces). Worst edge: a single-cut `vdd` met1-met2 `via` at
-{util['vdd']['via']['current_a']*1e6:.1f} uA = {util['vdd']['via']['utilization']*100:.0f} % of the 90 C per-cut limit, and that at the 125 C point: **open at 125 C**. One merged via polygon is judged against one via's limit (pessimistic for arrays).
+**EM.** {limit_text}
+
+Distributed W1 at {r['ir']['load_case']['point']} (met1-met5): **{em['status']}**.
+{em['checked_edge_count']} edges checked, {em['fail_count']} failed, {em['unchecked_edge_count']} unchecked ({skipped}).
+{worst} {most_utilized_via(em)} One merged via polygon is judged against one via's limit.
 
 | net | worst metal edge | worst via edge |
 |---|---|---|
@@ -619,7 +666,12 @@ def main(argv: list[str]) -> int:
     with tempfile.TemporaryDirectory() as tmp:
         snapshot = Path(tmp)
         for source in input_files(a.ir_dir):
-            shutil.copyfile(source, snapshot / source.name)
+            dest = snapshot / source.name
+            shutil.copyfile(source, dest)
+            opener = gzip.open if dest.suffix == ".gz" else open
+            with opener(dest, "rt") as stream:
+                if redact_sim_metadata(json.load(stream)):
+                    raise ValueError(f"{source.name}: private fields or client-local paths in record input")
         return publish(a, snapshot)
 
 

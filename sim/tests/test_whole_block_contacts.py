@@ -2,6 +2,8 @@
 """Physical contacts of the whole-block VDD ties, using KLayout geometry."""
 import importlib.util
 import json
+import shutil
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -51,11 +53,32 @@ class IslandContacts(unittest.TestCase):
         census = islands.classify(IR)
         saved = json.loads((IR / "island-contacts.json").read_text())
         self.assertEqual(census["islands"], saved["islands"])
+        self.assertEqual(census["input_sha256"], saved["input_sha256"])
         self.assertEqual(len(census["islands"]), 12)
         self.assertEqual(census["islands"][0]["mcon_centers_um"], [[5.87, 272.83], [7.83, 272.83], [8.45, 272.83]])
         for tie in census["islands"]:
             self.assertEqual((tie["mcon_count"], tie["via_m1m2_count"]), (3, 0))
             self.assertEqual(tie["classification"], "connected_via_li1_mcon")
+
+    def test_incomplete_full_stack_extraction_leaves_ties_unresolved(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            for name in (islands.NODE_RESPONSE, islands.MET_CENSUS):
+                shutil.copyfile(IR / name, work / name)
+            full = json.loads((IR / islands.FULL_CENSUS).read_text())
+            full["islands"]["vdd"][0].update(node_count=0, edge_count=0, bbox_um=None,
+                                              unsolved_reason="decomposition cap exceeded")
+            (work / islands.FULL_CENSUS).write_text(json.dumps(full))
+            census = islands.classify(work)
+            self.assertEqual(census["counts_by_classification"]["unresolved"], 12)
+            for tie in census["islands"]:
+                self.assertIsNone(tie["merged_into_padded_vdd_in_full_stack"])
+                self.assertEqual(tie["mcon_count"], 3)
+            metal = json.loads((work / islands.MET_CENSUS).read_text())
+            islands.verify_saved(census, metal, full, census["input_sha256"])
+            census["islands"][0]["classification"] = "connected_via_li1_mcon"
+            with self.assertRaisesRegex(ValueError, "classification differs"):
+                islands.verify_saved(census, metal, full, census["input_sha256"])
 
 
 if __name__ == "__main__":

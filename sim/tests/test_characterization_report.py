@@ -381,7 +381,9 @@ class Committed(unittest.TestCase):
             check([], "not measured")
             check([points[0]], "not measured")
             check([points[0]] * 12, "not measured")
-            check(points, "met")
+            check(points, "not measured")
+            check([p | {"measured_digital_leakage_uw": 0, "measured_digital_switching_uw": 0}
+                   for p in points], "not measured")
             check([p | {"measured_digital_switching_uw": None} for p in points], "not measured")
             high = points[0] | {"delivered_cycle_a": dict.fromkeys(cr.active_power.SUPPLIES, 100e-6),
                                 "measured_digital_switching_uw": None}
@@ -393,8 +395,11 @@ class Committed(unittest.TestCase):
             check([{"ts20us": {"measured_total_uw": 500.1985}, "p_w1_w": 499.9e-6}], "not measured")
             at_limit = points[0] | {"delivered_cycle_a": dict.fromkeys(cr.active_power.SUPPLIES, 0.0),
                                     "measured_digital_leakage_uw": None, "measured_digital_switching_uw": 500}
-            check([at_limit], "unmet")
+            check([at_limit], "not measured")
             check([at_limit | {"measured_digital_switching_uw": 499.9}], "not measured")
+            rail = 500 / (1e6 * at_limit["vdd_v"])
+            analog_limit = dict.fromkeys(cr.active_power.SUPPLIES, 0.0) | {"vdd": rail}
+            check([at_limit | {"delivered_cycle_a": analog_limit}], "unmet")
 
     def test_idle_power_uses_current_constrained_mapping(self):
         idle, _ = cr.EVIDENCE["Power"]

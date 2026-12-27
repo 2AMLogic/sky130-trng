@@ -43,16 +43,17 @@ import glob
 import gzip
 import json
 import math
-import os
 import re
 import subprocess
 import sys
-from collections import deque
+from collections import Counter, deque
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / "layout" / "bin"))
-from _hashing import sha256_file  # noqa: E402
+sys.path.insert(0, str(REPO / "sim/bin"))
+from _hashing import sha256_bytes, sha256_file  # noqa: E402
+from evidence_paths import redact_sim_metadata  # noqa: E402
 
 GDS = REPO / "layout" / "trng_whole" / "trng_whole.gds"
 IFACE = REPO / "layout" / "trng_whole" / "interface.json"
@@ -403,6 +404,7 @@ def em_summary(resp: dict) -> dict:
     return {
         "status": ev.get("status"), "checked_edge_count": ev.get("checked_edge_count"),
         "unchecked_edge_count": ev.get("unchecked_edge_count"), "fail_count": ev.get("fail_count"),
+        "unchecked_reasons": dict(Counter(edge["reason"] for edge in resp.get("coverage", {}).get("skipped", []))),
         "worst_case": ev.get("worst_case"),
         "nets": [{k: v for k, v in n.items() if k != "failing_edges"}
                  | {"failing_edge_count": len(n.get("failing_edges", [])),
@@ -439,6 +441,7 @@ def run_case(outdir: Path, case: str, spec: dict, keep_response: bool = True) ->
         # Portable references in the archived response, including for scratch solves.
         resp["file"] = str(GDS.relative_to(REPO))
         resp["spec"] = p.name
+        redact_sim_metadata(resp)
         with gzip.GzipFile(response, "wb", mtime=0) as fh:
             fh.write((json.dumps(resp, indent=1) + "\n").encode())
     else:
@@ -510,7 +513,11 @@ def main(argv: list[str]) -> int:
     a = ap.parse_args(argv)
     outdir = a.outdir.resolve()
     outdir.mkdir(parents=True, exist_ok=True)
-    table = json.loads(a.measured.read_text())
+    table_bytes = a.measured.read_bytes()
+    table = json.loads(table_bytes)
+    measured_table = {"sha256": sha256_bytes(table_bytes)}
+    if a.measured.resolve().parent == outdir:
+        measured_table["path"] = a.measured.name
     row = select_point(table, a.point, a.window)
     cur = validate_load_row(row)
     supply_v = _finite(row.get("vdd_v"), "vdd_v")
@@ -572,7 +579,7 @@ def main(argv: list[str]) -> int:
                           "window_definition": table["windows"][a.window], "status": "measured loads, no digital load",
                           "report_sha256": row["report_sha256"], "netlist_sha256": row["netlist_sha256"],
                           "remote_job_id": row["remote_job_id"], "record_id": table["record_id"]},
-            "measured_table": {"path": os.path.relpath(a.measured.resolve(), outdir), "sha256": sha256_file(a.measured)},
+            "measured_table": measured_table,
             "loads": {"instances": inst, "sampler_placement": a.sampler_placement,
                       "ring_total_a": sum(cur[f"vddr{k}_{a.window}_a"] for k in (1, 2, 3, 4)),
                       "sampler_vdd_a": cur[f"vdd_{a.window}_a"],

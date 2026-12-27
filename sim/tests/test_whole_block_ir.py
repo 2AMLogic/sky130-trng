@@ -204,9 +204,12 @@ class EmLimitContract(unittest.TestCase):
                               "nets": [{"net": "vdd", "status": "pass", "checked_edge_count": 10,
                                         "unchecked_edge_count": 3, "fail_count": 0,
                                         "failing_edges": [{"edge_id": "e1"}]}]}}
+        resp["coverage"] = {"skipped": [{"reason": "missing_current_limit"}] * 2
+                            + [{"reason": "unavailable_branch_current"}]}
         s = R.em_summary(resp)
         self.assertEqual(s["status"], "pass_partial")
         self.assertEqual(s["unchecked_edge_count"], 3)
+        self.assertEqual(s["unchecked_reasons"], {"missing_current_limit": 2, "unavailable_branch_current": 1})
         self.assertEqual(s["nets"][0]["failing_edge_count"], 1)
         self.assertEqual(R.em_summary({"em_verdict": None})["status"], None)
 
@@ -383,8 +386,25 @@ class PowerTerms(unittest.TestCase):
             self.assertIn("FROM=10280n TO=20320n", measures["i_vdd_low"])
             output = grid / "output"
             corner_deck, report_path, report, log = completed_run(experiment, output, req, deck)
+            private = "/client-volume/.loom/worktrees/issue-308"
+            corner_deck.write_text(f'.include "{private}/netlist.cir"\n' + corner_deck.read_text())
+            log.write_text(f"Loading models from {private}/models.lib\n" + log.read_text())
+            report["corners"][0]["artifacts"] = {"log": f"{private}/ngspice.log"}
+            report["environment"]["client_ngspice_binary"] = f"{private}/ngspice"
+            report["environment"]["remote"] = dict(job_id="j1", instance_type="test", instance_id="i-private",
+                                                    ami_id="ami-private", availability_zone="private")
+            report_path.write_text(json.dumps(report))
             cards = corner_deck.read_text().splitlines()
             observed = experiment.reduce_report(grid, output, req, deck)
+            public = observed["run_evidence"]
+            self.assertNotIn(private, json.dumps(observed))
+            saved = json.loads(public["report"])
+            self.assertEqual(saved["environment"]["remote"], {"job_id": "j1", "instance_type": "test"})
+            self.assertNotIn("client_ngspice_binary", saved["environment"])
+            self.assertIsNone(saved["corners"][0]["artifacts"]["log"])
+            self.assertEqual(observed["report_sha256"], experiment.sha256_text(public["report"]))
+            self.assertEqual(observed["measurement_cards_sha256"], experiment.sha256_text(public["corner_deck"]))
+            self.assertEqual(observed["measurement_log_sha256"], experiment.sha256_text(public["engine_log"]))
             self.assertAlmostEqual(observed["phase_power_uw"]["cycle"], 990)
             self.assertIsNone(observed["measured_digital_switching_uw"])
             corner_deck.write_text("\n".join(cards).replace("TO=20320n", "TO=870n"))
@@ -446,6 +466,11 @@ class PowerTerms(unittest.TestCase):
 
             valid = observe(grid / name)
             producer.verify_period_circuits([valid], src, grid)
+            for field in ("measured_digital_leakage_uw", "measured_digital_switching_uw"):
+                (ir_dir / "active-period.json").write_text(json.dumps([valid | {field: 0}]))
+                with mock.patch.object(producer, "SOURCE_RECORD", matrix), self.assertRaisesRegex(ValueError, field):
+                    producer.main(["--ir-dir", str(ir_dir), "--out-dir", str(out), "--grid-dir", str(grid)])
+                self.assertFalse(out.exists())
             # Stale reductions from before completion evidence was required
             # cannot be published, even with the correct grid and rail values.
             with self.assertRaisesRegex(ValueError, "completed-run evidence"):
@@ -610,6 +635,53 @@ class PowerTerms(unittest.TestCase):
 
 
 class CommittedEvidence(unittest.TestCase):
+    def test_publication_rejects_changed_censuses_and_private_responses(self):
+        producer = _load("record-308")
+        with tempfile.TemporaryDirectory() as tmp:
+            work, out = Path(tmp) / "ir", Path(tmp) / "record"
+            shutil.copytree(IR, work)
+            args = ["--ir-dir", str(work), "--out-dir", str(out)]
+            for name in ("summary.pads-only.measured.json", "summary.pads-only.full-stack.json"):
+                path = work / name
+                original = path.read_bytes()
+                path.write_bytes(original + b"\n")
+                with self.subTest(name=name), self.assertRaisesRegex(ValueError, "contact classification inputs"):
+                    producer.main(args)
+                path.write_bytes(original)
+            response = work / "response.measured-loads.json.gz"
+            data = json.loads(gzip.decompress(response.read_bytes()))
+            data["file"] = "/foreign-client/private/layout.gds"
+            response.write_bytes(gzip.compress(json.dumps(data).encode()))
+            with self.assertRaisesRegex(ValueError, "client-local"):
+                producer.main(args)
+            self.assertFalse(out.exists())
+
+    def test_em_markdown_uses_the_solved_edge_and_missing_role(self):
+        producer = _load("record-308")
+        doc = json.loads((IR.parent / "records/20261227-222208-99931183.json").read_text())
+        reduction = doc["reduction"]
+        limits = reduction["em"]["limits"]
+        del limits["limits"]["via"]
+        limits["roles_without_limit"] = ["via"]
+        em = reduction["ir"]["measured_loads_met1_5"]["em"]
+        em.update(checked_edge_count=15443, unchecked_edge_count=4848,
+                  unchecked_reasons={"missing_current_limit": 3756, "unavailable_branch_current": 1092},
+                  worst_edge={"net": "vss", "kind": "metal", "edge_id": "e1524", "island_id": "vss#0",
+                              "layer": "met1", "current_a": 2.361685e-6, "current_limit_a": 126e-6})
+        for entry in em["utilization_by_net"].values():
+            entry["via"] = None
+        em["utilization_by_net"]["vdd"]["via"] = dict(layer="via2", current_a=223.1e-6,
+                                                       current_limit_a=480e-6, utilization=223.1/480)
+        md = producer.render_md(doc)
+        self.assertIn("Roles without a limit in this stack: via.", md)
+        self.assertIn("role `via2`: 223.1 uA of 480 uA (46.5%)", md)
+        self.assertIn("vss metal edge `e1524`", md)
+        self.assertIn("4848 unchecked (missing current limit: 3756, unavailable branch current: 1092)", md)
+        self.assertNotIn("via 0.29", md)
+        reduction["em"]["limits"] = None
+        em["worst_edge"] = None
+        self.assertIn("No edge had a checked current limit", producer.render_md(doc))
+
     def test_solver_specs_can_be_opened_at_their_recorded_paths(self):
         for s in IR.glob("summary.*.json"):
             spec = json.loads(s.read_text())["spec"]
@@ -655,6 +727,15 @@ class CommittedEvidence(unittest.TestCase):
             rid = "fresh-inputs"
             args = ["--ir-dir", str(ir_dir), "--out-dir", str(out), "--record-id", rid,
                     "--timestamp", record["timestamp_utc"]]
+
+            with self.assertRaisesRegex(ValueError, "contact classification inputs"):
+                producer.main(args)
+            self.assertFalse(out.exists())
+            # Only the gzip header changed. Bind this fixture to those bytes.
+            contact_path = ir_dir / "island-contacts.json"
+            contacts = json.loads(contact_path.read_text())
+            contacts["input_sha256"][response.name] = R.sha256_file(response)
+            contact_path.write_text(json.dumps(contacts))
 
             # A bad copy must fail before either record file is published.
             copy = shutil.copy2
@@ -783,6 +864,8 @@ class CommittedEvidence(unittest.TestCase):
         self.assertEqual(classifier.full_stack_connection(full, box), ("vdd#0", False))
         net["islands"][0].update(solved=True, unsolved_reason=None)
         self.assertEqual(classifier.full_stack_connection(full, box), ("vdd#0", None))
+        full["islands"]["vdd"][0].update(node_count=0, bbox_um=None, unsolved_reason="decomposition")
+        self.assertEqual(classifier.full_stack_connection(full, box), (None, None))
 
     def test_archived_assumed_load_outputs_untouched(self):
         """The historical assumed-loads outputs stay byte-stable (append-only)."""

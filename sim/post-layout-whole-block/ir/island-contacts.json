@@ -2,6 +2,11 @@
   "gds": "layout/trng_whole/trng_whole.gds",
   "gds_sha256": "6738c0eb87057caf19bc6b14420a390dcce437f2a218aaf2199db4f420df6ff5",
   "klayout_version": "0.30.14",
+  "input_sha256": {
+    "summary.pads-only.measured.json": "382d8b7b0a8f4d81895817b22530d3e0eeccd19891259562aa7b64209fea6136",
+    "summary.pads-only.full-stack.json": "c7bbcbf28ba7c9fc154cbf8697c7a449b773f6a5fb957ccab229c890e11c27a3",
+    "response.measured-loads.json.gz": "326fbbcd56c8d698b9a24e7523ddf4458e29ac13b95807238a11814a2b102d9a"
+  },
   "met1_5_census": "summary.pads-only.measured.json",
   "full_stack_census": "summary.pads-only.full-stack.json",
   "pad_less_vdd_island_count": 12,

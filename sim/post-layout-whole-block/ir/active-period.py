@@ -19,6 +19,7 @@ sys.path.insert(0, str(BLOCK))
 sys.path.insert(0, str(BLOCK.parents[1] / "layout/bin"))
 sys.path.insert(0, str(BLOCK.parents[0] / "bin"))
 from active_power import SUPPLIES, nonnegative
+from evidence_paths import redact_sim_metadata
 from _hashing import sha256_bytes, sha256_file, sha256_text
 from replay_equal import replay_equal
 
@@ -117,19 +118,39 @@ def check_engine_measurements(log, values, step_ps):
                 raise ValueError(f"{name}: ngspice measurement window differs from request")
 
 
+def public_capture(evidence, request):
+    """Keep the requested measurements replayable without publishing run paths."""
+    names = {m["name"] for m in request["measurements"]}
+    cards = [line for line in evidence["corner_deck"].splitlines() if line.startswith((".meas ", "tran "))]
+    results = [line for line in evidence["engine_log"].splitlines() if line.partition("=")[0].strip() in names]
+    report = json.loads(evidence["report"])
+    redact_sim_metadata(report)
+    run_request = json.loads(evidence["request"])
+    if redact_sim_metadata(run_request):
+        raise ValueError("expected a portable active-period request")
+    capture = {
+        "request": json.dumps(run_request, indent=2),
+        "report": json.dumps(report, indent=2),
+        "corner_deck": "\n".join(cards),
+        "engine_log": "\n".join(results),
+    }
+    if redact_sim_metadata(capture):
+        raise ValueError("client-local path in measurement evidence")
+    return capture
+
+
 def reduce_report(grid, output, request, deck):
     executed, = (output / "run").glob("*/corner.cir")
     if sha256_text(deck) != sha256_file(output / request["netlist"]):
         raise ValueError("active-period deck hash mismatch")
     files = {"request": output / "request.json", "report": output / "report.json",
              "corner_deck": executed, "engine_log": executed.parent / "ngspice.log"}
-    # Preserve line endings so each digest identifies the original file bytes.
-    evidence = {key: path.read_bytes().decode() for key, path in files.items()}
+    evidence = public_capture({key: path.read_text() for key, path in files.items()}, request)
     return observation(grid, request, deck, evidence) | {"run_evidence": evidence}
 
 
 def observation(grid, request, deck, evidence):
-    """Reduce one captured run. The record producer replays these same bytes."""
+    """Reduce the public report, measurement cards and engine output lines."""
     report = json.loads(evidence["report"])
     corner, = report["corners"]
     env = report["environment"]
@@ -161,6 +182,8 @@ def observation(grid, request, deck, evidence):
     completion = "completed_" + attempt
     step_ps = int(request["analysis"]["args"].split("p ", 1)[0])
     check_engine_measurements(evidence["engine_log"], values, step_ps)
+    if evidence != public_capture(evidence, request):
+        raise ValueError("expected public measurement evidence; rerun active-period.py --reduce")
     if (not all(math.isfinite(v) for v in values.values())
             or min(values["min_rst_n"], values["min_en1"], values[completion]) < 1.75):
         raise ValueError("unresolved reset/enable or non-finite measurements")
@@ -184,8 +207,8 @@ def observation(grid, request, deck, evidence):
             "regenerated_grid_deck_sha256": plan["netlist_sha256"], "active_deck_sha256": digest,
             "attempt_id": attempt, "step_ps": step_ps,
             "request_sha256": sha256_text(evidence["request"]), "report_sha256": sha256_text(evidence["report"]),
-            "executed_corner_deck_sha256": sha256_text(evidence["corner_deck"]),
-            "ngspice_log_sha256": sha256_text(evidence["engine_log"]),
+            "measurement_cards_sha256": sha256_text(evidence["corner_deck"]),
+            "measurement_log_sha256": sha256_text(evidence["engine_log"]),
             "klt": report["provenance"]["klt_version"], "pdk": report["provenance"]["pdk"]["version"],
             "model_library_sha256": env["models_lib_sha256"], "ngspice": env["engine_version"],
             "ngspice_binary_sha256": env["engine_build"]["binary_sha256"]}

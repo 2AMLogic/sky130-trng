@@ -13,13 +13,12 @@ def nonnegative(value):
 def grade(points, target_uw):
     """Return the verdict, explanation, and corners with a measured analog term.
 
-    Each observation covers the five analog supplies. Only matched digital
-    leakage and switching measurements may complete it. Liberty estimates
-    live outside this structure. Missing terms leave a nonnegative lower bound.
+    Each coupled observation covers the five analog supplies. The digital
+    model has no supply terminal. Until a matched digital measurement and
+    baseline exist, the measured sum is a lower bound at each corner.
     """
     required = set(matrix_points())
     covered = []
-    complete = set()
     failures = []
     for point in points or []:
         if not isinstance(point, dict):
@@ -37,14 +36,8 @@ def grade(points, target_uw):
             continue
         covered.append(point)
         analog = 1e6 * point["vdd_v"] * sum(currents[r] for r in SUPPLIES)
-        digital = [point.get(k) for k in ("measured_digital_leakage_uw", "measured_digital_switching_uw")]
-        measured = analog + sum(v for v in digital if nonnegative(v))
-        if measured >= target_uw:
-            failures.append(f"{corner[0]} / {corner[1]:g} C / {corner[2]:g} V ({measured:.2f} uW)")
-        if all(nonnegative(v) for v in digital):
-            complete.add(corner)
+        if analog >= target_uw:
+            failures.append(f"{corner[0]} / {corner[1]:g} C / {corner[2]:g} V ({analog:.2f} uW)")
     if failures:
         return "unmet", "measured supply terms reach the limit at " + ", ".join(failures), covered
-    if complete == required and len(covered) == len(required) == len(points):
-        return "met", f"complete measured totals below {target_uw:g} uW at all {len(required)} points", covered
-    return "not measured", f"complete active-power totals at {len(complete)} of {len(required)} required points", covered
+    return "not measured", "matched digital leakage and switching measurements are unavailable", covered

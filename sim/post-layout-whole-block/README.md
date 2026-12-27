@@ -242,8 +242,12 @@ let the producer regenerate them locally. Prepare the request again for every
 retry. Preparation gives that attempt a unique completion measurement at the final
 clock edge. Both the klt report and ngspice log must contain it. The reducer
 also checks the actual integration bounds and values in the engine log.
-The record producer replays the captured request, corner deck, report and log
-from `active-period.json` before accepting the measurements.
+The local run directory holds the native outputs. The reducer exports the
+public request and report, the executed measurement and transient cards, and
+the corresponding lines from the engine log. It removes client paths and
+private runner identifiers before hashing the public evidence. The record
+producer replays that evidence from `active-period.json` and rejects supplied
+digital terms. The coupled supply sum can establish a failure on its own.
 The following commands add the three 1.98 V runs to the same fresh output.
 
 ```bash
