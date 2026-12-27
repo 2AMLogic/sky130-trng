@@ -315,28 +315,48 @@ class Committed(unittest.TestCase):
                 grades = [cr.evaluate(root, e)["verdict"] for e in entries]
                 self.assertEqual(grades.count("unmet"), 1)
 
-    def test_power_row_declared_not_measured(self):
+    def test_power_row_active_measured_and_unmet(self):
         # DR-0018 idle envelope is evidenced (met on the committed record);
-        # whole-block active power has no record yet (#308), so the row
-        # stays `not measured` (precedence keeps it from being met).
+        # whole-block active power is MEASURED by #308 (record
+        # 20261227-184643-c40df406) and fails < 500 uW at three 1.98 V points,
+        # so the row is `unmet` -- a measured failure, which `aggregate`'s
+        # precedence keeps from reading as the earlier `not measured`.
         rep = cr.build_report(REPO)
         power = next(r for r in rep["rows"] if r["parameter"] == "Power")
-        self.assertEqual(power["verdict"], "not measured")
+        self.assertEqual(power["verdict"], "unmet")
         self.assertEqual(len(power["evidence"]), 2)
         idle, active = power["evidence"]
         self.assertEqual(idle["verdict"], "met")
         self.assertEqual(idle["record_id"], "20261203-170822-4eb71307")
-        self.assertEqual(active["verdict"], "not measured")
-        self.assertIsNone(active["record_id"])
-        self.assertIn("#308", active["check"])
-        # the declared active record path must not exist: an absent record
-        # renders `not measured`; pointing at the existing whole-block
-        # record would render `unmet` instead
-        self.assertFalse((REPO / active["record_path"]).exists())
+        self.assertEqual(active["verdict"], "unmet")
+        self.assertEqual(active["record_id"], "20261227-184643-c40df406")
+        self.assertTrue((REPO / active["record_path"]).exists())
+        self.assertIn("MEASURED FAILURE", active["check"])
+        self.assertGreater(float(active["detail"].split()[-1]), 500.0)   # "observed 666.26"
         # pvt_labels must read the record's `process` key: 27 corners
         # (3 process x 3 temp x 3 vdd), each process-prefixed
         self.assertEqual(len(idle["pvt"]), 27)
         self.assertIn("ff 125C 1.98V", idle["pvt"])
+        # the active figure covers the 12-point matrix (3 process x 4 (T, Vdd))
+        self.assertEqual(len(active["pvt"]), 12)
+        self.assertIn("ff 125C 1.98V", active["pvt"])
+        self.assertIn("tt -40C 1.62V", active["pvt"])
+        # an absent active record still renders `not measured` (the earlier
+        # state of this row), never silently `met`
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            idle_e, active_e = cr.EVIDENCE["Power"]
+            rec = root / idle_e["record"]
+            rec.parent.mkdir(parents=True)
+            rec.write_bytes((REPO / idle_e["record"]).read_bytes())
+            rec = root / active_e["record"]
+            rec.parent.mkdir(parents=True)
+            rec.write_text(json.dumps({"reduction": {"active_power": {"worst_measured_uw": 400.0},
+                                                     "points": [{"process": "ff", "temp_c": 125, "vdd_v": 1.98}]}}))
+            self.assertEqual([cr.evaluate(root, e)["verdict"] for e in cr.EVIDENCE["Power"]], ["met", "met"])
+            self.assertEqual(len(cr.evaluate(root, active_e)["pvt"]), 1)
+            rec.unlink()
+            self.assertEqual(cr.evaluate(root, active_e)["verdict"], "not measured")
 
     def test_strict_targets_graded_strictly(self):
         # issue #538: a strict README target must not be graded with an

@@ -186,14 +186,16 @@ EVIDENCE: dict[str, list[dict]] = {
                  "20261010-105914-824542d also missed it.",
         "field": "area_mm2", "op": "lt", "value": 0.05, "pvt": None,
     }],
-    # DR-0018: idle envelope ratified at <= 200 uW worst-corner. The idle half
-    # is evidenced pre-layout; the 125 C digital Liberty term is a labelled
+    # DR-0018: idle envelope ratified at <= 200 uW worst-corner; the idle half
+    # is evidenced pre-layout, its 125 C digital Liberty term a labelled
     # extrapolation from the ff_100C_1v95 view (no 125 C library corner).
-    # The whole-block active figure (< 500 uW) has no record yet: #308 (gated
-    # on #307) must land one. Its declared path is absent on purpose -- an
-    # absent record renders `not measured`; pointing at the existing
-    # 20261012-042202-dd84c67 whole-block record would render `unmet` and
-    # misreport "not yet measured" as "target failed".
+    # The whole-block active figure (< 500 uW) at Ts = 20 us is measured by #308
+    # from the 12-point coupled matrix's per-supply currents (record
+    # 20261227-184643-c40df406): Vdd x the five rails' W1 currents (rings
+    # enabled, sampler following, digital reset-held). It FAILS at three 1.98 V
+    # points, so the row renders `unmet` -- a measured failure, not `not
+    # measured`. The digital switching term is not in the figure (lower bound),
+    # so the failure stands whatever it is.
     "Power": [
         {
             "record": "sim/ro-array-idle-leakage/records/20261203-170822-4eb71307.json",
@@ -205,12 +207,16 @@ EVIDENCE: dict[str, list[dict]] = {
             "pvt": "rows[]",
         },
         {
-            "record": "sim/post-layout-whole-block/records/<pending-308>.json",
-            "check": "active: whole-block active power < 500 uW -- NOT MEASURED. No whole-block "
-                     "active-power record exists yet; #308 (gated on #307) must land one. "
-                     "Re-point this entry at the real record id and field when it does.",
-            "field": "active_power_uw", "op": "lt", "value": 500,
-            "pvt": None,
+            "record": "sim/post-layout-whole-block/records/20261227-184643-c40df406.json",
+            "check": "active: whole-block active power < 500 uW at Ts = 20 us with rings enabled -- "
+                     "MEASURED FAILURE (unmet) at ff/-40C, tt/125C and ff/125C on 1.98 V (603.4 / 523.4 / "
+                     "666.0 uW): Vdd x the five rails' W1 currents of the 12-point coupled matrix "
+                     "(rings + sampler at transistor level, connectivity-only extract; digital idle). "
+                     "The digital SWITCHING power is not measured and is not in the figure (a lower "
+                     "bound; the failure stands); digital leakage is a Liberty sum (27.5 uW at "
+                     "ff_100C_1v95, lower bound for 125 C). DR-0021 P-C keeps the target.",
+            "field": "reduction.active_power.worst_measured_uw", "op": "lt", "value": 500,
+            "pvt": "reduction.points[]",
         },
     ],
     # DR-0010 row 9: the combining deck is the only committed record family run

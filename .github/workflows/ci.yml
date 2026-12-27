@@ -259,6 +259,9 @@ jobs:
       - name: sim/tests/test_whole_block_reduction.py (issue #174 whole-block coverage-honesty reduction unit test)
         run: python3 sim/tests/test_whole_block_reduction.py
 
+      - name: sim/tests/test_whole_block_ir.py (issue #308 measured-load / EM-limit contract of ir/run-ir.py -- refused currents, LEF unit conversion, KCL and IxR checks, Ts = 20 us power terms, committed evidence)
+        run: python3 sim/tests/test_whole_block_ir.py
+
       - name: sim/tests/test_xor_alternatives.py (issue #282 XOR-combining alternatives study unit test)
         run: python3 sim/tests/test_xor_alternatives.py
 
