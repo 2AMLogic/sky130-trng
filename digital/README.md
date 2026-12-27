@@ -107,7 +107,7 @@ raw tap.
 See [DR-0004 §4.5](../spec/decision-records/DR-0004-sky130-digital-section-architecture.md#45-consumer-ownership-of-each-fifo).
 Measured on the RTL with READY held high from reset, the receiver takes all
 three words in order on each path and every register-pop collision delivers
-each word once ([receiver record](../sim/digital-rtl-equivalence/records/20261227-185523-695dbd54.md)).
+each word once ([receiver record](../sim/digital-rtl-equivalence/records/20261227-203813-d12917b5.md)).
 The #1002 trip suppresses conditioned transfers even when software writes
 the corresponding ALARM bit on that edge (#1003). The newly raised flags
 survive the clear, while other selected flags clear. The raw stream still
@@ -143,7 +143,12 @@ python3 sim/digital-synthesis/harness/synthesize-and-verify.py --emit-record   #
 are committed `klt synthesize` requests against `sky130_fd_sc_hd` at
 `tt_025C_1v80`: one unconstrained (`clock_period_ns: null`, the reproducible
 cell-count baseline), one at this block's own 50 kHz sample-clock period
-(`clock_period_ns: 20000`). With the #1003 ALARM fix alone both map to 1721 instances
+(`clock_period_ns: 20000`). With #1002 and #1003 together the 50 kHz
+mapping has 1,753 cells. The [standby replay](../sim/ro-array-idle-leakage/records/20261227-204027-bad53a4d.md)
+estimates 85.96 µW at the worst corner including the 125 °C extrapolation.
+The archived synthesis and gate co-simulation results below predate #1002.
+
+With the #1003 ALARM fix alone both map to 1721 instances
 (16330.66 µm² unconstrained, 16218.05 µm² at 50 kHz).
 [Synthesis and gate co-simulation record](../sim/digital-synthesis/records/20261227-185420-695dbd54.md).
 The #909 stream-pop repair mapped to 1774 instances (16279.36 µm² / 16178.02 µm²).
@@ -251,10 +256,9 @@ negative controls detected. The same netlist then passes the native
 post-route SDF back-annotated (`sim/digital-sdf-timed-verification/records/20261224-051210-eaaa7e59`).
 Layout detail: `layout/README.md`, "`layout/trng_digital_depth2/`".
 
-That route is of the **pre-#909** RTL (`eb37fb2d…`). Replayed against the current program, the routed
-netlist differs from the model on 121 of 10,657 cycles, all on the
-streaming port
-([route replay](../sim/digital-functional-verification/records/20261227-185006-5e1dd613.md)).
+That route is of the **pre-#909** RTL (`eb37fb2d…`). Replayed against the
+current program, the routed netlist differs from the model on 123 of 12,025 cycles
+([route replay](../sim/digital-functional-verification/records/20261227-203806-59edc075.md)).
 The route, its STA, SDF and whole-block evidence therefore describe the
 earlier design until the depth-2 route is repeated on the repaired RTL.
 

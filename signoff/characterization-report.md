@@ -14,10 +14,10 @@ Simulation-derived and provisional until measured on silicon. Aggregates committ
 | Quality | designed-for-SP 800-90B (raw access + RCT/APT + entropy-source model); validation deferred to measured silicon | **met** | none | `20261227-185453-695dbd54` `1fdcc5347e8c528a` met<br>`20260905-192548-2ecb0a3` `aa792618bbdff957` met<br>`20260905-192548-2ecb0a3` `aa792618bbdff957` met |
 | Conditioning | non-vetted CRC-32 LFSR compression, K = 8 (256 raw bits in : one 32-bit word out) | **met** | none | `20260905-192506-2ecb0a3` `883fb254c43cc628` met |
 | Health tests | continuous RCT + APT on the raw stream; cutoffs re-derived from sky130 noise/leakage corners, not copied from gf180 | **met** | ff -40C 1.62V, ff -40C 1.98V, ff 125C 1.62V, ff 125C 1.8V, ff 125C 1.98V, ff 27C 1.8V, ss -40C 1.62V, ss -40C 1.98V, ss 125C 1.62V, ss 125C 1.8V, ss 125C 1.98V, ss 27C 1.8V, tt -40C 1.62V, tt -40C 1.98V, tt 125C 1.62V, tt 125C 1.8V, tt 125C 1.98V, tt 27C 1.8V | `20261008-150251-cd45d91` `4a8c35d7694ccf2f` met<br>`20261008-150251-cd45d91` `4a8c35d7694ccf2f` met<br>`20261008-150251-cd45d91` `4a8c35d7694ccf2f` met |
-| Power | < 500 µW active; idle ≤ 200 µW worst-corner envelope, 125 °C digital term counted as a labelled extrapolation (simulation-derived, pre-layout; [DR-0018](spec/decision-records/DR-0018-idle-power-target.md)) | **not measured** | ff -40C 1.62V, ff -40C 1.8V, ff -40C 1.98V, ff 125C 1.62V, ff 125C 1.8V, ff 125C 1.98V, ff 27C 1.62V, ff 27C 1.8V, ff 27C 1.98V, ss -40C 1.62V, ss -40C 1.8V, ss -40C 1.98V, ss 125C 1.62V, ss 125C 1.8V, ss 125C 1.98V, ss 27C 1.62V, ss 27C 1.8V, ss 27C 1.98V, tt -40C 1.62V, tt -40C 1.8V, tt -40C 1.98V, tt 125C 1.62V, tt 125C 1.8V, tt 125C 1.98V, tt 27C 1.62V, tt 27C 1.8V, tt 27C 1.98V | `20261227-195433-20240afe` `0396cd5d81a4e69b` met<br>not measured: `sim/post-layout-whole-block/records/<pending-308>.json` missing |
+| Power | < 500 µW active; idle ≤ 200 µW worst-corner envelope, 125 °C digital term counted as a labelled extrapolation (simulation-derived, pre-layout; [DR-0018](spec/decision-records/DR-0018-idle-power-target.md)) | **not measured** | ff -40C 1.62V, ff -40C 1.8V, ff -40C 1.98V, ff 125C 1.62V, ff 125C 1.8V, ff 125C 1.98V, ff 27C 1.62V, ff 27C 1.8V, ff 27C 1.98V, ss -40C 1.62V, ss -40C 1.8V, ss -40C 1.98V, ss 125C 1.62V, ss 125C 1.8V, ss 125C 1.98V, ss 27C 1.62V, ss 27C 1.8V, ss 27C 1.98V, tt -40C 1.62V, tt -40C 1.8V, tt -40C 1.98V, tt 125C 1.62V, tt 125C 1.8V, tt 125C 1.98V, tt 27C 1.62V, tt 27C 1.8V, tt 27C 1.98V | `20261227-204027-bad53a4d` `f73ca5639fdc2249` met<br>not measured: `sim/post-layout-whole-block/records/<pending-308>.json` missing |
 | Area | < 0.05 mm² | **not measured** | none | not measured: `sim/post-layout-whole-block/records/<pending-703>.json` missing |
 | Operating envelope | −40 … +125 °C; supply per sky130 device flavor (1.8 V core, 3.3 V I/O devices available) — confirm before ratification | **met** | -40C 1.62V, -40C 1.98V, 125C 1.62V, 125C 1.8V, 125C 1.98V, 27C 1.8V | `20260825-094545-53f1f7a` `e547063c9d0ecd1a` met<br>`20260825-094718-53f1f7a` `1c39173f0840efa2` met<br>`20260825-094856-53f1f7a` `44a0e662eda22d9a` met<br>`20261008-135355-847b454` `7b4b18e14778f74f` met<br>`20261008-135356-847b454` `6e066ccad849983c` met<br>`20261008-135357-847b454` `4ab61f892e6b2112` met |
-| Interface | streaming, mode-selectable raw / conditioned; raw access always available and never gated | **unmet** | tt 25C 1.8V | `20261227-185453-695dbd54` `1fdcc5347e8c528a` met<br>`20261227-185420-695dbd54` `eeee10c9ddbf0bee` met<br>`20261227-185006-5e1dd613` `98977b32e85fec47` unmet<br>`20261227-185523-695dbd54` `0ca4d445f82c3cf1` met<br>`20261227-185523-695dbd54` `0ca4d445f82c3cf1` met<br>`20261227-185523-695dbd54` `0ca4d445f82c3cf1` met<br>`20261227-185523-695dbd54` `0ca4d445f82c3cf1` met<br>`20261227-185523-695dbd54` `0ca4d445f82c3cf1` met<br>`20261227-185523-695dbd54` `0ca4d445f82c3cf1` met<br>`20261227-185453-695dbd54` `1fdcc5347e8c528a` met<br>`20261227-185453-695dbd54` `1fdcc5347e8c528a` met |
+| Interface | streaming, mode-selectable raw / conditioned; raw access always available and never gated | **unmet** | tt 25C 1.8V | `20261227-185453-695dbd54` `1fdcc5347e8c528a` met<br>`20261227-185420-695dbd54` `eeee10c9ddbf0bee` met<br>`20261227-203806-59edc075` `5e81b4eb5091e417` unmet<br>`20261227-203813-d12917b5` `b75e5255dd080360` met<br>`20261227-203813-d12917b5` `b75e5255dd080360` met<br>`20261227-203813-d12917b5` `b75e5255dd080360` met<br>`20261227-203813-d12917b5` `b75e5255dd080360` met<br>`20261227-203813-d12917b5` `b75e5255dd080360` met<br>`20261227-203813-d12917b5` `b75e5255dd080360` met<br>`20261227-185453-695dbd54` `1fdcc5347e8c528a` met<br>`20261227-185453-695dbd54` `1fdcc5347e8c528a` met |
 
 ## Per-row evidence
 
@@ -61,7 +61,7 @@ Simulation-derived and provisional until measured on silicon. Aggregates committ
 ### Quality: met
 
 - `sim/digital-rtl-equivalence/records/20261227-185453-695dbd54.json`
-  - check: pre-#1002 two-word RTL: at least one RAW_DATA read returns a nonzero word with alarm and gate asserted
+  - check: historical #1003 RTL before #1002: at least one RAW_DATA read returns a nonzero word with alarm and gate asserted
   - verdict: met (observed 2)
   - record id `20261227-185453-695dbd54`, level 'behavioral (RTL co-simulation)', sha256 `1fdcc5347e8c528a3ea2d8580adbd24ec0804c7903e76d1be32689e4dce434c2`
 - `sim/digital-section-behavioral/records/20260905-192548-2ecb0a3.json`
@@ -97,10 +97,10 @@ Simulation-derived and provisional until measured on silicon. Aggregates committ
 
 ### Power: not measured
 
-- `sim/ro-array-idle-leakage/records/20261227-195433-20240afe.json`
-  - check: historical #1003 mapping before #1002: worst-corner standby <= 200 uW (DR-0018). Pre-layout estimate from analog .op and 50 kHz mapped digital Liberty leakage, with the 125 C digital term extrapolated above the hottest library view. Provisional until silicon.
-  - verdict: met (observed 85.89581894828733)
-  - record id `20261227-195433-20240afe`, level 'pre-layout (analog .op plus mapped digital Liberty leakage)', sha256 `0396cd5d81a4e69b40ea3e604faa2efe3e8290fb56ff8864c772fb0039728f80`
+- `sim/ro-array-idle-leakage/records/20261227-204027-bad53a4d.json`
+  - check: idle: worst-corner standby <= 200 uW (DR-0018). Pre-layout estimate from analog .op and 50 kHz mapped digital Liberty leakage, with the 125 C digital term extrapolated above the hottest library view. Provisional until silicon.
+  - verdict: met (observed 85.96200788267495)
+  - record id `20261227-204027-bad53a4d`, level 'pre-layout (analog .op plus mapped digital Liberty leakage)', sha256 `f73ca5639fdc224964fe7599208428825c64f390b61d30d698a2597c733a161d`
 - `sim/post-layout-whole-block/records/<pending-308>.json`
   - check: active: whole-block active power < 500 uW -- NOT MEASURED. No whole-block active-power record exists yet; #308 (gated on #307) must land one. Re-point this entry at the real record id and field when it does.
   - verdict: not measured (record file not found)
@@ -148,40 +148,40 @@ Simulation-derived and provisional until measured on silicon. Aggregates committ
   - check: historical #1003 mappings (unconstrained and 50 kHz) agree with the model on the pre-#1002 suite. Publication of the expanded #1002 suite is pending
   - verdict: met (observed 0)
   - record id `20261227-185420-695dbd54`, level 'gate', sha256 `eeee10c9ddbf0bee3a4bffa21197b1bd78a7130c1d68bc4b17b7a64852f2a777`
-- `sim/digital-functional-verification/records/20261227-185006-5e1dd613.json`
-  - check: committed routed two-word gate-level netlist reproduces the directed suite bit-exact against the #1003 model before #1002 (the route of #702 predates #909)
+- `sim/digital-functional-verification/records/20261227-203806-59edc075.json`
+  - check: committed routed two-word gate-level netlist reproduces the directed suite bit-exact against the current #1002 and #1003 model (the route of #702 predates #909)
   - verdict: unmet (observed False)
-  - record id `20261227-185006-5e1dd613`, level 'gate (routed netlist replay, unit delay)', sha256 `98977b32e85fec4728ec2fc89d23b43f3481b25d385011db52858bb2fe83def9`
-- `sim/digital-rtl-equivalence/records/20261227-185523-695dbd54.json`
+  - record id `20261227-203806-59edc075`, level 'gate (routed netlist replay, unit delay)', sha256 `5e81b4eb5091e417a58f8025833bd6a651e45510aa99022b540c95a264198ad0`
+- `sim/digital-rtl-equivalence/records/20261227-203813-d12917b5.json`
   - check: always-ready raw receiver takes all three words in order from empty (#909)
   - verdict: met (observed 3/3 transfers, sequence matched)
-  - record id `20261227-185523-695dbd54`, level 'functional RTL, ideal clock', sha256 `0ca4d445f82c3cf128c9c458c678abfbe24f139f8f10fbf5b2aaa6e2a337e16e`
-- `sim/digital-rtl-equivalence/records/20261227-185523-695dbd54.json`
+  - record id `20261227-203813-d12917b5`, level 'functional RTL, ideal clock', sha256 `b75e5255dd0803606d64dc52372aab58d340a871172eaf3e9fb28cac23670ffe`
+- `sim/digital-rtl-equivalence/records/20261227-203813-d12917b5.json`
   - check: always-ready conditioned receiver takes all three words in order after startup (#909)
   - verdict: met (observed 3/3 transfers, sequence matched)
-  - record id `20261227-185523-695dbd54`, level 'functional RTL, ideal clock', sha256 `0ca4d445f82c3cf128c9c458c678abfbe24f139f8f10fbf5b2aaa6e2a337e16e`
-- `sim/digital-rtl-equivalence/records/20261227-185523-695dbd54.json`
+  - record id `20261227-203813-d12917b5`, level 'functional RTL, ideal clock', sha256 `b75e5255dd0803606d64dc52372aab58d340a871172eaf3e9fb28cac23670ffe`
+- `sim/digital-rtl-equivalence/records/20261227-203813-d12917b5.json`
   - check: raw register pop with READY high: bus alone receives A, stream stays idle (#909)
   - verdict: met (observed 1/1 transfers, sequence matched)
-  - record id `20261227-185523-695dbd54`, level 'functional RTL, ideal clock', sha256 `0ca4d445f82c3cf128c9c458c678abfbe24f139f8f10fbf5b2aaa6e2a337e16e`
-- `sim/digital-rtl-equivalence/records/20261227-185523-695dbd54.json`
+  - record id `20261227-203813-d12917b5`, level 'functional RTL, ideal clock', sha256 `b75e5255dd0803606d64dc52372aab58d340a871172eaf3e9fb28cac23670ffe`
+- `sim/digital-rtl-equivalence/records/20261227-203813-d12917b5.json`
   - check: raw register pop with READY high: bus alone receives A, then stream receives B exactly once (#909)
   - verdict: met (observed 2/2 transfers, sequence matched)
-  - record id `20261227-185523-695dbd54`, level 'functional RTL, ideal clock', sha256 `0ca4d445f82c3cf128c9c458c678abfbe24f139f8f10fbf5b2aaa6e2a337e16e`
-- `sim/digital-rtl-equivalence/records/20261227-185523-695dbd54.json`
+  - record id `20261227-203813-d12917b5`, level 'functional RTL, ideal clock', sha256 `b75e5255dd0803606d64dc52372aab58d340a871172eaf3e9fb28cac23670ffe`
+- `sim/digital-rtl-equivalence/records/20261227-203813-d12917b5.json`
   - check: conditioned register pop with READY high: bus alone receives A, stream stays idle (#909)
   - verdict: met (observed 1/1 transfers, sequence matched)
-  - record id `20261227-185523-695dbd54`, level 'functional RTL, ideal clock', sha256 `0ca4d445f82c3cf128c9c458c678abfbe24f139f8f10fbf5b2aaa6e2a337e16e`
-- `sim/digital-rtl-equivalence/records/20261227-185523-695dbd54.json`
+  - record id `20261227-203813-d12917b5`, level 'functional RTL, ideal clock', sha256 `b75e5255dd0803606d64dc52372aab58d340a871172eaf3e9fb28cac23670ffe`
+- `sim/digital-rtl-equivalence/records/20261227-203813-d12917b5.json`
   - check: conditioned register pop with READY high: bus alone receives A, then stream receives B exactly once (#909)
   - verdict: met (observed 2/2 transfers, sequence matched)
-  - record id `20261227-185523-695dbd54`, level 'functional RTL, ideal clock', sha256 `0ca4d445f82c3cf128c9c458c678abfbe24f139f8f10fbf5b2aaa6e2a337e16e`
+  - record id `20261227-203813-d12917b5`, level 'functional RTL, ideal clock', sha256 `b75e5255dd0803606d64dc52372aab58d340a871172eaf3e9fb28cac23670ffe`
 - `sim/digital-rtl-equivalence/records/20261227-185453-695dbd54.json`
-  - check: pre-#1002 two-word RTL: at least one RAW_DATA read returns a nonzero word with alarm and gate asserted
+  - check: historical #1003 RTL before #1002: at least one RAW_DATA read returns a nonzero word with alarm and gate asserted
   - verdict: met (observed 2)
   - record id `20261227-185453-695dbd54`, level 'behavioral (RTL co-simulation)', sha256 `1fdcc5347e8c528a3ea2d8580adbd24ec0804c7903e76d1be32689e4dce434c2`
 - `sim/digital-rtl-equivalence/records/20261227-185453-695dbd54.json`
-  - check: pre-#1002 two-word RTL: every DATA read during the health trip returns zero
+  - check: historical #1003 RTL before #1002: every DATA read during the health trip returns zero
   - verdict: met (observed 0)
   - record id `20261227-185453-695dbd54`, level 'behavioral (RTL co-simulation)', sha256 `1fdcc5347e8c528a3ea2d8580adbd24ec0804c7903e76d1be32689e4dce434c2`
 

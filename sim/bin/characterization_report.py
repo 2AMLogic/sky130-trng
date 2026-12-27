@@ -60,17 +60,18 @@ MET, UNMET, NOT_MEASURED = "met", "unmet", "not measured"
 # The #909 stream receiver measurement: always-ready from empty, and a register
 # read owning its word. The pre-fix records 20261203-200734-f094ae68 and
 # 20261204-045649-e555dda8 are history and are never read here.
-STREAM_RECEIVER = "sim/digital-rtl-equivalence/records/20261227-185523-695dbd54.json"
+STREAM_RECEIVER = "sim/digital-rtl-equivalence/records/20261227-203813-d12917b5.json"
 # The committed routed two-word netlist replayed against the current oracle
 # (sim/digital-functional-verification/harness/routed-replay.py). The route of
 # #702 predates the #909 RTL, so this entry counts its mismatches.
-ROUTED_REPLAY = "sim/digital-functional-verification/records/20261227-185006-5e1dd613.json"
+ROUTED_REPLAY = "sim/digital-functional-verification/records/20261227-203806-59edc075.json"
 # Historical #1003 results before #1002. The current suite adds a second trip edge.
 RTL_EQUIV = "sim/digital-rtl-equivalence/records/20261227-185453-695dbd54.json"
 SYNTHESIS = "sim/digital-synthesis/records/20261227-185420-695dbd54.json"
 RAW_ACCESS = {
     "record": RTL_EQUIV,
-    "check": "pre-#1002 two-word RTL: at least one RAW_DATA read returns a nonzero word with alarm and gate asserted",
+    "check": "historical #1003 RTL before #1002: at least one RAW_DATA read returns a nonzero word "
+             "with alarm and gate asserted",
     "field": "health_trip_reads.raw_nonzero_responses", "op": "ge", "value": 1, "pvt": None,
 }
 
@@ -196,8 +197,8 @@ EVIDENCE: dict[str, list[dict]] = {
     # misreport "not yet measured" as "target failed".
     "Power": [
         {
-            "record": "sim/ro-array-idle-leakage/records/20261227-195433-20240afe.json",
-            "check": "historical #1003 mapping before #1002: worst-corner standby <= 200 uW (DR-0018). Pre-layout estimate from analog .op "
+            "record": "sim/ro-array-idle-leakage/records/20261227-204027-bad53a4d.json",
+            "check": "idle: worst-corner standby <= 200 uW (DR-0018). Pre-layout estimate from analog .op "
                      "and 50 kHz mapped digital Liberty leakage, with the 125 C digital term extrapolated "
                      "above the hottest library view. Provisional until silicon.",
             "field": "worst.combined_with_hot_extrapolation.value_uw", "op": "le", "value": 200,
@@ -282,7 +283,7 @@ EVIDENCE: dict[str, list[dict]] = {
         {
             "record": ROUTED_REPLAY,
             "check": "committed routed two-word gate-level netlist reproduces the directed suite "
-                     "bit-exact against the #1003 model before #1002 (the route of #702 predates #909)",
+                     "bit-exact against the current #1002 and #1003 model (the route of #702 predates #909)",
             "field": "ok", "op": "eq", "value": True, "pvt": None,
         },
         {
@@ -305,7 +306,7 @@ EVIDENCE: dict[str, list[dict]] = {
         RAW_ACCESS,
         {
             "record": RTL_EQUIV,
-            "check": "pre-#1002 two-word RTL: every DATA read during the health trip returns zero",
+            "check": "historical #1003 RTL before #1002: every DATA read during the health trip returns zero",
             "field": "health_trip_reads.conditioned_responses[]", "op": "eq", "value": 0, "pvt": None,
         },
     ],
