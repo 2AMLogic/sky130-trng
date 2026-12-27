@@ -20,6 +20,18 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "sim" / "bin"))
 import characterization_report as cr  # noqa: E402
 
+#: The RTL the Interface row's mapped netlists and route replay were made from:
+#: the #909 stream-pop repair, without the #1002 health-trip-edge change, which
+#: did not repeat synthesis or the route. The records pin to it rather than to
+#: the committed file until the physical chain is repeated on the #1002 RTL.
+MAPPED_RTL_SHA256 = "sha256:a29632d4b325dcf110f983dc25c26eac956d67984b5b6b21977e16e7e35a6e76"
+
+
+def committed_rtl_sha256() -> str:
+    return "sha256:" + hashlib.sha256(
+        (REPO / "digital" / "rtl" / "trng_digital.v").read_bytes()).hexdigest()
+
+
 SPEC = """# x
 
 ## Target specification (DRAFT)
@@ -277,9 +289,12 @@ class Committed(unittest.TestCase):
         routed_v = REPO / "layout/trng_digital_depth2/trng_digital.routed.v"
         self.assertEqual(record["routed_sha256"],
                          "sha256:" + hashlib.sha256(routed_v.read_bytes()).hexdigest())
-        rtl = REPO / "digital" / "rtl" / "trng_digital.v"
-        self.assertEqual(record["committed_rtl_sha256"],
-                         "sha256:" + hashlib.sha256(rtl.read_bytes()).hexdigest())
+        # the record is the two-word macro's and names the RTL it replayed
+        # against -- the #909 repair, not the committed #1002 RTL (above)
+        self.assertEqual(record["committed_rtl_sha256"], MAPPED_RTL_SHA256)
+        self.assertNotEqual(committed_rtl_sha256(), MAPPED_RTL_SHA256,
+                            "the committed RTL is the replayed one again: pin "
+                            "committed_rtl_sha256 to the committed file and drop this guard")
         # the stale route loses stream words and duplicates a register read's word
         self.assertGreater(record["mismatches"], 0)
         self.assertEqual(record["cycles"], 10657)
@@ -295,10 +310,8 @@ class Committed(unittest.TestCase):
         for config in replay["configs"]:
             self.assertEqual(config["equivalence"]["status"], "equivalent")
             self.assertEqual(config["gate_cosim"]["cycles"], equiv["cycles"])
-            # both netlists were mapped from the committed RTL
-            rtl = REPO / "digital" / "rtl" / "trng_digital.v"
-            self.assertEqual(config["netlist_content_hash_input"],
-                             "sha256:" + hashlib.sha256(rtl.read_bytes()).hexdigest())
+            # both netlists were mapped from the RTL the route replay names too
+            self.assertEqual(config["netlist_content_hash_input"], MAPPED_RTL_SHA256)
         self.assertEqual(equiv["cycles"], 10657)
 
     def test_interface_requires_raw_access_and_conditioned_suppression(self):
