@@ -29,6 +29,9 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(REPO / "layout" / "bin"))
+from _hashing import sha256_file  # noqa: E402
+
 BLOCK = REPO / "sim" / "post-layout-whole-block"
 IR = BLOCK / "ir"
 SOURCE_RECORD = BLOCK / "records" / "20261201-034131-ca14b027.json"
@@ -43,8 +46,7 @@ def _load(name: str):
 
 
 def sha(p: Path) -> str:
-    import hashlib
-    return hashlib.sha256(p.read_bytes()).hexdigest()
+    return sha256_file(p)
 
 
 def short_git(*args: str) -> str:
@@ -181,7 +183,7 @@ def build(record_id: str | None = None, ts: str | None = None) -> dict:
                                      + ", the gate model's source (2 264 primitives) and the digital half of trng_whole",
                                  "macro_gds_sha256": "c65e15818ebb0bf3 (layout/trng_whole/report.json inputs_sha256)",
                                  "rtl_file_pinned_by_the_composition": "digital/rtl/trng_digital.v sha256 "
-                                     + __import__("hashlib").sha256((REPO / "digital/rtl/trng_digital.v").read_bytes()).hexdigest()[:16]
+                                     + sha256_file(REPO / "digital/rtl/trng_digital.v")[:16]
                                      + " -- the post-#701 two-word source (FIFO_DEPTH = 2 in digital/model/params.py); the "
                                        "composition read only its port list (records/20261123-fifo-depth-rtl-repin.md)",
                                  "rtl_git_revision": short_git("log", "-1", "--format=%h", "--", "digital/rtl/trng_digital.v"),

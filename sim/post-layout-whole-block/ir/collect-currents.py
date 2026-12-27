@@ -16,25 +16,18 @@ Usage: collect-currents.py RECORD.json GRID_DIR OUT.json
 """
 from __future__ import annotations
 
-import hashlib
 import json
 import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / "sim" / "bin"))
+sys.path.insert(0, str(REPO / "layout" / "bin"))
+from _hashing import sha256_file  # noqa: E402
 from evidence_record import fleet_job_ids  # noqa: E402
 
 RAILS = ("vdd", "vddr1", "vddr2", "vddr3", "vddr4")
 UNITS = {"a": "A", "c": "C"}
-
-
-def sha256_file(p: Path) -> str:
-    h = hashlib.sha256()
-    with p.open("rb") as fh:
-        for chunk in iter(lambda: fh.read(1 << 20), b""):
-            h.update(chunk)
-    return h.hexdigest()
 
 
 def collect(record_path: Path, grid_dir: Path) -> dict:
