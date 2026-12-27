@@ -60,14 +60,14 @@ MET, UNMET, NOT_MEASURED = "met", "unmet", "not measured"
 # The #909 stream receiver measurement: always-ready from empty, and a register
 # read owning its word. The pre-fix records 20261203-200734-f094ae68 and
 # 20261204-045649-e555dda8 are history and are never read here.
-STREAM_RECEIVER = "sim/digital-rtl-equivalence/records/20261225-183954-3efb8ad3.json"
+STREAM_RECEIVER = "sim/digital-rtl-equivalence/records/20261227-185523-695dbd54.json"
 # The committed routed two-word netlist replayed against the current oracle
 # (sim/digital-functional-verification/harness/routed-replay.py). The route of
 # #702 predates the #909 RTL, so this entry counts its mismatches.
-ROUTED_REPLAY = "sim/digital-functional-verification/records/20261225-183958-3efb8ad3.json"
+ROUTED_REPLAY = "sim/digital-functional-verification/records/20261227-185006-5e1dd613.json"
 # The corrected RTL's equivalence record, and both of its mappings.
-RTL_EQUIV = "sim/digital-rtl-equivalence/records/20261225-183950-3efb8ad3.json"
-SYNTHESIS = "sim/digital-synthesis/records/20261225-184200-96e1db4f.json"
+RTL_EQUIV = "sim/digital-rtl-equivalence/records/20261227-185453-695dbd54.json"
+SYNTHESIS = "sim/digital-synthesis/records/20261227-185420-695dbd54.json"
 RAW_ACCESS = {
     "record": RTL_EQUIV,
     "check": "two-word RTL: at least one RAW_DATA read returns a nonzero word with alarm and gate asserted",

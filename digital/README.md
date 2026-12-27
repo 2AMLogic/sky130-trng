@@ -105,7 +105,7 @@ register-read strobe and address and in the raw tap.
 See [DR-0004 §4.5](../spec/decision-records/DR-0004-sky130-digital-section-architecture.md#45-consumer-ownership-of-each-fifo).
 Measured on the RTL with READY held high from reset, the receiver takes all
 three words in order on each path and every register-pop collision delivers
-each word once ([receiver record](../sim/digital-rtl-equivalence/records/20261225-183954-3efb8ad3.md)).
+each word once ([receiver record](../sim/digital-rtl-equivalence/records/20261227-185523-695dbd54.md)).
 The committed route predates this repair (below), so the interface row stays
 unmet until it is repeated.
 
@@ -138,9 +138,11 @@ python3 sim/digital-synthesis/harness/synthesize-and-verify.py --emit-record   #
 are committed `klt synthesize` requests against `sky130_fd_sc_hd` at
 `tt_025C_1v80`: one unconstrained (`clock_period_ns: null`, the reproducible
 cell-count baseline), one at this block's own 50 kHz sample-clock period
-(`clock_period_ns: 20000`). With the #909 stream-pop repair (DR-0004 §4.5)
-both map to 1774 instances (16279.36 µm² / 16178.02 µm² respectively;
-record `20261225-184200-96e1db4f`). The pre-fix two-word mapping was 1748
+(`clock_period_ns: 20000`). With the #1003 ALARM fix both map to 1721 instances
+(16330.66 µm² unconstrained, 16218.05 µm² at 50 kHz).
+[Synthesis and gate co-simulation record](../sim/digital-synthesis/records/20261227-185420-695dbd54.md).
+The #909 stream-pop repair mapped to 1774 instances (16279.36 µm² / 16178.02 µm²).
+DR-0004 §4.5 quotes the standby estimate for that mapping. The pre-#909 two-word mapping was 1748
 instances, 16264.35 / 16179.27 µm², and the pre-#701 four-word design
 mapped to 2320 instances, 22203.80 µm² / 22099.95 µm² (record
 `20260910-001436-a4c3194`); both are kept as append-only history. `klt equiv` (`"yosys-sequential"` engine --
@@ -159,10 +161,11 @@ section for the convention.
 `f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7` (the project pin is
 `c6d73a35`, `sim/pdk.json`; the re-pin is tracked by #314/#315), Yosys
 0.67+post and Icarus 13.0. Set `PDK_ROOT` to the directory that contains
-this build of `sky130A`. Record `20261225-184200-96e1db4f` was minted with
-klayout-tools 0.10.12.dev16; the earlier two-word records used 0.4.0, and
-with the same Yosys and the same Liberty deck both builds map the pre-fix
-RTL to identical cell counts and areas. [Earlier replay and reproduction commands](../sim/digital-synthesis/records/20261203-170822-4eb71307.md).
+this build of `sky130A`. The #1003 record used klayout-tools 0.9.2.dev111+g978f7464fae1.
+The [#909 record](../sim/digital-synthesis/records/20261225-184200-96e1db4f.md) used
+klayout-tools 0.10.12.dev16. Versions 0.10.12.dev16 and 0.4.0 mapped the
+pre-#909 RTL to identical cell counts and areas with the same Yosys and
+Liberty deck. [Earlier replay and reproduction commands](../sim/digital-synthesis/records/20261203-170822-4eb71307.md).
 
 ```bash
 # either request document, run standalone --
@@ -244,7 +247,7 @@ That route is of the **pre-#909** RTL (`eb37fb2d…`). The committed RTL is
 the repaired one, and replayed against the corrected program the routed
 netlist differs from the model on 121 of 10,657 cycles, all on the
 streaming port
-([route replay](../sim/digital-functional-verification/records/20261225-183958-3efb8ad3.md)).
+([route replay](../sim/digital-functional-verification/records/20261227-185006-5e1dd613.md)).
 The route, its STA, SDF and whole-block evidence therefore describe the
 earlier design until the depth-2 route is repeated on the repaired RTL.
 
