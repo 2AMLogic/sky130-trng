@@ -535,8 +535,8 @@ expected values can only confirm what its author already believed.
 
 ### 6. Evidence
 
-Four append-only records, all `level: behavioral`, plus 51 standard-library
-unit tests (`sim/tests/test_digital_section.py`, 17 of them for the
+Four append-only records, all `level: behavioral`, plus 52 standard-library
+unit tests (`sim/tests/test_digital_section.py`, 18 of them for the
 streaming port, #909 and #1002):
 
 | Slug | What it establishes |
@@ -544,7 +544,7 @@ streaming port, #909 and #1002):
 | `sim/digital-health-test-parameters/` | the cutoff table over an `H` grid, the exact degeneracy floor, and the false-alarm/latency consequences at 50 kbps (§2) |
 | `sim/digital-conditioner-equivalence/` | the conditioner is bit-exact against GF(2) long division *and* against `zlib.crc32`, with per-block dependency and flush checked (§3) |
 | `sim/digital-section-behavioral/` | eight experiments over declared synthetic sources: start-up timing, an RCT trip at exactly `C_RCT`, an APT trip on a window boundary, a below-target-`H` source that correctly does *not* trip, a 10⁶-sample false-alarm floor, the raw-never-gated invariant, the ungate conjunction, and mode-switch flush (§2.5, §4) |
-| `sim/digital-rtl-equivalence/` | the RTL matches the normative model on all six observable outputs for all 10,657 cycles of a directed program (§5; record `20261225-183950-3efb8ad3`, minted on the pre-#1002 RTL. The program is now 12,025 cycles in 17 phases and passes on the current RTL; that pass is replayed by `sim/tests/test_digital_section.py`, and a fresh record is freshness debt on the tracker) |
+| `sim/digital-rtl-equivalence/` | record `20261225-183950-3efb8ad3` reports agreement on all six observable outputs over 10,657 cycles on the pre-#1002 RTL (§5). Run `python3 sim/digital-rtl-equivalence/harness/rtl-cosim.py` to compare the current RTL and model over 12,025 cycles in 17 phases. Run `python3 sim/tests/test_digital_section.py` for the directed receiver cases, including RCT and APT trip edges. A fresh equivalence record is tracked as freshness debt. |
 
 Two numbers fall out that other documents were waiting on, both at
 DR-0003's 50 kHz sample clock. These count valid input samples through word

@@ -169,7 +169,7 @@ class TrngDigital:
             word |= rm.AL_STARTUP
         return word
 
-    def _trips_this_edge(self, raw_bit: int = 0, raw_valid: int = 0) -> bool:
+    def _trips_this_edge(self, raw_bit: int, raw_valid: int) -> bool:
         """True when this cycle's raw sample raises an alarm.
 
         The clocked verdict of step 2 on pre-edge state, run on a copy so
@@ -180,27 +180,6 @@ class TrngDigital:
         if not ((self.ctrl & rm.CTRL_EN) and raw_valid):
             return False
         return copy.deepcopy(self.health).update(raw_bit & 1)
-
-    def _register_claims_stream(self, addr: int, re: int,
-                                raw_bit: int = 0, raw_valid: int = 0) -> bool:
-        """True when a register read this cycle will pop the *selected* FIFO.
-
-        That read owns the word on this edge, so the stream must not see a
-        handshake for it (issue #909). Evaluated on pre-edge state and equal
-        to the read's own pop condition: RAW_DATA is never gated; DATA needs
-        an ungated path with a queued word and no health trip on this edge
-        (the trip flushes the conditioned FIFO first), so a DATA read that
-        returns 0 and does not pop claims nothing.
-        """
-        if not re:
-            return False
-        addr &= 0xF
-        if self.out_mode_conditioned:
-            if not (addr == rm.DATA and not self.health.gated
-                    and self.cond_fifo.valid):
-                return False
-            return not self._trips_this_edge(raw_bit, raw_valid)
-        return addr == rm.RAW_DATA and self.raw_fifo.valid
 
     def observe(self, addr: int = 0, re: int = 0,
                 raw_bit: int = 0, raw_valid: int = 0) -> dict:
@@ -216,9 +195,16 @@ class TrngDigital:
         the defaults no read is in progress and nothing trips.
         """
         sel = self._sel_fifo()
-        valid = sel.valid and not self._register_claims_stream(addr, re, raw_bit, raw_valid)
-        if self.out_mode_conditioned and self._trips_this_edge(raw_bit, raw_valid):
-            valid = False
+        valid = sel.valid
+        if valid:
+            read_addr = (addr & 0xF) if re else None
+            if self.out_mode_conditioned:
+                # On an ungated DATA read, either the trip flushes the word
+                # or the read pops it. Both outcomes suppress stream valid.
+                data_read = read_addr == rm.DATA and not self.health.gated
+                valid = not data_read and not self._trips_this_edge(raw_bit, raw_valid)
+            else:
+                valid = read_addr != rm.RAW_DATA
         return {
             "bus_rdata": self.bus_rdata,
             "out_valid": int(valid),

@@ -28,6 +28,7 @@ import tempfile
 import unittest
 import zlib
 from pathlib import Path
+from unittest.mock import patch
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "digital"))
@@ -611,6 +612,29 @@ class TestHealthTripEdge(unittest.TestCase):
                 # a DATA read on that edge returned 0, not the word nor a stale value
                 self.assertEqual(after[0], expected_after)
         self.assertEqual(traces[0], traces[1])
+
+    def test_trip_preview_only_when_it_can_change_stream_valid(self):
+        dut = TrngDigital()
+        dut.write(rm.CTRL, rm.CTRL_EN | rm.CTRL_OUT_MODE)
+        bits, trip_bit = self.bits("rct")
+        first_word_edge = params.STARTUP_SAMPLES + params.COND_BLOCK_BITS
+        with patch.object(dut, "_trips_this_edge", wraps=dut._trips_this_edge) as preview:
+            for bit in bits[:first_word_edge]:
+                dut.cycle(raw_bit=bit, raw_valid=1)
+            self.assertEqual(preview.call_count, 0, "the FIFO was empty before each edge")
+
+        for bit in bits[first_word_edge:]:
+            dut.cycle(raw_bit=bit, raw_valid=1)
+        self.assertEqual(dut.cond_fifo.level, 1)
+        self.assertEqual(dut.observe(raw_bit=1 - trip_bit, raw_valid=1)["out_valid"], 1)
+
+        with patch.object(dut, "_trips_this_edge", wraps=dut._trips_this_edge) as preview:
+            self.assertEqual(dut.observe(raw_bit=trip_bit, raw_valid=1)["out_valid"], 0)
+            preview.assert_called_once_with(trip_bit, 1)
+        with patch.object(dut, "_trips_this_edge", wraps=dut._trips_this_edge) as preview:
+            obs = dut.observe(addr=rm.DATA, re=1, raw_bit=trip_bit, raw_valid=1)
+            self.assertEqual(obs["out_valid"], 0)
+            preview.assert_not_called()
 
     def test_conditioned_stream_counts_no_transfer_on_the_trip_edge(self):
         for health_test in ("rct", "apt"):
