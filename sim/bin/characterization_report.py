@@ -47,6 +47,8 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "layout" / "bin"))
+sys.path.insert(0, str(REPO / "sim/post-layout-whole-block"))
+import active_power
 from _hashing import sha256_bytes  # noqa: E402
 
 OUT_MD = "signoff/characterization-report.md"
@@ -189,13 +191,7 @@ EVIDENCE: dict[str, list[dict]] = {
     # DR-0018: idle envelope ratified at <= 200 uW worst-corner; the idle half
     # is evidenced pre-layout, its 125 C digital Liberty term a labelled
     # extrapolation from the ff_100C_1v95 view (no 125 C library corner).
-    # The whole-block active figure (< 500 uW) at Ts = 20 us is measured by #308
-    # from the 12-point coupled matrix's per-supply currents (record
-    # 20261227-184643-c40df406): Vdd x the five rails' W1 currents (rings
-    # enabled, sampler following, digital reset-held). It FAILS at three 1.98 V
-    # points, so the row renders `unmet` -- a measured failure, not `not
-    # measured`. The digital switching term is not in the figure (lower bound),
-    # so the failure stands whatever it is.
+    # Active power requires released reset, continuously enabled rings and a full clock period.
     "Power": [
         {
             "record": "sim/ro-array-idle-leakage/records/20261203-170822-4eb71307.json",
@@ -207,16 +203,12 @@ EVIDENCE: dict[str, list[dict]] = {
             "pvt": "rows[]",
         },
         {
-            "record": "sim/post-layout-whole-block/records/20261227-184643-c40df406.json",
-            "check": "active: whole-block active power < 500 uW at Ts = 20 us with rings enabled -- "
-                     "MEASURED FAILURE (unmet) at ff/-40C, tt/125C and ff/125C on 1.98 V (603.4 / 523.4 / "
-                     "666.0 uW): Vdd x the five rails' W1 currents of the 12-point coupled matrix "
-                     "(rings + sampler at transistor level, connectivity-only extract; digital idle). "
-                     "The digital SWITCHING power is not measured and is not in the figure (a lower "
-                     "bound; the failure stands); digital leakage is a Liberty sum (27.5 uW at "
-                     "ff_100C_1v95, lower bound for 125 C). DR-0021 P-C keeps the target.",
-            "field": "reduction.active_power.worst_measured_uw", "op": "lt", "value": 500,
-            "pvt": "reduction.points[]",
+            "record": "sim/post-layout-whole-block/records/20261227-204656-5245fb35.json",
+            "check": "active: whole-block active power < 500 uW at Ts = 20 us with rings enabled. "
+                     "A measured rail sum can demonstrate failure. Compliance requires all "
+                     "twelve corners including measured digital leakage and switching (#308).",
+            "field": "reduction.active_power.points[]", "op": "lt", "value": 500,
+            "basis": "full_period_power", "pvt": None,
         },
     ],
     # DR-0010 row 9: the combining deck is the only committed record family run
@@ -469,11 +461,17 @@ def evaluate(root: Path, entry: dict) -> dict:
         return res
     raw = p.read_bytes()
     rec = json.loads(raw)
-    values, missing = extract_strict(rec, entry["field"])
-    ok, detail = compare(values, entry["op"], entry.get("value"), missing)
-    res.update(verdict=MET if ok else UNMET, detail=detail,
-               record_id=rec.get("record_id"), sha256=sha256_bytes(raw),
-               level=rec.get("level"), pvt=pvt_labels(rec, entry.get("pvt")))
+    if entry.get("basis") == "full_period_power":
+        points = extract(rec, entry["field"])
+        verdict, detail, covered = active_power.grade(points, entry["value"])
+        pvt = pvt_labels({"points": covered}, "points[]")
+    else:
+        values, missing = extract_strict(rec, entry["field"])
+        ok, detail = compare(values, entry["op"], entry.get("value"), missing)
+        verdict = MET if ok else UNMET
+        pvt = pvt_labels(rec, entry.get("pvt"))
+    res.update(verdict=verdict, detail=detail, record_id=rec.get("record_id"),
+               sha256=sha256_bytes(raw), level=rec.get("level"), pvt=pvt)
     return res
 
 

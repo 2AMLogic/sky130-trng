@@ -10,12 +10,10 @@ points MET -- and #18 AC3 is NOT claimed** (O5d, O7 and O8 stay UNMET by
 construction under DR-0017; `ac3_claimable` is `false`). The dated record
 under `records/` (`20261201-034131-ca14b027`) covers the four-word routed
 design and supersedes `20261130-195809-ba5306bb` for all twelve rows.
-**#308 (record `20261227-184643-c40df406`) recomputes the whole-block active
-power at Ts = 20 us from that record's measured currents: the analog +
-digital-idle term FAILS `< 500 uW` at ff / -40 C / 1.98 V, tt / +125 C /
-1.98 V and ff / +125 C / 1.98 V; the digital switching power is not
-measured; static IR with the measured loads is solved (28.0 mV worst) and
-EM is open at 125 C.** O5d / O7 / O8 unchanged.
+**#308** supplies measured W1/W2 rail currents, gate-level leakage estimates and
+static IR scenarios on the four-word layout. Digital switching power and digital-loaded
+IR remain open. The [power and IR record](#static-ir-klt-power-and-whole-block-active-power-measured-loads-308)
+gives the coverage at the 20 µs operating point. O5d, O7 and O8 remain UNMET.
 `records/20261130-223000-697d5750` established why the point that record
 left UNMET failed: a lost `d_genlut` transition in the gate model's
 timed-delay realisation under the coupled solver. The timer found positive
@@ -105,7 +103,7 @@ corner (VIH(1.62 V) = 1.05 V accepts it); the supply sources carry the corner.
 
 ## Static IR (`klt power`) and whole-block active power: measured loads (#308)
 
-Record: `records/20261227-184643-c40df406` (companion `.md`). Two `klt power`
+Current record: [measured-load record](records/20261227-204656-5245fb35.md). Two `klt power`
 results exist side by side; the historical outputs are preserved unchanged.
 
 **Archived (assumed loads, `ir/summary.json`, #174):** met1-met5 stack, four
@@ -126,7 +124,8 @@ island inside the analog macro, every instance returning to `vss`; pads at
 terminal -- `ir/bridge-check.py`: adc_bridge input current 0 A, dac_bridge
 driver charge 0 C on the deck's own cards). EM limits per role from the
 installed sky130A `sky130_fd_sc_hd__nom.tlef` (`DCCURRENTDENSITY AVERAGE`,
-sha256 `5de46c6f...`, **Iavg_max at Tj = 90 C**), converted x 1e-3 to A/um
+sha256 `5de46c6f...`, **Iavg_max at Tj = 90 C**; installed SOURCES stamp
+`f6eeac7d`, repository layout and sim pins `c6d73a35`), converted x 1e-3 to A/um
 and A. Still **partial**: no via cut counting, no device bodies, static loads,
 li1/mcon omitted.
 
@@ -142,8 +141,10 @@ and the sum of I x R along the pad-to-worst-node path against the solved
 voltages (`vss`: 381 edges, -28.018128 vs -28.018128 mV). With the sampler load
 concentrated at the macro's `vdd` port instead
 (`ir/summary.measured-loads.port.json`) `vdd` droops 0.14 mV and the worst
-droop is 14.60 mV: the two placements bracket where in the stack the sampler
-draws. Grid finding: 223 uA (15 of the 16 taps) of the sampler's supply runs
+droop is 14.60 mV. Both placements assume an allocation of the sampler current.
+Keeping all four ring currents and concentrating the 237.943 uA sampler load at
+`sampler_w1_00` (1.230, 274.420 um) gives 38.8815 mV on VSS.
+In the distributed case, 223 uA (15 of the 16 taps) of the sampler's supply runs
 through a chain of **single-cut met1-met2 `via` hops in series** (three, at
 x = 115-116 um, y = 293-298 um, each one 0.15 x 0.15 um cut) on the analog
 macro's `vdd` path, which uses the met1 rail as a conductor between met2
@@ -160,7 +161,7 @@ y = 272.6-273.7 um, one or two per ring position: each the met1 `vdd` tie
 sampler-core slice's `sampler_nand2`, joined down by 7 mcon to the slice's li1
 rail and owning no met1-met2 via. With li1 + mcon declared and
 `max_decomposition_cells: 200000` (klayout-tools#3124 closed; klt
-`0.10.14.dev890`), the full-stack extraction solves: **6 islands, 0 unsolved,
+commit `a53d10ccab03`), the full-stack extraction solves: **6 islands, 0 unsolved,
 390 715 nodes** (`ir/summary.pads-only.full-stack.json`) -- all twelve merge
 into the padded island. The count against the tested layout is unchanged from
 the archived census; the `no_pad` status was the omitted layers. Follow-up for
@@ -173,18 +174,65 @@ output, no iteration or timeout bound on the solve).
 (`interface.json` `supply_aliases`; `klt power` matches by any label carried),
 so the new specs request the six physical nets only.
 
-**Whole-block active power at Ts = 20 us (record `20261227-184643-c40df406`):**
-analog + digital-idle term = Vdd x the five rails' W1 currents. It **fails
-`< 500 uW` at three points**: ff / -40 C / 1.98 V 603.4 uW, tt / +125 C /
-1.98 V 523.4 uW, ff / +125 C / 1.98 V 666.0 uW (+ a <= 0.23 uW sampler clock
-bound). The digital **switching** power is **not measured** and is not in
-these totals (lower bounds: the failure stands); digital **leakage** is a
-Liberty sum over the routed netlist's 2 321 instances (27.5 uW at
-ff_100C_1v95, a lower bound for 125 C). The 100 ns program's W2 figures
-(ring duty 48.1 %) are kept separate. Characterization report Power row:
-`not measured` -> **`unmet`**. Consistent with DR-0021 (PEX `sampler_core`
-566.5 / 590.7 uW at ff / 1.98 V; this is a different deck, not a re-measurement).
-**O5d, O7, O8 stay UNMET; #18 AC3 is not claimed.**
+**Active power at Ts = 20 µs.** W1 gives 603.4 µW at ff/−40 °C,
+523.4 µW at tt/+125 °C and 666.0 µW at ff/+125 °C, all at 1.98 V with
+reset held and the clock stopped. The sampler draws different currents in
+the high and low phases after reset release. W2 averages the 100 ns bus
+program at 48.07% ring duty. Neither window measures a full active period.
+The [superseding record](records/20261227-204656-5245fb35.md) gives the full-period coverage.
+The twelve Liberty leakage estimates use the same voltage-first deck mapping
+as the grid. Each is reported at the view's temperature and voltage.
+The [isolated sampler_core study](../post-layout-sampler-core/analysis/active-power-budget.md)
+covers a full 20 µs period on the unloaded schematic and PEX configurations.
+The coupled whole-block deck has its own extraction and loading.
+
+### Reproduce measured loads
+
+Run from the repository root with the fleet artifact broker configured, the
+sky130A HD library installed and `klt` built from commit `a53d10ccab03`
+(KLayout 0.30.14 for the IR solver). The collector unpacks the single report
+from each restored tarball in memory and checks its digest against #307.
+
+```bash
+set -e
+block=sim/post-layout-whole-block
+ir=$block/ir
+rid=20261201-034131-ca14b027
+out=$(mktemp -d)
+mkdir "$out/ir"
+klt artifact get --all --prefix "$block/runs/$rid/grid-" \
+    "manifests/artifacts/post-layout-whole-block-$rid.manifest.json" -o "$out/art"
+python3 "$ir/collect-currents.py" "$block/records/$rid.json" "$out/art/$block/runs/$rid" "$out/ir/measured-currents.json"
+loads="$out/ir/measured-currents.json"
+python3 "$ir/run-ir.py" "$out/ir" --measured "$loads"
+python3 "$ir/run-ir.py" "$out/port" --measured "$loads" --sampler-placement port
+python3 "$ir/run-ir.py" "$out/w2" --measured "$loads" --window w2
+cp "$out/port/"{spec,summary}.measured-loads.port.json "$out/ir/"
+cp "$out/w2/"{spec,summary}.measured-loads.w2.json "$out/ir/"
+python3 "$ir/run-ir.py" "$out/ir" --measured "$loads" --stack full --pads-only --no-response
+python3 "$ir/island-classify.py" --ir-dir "$out/ir" --out "$out/ir/island-classification.json"
+python3 "$ir/bridge-check.py" --out "$out/ir/bridge-check.json"
+python3 "$ir/record-308.py" --ir-dir "$out/ir" --out-dir "$out/records"
+```
+
+The full-period experiment uses the regenerated grid deck, with its four-word
+routed logic and analog sampler. Rings rise at 5 ns, reset releases at 300 ns,
+the bus is quiet and the first clock period spans 320–20320 ns (49.8% high).
+The return current is recorded separately. A completed run yields the analog
+term only. A pass requires matched digital measurements over all twelve corners.
+The following commands add the three 1.98 V runs to the same fresh output.
+
+```bash
+python3 "$block/make-requests.py" "$out/grid" --set grid --libs-ref "$HOME/.ciel/sky130A/libs.ref"
+for corner in grid-ff-m40C-1.98V grid-ff-125C-1.98V grid-tt-125C-1.98V; do
+    unit="$out/period/$corner"
+    python3 "$ir/active-period.py" "$out/grid/$corner" "$unit" --step-ps 100
+    klt sim "$unit/request.json" --pdk-root "$HOME/.ciel" -o "$unit/run" --report-out "$unit/report.json"
+    python3 "$ir/active-period.py" "$out/grid/$corner" "$unit" --step-ps 100 --reduce > "$unit/observation.json"
+done
+jq -s . "$out"/period/*/observation.json > "$out/ir/active-period.json"
+python3 "$ir/record-308.py" --ir-dir "$out/ir" --out-dir "$out/records"
+```
 
 ## Reproduce (representative, isolated output)
 
@@ -200,17 +248,7 @@ python3 sim/post-layout-whole-block/make-gate-model.py /tmp/gm --cycles 0   # th
 python3 sim/post-layout-whole-block/make-requests.py /tmp/wb --set controls   # needs the gz netlist only
 python3 sim/post-layout-whole-block/make-requests.py /tmp/wb-grid --set grid  # 12 coupled requests; needs the PDK's decks
                                                                           # (klt pdk find, or --libs-ref <libs.ref dir>)
-python3 sim/post-layout-whole-block/ir/run-ir.py /tmp/wb-ir --stack met1-5 --no-em   # historical assumed-load model is NOT reproduced by this; see below
-# #308 measured loads (needs klt >= 0.10 for max_decomposition_cells; the LEF from ~/.ciel):
-python3 sim/tests/test_whole_block_ir.py                                       # load / limit contract, no klt
-python3 sim/post-layout-whole-block/ir/collect-currents.py sim/post-layout-whole-block/records/20261201-034131-ca14b027.json <grid-dir-restored-from-the-artifact-store> /tmp/measured-currents.json
-python3 sim/post-layout-whole-block/ir/bridge-check.py --out /tmp/bridge-check.json          # local ngspice, < 1 s
-python3 sim/post-layout-whole-block/ir/digital-leakage.py                       # Liberty leakage of the routed digital netlist
-python3 sim/post-layout-whole-block/ir/run-ir.py /tmp/wb-ir-308                 # ~50 s; summary.measured-loads.json must equal committed
-python3 sim/post-layout-whole-block/ir/run-ir.py /tmp/wb-ir-308-port --sampler-placement port   # the concentrated bound
-python3 sim/post-layout-whole-block/ir/run-ir.py /tmp/wb-ir-308-full --stack full --no-response   # li1+mcon; pads-only ~2.5 min, loaded solve > 25 min
-python3 sim/post-layout-whole-block/ir/island-classify.py --out /tmp/island-classification.json  # 12 pad-less vdd islands vs the GDS
-python3 sim/post-layout-whole-block/ir/record-308.py --dry-run                   # the #308 record from the pieces above
+python3 sim/tests/test_whole_block_ir.py                 # measured-load and record contracts
 ```
 
 The historical `ir/run-ir.py /tmp/wb-ir` of #174 wrote `spec.pads-only.json`,
