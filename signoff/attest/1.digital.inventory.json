@@ -30,7 +30,7 @@
     },
     {
       "path": "digital/rtl/trng_digital.v",
-      "sha256": "sha256:a29632d4b325dcf110f983dc25c26eac956d67984b5b6b21977e16e7e35a6e76"
+      "sha256": "sha256:718e0377b144b2d6da57a8c14020373817f5cc8b85764a94caab199db33b5b08"
     },
     {
       "path": "sim/digital-synthesis/runs/20260910-001436-a4c3194/50khz-constrained-synthesize-output.json",

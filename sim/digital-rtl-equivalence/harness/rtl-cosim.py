@@ -16,8 +16,11 @@ write-1-to-clear, and a soft reset. Random raw bits are used inside those
 phases from a stated seed. The closing phases (issue #909) pin the streaming
 port's pop to the port as the receiver saw it before the edge: an
 always-ready receiver on a FIFO that starts empty, a stream transfer that
-coincides with a mode switch, a soft reset and a gate flush, and a register
-read of the selected FIFO that owns its word on a coincident stream-ready.
+coincides with a mode switch and a soft reset, and a register read of the
+selected FIFO that owns its word on a coincident stream-ready. A health trip
+is then induced twice (issue #1002): on that edge the conditioned stream
+shows no valid, with and without a coincident `DATA` read, because the gate
+flush discards every waiting word.
 
 Requires ``iverilog`` (Icarus Verilog). If it is not installed the harness
 exits non-zero and mints nothing -- a missing tool is not evidence.
@@ -190,16 +193,28 @@ def build_program(seed: int) -> tuple[list[Cycle], list[tuple[str, int, int]]]:
         emit(addr=rm.STATUS, re=1)
         idle(1)
 
-    with phase("stream transfer in the same cycle as a gate flush and a DATA read (#909)"):
-        emit(addr=rm.CTRL, we=1, wdata=rm.CTRL_EN | rm.CTRL_OUT_MODE)
+    # -- #1002: on the edge that trips a health test the conditioned stream
+    #    shows no valid, with and without a coincident DATA read: the gate
+    #    flush on that edge discards every waiting conditioned word, so the
+    #    receiver counts none.
+    def rct_trip_edge(trip_cycle):
+        emit(addr=rm.CTRL, we=1,
+             wdata=rm.CTRL_EN | rm.CTRL_OUT_MODE | rm.CTRL_SOFT_RST)
         sample(STARTUP_SAMPLES + COND_BLOCK_BITS)   # start-up passes; one conditioned word
         emit(raw_bit=0, raw_valid=1)                # RCT reference
         sample(C_RCT - 1, bits=[1] * (C_RCT - 1))   # one short of the cutoff
-        # the tripping sample: receiver ready, and a DATA read that returns 0
-        emit(raw_bit=1, raw_valid=1, out_ready=1, addr=rm.DATA, re=1)
+        trip_cycle()                                # the tripping sample: receiver ready
+        emit(out_ready=1)                           # nothing left to take
         emit(addr=rm.STATUS, re=1)
         emit(addr=rm.ALARM, re=1)
         idle(1)
+
+    with phase("no stream transfer on the RCT trip edge, with a DATA read (#1002)"):
+        rct_trip_edge(lambda: emit(raw_bit=1, raw_valid=1, out_ready=1,
+                                   addr=rm.DATA, re=1))   # the DATA read returns 0
+
+    with phase("no stream transfer on the RCT trip edge, receiver ready (#1002)"):
+        rct_trip_edge(lambda: emit(raw_bit=1, raw_valid=1, out_ready=1))
 
     # -- #909: a register read of the selected FIFO owns its head word; the
     #    stream sees no handshake on that edge and takes the next word later.

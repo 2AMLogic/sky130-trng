@@ -24,12 +24,14 @@
 // registers, so there is no intra-block race; outputs are continuous
 // assigns and the testbench samples them at the negedge.
 //
-// out_valid is combinational in this cycle's inputs (issue #909): the
-// selected FIFO's occupancy, the register-read strobe and address (a read
-// that pops the selected FIFO owns its head word) and the raw tap (a health
-// trip on this edge). The stream pop is qualified by out_valid as the
-// receiver saw it BEFORE the edge, so a word enqueued this cycle is never
-// taken before its first visible valid cycle.
+// out_valid is combinational in this cycle's inputs (issues #909, #1002):
+// the selected FIFO's occupancy, the register-read strobe and address (a
+// read that pops the selected FIFO owns its head word) and the raw tap (a
+// health trip on this edge: the gate flush discards every waiting
+// conditioned word, so the conditioned stream shows no valid; the raw
+// stream is never gated and still transfers). The stream pop is qualified
+// by out_valid as the receiver saw it BEFORE the edge, so a word enqueued
+// this cycle is never taken before its first visible valid cycle.
 // -----------------------------------------------------------------------
 
 `default_nettype none
@@ -123,11 +125,12 @@ module trng_digital #(
 
     // Would this edge's raw sample trip RCT or APT? Same arithmetic as the
     // health tests in the clocked block below, on pre-edge state. It exists
-    // only to tell a successful DATA read from the health-trip edge, where
-    // the flush empties the conditioned FIFO before the read and the DATA
-    // read returns 0 -- there the receiver still accepts its pre-edge word.
-    // Written as constant compares (count + 1 >= C is count >= C - 1) so the
-    // trip predicate needs no adders of its own.
+    // to tell a successful DATA read from the health-trip edge, where the
+    // flush empties the conditioned FIFO before the read and the DATA read
+    // returns 0, and to take the conditioned stream's valid away on that
+    // same edge, so the receiver counts no word the flush is discarding
+    // (issue #1002). Written as constant compares (count + 1 >= C is
+    // count >= C - 1) so the trip predicate needs no adders of its own.
     wire rct_trip_w = (rct_armed && raw_bit == rct_ref)
                     ? (rct_count >= C_RCT - 1)
                     : (C_RCT <= 1);
@@ -147,8 +150,15 @@ module trng_digital #(
         ? (bus_addr == A_DATA && !alarm_w && startup_done_r
            && cond_level != 3'd0 && !trip_w)
         : (bus_addr == A_RAW_DATA && raw_level != 3'd0));
-    wire sel_occ_w   = sel_cond ? (cond_level != 3'd0) : (raw_level != 3'd0);
-    wire sel_valid_w = sel_occ_w & ~reg_claims_sel;
+    wire sel_occ_w = sel_cond ? (cond_level != 3'd0) : (raw_level != 3'd0);
+
+    // On the edge that trips a health test the conditioned stream shows no
+    // valid, whether or not a register read coincides: the gate flush below
+    // discards every waiting conditioned word on that edge, and a word taken
+    // there could not be told apart from a good one (issue #1002). The raw
+    // path is never gated and still transfers.
+    wire trip_flushes_sel = sel_cond & trip_w;
+    wire sel_valid_w      = sel_occ_w & ~reg_claims_sel & ~trip_flushes_sel;
 
     assign bus_rdata    = bus_rdata_r;
     assign out_valid    = sel_valid_w;
@@ -423,11 +433,11 @@ module trng_digital #(
             // ---------------------------------------------------------------
             // 6. stream pop: what the receiver saw before the edge, from the
             //    FIFO it read, unless that word is already gone (a mode
-            //    switch, soft reset or gate flush in this cycle discarded
-            //    it -- popping then would underflow the level counter). A
-            //    register read of that FIFO is never a stream transfer
-            //    (out_valid is low on that edge), so the two pops cannot
-            //    coincide.
+            //    switch or soft reset in this cycle discarded it -- popping
+            //    then would underflow the level counter). A register read of
+            //    that FIFO is never a stream transfer, and a health trip
+            //    never coincides with a conditioned one (out_valid is low on
+            //    those edges), so the two pops cannot coincide.
             // ---------------------------------------------------------------
             if (out_ready && sel_valid_before) begin
                 if (sel_cond_before) begin

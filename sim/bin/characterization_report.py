@@ -65,7 +65,9 @@ STREAM_RECEIVER = "sim/digital-rtl-equivalence/records/20261225-183954-3efb8ad3.
 # (sim/digital-functional-verification/harness/routed-replay.py). The route of
 # #702 predates the #909 RTL, so this entry counts its mismatches.
 ROUTED_REPLAY = "sim/digital-functional-verification/records/20261225-183958-3efb8ad3.json"
-# The corrected RTL's equivalence record, and both of its mappings.
+# The #909 RTL's equivalence record, and both of its mappings. Every Interface
+# record predates the #1002 trip-edge fix, so the check texts below say which
+# RTL each result is valid for; none is evidence of conformance to #1002.
 RTL_EQUIV = "sim/digital-rtl-equivalence/records/20261225-183950-3efb8ad3.json"
 SYNTHESIS = "sim/digital-synthesis/records/20261225-184200-96e1db4f.json"
 RAW_ACCESS = {
@@ -271,20 +273,23 @@ EVIDENCE: dict[str, list[dict]] = {
     "Interface": [
         {
             "record": RTL_EQUIV,
-            "check": "two-word-FIFO RTL is cycle-for-cycle equivalent to the behavioural model "
-                     "(0 mismatches)",
+            "check": "#909 two-word-FIFO RTL is cycle-for-cycle equivalent to the #909 behavioural "
+                     "model (0 mismatches; predates the #1002 trip-edge fix, not re-recorded)",
             "field": "mismatches", "op": "eq", "value": 0, "pvt": None,
         },
         {
             "record": SYNTHESIS,
-            "check": "two-word-FIFO mapped netlists (unconstrained and 50 kHz) reproduce the "
-                     "directed suite in gate co-simulation (0 mismatches each)",
+            "check": "two-word-FIFO mapped netlists of the #909 RTL (unconstrained and 50 kHz) "
+                     "passed their original directed suite in gate co-simulation (0 mismatches "
+                     "each); mapped conformance to #1002 (no conditioned transfer on the "
+                     "health-trip edge) is OUTSTANDING",
             "field": "configs[].gate_cosim.mismatches", "op": "eq", "value": 0, "pvt": "pvt",
         },
         {
             "record": ROUTED_REPLAY,
             "check": "committed routed two-word gate-level netlist reproduces the directed suite "
-                     "bit-exact against the current model (the route of #702 predates #909)",
+                     "bit-exact against the #909 model (the route of #702 predates #909; not replayed "
+                     "against the #1002 model)",
             "field": "ok", "op": "eq", "value": True, "pvt": None,
         },
         {
