@@ -167,7 +167,8 @@ the archived census; the `no_pad` status was the omitted layers. Follow-up for
 layout: these ties are supplied through li1 (12.8 ohm/sq). The full-stack solve
 **with loads** did not complete inside the #308 budget (two attempts of the
 390k-node Jacobi-CG solve, 23 and 32 min of CPU, were stopped);
-`ir/run-ir.py --stack full` reproduces it.
+`ir/run-ir.py --stack full` reproduces it (klayout-tools#11561: no progress
+output, no iteration or timeout bound on the solve).
 `VPWR`/`VGND` are labels on the same conductors as `vdd`/`vss`
 (`interface.json` `supply_aliases`; `klt power` matches by any label carried),
 so the new specs request the six physical nets only.
