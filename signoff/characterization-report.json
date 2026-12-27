@@ -369,9 +369,9 @@
           "detail": "complete active-power totals at 0 of 12 required points",
           "level": "mixed-level (analog transistor / digital gate-level), connectivity-only extract (no R/C) currents reused from 20261201-034131-ca14b027 + klt power static IR / EM on the composed GDS (met1-met5, and li1+mcon full stack for the census); digital switching current unmeasured",
           "pvt": [],
-          "record_id": "20261227-204656-5245fb35",
-          "record_path": "sim/post-layout-whole-block/records/20261227-204656-5245fb35.json",
-          "sha256": "d7510f7d00ad148b0a3f11e85819c9aa51c6e1fcd6c181fe17bd1a23c4c55dd6",
+          "record_id": "20261227-222208-99931183",
+          "record_path": "sim/post-layout-whole-block/records/20261227-222208-99931183.json",
+          "sha256": "7a495cfce3abfb6230018ab3cd1902798158ad25e267cbcc3a8c8d2f9eb8cc67",
           "verdict": "not measured"
         }
       ],

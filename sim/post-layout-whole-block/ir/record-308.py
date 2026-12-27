@@ -198,7 +198,7 @@ def check_current_matrix(R, table: dict, source: dict) -> None:
         if (any(row[k] != point[k] for k in ("point", "process", "temperature_c", "vdd_v", "status"))
                 or row["report_sha256"] != archive["report_sha256"]
                 or row["netlist_sha256"] != archive["netlist_sha256"]
-                or row["remote_job_id"] != [archive["remote"]["job_id"]]):
+                or row["remote_job_id"] != exported["remote_job_id"]):
             raise ValueError(f"{name}: measured row differs from #307 corner or source")
         cur = R.validate_load_row(row)
         for window in ("w1", "w2"):

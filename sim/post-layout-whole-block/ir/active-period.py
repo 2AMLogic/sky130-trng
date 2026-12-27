@@ -112,8 +112,7 @@ def check_engine_measurements(log, values, step_ps):
             # ngspice prints the actual endpoint on its integration mesh and
             # rounds timestamps to six significant digits.
             tolerance = step_ps * 1e-12 + 0.05e-9
-            if not interval or not all(math.isclose(float(actual), expected * 1e-9,
-                                                     abs_tol=tolerance, rel_tol=0)
+            if not interval or not all(abs(float(actual) - expected * 1e-9) <= tolerance
                                        for actual, expected in zip(interval.groups(), (start, stop))):
                 raise ValueError(f"{name}: ngspice measurement window differs from request")
 

@@ -103,7 +103,7 @@ corner (VIH(1.62 V) = 1.05 V accepts it); the supply sources carry the corner.
 
 ## Static IR (`klt power`) and whole-block active power: measured loads (#308)
 
-Current record: [measured-load record](records/20261227-204656-5245fb35.md). Two `klt power`
+Current record: [measured-load record](records/20261227-222208-99931183.md). Two `klt power`
 results exist side by side; the historical outputs are preserved unchanged.
 
 **Archived (assumed loads, `ir/summary.json`, #174):** met1-met5 stack, four
@@ -182,7 +182,7 @@ so the new specs request the six physical nets only.
 reset held and the clock stopped. The sampler draws different currents in
 the high and low phases after reset release. W2 averages the 100 ns bus
 program at 48.07% ring duty. Neither window measures a full active period.
-The [superseding record](records/20261227-204656-5245fb35.md) gives the full-period coverage.
+The [superseding record](records/20261227-222208-99931183.md) gives the full-period coverage.
 The twelve Liberty leakage estimates use the same voltage-first deck mapping
 as the grid. Each is reported at the view's temperature and voltage.
 The [isolated sampler_core study](../post-layout-sampler-core/analysis/active-power-budget.md)

@@ -359,7 +359,7 @@ class Committed(unittest.TestCase):
         self.assertEqual(active["verdict"], a["verdict"])
         self.assertEqual(row["verdict"], active["verdict"])
         self.assertEqual(len(active["pvt"]), len(a["points"]))
-        self.assertEqual(rec["supersedes"], "20261227-184643-c40df406")
+        self.assertEqual(rec["supersedes"], "20261227-204656-5245fb35")
 
     def test_active_power_needs_full_period_all_corners_and_digital_terms(self):
         entry = cr.EVIDENCE["Power"][1]
