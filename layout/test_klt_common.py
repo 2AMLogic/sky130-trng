@@ -917,17 +917,16 @@ def _records(log: Path) -> list[dict]:
     return [json.loads(ln) for ln in log.read_text().splitlines()] if log.exists() else []
 
 
-def _under_pdk_root(value: str | None, fn):
-    """``fn()`` with ``$PDK_ROOT`` set to *value* (None: unset) and ``$PDK``
-    set to a decoy variant the shared environment must override; the
-    ambient environment is restored afterwards."""
+@contextlib.contextmanager
+def _under_pdk_root(value: str | None):
+    """Set or unset ``$PDK_ROOT`` and give ``$PDK`` a decoy variant."""
     changes = {"PDK": "sky130B"}
     if value is not None:
         changes["PDK_ROOT"] = value
     with mock.patch.dict(os.environ, changes, clear=False):
         if value is None:
             os.environ.pop("PDK_ROOT", None)
-        return fn()
+        yield
 
 
 def check_layout_entry_points_share_the_environment_and_root_lookup() -> None:
@@ -962,128 +961,113 @@ def check_layout_entry_points_share_the_environment_and_root_lookup() -> None:
            own_read.search("env = klt_env()") is None
            and own_read.search("os.path.relpath(gds, workdir)") is None)
 
-    producer = load_entry_point(repo / _DIGITAL_LVS_PRODUCER, "lvs_digital_macro_1006")
-    pinned = json.loads(producer.PINS.read_text())["klt_version"]
     # (ambient $PDK_ROOT, the root the fake's lookup response carries): the
     # three root settings over a clean install, then a response with no root
-    cases = tuple((label, ambient, found) for label, ambient in _ROOT_SETTINGS) + (("absent", None, None),)
-    for label, ambient, response in cases:
-        with tempfile.TemporaryDirectory(prefix="klt-common-1006-") as t:
+    cases = [(f"{label} $PDK_ROOT", ambient, found) for label, ambient in _ROOT_SETTINGS]
+    cases.append(("absent $PDK_ROOT, lookup without a root", None, None))
+    version = ["version", "--format", "json"]
+    for setting, ambient, response in cases:
+        case = f"lvs-digital-macro ({setting})"
+        with (
+            tempfile.TemporaryDirectory(prefix="klt-common-1006-") as t,
+            _under_pdk_root(ambient),
+            mock.patch("_klt_common.pdk_root", wraps=pdk_root) as resolve_root,
+        ):
+            producer = load_entry_point(repo / _DIGITAL_LVS_PRODUCER, "lvs_digital_macro_1006")
+            pinned = json.loads(producer.PINS.read_text())["klt_version"]
             tmp = Path(t)
+            # A launcher can set TMPDIR through a symlink. The request argv
+            # keeps that path spelling, while the stub logs its physical cwd.
+            physical_macro = tmp / "macro"
+            physical_macro.mkdir()
             macro = tmp / "trng_digital_depth2"
-            macro.mkdir()
+            macro.symlink_to(physical_macro, target_is_directory=True)
             compare = ["lvs", str(macro / producer.REQUEST), "--format", "json"]
             (macro / producer.NATIVE).write_text(_LVS_NATIVE)
             (macro / "extract.json").write_text(dumps({"netlist_sha256": sha256_text(_LVS_NATIVE)}))
             klt = _recording_klt(tmp / "bin", tmp / "calls.log", version=pinned, root=response)
 
-            def run():
-                with mock.patch.object(producer, "MACRO", macro):
-                    try:
-                        producer.main(["--klt", klt])
-                    except BuildError as exc:
-                        return str(exc)
-                return ""
-
-            error = _under_pdk_root(ambient, run)
+            error = ""
+            with mock.patch.object(producer, "MACRO", macro):
+                try:
+                    producer.main(["--klt", klt])
+                except BuildError as exc:
+                    error = str(exc)
             records = _records(tmp / "calls.log")
             written = sorted(p.name for p in macro.iterdir())
-        tag = f"lvs-digital-macro ({label} $PDK_ROOT"
+            cwd = str(macro.resolve())
+        _check(f"{case}: calls the shared pdk_root once",
+               resolve_root.call_count == 1, resolve_root.call_count)
+        argv = [r["argv"] for r in records]
         if response is None:
-            _check(f"{tag}, lookup without a root): fails naming the missing root",
+            _check(f"{case}: fails naming the missing root",
                    "carried no 'root' string" in error, error)
-            _check(f"{tag}, lookup without a root): no compare is attempted",
-                   [r["argv"] for r in records] == [["version", "--format", "json"], lookup],
-                   [r["argv"] for r in records])
-            _check(f"{tag}, lookup without a root): writes nothing into the macro directory",
+            _check(f"{case}: no compare is attempted",
+                   argv == [version, lookup], argv)
+            _check(f"{case}: writes nothing into the macro directory",
                    written == sorted([producer.NATIVE, "extract.json"]), written)
             continue
         # every klt call after the version gate: what it was asked, from
         # where, and under which $PDK / $PDK_ROOT
         dispatch = [(r["argv"], r["cwd"], r["PDK"], r["PDK_ROOT"]) for r in records[1:]]
         lookups = [] if ambient else [(lookup, str(repo), "sky130A", ambient)]
-        _check(f"{tag}): version gate, {'no lookup' if ambient else 'one lookup'} and the compare, "
+        _check(f"{case}: version gate, {'no lookup' if ambient else 'one lookup'} and the compare, "
                f"under PDK=sky130A and the {'preset' if ambient else 'found'} root",
-               dispatch == lookups + [(compare, str(macro), "sky130A", ambient if ambient else found)],
-               dispatch)
-        _check(f"{tag}): the refused compare is a BuildError, not a traceback",
+               argv[:1] == [version] and dispatch == lookups + [(compare, cwd, "sky130A", ambient or found)],
+               (argv[:1], dispatch))
+        _check(f"{case}: the refused compare raises BuildError",
                "produced no JSON response" in error, error)
 
-    try:
-        vw = load_entry_point(repo / _WHOLE_BLOCK_VERIFIER, "verify_whole_1006")
-    except Exception as exc:  # noqa: BLE001 -- optional deps of the entry point
-        print(f"skip   verify-whole dispatch (cannot import verify-whole.py: {exc})")
-        return
-    # build_baseline's tool-pin step is where the resolved root and the
-    # environment land; the three audit paths only pass the environment on
+    vw = load_entry_point(repo / _WHOLE_BLOCK_VERIFIER, "verify_whole_1006")
+    stages = (
+        ("build_baseline", "tool_pins", None),
+        ("check --audit-only", "audit_check", ["check", "--audit-only"]),
+        ("check", "audit_check", ["check"]),
+        ("audit", "compute_audit", ["audit", "--no-publish"]),
+    )
     for label, ambient in _ROOT_SETTINGS:
-        root = ambient if ambient else found
-        seen: dict = {}
-
-        def hand_off(klt, env, pdk_root=None):
-            seen.update(env=dict(env), pdk_root=pdk_root)
-            raise _Stop
-
-        with tempfile.TemporaryDirectory(prefix="klt-common-1006-") as t:
-            tmp = Path(t)
-            log = tmp / "calls.log"
-
-            def stage(call):
-                """``call(klt)`` under this root setting, with the entry
-                point's first klt stage patched to ``hand_off``: what that
-                stage was handed, the klt calls made, and the ambient
-                environment at that moment."""
+        for site, expected_hook, argv in stages:
+            # Each invocation gets fresh mocks, and even a wrong handoff
+            # stops before calling klt or publishing evidence.
+            hooks = {name: mock.Mock(side_effect=_Stop)
+                     for name in ("tool_pins", "audit_check", "compute_audit")}
+            with (
+                tempfile.TemporaryDirectory(prefix="klt-common-1006-") as t,
+                _under_pdk_root(ambient),
+                mock.patch.multiple(vw, Inputs=lambda: None, estimates_check=lambda: [], **hooks),
+                contextlib.redirect_stdout(io.StringIO()),
+                contextlib.redirect_stderr(io.StringIO()),
+            ):
+                tmp = Path(t)
+                log = tmp / "calls.log"
                 klt = _recording_klt(tmp / "bin", log, version="0.8.0", root=found)
+                expected_env = {**os.environ, "PDK": "sky130A"}
+                with contextlib.suppress(_Stop):
+                    if argv is None:
+                        vw.build_baseline(argparse.Namespace(klt=klt, allow_tool_drift=False), tmp)
+                    else:
+                        vw.main([*argv, "--klt", klt])
+                lookups = [r["argv"] for r in _records(log) if r["argv"][:2] == ["pdk", "find"]]
 
-                def run():
-                    log.write_text("")
-                    try:
-                        call(klt)
-                    except _Stop:
-                        pass
-                    return dict(seen, ambient=dict(os.environ), records=_records(log))
-
-                return _under_pdk_root(ambient, run)
-
-            def baseline(klt):
-                vw.build_baseline(argparse.Namespace(klt=klt, allow_tool_drift=False), tmp)
-
-            with contextlib.ExitStack() as stack:
-                for name, replacement in (("Inputs", lambda: None), ("tool_pins", hand_off),
-                                          ("audit_check", hand_off), ("compute_audit", hand_off),
-                                          ("estimates_check", lambda: [])):
-                    stack.enter_context(mock.patch.object(vw, name, replacement))
-                stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
-                stack.enter_context(contextlib.redirect_stderr(io.StringIO()))
-                got = {
-                    "build_baseline": stage(baseline),
-                    "check --audit-only": stage(lambda klt: vw.main(["check", "--audit-only", "--klt", klt])),
-                    "check": stage(lambda klt: vw.main(["check", "--klt", klt])),
-                    "audit": stage(lambda klt: vw.main(["audit", "--no-publish", "--klt", klt])),
-                }
-        for site, resolves in (("build_baseline", True), ("check --audit-only", False),
-                               ("check", False), ("audit", False)):
             tag = f"verify-whole {site} ({label} $PDK_ROOT)"
-            lookups = [r["argv"] for r in got[site]["records"] if r["argv"][:2] == ["pdk", "find"]]
-            _check(f"{tag}: reaches its klt stage", "env" in got[site], sorted(got[site]))
-            if "env" not in got[site]:
+            hook = hooks[expected_hook]
+            _check(f"{tag}: reaches {expected_hook} once", hook.call_count == 1,
+                   {name: stub.call_count for name, stub in hooks.items()})
+            if hook.call_count != 1:
                 continue
-            env = got[site]["env"]
-            # everything but $PDK inherited untouched; $PDK forced; $PDK_ROOT
-            # the preset (passed through), the empty/absent setting, or --
-            # for build_baseline only -- the root the single lookup found
-            inherited = {k: v for k, v in env.items() if k not in ("PDK", "PDK_ROOT")}
-            ambient_rest = {k: v for k, v in got[site]["ambient"].items() if k not in ("PDK", "PDK_ROOT")}
-            _check(f"{tag}: its klt stage is handed PDK=sky130A, the ambient environment, and "
-                   f"the {'resolved' if resolves else 'ambient'} root {root if resolves else ambient!r}",
-                   env.get("PDK") == "sky130A" and inherited == ambient_rest
-                   and env.get("PDK_ROOT") == (root if resolves else ambient)
-                   and (not resolves or got[site]["pdk_root"] == root),
-                   (env.get("PDK"), env.get("PDK_ROOT"), got[site]["pdk_root"],
-                    sorted(set(inherited) ^ set(ambient_rest))))
-            _check(f"{tag}: {'exactly one' if resolves and not ambient else 'no'} PDK lookup, asked as JSON",
-                   len(lookups) == (1 if resolves and not ambient else 0)
-                   and all(a == lookup for a in lookups), lookups)
+            resolves = expected_hook == "tool_pins"
+            if resolves:
+                expected_env["PDK_ROOT"] = ambient or found
+            expected_args = (expected_env["PDK_ROOT"],) if resolves else ()
+            actual_klt, env, *root_args = hook.call_args.args
+            _check(f"{tag}: hands off klt, PDK=sky130A, the inherited environment and expected root",
+                   actual_klt == klt and env == expected_env and tuple(root_args) == expected_args,
+                   (env.get("PDK"), env.get("PDK_ROOT"), root_args,
+                    sorted(name for name in env.keys() | expected_env.keys()
+                           if env.get(name) != expected_env.get(name))))
+            expected_lookups = [lookup] if resolves and not ambient else []
+            _check(f"{tag}: {'exactly one' if expected_lookups else 'no'} PDK lookup, asked as JSON",
+                   lookups == expected_lookups, lookups)
 
 
 def check_klayout_db_fails_closed_without_klayout() -> None:
