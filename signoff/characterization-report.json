@@ -519,7 +519,7 @@
     {
       "evidence": [
         {
-          "check": "two-word-FIFO RTL is cycle-for-cycle equivalent to the behavioural model (0 mismatches)",
+          "check": "#909 two-word-FIFO RTL is cycle-for-cycle equivalent to the #909 behavioural model (0 mismatches; predates the #1002 trip-edge fix, not re-recorded)",
           "detail": "observed 0",
           "level": "behavioral (RTL co-simulation)",
           "pvt": [],
@@ -529,7 +529,7 @@
           "verdict": "met"
         },
         {
-          "check": "two-word-FIFO mapped netlists (unconstrained and 50 kHz) reproduce the directed suite in gate co-simulation (0 mismatches each)",
+          "check": "two-word-FIFO mapped netlists of the #909 RTL (unconstrained and 50 kHz) passed their original directed suite in gate co-simulation (0 mismatches each); mapped conformance to #1002 (no conditioned transfer on the health-trip edge) is OUTSTANDING",
           "detail": "observed 0",
           "level": "gate",
           "pvt": [
@@ -541,7 +541,7 @@
           "verdict": "met"
         },
         {
-          "check": "committed routed two-word gate-level netlist reproduces the directed suite bit-exact against the current model (the route of #702 predates #909)",
+          "check": "committed routed two-word gate-level netlist reproduces the directed suite bit-exact against the #909 model (the route of #702 predates #909; not replayed against the #1002 model)",
           "detail": "observed False",
           "level": "gate (routed netlist replay, unit delay)",
           "pvt": [],

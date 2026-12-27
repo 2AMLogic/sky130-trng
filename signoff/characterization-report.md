@@ -142,15 +142,15 @@ Simulation-derived and provisional until measured on silicon. Aggregates committ
 ### Interface: unmet
 
 - `sim/digital-rtl-equivalence/records/20261225-183950-3efb8ad3.json`
-  - check: two-word-FIFO RTL is cycle-for-cycle equivalent to the behavioural model (0 mismatches)
+  - check: #909 two-word-FIFO RTL is cycle-for-cycle equivalent to the #909 behavioural model (0 mismatches; predates the #1002 trip-edge fix, not re-recorded)
   - verdict: met (observed 0)
   - record id `20261225-183950-3efb8ad3`, level 'behavioral (RTL co-simulation)', sha256 `41c991ea097ee4232f15d355dcb6c940a6a8a69bfbbe5365f2de5c850c5d5014`
 - `sim/digital-synthesis/records/20261225-184200-96e1db4f.json`
-  - check: two-word-FIFO mapped netlists (unconstrained and 50 kHz) reproduce the directed suite in gate co-simulation (0 mismatches each)
+  - check: two-word-FIFO mapped netlists of the #909 RTL (unconstrained and 50 kHz) passed their original directed suite in gate co-simulation (0 mismatches each); mapped conformance to #1002 (no conditioned transfer on the health-trip edge) is OUTSTANDING
   - verdict: met (observed 0)
   - record id `20261225-184200-96e1db4f`, level 'gate', sha256 `826224780a0355d6fb21c0d97d03c1291d2010e090b969337a5fec6538efd448`
 - `sim/digital-functional-verification/records/20261225-183958-3efb8ad3.json`
-  - check: committed routed two-word gate-level netlist reproduces the directed suite bit-exact against the current model (the route of #702 predates #909)
+  - check: committed routed two-word gate-level netlist reproduces the directed suite bit-exact against the #909 model (the route of #702 predates #909; not replayed against the #1002 model)
   - verdict: unmet (observed False)
   - record id `20261225-183958-3efb8ad3`, level 'gate (routed netlist replay, unit delay)', sha256 `0ee44beb4442122779fda30cd97e5b3ce763e8ad20e858546dd7f846cfecbc69`
 - `sim/digital-rtl-equivalence/records/20261225-183954-3efb8ad3.json`

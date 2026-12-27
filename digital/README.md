@@ -97,17 +97,22 @@ is visible from the next cycle on. A register read that pops the selected
 FIFO (`RAW_DATA` in raw mode, a successful `DATA` read in conditioned mode)
 owns that word: `out_valid` is low on that edge, the bus returns the word,
 and the stream's next transfer is the following word, exactly once. The
-other FIFO stays independently readable. A `DATA` read does not claim the
-word on a health-trip edge: the trip flushes the conditioned FIFO first,
-the read returns zero and pops nothing, and a ready receiver counts the
-valid pre-edge word. `out_valid` is therefore combinational in the
-register-read strobe and address and in the raw tap.
+other FIFO stays independently readable. On the edge that trips a health
+test (RCT or APT) the conditioned stream shows no valid, with or without a
+`DATA` read (#1002): the trip flushes the conditioned FIFO first, the read
+returns zero and pops nothing, and a ready receiver counts no word. The
+raw stream is never gated and still transfers on that edge. `out_valid` is
+therefore combinational in the register-read strobe and address and in the
+raw tap.
 See [DR-0004 §4.5](../spec/decision-records/DR-0004-sky130-digital-section-architecture.md#45-consumer-ownership-of-each-fifo).
 Measured on the RTL with READY held high from reset, the receiver takes all
 three words in order on each path and every register-pop collision delivers
 each word once ([receiver record](../sim/digital-rtl-equivalence/records/20261225-183954-3efb8ad3.md)).
-The committed route predates this repair (below), so the interface row stays
-unmet until it is repeated.
+`TestHealthTripEdge` in `sim/tests/test_digital_section.py` replays the RCT
+and APT trip edges, conditioned and raw, with and without a `DATA` read,
+through the model and the RTL. The committed mapped netlists include #909
+and predate #1002. The route predates both (see below). The interface row
+stays unmet until the mapping and route are repeated.
 
 **Every entropy-dependent number here is provisional and
 simulation-derived.** Nothing in this directory has been measured on
@@ -240,13 +245,15 @@ negative controls detected. The same netlist then passes the native
 post-route SDF back-annotated (`sim/digital-sdf-timed-verification/records/20261224-051210-eaaa7e59`).
 Layout detail: `layout/README.md`, "`layout/trng_digital_depth2/`".
 
-That route is of the **pre-#909** RTL (`eb37fb2d…`). The committed RTL is
-the repaired one, and replayed against the corrected program the routed
-netlist differs from the model on 121 of 10,657 cycles, all on the
-streaming port
+That route is of the **pre-#909** RTL (`eb37fb2d…`). In the recorded
+replay against the #909 program, the routed netlist differs from the
+model on 121 of 10,657 cycles, all on the streaming port
 ([route replay](../sim/digital-functional-verification/records/20261225-183958-3efb8ad3.md)).
 The route, its STA, SDF and whole-block evidence therefore describe the
 earlier design until the depth-2 route is repeated on the repaired RTL.
+The mapped netlists of record `20261225-184200-96e1db4f` are of the #909
+RTL without the #1002 change and likewise predate it; #1002 does not repeat
+synthesis or the route.
 
 What it does **not** establish: the DRC deck is klt's curated `sky130` deck,
 not the foundry deck, with no metal-fill/density coverage; LVS compares

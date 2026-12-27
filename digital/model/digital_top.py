@@ -16,9 +16,10 @@ makes the two comparable:
 
 1. **Observe.** ``bus_rdata`` (registered from the previous cycle's read),
    ``out_valid`` / ``out_data`` and the status pins are read off the
-   *start-of-cycle* state. The streaming port as the receiver sees it
-   here -- which FIFO ``OUT_MODE`` selects, and whether it holds a word
-   -- is what qualifies this cycle's stream pop (step 6).
+   *start-of-cycle* state, with this cycle's inputs applied where an output
+   is combinational in them (``out_valid``, step 6). The streaming port as
+   the receiver sees it here -- which FIFO ``OUT_MODE`` selects, and whether
+   it holds a word -- is what qualifies this cycle's stream pop (step 6).
 2. **Sample.** If ``CTRL.EN`` and ``raw_valid``: the raw bit goes to the
    health tests, the raw packer, and -- only while the conditioned path is
    ungated -- the conditioner.
@@ -31,9 +32,12 @@ makes the two comparable:
 6. **Stream pop.** ``out_ready`` with the start-of-cycle ``out_valid`` pops
    the FIFO the receiver read from, unless a flush in this cycle already
    discarded the word. ``out_valid`` is low on an edge where a register read
-   pops the selected FIFO: the register owns that word (issue #909). A word
-   enqueued this cycle is not a transfer: it is visible after the edge and
-   can be taken from the next cycle on.
+   pops the selected FIFO: the register owns that word (issue #909). It is
+   also low on the conditioned path on the edge that trips a health test,
+   because the gate flush on that edge discards every waiting word (issue
+   #1002); the raw path still transfers there. A word enqueued this cycle
+   is not a transfer: it is visible after the edge and can be taken from
+   the next cycle on.
 """
 
 from __future__ import annotations
@@ -165,43 +169,45 @@ class TrngDigital:
             word |= rm.AL_STARTUP
         return word
 
-    def _register_claims_stream(self, addr: int, re: int,
-                                raw_bit: int = 0, raw_valid: int = 0) -> bool:
-        """True when a register read this cycle will pop the *selected* FIFO.
+    def _trips_this_edge(self, raw_bit: int, raw_valid: int) -> bool:
+        """True when this cycle's raw sample raises an alarm.
 
-        That read owns the word on this edge, so the stream must not see a
-        handshake for it (issue #909). Evaluated on pre-edge state and equal
-        to the read's own pop condition: RAW_DATA is never gated; DATA needs
-        an ungated path with a queued word and no health trip on this edge
-        (the trip flushes the conditioned FIFO first), so a DATA read that
-        returns 0 and does not pop claims nothing.
+        The clocked verdict of step 2 on pre-edge state, run on a copy so
+        the state is untouched -- what the RTL's ``trip_w`` forms with
+        constant compares. On that edge the conditioned path is flushed
+        before any read or stream pop (issue #1002).
         """
-        if not re:
+        if not ((self.ctrl & rm.CTRL_EN) and raw_valid):
             return False
-        addr &= 0xF
-        if self.out_mode_conditioned:
-            if not (addr == rm.DATA and not self.health.gated
-                    and self.cond_fifo.valid):
-                return False
-            if (self.ctrl & rm.CTRL_EN) and raw_valid:
-                # the clocked verdict, run on a copy so the state is untouched
-                return not copy.deepcopy(self.health).update(raw_bit & 1)
-            return True
-        return addr == rm.RAW_DATA and self.raw_fifo.valid
+        return copy.deepcopy(self.health).update(raw_bit & 1)
 
     def observe(self, addr: int = 0, re: int = 0,
                 raw_bit: int = 0, raw_valid: int = 0) -> dict:
         """Outputs visible *during* this cycle (start-of-cycle registers).
 
-        ``addr``/``re`` (and, for the health-trip case, ``raw_bit``/
-        ``raw_valid``) are this cycle's inputs: ``out_valid`` is
-        combinational in them (a register read of the selected FIFO owns its
-        head word). With the defaults no read is in progress.
+        ``addr``/``re`` and ``raw_bit``/``raw_valid`` are this cycle's
+        inputs: ``out_valid`` is combinational in them. A register read of
+        the selected FIFO owns its head word, and on the conditioned path
+        an edge that trips a health test shows no valid, whether or not a
+        read coincides -- the gate flush on that edge discards every waiting
+        word, so there is no transfer for the receiver to count (issue
+        #1002). The raw path is never gated and still transfers there. With
+        the defaults no read is in progress and nothing trips.
         """
         sel = self._sel_fifo()
+        valid = sel.valid
+        if valid:
+            read_addr = (addr & 0xF) if re else None
+            if self.out_mode_conditioned:
+                # On an ungated DATA read, either the trip flushes the word
+                # or the read pops it. Both outcomes suppress stream valid.
+                data_read = read_addr == rm.DATA and not self.health.gated
+                valid = not data_read and not self._trips_this_edge(raw_bit, raw_valid)
+            else:
+                valid = read_addr != rm.RAW_DATA
         return {
             "bus_rdata": self.bus_rdata,
-            "out_valid": int(sel.valid and not self._register_claims_stream(addr, re, raw_bit, raw_valid)),
+            "out_valid": int(valid),
             "out_data": sel.head,
             "alarm": int(self.health.alarm),
             "gated": int(self.health.gated),
@@ -316,9 +322,11 @@ class TrngDigital:
                 self.cond_fifo.pop()
 
         # 6. stream pop: what the receiver saw before the edge, if it is still
-        #    there (a mode switch, soft reset or gate flush in this cycle has
-        #    already discarded it). A register read of the same FIFO is never a
-        #    stream transfer: out_valid is low on that edge (issue #909).
+        #    there (a mode switch or soft reset in this cycle has already
+        #    discarded it; a health trip never coincides with a conditioned
+        #    one, since out_valid is low on that edge). A register read of the
+        #    same FIFO is never a stream transfer: out_valid is low on that
+        #    edge (issue #909).
         if out_ready and sel_valid and sel.valid:
             sel.pop()
 
