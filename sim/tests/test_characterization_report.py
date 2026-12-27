@@ -20,11 +20,8 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "sim" / "bin"))
 import characterization_report as cr  # noqa: E402
 
-#: The RTL the Interface row's mapped netlists and route replay were made from:
-#: the #909 stream-pop repair, without the #1002 health-trip-edge change, which
-#: did not repeat synthesis or the route. The records pin to it rather than to
-#: the committed file until the physical chain is repeated on the #1002 RTL.
-MAPPED_RTL_SHA256 = "sha256:a29632d4b325dcf110f983dc25c26eac956d67984b5b6b21977e16e7e35a6e76"
+# The #1003-only mapping predates the #1002 trip-edge change.
+PRE_1002_RTL_SHA256 = "sha256:a8d35a21691c8074705dad9c9def68a224771878eee638d944f601d31beb07f6"
 
 
 def committed_rtl_sha256() -> str:
@@ -283,52 +280,56 @@ class Committed(unittest.TestCase):
         unmet = [e for e in row["evidence"] if e["verdict"] == "unmet"]
         self.assertEqual([e["record_path"] for e in unmet], [cr.ROUTED_REPLAY])
         record = json.loads((REPO / cr.ROUTED_REPLAY).read_text())
-        # the record is the two-word macro's and names the committed RTL
         self.assertEqual(record["target"], "depth2")
         self.assertEqual(record["macro_dir"], "layout/trng_digital_depth2")
         routed_v = REPO / "layout/trng_digital_depth2/trng_digital.routed.v"
         self.assertEqual(record["routed_sha256"],
                          "sha256:" + hashlib.sha256(routed_v.read_bytes()).hexdigest())
-        # the record is the two-word macro's and names the RTL it replayed
-        # against -- the #909 repair, not the committed #1002 RTL (above)
-        self.assertEqual(record["committed_rtl_sha256"], MAPPED_RTL_SHA256)
-        self.assertNotEqual(committed_rtl_sha256(), MAPPED_RTL_SHA256,
-                            "the committed RTL is the replayed one again: pin "
-                            "committed_rtl_sha256 to the committed file and drop this guard")
-        # the stale route loses stream words and duplicates a register read's word
-        self.assertGreater(record["mismatches"], 0)
-        self.assertEqual(record["cycles"], 10657)
+        self.assertEqual(record["committed_rtl_sha256"], committed_rtl_sha256())
+        self.assertTrue(record["length_ok"])
+        self.assertEqual((record["mismatches"], record["cycles"]), (123, 12025))
 
-    def test_interface_uses_corrected_rtl_and_both_mappings(self):
+    def test_historical_equivalence_and_both_mappings(self):
         entries = cr.EVIDENCE["Interface"]
         equiv = json.loads((REPO / entries[0]["record"]).read_text())
         self.assertEqual((equiv["cycles"], equiv["mismatches"]), (10657, 0))
         self.assertEqual(len(equiv["phases"]), 16)
         self.assertEqual(entries[2]["record"], cr.ROUTED_REPLAY)
-        replay = json.loads((REPO / entries[1]["record"]).read_text())
-        self.assertEqual({c["label"] for c in replay["configs"]}, {"unconstrained", "50khz-constrained"})
-        for config in replay["configs"]:
+        synthesis = json.loads((REPO / entries[1]["record"]).read_text())
+        self.assertEqual({c["label"] for c in synthesis["configs"]},
+                         {"unconstrained", "50khz-constrained"})
+        for config in synthesis["configs"]:
             self.assertEqual(config["equivalence"]["status"], "equivalent")
             self.assertEqual(config["gate_cosim"]["cycles"], equiv["cycles"])
-            # both netlists were mapped from the RTL the route replay names too
-            self.assertEqual(config["netlist_content_hash_input"], MAPPED_RTL_SHA256)
-        self.assertEqual(equiv["cycles"], 10657)
+            self.assertEqual(config["gate_cosim"]["mismatches"], 0)
+            self.assertEqual(config["netlist_content_hash_input"], PRE_1002_RTL_SHA256)
+        # Keep the historical standby inventory tied to its own synthesis artifact.
+        standby = REPO / "sim/ro-array-idle-leakage/records/20261227-195433-20240afe.json"
+        digital = json.loads(standby.read_text())["digital"]
+        self.assertEqual(digital["synthesis_record"], cr.SYNTHESIS)
+        constrained = next(c for c in synthesis["configs"] if c["clock_period_ns"] == 20_000)
+        self.assertEqual(f"sha256:{digital['rtl_sha256']}", constrained["netlist_content_hash_input"])
+        self.assertEqual(digital["instance_count"], constrained["instance_count"])
+        self.assertEqual(sum(digital["instance_counts_by_type"].values()), constrained["instance_count"])
+        manifest = json.loads((REPO / synthesis["artifact_manifest"]).read_text())
+        netlist = next(e for e in manifest["entries"]
+                       if e["name"].endswith(f"/{constrained['label']}-trng_digital_synth.v"))
+        self.assertEqual(digital["netlist_sha256"], netlist["sha256"])
 
     def test_interface_presents_pre_1002_mappings_as_historical(self):
         # the mappings' zero mismatches are valid for the RTL they were made
         # from only; the committed report must not read as current conformance
-        self.assertNotEqual(committed_rtl_sha256(), MAPPED_RTL_SHA256,
+        self.assertNotEqual(committed_rtl_sha256(), PRE_1002_RTL_SHA256,
                             "the committed RTL is the mapped one again: drop the "
                             "historical qualification and this test")
         report = (REPO / "signoff/characterization-report.md").read_text()
         section = report.split("### Interface:")[1].split("\n### ")[0]
-        self.assertIn("mapped netlists of the #909 RTL", section)
-        self.assertIn("passed their original directed suite", section)
-        self.assertIn("mapped conformance to #1002", section)
-        self.assertIn("OUTSTANDING", section)
-        self.assertNotIn("current model", section)
+        self.assertIn("historical #1003 mappings", section)
+        self.assertIn("pre-#1002 suite", section)
+        self.assertIn("Publication of the expanded #1002 suite is pending", section)
+        self.assertIn("current #1002 and #1003 model", section)
         summary = " ".join((REPO / "signoff/README.md").read_text().split())
-        self.assertIn("mapped conformance to #1002 is outstanding", summary)
+        self.assertIn("publication of the expanded #1002 suite is pending", summary)
 
     def test_interface_requires_raw_access_and_conditioned_suppression(self):
         entries = [e for e in cr.EVIDENCE["Interface"] if e["field"].startswith("health_trip_reads.")]
@@ -348,7 +349,11 @@ class Committed(unittest.TestCase):
         row = next(r for r in cr.build_report(REPO)["rows"] if r["parameter"] == "Power")
         idle, active = row["evidence"]
         self.assertEqual(idle["verdict"], "met")
+        self.assertEqual(idle["record_id"], Path(idle["record_path"]).stem)
         self.assertEqual(len(idle["pvt"]), 27)
+        self.assertIn("ff 125C 1.98V", idle["pvt"])
+        self.assertEqual(active["record_id"], Path(active["record_path"]).stem)
+        self.assertIn("#308", active["check"])
         rec = json.loads((REPO / active["record_path"]).read_text())
         a = rec["reduction"]["active_power"]
         self.assertEqual(active["verdict"], a["verdict"])
@@ -390,6 +395,22 @@ class Committed(unittest.TestCase):
                                     "measured_digital_leakage_uw": None, "measured_digital_switching_uw": 500}
             check([at_limit], "unmet")
             check([at_limit | {"measured_digital_switching_uw": 499.9}], "not measured")
+
+    def test_idle_power_uses_current_constrained_mapping(self):
+        idle, _ = cr.EVIDENCE["Power"]
+        standby = json.loads((REPO / idle["record"]).read_text())
+        digital = standby["digital"]
+        self.assertEqual(f"sha256:{digital['rtl_sha256']}", committed_rtl_sha256())
+        self.assertEqual(digital["synthesis_request"],
+                         "digital/flow/constrained-50khz/synthesize-trng-digital-50khz.json")
+        self.assertEqual(digital["instance_count"], 1753)
+        self.assertEqual(sum(digital["instance_counts_by_type"].values()), digital["instance_count"])
+        self.assertEqual(digital["netlist_sha256"],
+                         "d54c01857f997c57bb93f5a07ec4b7c1ea2edf72dadc2213ea039c835f003177")
+        analog = (REPO / idle["record"]).with_name(standby["analog_record"] + ".json")
+        self.assertEqual(hashlib.sha256(analog.read_bytes()).hexdigest(),
+                         standby["analog_record_sha256"])
+        self.assertEqual(len(digital["liberty_sha256"]), 16)
 
     def test_strict_targets_graded_strictly(self):
         # issue #538: a strict README target must not be graded with an

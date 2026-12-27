@@ -110,7 +110,7 @@ module trng_digital #(
     reg        raw_ovf, cond_ovf, raw_tap_valid;
 
     // scratch (procedural only)
-    reg        bit_in, rct_fail, apt_fail, raised, gated_before;
+    reg        bit_in, rct_fail, apt_fail, startup_fail, raised, gated_before;
     reg [31:0] rd_value;
     reg [1:0]  popped;            // 0 none, 1 raw, 2 cond
     reg [2:0]  new_ctrl;
@@ -238,9 +238,10 @@ module trng_digital #(
             // 2/3. sample the raw tap, run the health tests, gate on failure
             // ---------------------------------------------------------------
             raw_tap_valid = raw_valid;
-            rct_fail = 1'b0;
-            apt_fail = 1'b0;
-            raised   = 1'b0;
+            rct_fail      = 1'b0;
+            apt_fail      = 1'b0;
+            startup_fail  = 1'b0;
+            raised        = 1'b0;
 
             if (ctrl[0] && raw_valid) begin
                 bit_in       = raw_bit;
@@ -278,6 +279,7 @@ module trng_digital #(
                 if (!startup_done_r) begin
                     if (raised) begin
                         al_startup    = 1'b1;
+                        startup_fail  = 1'b1;
                         startup_count = 16'd0;
                         rct_armed     = 1'b0;
                         rct_count     = 16'd0;
@@ -380,9 +382,9 @@ module trng_digital #(
                         end
                     end
                     A_ALARM: begin
-                        if (bus_wdata[0]) al_rct     = 1'b0;
-                        if (bus_wdata[1]) al_apt     = 1'b0;
-                        if (bus_wdata[2]) al_startup = 1'b0;
+                        if (bus_wdata[0] && !rct_fail)     al_rct     = 1'b0;
+                        if (bus_wdata[1] && !apt_fail)     al_apt     = 1'b0;
+                        if (bus_wdata[2] && !startup_fail) al_startup = 1'b0;
                     end
                     default: ;
                 endcase

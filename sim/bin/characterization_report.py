@@ -62,19 +62,18 @@ MET, UNMET, NOT_MEASURED = "met", "unmet", "not measured"
 # The #909 stream receiver measurement: always-ready from empty, and a register
 # read owning its word. The pre-fix records 20261203-200734-f094ae68 and
 # 20261204-045649-e555dda8 are history and are never read here.
-STREAM_RECEIVER = "sim/digital-rtl-equivalence/records/20261225-183954-3efb8ad3.json"
+STREAM_RECEIVER = "sim/digital-rtl-equivalence/records/20261227-203813-d12917b5.json"
 # The committed routed two-word netlist replayed against the current oracle
 # (sim/digital-functional-verification/harness/routed-replay.py). The route of
 # #702 predates the #909 RTL, so this entry counts its mismatches.
-ROUTED_REPLAY = "sim/digital-functional-verification/records/20261225-183958-3efb8ad3.json"
-# The #909 RTL's equivalence record, and both of its mappings. Every Interface
-# record predates the #1002 trip-edge fix, so the check texts below say which
-# RTL each result is valid for; none is evidence of conformance to #1002.
-RTL_EQUIV = "sim/digital-rtl-equivalence/records/20261225-183950-3efb8ad3.json"
-SYNTHESIS = "sim/digital-synthesis/records/20261225-184200-96e1db4f.json"
+ROUTED_REPLAY = "sim/digital-functional-verification/records/20261227-203806-59edc075.json"
+# Historical #1003 results before #1002. The current suite adds a second trip edge.
+RTL_EQUIV = "sim/digital-rtl-equivalence/records/20261227-185453-695dbd54.json"
+SYNTHESIS = "sim/digital-synthesis/records/20261227-185420-695dbd54.json"
 RAW_ACCESS = {
     "record": RTL_EQUIV,
-    "check": "two-word RTL: at least one RAW_DATA read returns a nonzero word with alarm and gate asserted",
+    "check": "historical #1003 RTL before #1002: at least one RAW_DATA read returns a nonzero word "
+             "with alarm and gate asserted",
     "field": "health_trip_reads.raw_nonzero_responses", "op": "ge", "value": 1, "pvt": None,
 }
 
@@ -190,17 +189,16 @@ EVIDENCE: dict[str, list[dict]] = {
                  "20261010-105914-824542d also missed it.",
         "field": "area_mm2", "op": "lt", "value": 0.05, "pvt": None,
     }],
-    # DR-0018: idle envelope ratified at <= 200 uW worst-corner; the idle half
-    # is evidenced pre-layout, its 125 C digital Liberty term a labelled
-    # extrapolation from the ff_100C_1v95 view (no 125 C library corner).
+    # DR-0018: idle envelope ratified at <= 200 uW worst-corner. The idle half
+    # is evidenced pre-layout using the current 50 kHz mapping. The 125 C
+    # digital Liberty term is extrapolated above the hottest library view.
     # Active power requires released reset, continuously enabled rings and a full clock period.
     "Power": [
         {
-            "record": "sim/ro-array-idle-leakage/records/20261203-170822-4eb71307.json",
-            "check": "idle: two-word FIFO worst-corner standby 84.87 uW (analog .op + digital Liberty "
-                     "leakage) <= 200 uW envelope (DR-0018); the 125 C digital term is a LABELLED "
-                     "EXTRAPOLATION from the ff_100C_1v95 view, not a 125 C library corner "
-                     "(30.40 uW with the hottest Liberty view). Pre-layout sampler_core; provisional until silicon.",
+            "record": "sim/ro-array-idle-leakage/records/20261227-204027-bad53a4d.json",
+            "check": "idle: worst-corner standby <= 200 uW (DR-0018). Pre-layout estimate from analog .op "
+                     "and 50 kHz mapped digital Liberty leakage, with the 125 C digital term extrapolated "
+                     "above the hottest library view. Provisional until silicon.",
             "field": "worst.combined_with_hot_extrapolation.value_uw", "op": "le", "value": 200,
             "pvt": "rows[]",
         },
@@ -271,23 +269,19 @@ EVIDENCE: dict[str, list[dict]] = {
     "Interface": [
         {
             "record": RTL_EQUIV,
-            "check": "#909 two-word-FIFO RTL is cycle-for-cycle equivalent to the #909 behavioural "
-                     "model (0 mismatches; predates the #1002 trip-edge fix, not re-recorded)",
+            "check": "historical #1003 RTL and model agree on the 10,657-cycle suite before #1002",
             "field": "mismatches", "op": "eq", "value": 0, "pvt": None,
         },
         {
             "record": SYNTHESIS,
-            "check": "two-word-FIFO mapped netlists of the #909 RTL (unconstrained and 50 kHz) "
-                     "passed their original directed suite in gate co-simulation (0 mismatches "
-                     "each); mapped conformance to #1002 (no conditioned transfer on the "
-                     "health-trip edge) is OUTSTANDING",
+            "check": "historical #1003 mappings (unconstrained and 50 kHz) agree with the model "
+                     "on the pre-#1002 suite. Publication of the expanded #1002 suite is pending",
             "field": "configs[].gate_cosim.mismatches", "op": "eq", "value": 0, "pvt": "pvt",
         },
         {
             "record": ROUTED_REPLAY,
             "check": "committed routed two-word gate-level netlist reproduces the directed suite "
-                     "bit-exact against the #909 model (the route of #702 predates #909; not replayed "
-                     "against the #1002 model)",
+                     "bit-exact against the current #1002 and #1003 model (the route of #702 predates #909)",
             "field": "ok", "op": "eq", "value": True, "pvt": None,
         },
         {
@@ -310,7 +304,7 @@ EVIDENCE: dict[str, list[dict]] = {
         RAW_ACCESS,
         {
             "record": RTL_EQUIV,
-            "check": "two-word RTL: every DATA read during the health trip returns zero",
+            "check": "historical #1003 RTL before #1002: every DATA read during the health trip returns zero",
             "field": "health_trip_reads.conditioned_responses[]", "op": "eq", "value": 0, "pvt": None,
         },
     ],

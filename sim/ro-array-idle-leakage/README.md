@@ -17,6 +17,15 @@ at that corner, with the analog term unchanged. That record includes the
 inventory check and replay command.
 [Standby record after #909](records/20261225-184528-b70da6f1.md)
 
+The #1003 ALARM fix alone maps to 1,721 cells at 50 kHz. Replaying the same
+analog responses and Liberty views gives 85.90 µW at ff / 125 °C / 1.98 V
+including the digital extrapolation.
+[Standby record after #1003](records/20261227-195433-20240afe.md)
+
+With both #1002 and #1003, the 50 kHz mapping has 1,753 cells. The
+worst estimate is 85.96 µW at ff / 125 °C / 1.98 V including extrapolation.
+[Combined standby replay](records/20261227-204027-bad53a4d.md)
+
 | File | Role |
 |---|---|
 | `testbench/tb_idle.spice` | assembled `sampler_core`, en1..4 = 0, clk = 0, rst_n = Vk, per-rail current sensors, sampler latches clamped to their stable state |
