@@ -32,7 +32,7 @@
     },
     {
       "path": "layout/bin/_klt_common.py",
-      "sha256": "sha256:449815c2e33195d624996210f7ad4235d236befe841c77b7b0de119196d5f6ec"
+      "sha256": "sha256:39abcd83da943ce1b238aa058f2976eeef54e4eba3747d8685165e252ac33b18"
     },
     {
       "path": "layout/trng_digital_depth2/trng_digital.def",
