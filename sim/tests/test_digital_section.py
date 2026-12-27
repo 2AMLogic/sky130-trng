@@ -792,6 +792,21 @@ class TestAlarmClearOnTheTripEdge(unittest.TestCase):
                     self.assertEqual(trace[trip + 2].split()[0], f"{expected:08x}")
             self.assertEqual(traces[0], traces[1])
 
+    def test_startup_clear_respects_the_mask_on_a_previously_latched_apt(self):
+        # A running APT trip leaves APT sticky and re-arms start-up. The next
+        # RCT trip raises RCT and START-UP under the same-edge clear.
+        bits = ALTERNATING[:params.STARTUP_SAMPLES] + APT_PATTERN
+        for mask, expected in ((rm.AL_RCT | rm.AL_STARTUP, rm.AL_MASK),
+                               (rm.AL_MASK, rm.AL_RCT | rm.AL_STARTUP)):
+            cycles = trip_edge_stimulus(bits, rm.AL_APT)
+            apt = len(cycles) - 1
+            cycles.extend([(0, 1, 0, 0, 0, 0, 0)] * (params.C_RCT - 1))
+            rct = self.alarm_write_readback(cycles, mask, bit=0)
+            for implementation, trace in self._traces(cycles):
+                with self.subTest(mask=mask, implementation=implementation):
+                    self.assertEqual(int(trace[apt].split()[0], 16), rm.AL_APT)
+                    self.assertEqual(int(trace[rct].split()[0], 16), expected)
+
     def test_a_clear_still_removes_flags_that_did_not_trip_on_that_edge(self):
         cycles = [(0, 0, rm.CTRL, 1, 0, rm.CTRL_EN | rm.CTRL_OUT_MODE, 0)]
         cycles += [(bit, 1, 0, 0, 0, 0, 0) for bit in ALTERNATING + [0] * (params.C_RCT - 1)]
