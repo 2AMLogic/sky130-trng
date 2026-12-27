@@ -17,17 +17,20 @@ What this pins, and why each would rot silently:
 * the independent checks: KCL and the path sum of I*R against the solved
   node voltages on a hand-built three-node network (exact), and the same
   check catching a tampered branch current;
-* scenario identity, verified full-stack pad membership, source PDK stamp,
-  per-corner leakage mapping and collision-safe record publication;
+* scenario identity, including wrong-circuit full-period observations, stale
+  retained responses after a retry and verified record-relative artifact copies;
+* verified full-stack pad membership, source PDK stamp, per-corner leakage
+  mapping and collision-safe record publication;
 * the committed ``measured-currents.json``: every point's W1 / W2 sums and
   powers recompute from its five rails, the ground return is within 0.01 %
   of the W2 rail sum, and the worst W1 point is ff / 125 C / 1.98 V.
 
-Stdlib only; no klt, no PDK, no GDS read, no ngspice. Run on every pull
+Stdlib only, using committed inputs and a synthetic Liberty fixture. Run on every pull
 request (``.github/workflows/ci.yml``). Nothing skips.
 """
 from __future__ import annotations
 
+import contextlib
 import gzip
 import io
 import hashlib
@@ -35,6 +38,7 @@ import importlib.util
 import json
 import math
 import shutil
+import subprocess
 import sys
 import tarfile
 import tempfile
@@ -354,6 +358,78 @@ class PowerTerms(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "hash|differs"):
                 experiment.prepare(grid, 100)
 
+    def test_record_checks_the_coupled_circuit_for_the_observed_corner(self):
+        producer = _load("record-308")
+        experiment = _load("active-period")
+        from test_make_requests import run_grid  # real coupled generator with synthetic pinned Liberty
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            grid = root / "grid"
+            rc, error = run_grid(grid)
+            self.assertEqual(rc, 0, error)
+            name = "grid-ff-125C-1.98V"
+            original = (grid / name / "netlist.cir").read_bytes()
+            # Keep the genuine point's supplies, enables, reset and clock.
+            # Replace the coupled DUT with a 20 kΩ resistor on each rail.
+            control = ["* resistor control", *[line for line in original.decode().splitlines()
+                       if line.startswith(("Vvdd", "Vvss ", "Ven", "Vrstn ", "Vclk "))]]
+            control += [f"R{i} {rail} vss 20k" for i, rail in enumerate(R.SUPPLIES)]
+            resistor = ("\n".join(control) + "\n").encode()
+
+            def identity(deck):
+                return {"regenerated_grid_deck_sha256": C.sha256_bytes(deck),
+                        "active_deck_sha256": experiment.sha256_text(experiment.active_deck(deck))}
+
+            point = {"source": name, "process": "ff", "temp_c": 125, "vdd_v": 1.98,
+                     "clock_period_ns": 20000, "window_ns": [320, 20320],
+                     "reset_released": True, "rings_on": True,
+                     "delivered_cycle_a": dict.fromkeys(R.SUPPLIES, 1.98 / 20000),
+                     "phase_power_uw": dict.fromkeys(("high", "low", "cycle"), 980.1)}
+            unrelated = point | identity(resistor)
+            verdict, detail, _ = producer.grade([unrelated], producer.TARGET_UW)
+            self.assertEqual(verdict, "unmet")  # the numerical terms alone look sufficient
+            self.assertIn("980.10", detail)
+            ir_dir, out = root / "ir", root / "records"
+            shutil.copytree(IR, ir_dir)
+            (ir_dir / "active-period.json").write_text(json.dumps([unrelated]))
+            src = json.loads(producer.SOURCE_RECORD.read_text())
+
+            # The offline generator uses synthetic Liberty tables. Pin the
+            # fixture exactly as the matrix pinned its own coupled deck.
+            corner = next(p for p in src["reduction"]["points"] if p["source"] == name)
+            plan = json.loads((grid / name / "plan.json").read_text())
+            archived = original.replace(plan["liberty_deck"].encode(),
+                                        corner["digital_deck"]["liberty_deck"].encode(), 1)
+            pinned = next(s for s in src["reduction"]["sources"] if s["dir"] == name)
+            pinned["netlist_sha256"] = C.sha256_bytes(archived)
+            matrix = root / "matrix.json"
+            matrix.write_text(json.dumps(src))
+
+            with mock.patch.object(producer, "SOURCE_RECORD", matrix):
+                with self.assertRaisesRegex(ValueError, "full-period circuit"):
+                    producer.main(["--ir-dir", str(ir_dir), "--out-dir", str(out), "--grid-dir", str(grid)])
+                self.assertFalse(out.exists())
+            valid = point | identity(original)
+            producer.verify_period_circuits([valid], src, grid)
+            for wrong in ({"source": "grid-ss-125C-1.98V"}, {"process": "tt"},
+                          {"regenerated_grid_deck_sha256": unrelated["regenerated_grid_deck_sha256"]},
+                          {"active_deck_sha256": unrelated["active_deck_sha256"]}):
+                with self.subTest(wrong=wrong), self.assertRaisesRegex(ValueError, "coupled deck"):
+                    producer.verify_period_circuits([valid | wrong], src, grid)
+
+            # Accept the same circuit with the original host's path in the
+            # Liberty comment. A self-consistent resistor grid still fails.
+            foreign_grid = root / "foreign" / name
+            foreign_grid.mkdir(parents=True)
+            foreign = original.replace(b"* Liberty deck: /", b"* Liberty deck: /another/host/", 1)
+            self.assertNotEqual(foreign, original)
+            (foreign_grid / "netlist.cir").write_bytes(foreign)
+            producer.verify_period_circuits([point | identity(foreign)], src, foreign_grid.parent)
+            (foreign_grid / "netlist.cir").write_bytes(resistor)
+            with self.assertRaisesRegex(ValueError, "grid differs"):
+                producer.verify_period_circuits([unrelated], src, foreign_grid.parent)
+
     def test_committed_table_recomputes(self):
         table = json.loads((IR / "measured-currents.json").read_text())
         self.assertEqual(len(table["points"]), 12)
@@ -436,22 +512,113 @@ class CommittedEvidence(unittest.TestCase):
         cold = next(p for p in record["points"] if p["point"] == "ff/-40C/1.62V")
         self.assertAlmostEqual(cold["digital_leakage_estimate"]["leakage_uw"] * 1000, 2.3347, places=3)
 
-    def test_duplicate_id_preserves_both_record_files(self):
+    def test_record_publishes_verified_inputs_and_preserves_them_on_collision(self):
         producer = _load("record-308")
-        # Test the normal CLI publication path without requiring a PDK for the Liberty sum.
-        with tempfile.TemporaryDirectory() as tmp:
-            rid = producer.SUPERSEDES
-            src = IR.parent / "records" / rid
-            root = Path(tmp)
-            pair = [root / (rid + ext) for ext in (".md", ".json")]
-            for dst in pair:
-                dst.write_bytes(src.with_suffix(dst.suffix).read_bytes())
+        # Substitute only the PDK-dependent leakage calculation.
+        record = json.loads((IR.parent / "records/20261227-204656-5245fb35.json").read_text())
+        leakage = record["reduction"]["sampler_vs_digital"]["digital_leakage_liberty"]
+        run = subprocess.run
+
+        def with_leakage(args, **kwargs):
+            if args[:2] == [sys.executable, str(IR / "digital-leakage.py")]:
+                return subprocess.CompletedProcess(args, 0, stdout=json.dumps(leakage))
+            return run(args, **kwargs)
+
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(subprocess, "run", side_effect=with_leakage):
+            ir_dir, out = Path(tmp) / "ir", Path(tmp) / "records"
+            shutil.copytree(IR, ir_dir)
+            # Same solve, different gzip bytes. One additional input exists
+            # only in this run, alongside an unrelated file that must be ignored.
+            response = ir_dir / "response.measured-loads.json.gz"
+            response.write_bytes(gzip.compress(gzip.decompress(response.read_bytes()), mtime=1))
+            (ir_dir / "active-period.json").write_text("[]")
+            (ir_dir / "unrelated.json").write_text("{}")
+            rid = "fresh-inputs"
+            args = ["--ir-dir", str(ir_dir), "--out-dir", str(out), "--record-id", rid,
+                    "--timestamp", record["timestamp_utc"]]
+
+            # A bad copy must fail before either record file is published.
+            copy = shutil.copy2
+
+            def damaged_copy(src, dest):
+                copy(src, dest)
+                if src.name == response.name:
+                    dest.write_bytes(b"damaged")
+
+            with mock.patch.object(shutil, "copy2", side_effect=damaged_copy):
+                with self.assertRaisesRegex(ValueError, "staged artifact hash mismatch"):
+                    producer.main(args)
+            self.assertEqual(list(out.iterdir()), [])
+
+            self.assertEqual(producer.main(args), 0)
+            rec = json.loads((out / f"{rid}.json").read_text())
+            inventory = rec["artifact_sha256"]
+            self.assertEqual(set(rec["artifacts"]), set(inventory))
+            self.assertEqual({Path(k).name for k in inventory}, {p.name for p in producer.input_files(ir_dir)})
+            self.assertIn(f"{rid}.inputs/active-period.json", inventory)
+            self.assertNotIn(f"{rid}.inputs/unrelated.json", inventory)
+            fresh_sha = R.sha256_file(response)
+            self.assertNotEqual(fresh_sha, R.sha256_file(IR / response.name))
+            self.assertEqual(rec["reduction"]["inputs"]["response_measured_loads_sha256"], fresh_sha)
+            self.assertEqual(inventory[f"{rid}.inputs/{response.name}"], fresh_sha)
+            for rel, digest in inventory.items():
+                self.assertEqual(R.sha256_file(ir_dir / Path(rel).name), digest)
+            for scenario in rec["reduction"]["ir"].values():
+                if isinstance(scenario, dict) and "spec" in scenario:
+                    spec = scenario["spec"]
+                    self.assertEqual(inventory[spec["path"]], spec["sha256"])
+
+            pair = [out / (rid + ext) for ext in (".md", ".json")]
             before = [R.sha256_file(p) for p in pair]
-            rec = json.loads(pair[1].read_text())
-            with mock.patch.object(producer, "build", return_value=rec), mock.patch.object(producer, "render_md", return_value="changed"):
-                rc = producer.main(["--record-id", rid, "--timestamp", rec["timestamp_utc"], "--out-dir", tmp])
-            self.assertNotEqual(rc, 0)
+            (ir_dir / "active-period.json").write_text("[]\n")
+            self.assertNotEqual(producer.main(args), 0)
             self.assertEqual([R.sha256_file(p) for p in pair], before)
+            ir_dir.rename(Path(tmp) / "moved-solve")
+            for rel, digest in inventory.items():
+                self.assertEqual(R.sha256_file(out / rel), digest)
+
+    def test_retry_without_response_cannot_mint_using_the_previous_load(self):
+        producer = _load("record-308")
+        # Replay the network fixture for both solves. The external solver
+        # reports the spec it was given, just as klt power does.
+        with gzip.open(IR / "response.measured-loads.json.gz", "rt") as f:
+            raw = json.load(f)
+
+        def solver(spec):
+            raw["provenance"]["spec"]["content_hash"] = R.sha256_file(spec, prefix=True)
+            return raw
+
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(R, "klt_power", side_effect=solver):
+            ir_dir, out = Path(tmp) / "ir", Path(tmp) / "records"
+            shutil.copytree(IR, ir_dir)
+            args = [str(ir_dir), "--no-em"]
+            response = ir_dir / "response.measured-loads.json.gz"
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(R.main([*args, "--point", "tt/-40C/1.62V"]), 0)
+                previous = response.read_bytes()
+                self.assertEqual(R.main([*args, "--no-response"]), 0)
+            self.assertFalse(response.exists())
+            self.assertFalse((ir_dir / "response.pads-only.measured.json.gz").exists())
+            mint = ["--ir-dir", str(ir_dir), "--out-dir", str(out)]
+            with self.assertRaisesRegex(FileNotFoundError, "response.measured-loads"):
+                producer.main(mint)
+            # Restoring the stale gzip alongside the new summary still fails.
+            response.write_bytes(previous)
+            with self.assertRaisesRegex(ValueError, "retained response"):
+                producer.main(mint)
+            summary_path = ir_dir / "summary.measured-loads.json"
+            summary = json.loads(summary_path.read_text())
+            del summary["response_sha256"]  # Legacy summaries omit this field.
+            summary_path.write_text(json.dumps(summary))
+            with self.assertRaisesRegex(ValueError, "solver response spec hash"):
+                producer.main(mint)
+            stale = json.loads(gzip.decompress(previous))
+            stale["provenance"]["spec"]["content_hash"] = "sha256:" + summary["spec"]["sha256"]
+            stale["provenance"]["input"]["content_hash"] = "sha256:" + "0" * 64
+            response.write_bytes(gzip.compress(json.dumps(stale).encode()))
+            with self.assertRaisesRegex(ValueError, "solver response input hash"):
+                producer.main(mint)
+            self.assertFalse(out.exists())
 
     def test_swapped_placement_summaries_mint_no_record(self):
         producer = _load("record-308")

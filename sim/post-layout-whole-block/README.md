@@ -205,8 +205,8 @@ klt artifact get --all --prefix "$block/runs/$rid/grid-" \
 python3 "$ir/collect-currents.py" "$block/records/$rid.json" "$out/art/$block/runs/$rid" "$out/ir/measured-currents.json"
 loads="$out/ir/measured-currents.json"
 python3 "$ir/run-ir.py" "$out/ir" --measured "$loads"
-python3 "$ir/run-ir.py" "$out/port" --measured "$loads" --sampler-placement port
-python3 "$ir/run-ir.py" "$out/w2" --measured "$loads" --window w2
+python3 "$ir/run-ir.py" "$out/port" --measured "$loads" --sampler-placement port --no-response
+python3 "$ir/run-ir.py" "$out/w2" --measured "$loads" --window w2 --no-response
 cp "$out/port/"{spec,summary}.measured-loads.port.json "$out/ir/"
 cp "$out/w2/"{spec,summary}.measured-loads.w2.json "$out/ir/"
 python3 "$ir/run-ir.py" "$out/ir" --measured "$loads" --stack full --pads-only --no-response
@@ -215,11 +215,23 @@ python3 "$ir/bridge-check.py" --out "$out/ir/bridge-check.json"
 python3 "$ir/record-308.py" --ir-dir "$out/ir" --out-dir "$out/records"
 ```
 
+Keep the record pair and its `<record-id>.inputs/` directory together. Each
+path in `artifacts` resolves from the record's directory, and `artifact_sha256`
+gives the digest of those bytes. The distributed W1 solve needs its compressed
+response. Rerunning that case with `--no-response` removes the previous response.
+The record producer checks each retained response against its spec, GDS and summary.
+
 The full-period experiment uses the regenerated grid deck, with its four-word
 routed logic and analog sampler. Rings rise at 5 ns, reset releases at 300 ns,
 the bus is quiet and the first clock period spans 320–20320 ns (49.8% high).
 The return current is recorded separately. A completed run yields the analog
 term only. A pass requires matched digital measurements over all twelve corners.
+Before accepting an observation, the producer checks its corner's grid deck
+against the hash in the #307 record. To reproduce that hash across PDK
+installations, it restores the original directory in the Liberty source comment.
+It checks the observation's grid and full-period hashes against the actual bytes
+used on the measurement host. Pass the original decks with `--grid-dir`, or
+let the producer regenerate them locally.
 The following commands add the three 1.98 V runs to the same fresh output.
 
 ```bash
@@ -231,7 +243,7 @@ for corner in grid-ff-m40C-1.98V grid-ff-125C-1.98V grid-tt-125C-1.98V; do
     python3 "$ir/active-period.py" "$out/grid/$corner" "$unit" --step-ps 100 --reduce > "$unit/observation.json"
 done
 jq -s . "$out"/period/*/observation.json > "$out/ir/active-period.json"
-python3 "$ir/record-308.py" --ir-dir "$out/ir" --out-dir "$out/records"
+python3 "$ir/record-308.py" --ir-dir "$out/ir" --grid-dir "$out/grid" --out-dir "$out/records"
 ```
 
 ## Reproduce (representative, isolated output)

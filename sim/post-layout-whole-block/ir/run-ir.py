@@ -417,14 +417,32 @@ def droop_summary(resp: dict) -> dict:
             for n in (resp.get("ir_drop_map") or {}).get("nets", [])]
 
 
-def run_case(outdir: Path, case: str, spec: dict, keep_response: bool = True) -> tuple[dict, dict, Path]:
+def check_response(resp: dict, spec_sha: str, gds_sha: str) -> None:
+    """Check the solver's own input fingerprints before using its results."""
+    provenance = resp.get("provenance", {})
+    for field, expected in (("spec", spec_sha), ("input", gds_sha)):
+        if provenance.get(field, {}).get("content_hash") != "sha256:" + expected:
+            raise ValueError(f"solver response {field} hash mismatch")
+    if provenance.get("top_cell") != "trng_whole":
+        raise ValueError("solver response top cell mismatch")
+
+
+def run_case(outdir: Path, case: str, spec: dict, keep_response: bool = True) -> tuple[dict, dict, str | None]:
     p = outdir / f"spec.{case}.json"
     p.write_text(json.dumps(spec, indent=2) + "\n")
+    spec_sha = sha256_file(p)
     resp = klt_power(p)
+    check_response(resp, spec_sha, sha256_file(GDS))
+    response = outdir / f"response.{case}.json.gz"
     if keep_response:
-        with gzip.GzipFile(outdir / f"response.{case}.json.gz", "wb", mtime=0) as fh:
+        # Portable references in the archived response, including for scratch solves.
+        resp["file"] = str(GDS.relative_to(REPO))
+        resp["spec"] = p.name
+        with gzip.GzipFile(response, "wb", mtime=0) as fh:
             fh.write((json.dumps(resp, indent=1) + "\n").encode())
-    return resp, {"path": p.name, "sha256": sha256_file(p)}, p
+    else:
+        response.unlink(missing_ok=True)
+    return resp, {"path": p.name, "sha256": spec_sha}, sha256_file(response) if keep_response else None
 
 
 def em_utilization(resp: dict) -> dict:
@@ -456,11 +474,11 @@ def em_utilization(resp: dict) -> dict:
     return out
 
 
-def summarize(case: str, resp: dict, spec_file: dict, extra: dict) -> dict:
+def summarize(case: str, resp: dict, spec_file: dict, response_sha: str | None, extra: dict) -> dict:
     pads = resp.get("ir_drop_map", {}).get("pads", [])
     return {
         "case": case, "gds": str(GDS.relative_to(REPO)), "gds_sha256": sha256_file(GDS), "top": "trng_whole",
-        "spec": spec_file, "max_decomposition_cells": resp.get("max_decomposition_cells"),
+        "spec": spec_file, "response_sha256": response_sha, "max_decomposition_cells": resp.get("max_decomposition_cells"),
         "klt_version": resp.get("provenance", {}).get("klt_version"),
         "klayout_version": resp.get("provenance", {}).get("klayout_version"),
         "input_content_hash": resp.get("provenance", {}).get("input", {}).get("content_hash"),
@@ -515,14 +533,14 @@ def main(argv: list[str]) -> int:
         window = ".w2" if a.window == "w2" else ""
         loads_case = f"measured-loads{placement}{window}{suffix}"
         # 1. pads only: degenerate check (every strapped island at its pad voltage, zero droop)
-        r0, f0, _ = run_case(outdir, pads_case, s0, keep_response=not a.no_response)
+        r0, f0, pads_response_sha = run_case(outdir, pads_case, s0, keep_response=not a.no_response)
         base = {"load_case": {"point": row["point"], "source": row["source"], "window": a.window,
                               "supply_v": supply_v, "status": "pads only, no loads"},
                 "stack_scope": name, "partial": True,
                 "scope_limit": ("li1/mcon omitted: cell-internal straps not in the network; met1-met5 grid only"
                                 if name == "met1-5" else
                                 "li1/mcon declared; no via cut counting, no device bodies, no R/C of the transistors")}
-        summaries[pads_case] = summarize(pads_case, r0, f0, base)
+        summaries[pads_case] = summarize(pads_case, r0, f0, pads_response_sha, base)
         (outdir / f"summary.{pads_case}.json").write_text(json.dumps(summaries[pads_case], indent=2) + "\n")
         print(json.dumps({"case": pads_case, "islands": r0["island_count"],
                           "unsolved": len(summaries[pads_case]["warnings_unsolved"]),
@@ -533,7 +551,7 @@ def main(argv: list[str]) -> int:
         model, inst = build_loads(s0, r0, cur, a.window, a.sampler_placement)
         s1 = json.loads(json.dumps(s0))
         s1["current_model"] = model
-        r1, f1, _ = run_case(outdir, loads_case, s1, keep_response=not a.no_response)
+        r1, f1, loads_response_sha = run_case(outdir, loads_case, s1, keep_response=not a.no_response)
         rec = reconcile(r1, cur, a.window)
         isl = dict((f"{n}:{i['island_id']}", i) for n, i in solved_islands(r1))
         nets = {n["net"]: n for n in r1["networks"]}
@@ -572,7 +590,7 @@ def main(argv: list[str]) -> int:
                 "roles_without_limit": unchecked},
             "vdd_alias_note": f"VPWR/VGND are labels on the same conductors as vdd/vss ({ALIASES}); not requested",
         }
-        summaries[loads_case] = summarize(loads_case, r1, f1, extra)
+        summaries[loads_case] = summarize(loads_case, r1, f1, loads_response_sha, extra)
         (outdir / f"summary.{loads_case}.json").write_text(json.dumps(summaries[loads_case], indent=2) + "\n")
         print(json.dumps({"case": loads_case, "point": row["point"], "window": a.window,
                           "worst_case_droop_mv": summaries[loads_case]["worst_case_droop_mv"],

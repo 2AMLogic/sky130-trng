@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Mint the #308 record: whole-block measured currents, active power, static IR, EM.
 
-Assembles the append-only record (JSON + Markdown companion under
-``sim/post-layout-whole-block/records/``) from the committed pieces, each
-re-hashed into the record:
+Assembles an append-only record and Markdown companion from the selected
+IR inputs. Verified copies of those inputs accompany the record in
+``<record-id>.inputs/``, including the distributed W1 response:
 
 * the 12-point coupled matrix's measured supply currents
   (``ir/measured-currents.json``, from record ``20261201-034131-ca14b027``'s
@@ -25,13 +25,16 @@ import datetime as dt
 import gzip
 import importlib.util
 import json
+import re
+import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / "layout" / "bin"))
-from _hashing import sha256_bytes, sha256_file  # noqa: E402
+from _hashing import sha256_bytes, sha256_file, sha256_text  # noqa: E402
 
 BLOCK = REPO / "sim" / "post-layout-whole-block"
 IR = BLOCK / "ir"
@@ -45,6 +48,15 @@ from replay_equal import replay_equal
 SUPERSEDES = "20261227-184643-c40df406"
 SOURCE_RECORD = BLOCK / "records" / "20261201-034131-ca14b027.json"
 TARGET_UW = 500.0
+# Only scenarios consumed by this reduction can become record artifacts.
+SCENARIOS = {
+    "measured-loads": ("met1-5", "w1", "distributed"),
+    "measured-loads.port": ("met1-5", "w1", "port"),
+    "measured-loads.w2": ("met1-5", "w2", "distributed"),
+    "measured-loads.full-stack": ("full", "w1", "distributed"),
+    "pads-only.measured": ("met1-5", None, None),
+    "pads-only.full-stack": ("full", None, None),
+}
 
 
 def _load(name: str):
@@ -89,50 +101,119 @@ def check_scenario(R, table: dict, summary: dict, ir_dir: Path, case: str, stack
     require(replay_equal([i["current_a"] for i in loads["instances"]], want), "load currents")
 
 
+def input_files(ir_dir: Path):
+    for name in ("measured-currents.json", "bridge-check.json", "island-classification.json"):
+        yield ir_dir / name
+    period = ir_dir / "active-period.json"
+    if period.exists():
+        yield period
+    for case in SCENARIOS:
+        summary = ir_dir / f"summary.{case}.json"
+        if case == "measured-loads.full-stack" and not summary.exists():
+            continue
+        yield summary
+        yield ir_dir / f"spec.{case}.json"
+        response = ir_dir / f"response.{case}.json.gz"
+        if case == "measured-loads" or response.exists():
+            yield response
+
+
+def verify_period_circuits(periods: list, source_record: dict, grid_dir: Path | None) -> None:
+    if not periods:
+        return
+    matrix = source_record["reduction"]
+    corners = {(p["process"], p["temperature_c"], p["vdd_v"]): p for p in matrix["points"]}
+    grid_hashes = {s["dir"]: s["netlist_sha256"] for s in matrix["sources"]}
+    active = _load("active-period")
+    with tempfile.TemporaryDirectory() as tmp:
+        if grid_dir is None:
+            grid_dir = Path(tmp)
+            subprocess.run([sys.executable, str(BLOCK / "make-requests.py"), str(grid_dir),
+                            "--set", "grid", "--libs-ref", str(_load("digital-leakage").DEFAULT_LIBS)],
+                           check=True, stdout=subprocess.DEVNULL)
+        for point in periods:
+            corner = corners[point["process"], point["temp_c"], point["vdd_v"]]
+            name = corner["source"]
+            measured = (grid_dir / name / "netlist.cir").read_bytes()
+            # The generator includes the absolute PDK directory in one SPICE
+            # comment. Restore only that directory for comparison with #307.
+            # The filename and every circuit card remain covered by its hash.
+            directory = Path(corner["digital_deck"]["liberty_deck"]).parent.as_posix().encode()
+            archived = re.sub(rb"(?m)^(\* Liberty deck: )[^\r\n]*/",
+                              lambda match: match[1] + directory + b"/", measured, count=1)
+            if sha256_bytes(archived) != grid_hashes[name]:
+                raise ValueError(f"{name}: grid differs from the coupled deck recorded by #307")
+            if (point.get("source") != name
+                    or point.get("regenerated_grid_deck_sha256") != sha256_bytes(measured)
+                    or point.get("active_deck_sha256") != sha256_text(active.active_deck(measured))):
+                raise ValueError(f"{name}: full-period circuit differs from the expected coupled deck")
+
+
+def read_scenarios(R, table: dict, ir_dir: Path, digests: dict, gds_sha: str) -> dict:
+    summaries = {}
+    for case, (stack, window, placement) in SCENARIOS.items():
+        path = ir_dir / f"summary.{case}.json"
+        if case == "measured-loads.full-stack" and not path.exists():
+            continue
+        summary = json.loads(path.read_text())
+        check_scenario(R, table, summary, ir_dir, case, stack, window, placement)
+        if window and summary["measured_table"]["sha256"] != digests["measured-currents.json"]:
+            raise ValueError(f"{case}: solver used a different current table")
+        spec_sha = digests[summary["spec"]["path"]]
+        if spec_sha != summary["spec"]["sha256"]:
+            raise ValueError(f"{case}: solver spec hash mismatch")
+        if (summary["gds_sha256"] != gds_sha or summary["input_content_hash"] != "sha256:" + gds_sha
+                or summary["top"] != "trng_whole"):
+            raise ValueError(f"{case}: solver layout mismatch")
+        response = ir_dir / f"response.{case}.json.gz"
+        if "response_sha256" in summary and summary["response_sha256"] != digests.get(response.name):
+            raise ValueError(f"{case}: retained response differs from the solve")
+        if response.name in digests:
+            with gzip.open(response, "rt") as f:
+                raw = json.load(f)
+            R.check_response(raw, spec_sha, gds_sha)
+            if (raw["worst_case_droop_mv"] != summary["worst_case_droop_mv"]
+                    or raw["provenance"]["klt_version"] != summary["klt_version"]
+                    or raw["provenance"]["klayout_version"] != summary["klayout_version"]):
+                raise ValueError(f"{case}: solver response differs from summary")
+            del raw
+        summaries[case] = summary
+    return summaries
+
+
 def short_git(*args: str) -> str:
     return subprocess.run(["git", "-C", str(REPO), *args], capture_output=True, text=True).stdout.strip()
 
 
-def build(record_id: str | None = None, ts: str | None = None, ir_dir: Path = IR) -> dict:
+def build(record_id: str | None = None, ts: str | None = None, ir_dir: Path = IR,
+          grid_dir: Path | None = None) -> dict:
     R = _load("run-ir")
     table = json.loads((ir_dir / "measured-currents.json").read_text())
     src = json.loads(SOURCE_RECORD.read_text())
     bridge = json.loads((ir_dir / "bridge-check.json").read_text())
     islands = json.loads((ir_dir / "island-classification.json").read_text())
-    dist = json.loads((ir_dir / "summary.measured-loads.json").read_text())
-    port = json.loads((ir_dir / "summary.measured-loads.port.json").read_text())
-    pads = json.loads((ir_dir / "summary.pads-only.measured.json").read_text())
-    full_pads_p = ir_dir / "summary.pads-only.full-stack.json"
-    full_loads_p = ir_dir / "summary.measured-loads.full-stack.json"
-    w2_p = ir_dir / "summary.measured-loads.w2.json"
-    w2 = json.loads(w2_p.read_text())
-    full_pads = json.loads(full_pads_p.read_text())
-    full_loads = json.loads(full_loads_p.read_text()) if full_loads_p.exists() else None
+    digests = {p.name: sha256_file(p) for p in input_files(ir_dir)}
+    gds_sha = sha256_file(R.GDS)
+    summaries = read_scenarios(R, table, ir_dir, digests, gds_sha)
+    dist = summaries["measured-loads"]
+    port = summaries["measured-loads.port"]
+    w2 = summaries["measured-loads.w2"]
+    pads = summaries["pads-only.measured"]
+    full_pads = summaries["pads-only.full-stack"]
+    full_loads = summaries.get("measured-loads.full-stack")
 
-    table_sha = sha256_file(ir_dir / "measured-currents.json")
-    for summary in (dist, port, w2):
-        if summary["measured_table"]["sha256"] != table_sha:
-            raise ValueError(f'{summary["case"]}: solver used a different current table')
-    for summary in (dist, port, pads, full_pads, full_loads, w2):
-        if summary and sha256_file(ir_dir / summary["spec"]["path"]) != summary["spec"]["sha256"]:
-            raise ValueError(f'{summary["case"]}: solver spec hash mismatch')
-    for summary, case, stack, window, placement in (
-            (dist, "measured-loads", "met1-5", "w1", "distributed"),
-            (port, "measured-loads.port", "met1-5", "w1", "port"),
-            (w2, "measured-loads.w2", "met1-5", "w2", "distributed"),
-            (full_loads, "measured-loads.full-stack", "full", "w1", "distributed"),
-            (pads, "pads-only.measured", "met1-5", None, None),
-            (full_pads, "pads-only.full-stack", "full", None, None)):
-        if summary:
-            check_scenario(R, table, summary, ir_dir, case, stack, window, placement)
-    leak = json.loads(subprocess.run([sys.executable, str(IR / "digital-leakage.py")], capture_output=True, text=True, check=True).stdout)
-    with gzip.open(BLOCK / "trng_whole.sim.spice.gz", "rb") as f:
-        flat_sha = sha256_bytes(f.read())
     period_file = ir_dir / "active-period.json"
     periods = json.loads(period_file.read_text()) if period_file.exists() else []
+    if not isinstance(periods, list):
+        raise ValueError("expected a list of full-period power measurements")
     verdict, detail, covered = grade(periods, TARGET_UW)
     if len(covered) != len(periods):
         raise ValueError("invalid full-period power measurement")
+
+    verify_period_circuits(periods, src, grid_dir)
+    leak = json.loads(subprocess.run([sys.executable, str(IR / "digital-leakage.py")], capture_output=True, text=True, check=True).stdout)
+    with gzip.open(BLOCK / "trng_whole.sim.spice.gz", "rb") as f:
+        flat_sha = sha256_bytes(f.read())
 
     def nets(s):
         return [{k: v for k, v in n.items() if k != "islands"} | {
@@ -165,6 +246,10 @@ def build(record_id: str | None = None, ts: str | None = None, ir_dir: Path = IR
         })
     now = dt.datetime.fromisoformat(ts) if ts else dt.datetime.now(dt.timezone.utc)
     rid = record_id or f"{now:%Y%m%d-%H%M%S}-{short_git('rev-parse', '--short=8', 'HEAD')}"
+    bundle = Path(f"{rid}.inputs")
+    artifact_sha256 = {str(bundle / name): digest for name, digest in sorted(digests.items())}
+    for summary in summaries.values():
+        summary["spec"]["path"] = str(bundle / summary["spec"]["path"])
     composition = json.loads((REPO / "layout/trng_whole/report.json").read_text())["inputs_sha256"]
     rec = {
         "record_id": rid, "slug": "post-layout-whole-block",
@@ -184,34 +269,33 @@ def build(record_id: str | None = None, ts: str | None = None, ir_dir: Path = IR
                   "python": sys.version.split()[0],
                   "scripts": ["ir/collect-currents.py", "ir/run-ir.py", "ir/bridge-check.py", "ir/digital-leakage.py",
                               "ir/island-classify.py", "ir/record-308.py", "ir/active-period.py"]},
-        "artifacts": [str((IR / p.name).relative_to(REPO)) for p in sorted(ir_dir.glob("*.json*"))
-                      if p.is_file() and p.name not in {"summary.json", "spec.ring-loads.json",
-                                                         "spec.pads-only.json", "response.ring-loads.json.gz",
-                                                         "response.pads-only.json.gz"}],
-        "artifact_manifest": src.get("artifact_manifest"),
+        "artifact_path_base": "record directory",
+        "artifacts": list(artifact_sha256),
+        "artifact_sha256": artifact_sha256,
         "reduction": {
             "source_record": {"record_id": src["record_id"], "path": str(SOURCE_RECORD.relative_to(REPO)),
+                              "artifact_manifest": src.get("artifact_manifest"),
                               "sha256": sha256_file(SOURCE_RECORD), "status": "12 of 12 points MET",
                               "reused": "every rail current of every point (report sha256 re-verified by collect-currents.py)"},
             "inputs": {
-                "trng_whole_gds_sha256": sha256_file(REPO / "layout/trng_whole/trng_whole.gds"),
+                "trng_whole_gds_sha256": gds_sha,
                 "interface_json_sha256": sha256_file(REPO / "layout/trng_whole/interface.json"),
                 "trng_digital_routed_v_sha256": leak["netlist_sha256"],
                 "flat_whole_netlist_sha256": flat_sha,
-                "active_period_json_sha256": sha256_file(period_file) if period_file.exists() else None,
+                "active_period_json_sha256": digests.get(period_file.name),
                 "program_py_sha256": sha256_file(BLOCK / "program.py"),
                 "reduce_whole_block_py_sha256": sha256_file(BLOCK / "analysis/reduce-whole-block.py"),
-                "measured_currents_json_sha256": table_sha,
-                "summary_measured_loads_sha256": sha256_file(ir_dir / "summary.measured-loads.json"),
-                "summary_measured_loads_port_sha256": sha256_file(ir_dir / "summary.measured-loads.port.json"),
-                "summary_measured_loads_w2_sha256": sha256_file(w2_p),
-                "summary_pads_only_measured_sha256": sha256_file(ir_dir / "summary.pads-only.measured.json"),
-                "summary_pads_only_full_stack_sha256": sha256_file(full_pads_p),
-                "summary_measured_loads_full_stack_sha256": sha256_file(full_loads_p) if full_loads else None,
-                "island_classification_sha256": sha256_file(ir_dir / "island-classification.json"),
-                "bridge_check_sha256": sha256_file(ir_dir / "bridge-check.json"),
+                "measured_currents_json_sha256": digests["measured-currents.json"],
+                "summary_measured_loads_sha256": digests["summary.measured-loads.json"],
+                "summary_measured_loads_port_sha256": digests["summary.measured-loads.port.json"],
+                "summary_measured_loads_w2_sha256": digests["summary.measured-loads.w2.json"],
+                "summary_pads_only_measured_sha256": digests["summary.pads-only.measured.json"],
+                "summary_pads_only_full_stack_sha256": digests["summary.pads-only.full-stack.json"],
+                "summary_measured_loads_full_stack_sha256": digests.get("summary.measured-loads.full-stack.json"),
+                "island_classification_sha256": digests["island-classification.json"],
+                "bridge_check_sha256": digests["bridge-check.json"],
                 "spec_measured_loads_sha256": dist["spec"]["sha256"],
-                "response_measured_loads_sha256": sha256_file(ir_dir / "response.measured-loads.json.gz"),
+                "response_measured_loads_sha256": digests["response.measured-loads.json.gz"],
                 "lef_sha256": dist["em_limits"]["sha256"],
             },
             "program": {
@@ -359,7 +443,8 @@ def render_md(rec: dict) -> str:
     return f"""# {rec['record_id']} — whole-block supply currents and static IR
 
 {rec['claim']} The JSON companion includes each input digest, the coupled grid deck at
-each corner, and the uncompressed flat netlist hash. Supersedes `{SUPERSEDES}` for #308.
+each corner, and the uncompressed flat netlist hash. The [IR input files]({rec['record_id']}.inputs/)
+are stored beside this record. Supersedes `{SUPERSEDES}` for #308.
 
 **Active power at Ts = 20 µs: {active['verdict']}.** {active['detail'].capitalize()}.
 The coupled deck measures the rings and sampler at transistor level. Its digital gate
@@ -447,6 +532,7 @@ def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out-dir", type=Path, default=BLOCK / "records")
     ap.add_argument("--ir-dir", type=Path, default=IR, help="directory containing the IR inputs and solver outputs")
+    ap.add_argument("--grid-dir", type=Path, help="original coupled grid directories (default: regenerate locally)")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--record-id", help="pin the record id (otherwise now-<git sha8>)")
     ap.add_argument("--timestamp", help="ISO-8601 timestamp to record with --record-id")
@@ -455,7 +541,16 @@ def main(argv: list[str]) -> int:
         ap.error("--record-id and --timestamp go together")
     if a.record_id and Path(a.record_id).name != a.record_id:
         ap.error("--record-id must be a filename component")
-    rec = build(a.record_id, a.timestamp, a.ir_dir)
+    # Reduce and publish the same snapshot even when a solve is retried in place.
+    with tempfile.TemporaryDirectory() as tmp:
+        snapshot = Path(tmp)
+        for source in input_files(a.ir_dir):
+            shutil.copyfile(source, snapshot / source.name)
+        return publish(a, snapshot)
+
+
+def publish(a, snapshot: Path) -> int:
+    rec = build(a.record_id, a.timestamp, snapshot, a.grid_dir)
     for o in rec["reduction"]["obligations"]:
         o.setdefault("obligation", {"O5a": "ring-supply currents vddr1-vddr4 (transistor-level)",
                                     "O5d": "digital supply current / dynamic power; sampler's own vdd/vss current",
@@ -467,7 +562,9 @@ def main(argv: list[str]) -> int:
     result = mint_record(a.out_dir.resolve(), REPO, rec["record_id"], [], md,
                          {k: v for k, v in rec.items() if k not in RESERVED_RECORD_KEYS},
                          author=rec["author"], now=dt.datetime.fromisoformat(rec["timestamp_utc"]),
-                         sha=rec["repo_sha"], supersedes=SUPERSEDES)
+                         sha=rec["repo_sha"], supersedes=SUPERSEDES,
+                         input_files={snapshot / Path(name).name: digest
+                                      for name, digest in rec["artifact_sha256"].items()})
     if result is None:
         return 1
     print(rec["record_id"])

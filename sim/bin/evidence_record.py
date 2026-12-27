@@ -66,7 +66,9 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "layout/bin"))
 import artifact_store  # noqa: E402
+from _hashing import sha256_file  # noqa: E402
 
 
 def git_short_sha(repo_root: Path) -> str:
@@ -342,6 +344,7 @@ def _publish_bundle(
     runs_dir: Path | None = None,
     artifacts: list[Path] | None = None,
     what: str,
+    expected_hashes: dict[Path, str] | None = None,
 ) -> tuple[Path, Path]:
     """Publish one evidence bundle (md + json [+ runs dir]) for `rid`.
 
@@ -397,7 +400,10 @@ def _publish_bundle(
             stage_runs.mkdir(parents=True)
             owned_dirs.append(stage_runs)
             for path in artifacts:
-                shutil.copy2(path, stage_runs / path.name)
+                dest = stage_runs / path.name
+                shutil.copy2(path, dest)
+                if expected_hashes is not None and sha256_file(dest) != expected_hashes[path]:
+                    raise ValueError(f"staged artifact hash mismatch: {path.name}")
 
         if stage_runs is not None and artifacts:
             os.rename(stage_runs, runs_dir)  # fails if runs_dir is a non-empty dir
@@ -449,6 +455,7 @@ def mint_record(
     now: _dt.datetime,
     sha: str,
     supersedes: str = "(none)",
+    input_files: dict[Path, str] | None = None,
 ) -> tuple[Path, Path] | None:
     """Mint an append-only evidence record under `out_records`.
 
@@ -471,10 +478,16 @@ def mint_record(
     earlier record drops them first. `supersedes` names the record id this
     one corrects; the default footer line is unchanged.
 
+    If supplied, `input_files` maps uniquely named sources to expected SHA-256
+    digests. Verified copies are published in `<rid>.inputs/` under the same
+    reservation, before either record file.
+
     Returns `(md_path, json_path)` on success, or `None` (after printing an
     error to stderr) if a record with this `rid` already exists.
     """
     # Checked first, before anything is sampled or created.
+    if input_files and len({p.name for p in input_files}) != len(input_files):
+        raise ValueError("record input filenames must be unique")
     clash = sorted(set(summary or {}) & set(RESERVED_RECORD_KEYS))
     if clash:
         raise SystemExit(f"error: summary keys {clash} collide with writer-owned record "
@@ -507,7 +520,10 @@ def mint_record(
     md_text = "\n".join(header) + body + "\n".join(footer) + "\n"
     json_text = json.dumps(summary, indent=2, default=str) + "\n"  # before any publication
     try:
-        _publish_bundle(out_records, rid, md_text, json_text, what="record")
+        _publish_bundle(out_records, rid, md_text, json_text, what="record",
+                        runs_dir=out_records / f"{rid}.inputs" if input_files else None,
+                        artifacts=list(input_files) if input_files else None,
+                        expected_hashes=input_files)
     except RecordCollision as exc:
         print(f"error: {exc}", file=sys.stderr)
         return None

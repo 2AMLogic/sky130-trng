@@ -23,12 +23,8 @@ from replay_equal import replay_equal
 RAILS = (*SUPPLIES, "vss")
 
 
-def prepare(grid, step_ps):
-    request = json.loads((grid / "request.json").read_text())
-    source = (grid / request["netlist"]).read_bytes()
-    point = json.loads((grid / "plan.json").read_text())
-    if sha256_bytes(source) != point["netlist_sha256"]:
-        raise ValueError(f"{grid.name}: grid deck differs from its generated plan")
+def active_deck(source: bytes) -> str:
+    """Apply the full-period stimulus to a grid netlist, preserving the circuit."""
     template = source.decode().splitlines()
     cards = {
         "Vclk clk 0 PULSE(0 1.8 320n 100p 100p 49.8n 100n)": "Vclk clk 0 PULSE(0 1.8 320n 100p 100p 9959.9n 20u)",
@@ -51,7 +47,16 @@ def prepare(grid, step_ps):
             continue
         lines.append(line)
     lines.append(".save " + " ".join(f"i(V{rail})" for rail in RAILS) + " v(clk) v(rst_n) v(en1)")
-    deck = "\n".join(lines) + "\n"
+    return "\n".join(lines) + "\n"
+
+
+def prepare(grid, step_ps):
+    request = json.loads((grid / "request.json").read_text())
+    source = (grid / request["netlist"]).read_bytes()
+    point = json.loads((grid / "plan.json").read_text())
+    if sha256_bytes(source) != point["netlist_sha256"]:
+        raise ValueError(f"{grid.name}: grid deck differs from its generated plan")
+    deck = active_deck(source)
     measures = []
     for name, start, stop in (("cycle", "320n", "20320n"), ("high", "320n", "10280n"),
                               ("low", "10280n", "20320n"), ("w1", "50n", "250n")):
