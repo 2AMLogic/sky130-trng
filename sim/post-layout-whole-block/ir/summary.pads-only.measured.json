@@ -1,14 +1,14 @@
 {
-  "case": "pads-only",
+  "case": "pads-only.measured",
   "gds": "layout/trng_whole/trng_whole.gds",
   "gds_sha256": "6738c0eb87057caf19bc6b14420a390dcce437f2a218aaf2199db4f420df6ff5",
   "top": "trng_whole",
   "spec": {
-    "path": "spec.pads-only.json",
+    "path": "spec.pads-only.measured.json",
     "sha256": "e263c5c1952b5a970e287b301de9261ff290dee6fb758dce0e865b84c372922d"
   },
   "max_decomposition_cells": 4096,
-  "klt_version": "0.10.14.dev1239+ga53d10ccab03",
+  "klt_version": "0.10.13.dev1+ga53d10ccab03",
   "klayout_version": "0.30.14",
   "input_content_hash": "sha256:6738c0eb87057caf19bc6b14420a390dcce437f2a218aaf2199db4f420df6ff5",
   "node_count": 11748,

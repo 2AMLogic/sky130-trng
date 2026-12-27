@@ -511,7 +511,8 @@ def mint_record(
     except RecordCollision as exc:
         print(f"error: {exc}", file=sys.stderr)
         return None
-    print(f"\nrecord written: {md_path.relative_to(repo_root)}", file=sys.stderr)
+    display_path = md_path.relative_to(repo_root) if md_path.is_relative_to(repo_root) else md_path
+    print(f"\nrecord written: {display_path}", file=sys.stderr)
     return md_path, json_path
 
 

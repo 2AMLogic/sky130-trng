@@ -17,17 +17,30 @@ Usage: collect-currents.py RECORD.json GRID_DIR OUT.json
 from __future__ import annotations
 
 import json
+import tarfile
 import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / "sim" / "bin"))
 sys.path.insert(0, str(REPO / "layout" / "bin"))
-from _hashing import sha256_file  # noqa: E402
+from _hashing import sha256_bytes
 from evidence_record import fleet_job_ids  # noqa: E402
 
 RAILS = ("vdd", "vddr1", "vddr2", "vddr3", "vddr4")
 UNITS = {"a": "A", "c": "C"}
+
+
+def report_bytes(grid_dir: Path, unit: str) -> bytes:
+    """Read the report from an unpacked run or directly from its restored bundle."""
+    report = grid_dir / unit / "report.json"
+    if report.is_file():
+        return report.read_bytes()
+    with tarfile.open(grid_dir / f"{unit}.tar.gz", "r:gz") as bundle:
+        matches = [m for m in bundle if m.isfile() and Path(m.name).name == "report.json"]
+        if len(matches) != 1:
+            raise ValueError(f"{unit}: expected one report.json in restored bundle, found {len(matches)}")
+        return bundle.extractfile(matches[0]).read()
 
 
 def collect(record_path: Path, grid_dir: Path) -> dict:
@@ -37,11 +50,11 @@ def collect(record_path: Path, grid_dir: Path) -> dict:
     rows = []
     for p in red["points"]:
         src = by_dir[p["source"]]
-        rep_path = grid_dir / p["source"] / "report.json"
-        digest = sha256_file(rep_path)
+        raw = report_bytes(grid_dir, p["source"])
+        digest = sha256_bytes(raw)
         if digest != src["report_sha256"]:
             raise SystemExit(f"{p['source']}: report sha256 {digest} != record {src['report_sha256']}")
-        rep = json.loads(rep_path.read_text())
+        rep = json.loads(raw)
         m = {e["name"]: e["worst_case"]["value"] for e in rep["measurements"]}
         if len(rep["measurements"]) != 917:
             raise SystemExit(f"{p['source']}: {len(rep['measurements'])} measurements, expected 917")

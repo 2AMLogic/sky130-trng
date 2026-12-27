@@ -8,7 +8,7 @@
     "sha256": "a83de9af5d0ea3e3fc05232c188a82907f22a83a67a758d82c06dcdd2a3c9a4d"
   },
   "max_decomposition_cells": 200000,
-  "klt_version": "0.10.14.dev890+g7f510ae0cc2a",
+  "klt_version": "0.10.13.dev1+ga53d10ccab03",
   "klayout_version": "0.30.14",
   "input_content_hash": "sha256:6738c0eb87057caf19bc6b14420a390dcce437f2a218aaf2199db4f420df6ff5",
   "node_count": 390715,

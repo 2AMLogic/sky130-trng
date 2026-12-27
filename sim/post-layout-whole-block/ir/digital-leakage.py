@@ -23,10 +23,11 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / "layout" / "bin"))
+sys.path.insert(0, str(REPO / "sim/post-layout-whole-block"))
+import pvt_deck_map as pvt
 from _hashing import sha256_file  # noqa: E402
 ROUTED_V = REPO / "layout" / "trng_digital" / "trng_digital.routed.v"
-VIEWS = ("ff_n40C_1v95", "ff_100C_1v95", "tt_025C_1v80", "tt_100C_1v80", "ss_n40C_1v76", "ss_100C_1v60")
-DEFAULT_LIBS = Path.home() / ".ciel/ciel/sky130/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/sky130A/libs.ref"
+DEFAULT_LIBS = Path.home() / ".ciel/sky130A/libs.ref"
 
 
 def instance_counts(text: str) -> collections.Counter:
@@ -34,21 +35,24 @@ def instance_counts(text: str) -> collections.Counter:
                                for m in re.finditer(r"^\s*sky130_fd_sc_hd__(\w+)\s+\S+\s*\(", text, re.M))
 
 
-def leakage_by_view(counts: collections.Counter, libs_ref: Path, views=VIEWS) -> dict:
+def leakage_by_view(counts: collections.Counter, libs_ref: Path) -> dict:
     spec = importlib.util.spec_from_file_location("liberty_leakage", REPO / "sim/digital-synthesis/harness/liberty_leakage.py")
     ll = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(ll)
     out = {}
-    for v in views:
-        p = libs_ref / "sky130_fd_sc_hd/lib" / f"sky130_fd_sc_hd__{v}.lib"
+    for deck, pin in pvt.DECK_SHA256.items():
+        p = libs_ref / pvt.LIB_SUBDIR / deck
+        digest = sha256_file(p)
+        if digest != pin:
+            raise ValueError(f"{deck}: expected {pin}, found {digest}")
+        v = p.stem.split("__")[1]
         leak, scale = ll.parse_cell_leakage_nw(p)
         total, missing = ll.total_leakage_nw(counts, leak)
         if missing:
             raise SystemExit(f"{v}: no Liberty leakage entry for {missing}")
-        m = re.match(r"(\w+?)_([nm]?\d+)C_(\d)v(\d+)", v)
-        out[v] = {"liberty_sha256": sha256_file(p), "leakage_nw": total, "unit_scale_to_nw": scale,
-                  "temperature_c": float(m.group(2).replace("n", "-").replace("m", "-")) if m else None,
-                  "vdd_v": float(f"{m.group(3)}.{m.group(4)}") if m else None}
+        _, temp, voltage = pvt.deck_corner(deck)
+        out[v] = {"liberty_sha256": digest, "leakage_nw": total, "unit_scale_to_nw": scale,
+                  "temperature_c": temp, "vdd_v": voltage}
     return out
 
 

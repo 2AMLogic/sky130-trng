@@ -8,7 +8,7 @@
     "sha256": "891d5b464e9d5716017da21781ecd82634a81caee81768f6471aec393d115239"
   },
   "max_decomposition_cells": 4096,
-  "klt_version": "0.10.14.dev1239+ga53d10ccab03",
+  "klt_version": "0.10.13.dev1+ga53d10ccab03",
   "klayout_version": "0.30.14",
   "input_content_hash": "sha256:6738c0eb87057caf19bc6b14420a390dcce437f2a218aaf2199db4f420df6ff5",
   "node_count": 11748,
@@ -998,7 +998,7 @@
   "partial": true,
   "scope_limit": "li1/mcon omitted: cell-internal straps not in the network; met1-met5 grid only",
   "measured_table": {
-    "path": "/home/ubuntu/GitHub/sky130-trng/.loom/worktrees/issue-308/sim/post-layout-whole-block/ir/measured-currents.json",
+    "path": "measured-currents.json",
     "sha256": "975104251d1b1731578ac6130f68b562fcc03a36f788cef6892f0090a87ff62c"
   },
   "loads": {
@@ -1302,10 +1302,15 @@
     }
   },
   "em_limits": {
-    "source": "/home/ubuntu/.ciel/ciel/sky130/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/sky130A/libs.ref/sky130_fd_sc_hd/techlef/sky130_fd_sc_hd__nom.tlef",
+    "source": "libs.ref/sky130_fd_sc_hd/techlef/sky130_fd_sc_hd__nom.tlef",
     "sha256": "5de46c6f7c2cf82599b93d30a6459465f770f63c85b36182c672782219938519",
-    "open_pdks_pin": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
-    "pin_verified": true,
+    "installed_open_pdks": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+    "sources_stamp": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+    "repository_open_pdks": {
+      "layout": "c6d73a35f524070e85faff4a6a9eef49553ebc2b",
+      "sim": "c6d73a35f524070e85faff4a6a9eef49553ebc2b"
+    },
+    "pin_verified": false,
     "limits": {
       "mcon": {
         "average": 0.36,

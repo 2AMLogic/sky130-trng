@@ -43,6 +43,8 @@ import glob
 import gzip
 import json
 import math
+import os
+import re
 import subprocess
 import sys
 from collections import deque
@@ -56,7 +58,6 @@ GDS = REPO / "layout" / "trng_whole" / "trng_whole.gds"
 IFACE = REPO / "layout" / "trng_whole" / "interface.json"
 MEASURED = Path(__file__).resolve().parent / "measured-currents.json"
 LEF_GLOB = "ciel/sky130/versions/*/sky130A/libs.ref/sky130_fd_sc_hd/techlef/sky130_fd_sc_hd__nom.tlef"
-OPEN_PDKS_PIN = "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
 
 VDD_NOM = 1.8
 SUPPLIES = ("vdd", "vddr1", "vddr2", "vddr3", "vddr4")
@@ -130,54 +131,6 @@ def select_point(table: dict, point: str | None, window: str) -> dict:
     return max(table["points"], key=lambda r: r[f"sum_{window}_a"])
 
 
-ACTIVE_TARGET_W = 500e-6
-TS_TARGET_NS = 20_000.0
-CLOCK_TERM_BOUND_DUTY = 0.4807   # ring enable duty over W2 (3485 of 7250 ns)
-
-
-def ts20us_terms(row: dict, cur: dict | None = None, target_w: float = ACTIVE_TARGET_W) -> dict:
-    """The whole-block active-power terms at the Ts = 20 us operating point,
-    from one measured point's W1 / W2 currents.
-
-    * ``analog_and_digital_idle_w``: the W1 window summed over the five rails
-      at the point's supply -- rings enabled, sampler following them, digital
-      reset-held with the clock stopped. This is the only whole-block term
-      the coupled deck measures at the 20 us cadence.
-    * ``sampler_clock_term_bound_w``: an upper bound on the sampler's own
-      clock-following current re-scaled from 10 MHz (the 100 ns program) to
-      50 kHz: (I_vdd[W2] - duty x I_vdd[W1]) x (Ts_program / Ts_target) x Vdd,
-      under the allocation assumption that the sampler's enable-following
-      part scales with the ring duty as the ring rails themselves do
-      (W2/W1 = 0.4806..0.4858 at the twelve points). Clamped at 0.
-    * ``digital_switching_w``: ``None`` -- not measured (the coupled deck's
-      gate model has no supply connection).
-    * ``verdict``: ``fail`` when the measured terms alone exceed the target
-      (a measured failure is a result); ``pass_measured_terms_only`` when they
-      do not, which is NOT a whole-block pass while the digital switching term
-      is missing; ``open`` if nothing is measured."""
-    cur = cur or validate_load_row(row)
-    v = float(row["vdd_v"])
-    p_w1 = v * sum(cur[f"{r}_w1_a"] for r in SUPPLIES)
-    p_w2 = v * sum(cur[f"{r}_w2_a"] for r in SUPPLIES)
-    i_clk_10mhz = max(0.0, cur["vdd_w2_a"] - CLOCK_TERM_BOUND_DUTY * cur["vdd_w1_a"])
-    clk_bound = i_clk_10mhz * (100.0 / TS_TARGET_NS) * v
-    measured_total = p_w1 + clk_bound
-    if not math.isfinite(measured_total):
-        verdict = "open"
-    elif measured_total >= target_w:
-        verdict = "fail"
-    else:
-        verdict = "pass_measured_terms_only"
-    return {"supply_v": v, "p_w1_w": p_w1, "p_w2_w": p_w2,
-            "analog_and_digital_idle_w": p_w1,
-            "sampler_clock_current_10mhz_a": i_clk_10mhz,
-            "sampler_clock_term_bound_w": clk_bound,
-            "digital_switching_w": None, "digital_leakage_w": None,
-            "measured_total_w": measured_total, "target_w": target_w, "verdict": verdict,
-            "basis": ("W1 = rings enabled, rst_n low, clk stopped (50-250 ns); the digital switching term at "
-                      "50 kHz is NOT in the coupled deck; the clock bound assumes duty-linear scaling")}
-
-
 # ------------------------------------------------------------------------ EM limits
 def parse_em_limits(lef_path: Path) -> dict:
     """``DCCURRENTDENSITY AVERAGE`` per LAYER of a sky130 tech LEF.
@@ -227,10 +180,22 @@ def resolve_lef(explicit: str | None) -> Path:
     hits = sorted(glob.glob(str(Path.home() / ".ciel" / LEF_GLOB)))
     if len(hits) != 1:
         raise SystemExit(f"expected exactly one installed sky130_fd_sc_hd__nom.tlef under ~/.ciel/{LEF_GLOB}, found {hits}; pass --lef")
-    p = Path(hits[0])
-    if OPEN_PDKS_PIN not in p.parts:
-        raise SystemExit(f"{p} is not the pinned open_pdks {OPEN_PDKS_PIN}")
-    return p
+    return Path(hits[0])
+
+
+def lef_provenance(lef: Path) -> dict:
+    pins = {area: json.loads((REPO / area / "pdk.json").read_text())["open_pdks_commit"]
+            for area in ("layout", "sim")}
+    # A detached copy of a LEF can supply limits, but has no verified install.
+    libs_ref = next((p for p in lef.resolve().parents if p.name == "libs.ref"), None)
+    sources = libs_ref.parent / "SOURCES" if libs_ref else None
+    stamp = sources.read_text().strip() if sources and sources.is_file() else ""
+    match = re.search(r"(?m)^open_pdks\s+([a-f0-9]{40})$", stamp)
+    installed = match[1] if match else None
+    return {"source": str(lef.resolve().relative_to(libs_ref.parent)) if libs_ref else lef.name,
+            "installed_open_pdks": installed, "sources_stamp": stamp or None,
+            "repository_open_pdks": pins,
+            "pin_verified": installed is not None and all(pin == installed for pin in pins.values())}
 
 
 def apply_em(stack: list[dict], vias: list[dict], limits: dict, lef_sha256: str) -> list[dict]:
@@ -513,13 +478,14 @@ def main(argv: list[str]) -> int:
     ap.add_argument("outdir", type=Path)
     ap.add_argument("--point", help="PROC:T_C:V of the measured point (default: worst summed current)")
     ap.add_argument("--window", choices=("w1", "w2"), default="w1",
-                    help="w1 = rings enabled, clk stopped (the Ts = 20 us analog term); w2 = the 100 ns program")
+                    help="w1 = rings enabled, reset held, clock stopped; w2 = the 100 ns program")
     ap.add_argument("--sampler-placement", choices=("distributed", "port"), default="distributed")
     ap.add_argument("--stack", choices=("met1-5", "full", "both"), default="met1-5")
     ap.add_argument("--max-decomposition-cells", type=int, default=200000)
     ap.add_argument("--lef", help="sky130_fd_sc_hd__nom.tlef to read DCCURRENTDENSITY from")
     ap.add_argument("--no-em", action="store_true", help="declare no EM limits (verdict stays not_checked)")
     ap.add_argument("--measured", type=Path, default=MEASURED)
+    ap.add_argument("--pads-only", action="store_true", help="stop after the pad connectivity census")
     ap.add_argument("--no-response", action="store_true",
                     help="do not write response.*.json.gz (the full stack's is ~0.5 GB plain)")
     a = ap.parse_args(argv)
@@ -531,7 +497,9 @@ def main(argv: list[str]) -> int:
     supply_v = _finite(row.get("vdd_v"), "vdd_v")
     lef = None if a.no_em else resolve_lef(a.lef)
     limits = {} if lef is None else parse_em_limits(lef)
-    stacks = {"met1-5": (list(STACK_MET), list(VIAS_MET))}
+    stacks = {}
+    if a.stack in ("met1-5", "both"):
+        stacks["met1-5"] = (STACK_MET, VIAS_MET)
     if a.stack in ("full", "both"):
         stacks["full"] = ([dict(STACK_LI1)] + STACK_MET, [dict(VIA_MCON)] + VIAS_MET)
     summaries = {}
@@ -542,24 +510,30 @@ def main(argv: list[str]) -> int:
         unchecked = apply_em(s0["stackup"], s0["vias"], limits, lef_sha) if lef is not None \
             else [r["name"] for r in (*stack, *vias)]
         suffix = "" if name == "met1-5" else ".full-stack"
+        pads_case = "pads-only" + (suffix or ".measured")
+        placement = ".port" if a.sampler_placement == "port" else ""
+        window = ".w2" if a.window == "w2" else ""
+        loads_case = f"measured-loads{placement}{window}{suffix}"
         # 1. pads only: degenerate check (every strapped island at its pad voltage, zero droop)
-        r0, f0, _ = run_case(outdir, f"pads-only{suffix}", s0, keep_response=not a.no_response)
+        r0, f0, _ = run_case(outdir, pads_case, s0, keep_response=not a.no_response)
         base = {"load_case": {"point": row["point"], "source": row["source"], "window": a.window,
                               "supply_v": supply_v, "status": "pads only, no loads"},
                 "stack_scope": name, "partial": True,
                 "scope_limit": ("li1/mcon omitted: cell-internal straps not in the network; met1-met5 grid only"
                                 if name == "met1-5" else
                                 "li1/mcon declared; no via cut counting, no device bodies, no R/C of the transistors")}
-        summaries[f"pads-only{suffix}"] = summarize(f"pads-only{suffix}", r0, f0, base)
-        (outdir / f"summary.pads-only{suffix}.json").write_text(json.dumps(summaries[f"pads-only{suffix}"], indent=2) + "\n")
-        print(json.dumps({"case": f"pads-only{suffix}", "islands": r0["island_count"],
-                          "unsolved": len(summaries[f"pads-only{suffix}"]["warnings_unsolved"]),
+        summaries[pads_case] = summarize(pads_case, r0, f0, base)
+        (outdir / f"summary.{pads_case}.json").write_text(json.dumps(summaries[pads_case], indent=2) + "\n")
+        print(json.dumps({"case": pads_case, "islands": r0["island_count"],
+                          "unsolved": len(summaries[pads_case]["warnings_unsolved"]),
                           "nodes": r0["node_count"]}), flush=True)
+        if a.pads_only:
+            continue
         # 2. measured loads
         model, inst = build_loads(s0, r0, cur, a.window, a.sampler_placement)
         s1 = json.loads(json.dumps(s0))
         s1["current_model"] = model
-        r1, f1, _ = run_case(outdir, f"measured-loads{suffix}", s1, keep_response=not a.no_response)
+        r1, f1, _ = run_case(outdir, loads_case, s1, keep_response=not a.no_response)
         rec = reconcile(r1, cur, a.window)
         isl = dict((f"{n}:{i['island_id']}", i) for n, i in solved_islands(r1))
         nets = {n["net"]: n for n in r1["networks"]}
@@ -579,7 +553,7 @@ def main(argv: list[str]) -> int:
                           "window_definition": table["windows"][a.window], "status": "measured loads, no digital load",
                           "report_sha256": row["report_sha256"], "netlist_sha256": row["netlist_sha256"],
                           "remote_job_id": row["remote_job_id"], "record_id": table["record_id"]},
-            "measured_table": {"path": str(a.measured), "sha256": sha256_file(a.measured)},
+            "measured_table": {"path": os.path.relpath(a.measured.resolve(), outdir), "sha256": sha256_file(a.measured)},
             "loads": {"instances": inst, "sampler_placement": a.sampler_placement,
                       "ring_total_a": sum(cur[f"vddr{k}_{a.window}_a"] for k in (1, 2, 3, 4)),
                       "sampler_vdd_a": cur[f"vdd_{a.window}_a"],
@@ -590,8 +564,7 @@ def main(argv: list[str]) -> int:
                       "ground_return": "every instance returns its current to vss"},
             "reconciliation": rec, "independent_checks": checks,
             "em_limits": None if lef is None else {
-                "source": str(lef), "sha256": lef_sha, "open_pdks_pin": OPEN_PDKS_PIN,
-                "pin_verified": OPEN_PDKS_PIN in lef.parts, "limits": limits,
+                "sha256": lef_sha, **lef_provenance(lef), "limits": limits,
                 "conversion": "mA/um -> A/um and mA per via -> A, x 1e-3",
                 "applicability": f"DCCURRENTDENSITY AVERAGE = Iavg_max at Tj = {next(iter(limits.values()))['tj_c']} C; "
                                  "conservative for Tj below that, NOT a pass at Tj = 125 C (no 125 C limit is published "
@@ -599,14 +572,13 @@ def main(argv: list[str]) -> int:
                 "roles_without_limit": unchecked},
             "vdd_alias_note": f"VPWR/VGND are labels on the same conductors as vdd/vss ({ALIASES}); not requested",
         }
-        summaries[f"measured-loads{suffix}"] = summarize(f"measured-loads{suffix}", r1, f1, extra)
-        (outdir / f"summary.pads-only{suffix}.json").write_text(json.dumps(summaries[f"pads-only{suffix}"], indent=2) + "\n")
-        (outdir / f"summary.measured-loads{suffix}.json").write_text(json.dumps(summaries[f"measured-loads{suffix}"], indent=2) + "\n")
-        print(json.dumps({"case": f"measured-loads{suffix}", "point": row["point"], "window": a.window,
-                          "worst_case_droop_mv": summaries[f"measured-loads{suffix}"]["worst_case_droop_mv"],
-                          "em": summaries[f"measured-loads{suffix}"]["em_verdict"]["status"],
+        summaries[loads_case] = summarize(loads_case, r1, f1, extra)
+        (outdir / f"summary.{loads_case}.json").write_text(json.dumps(summaries[loads_case], indent=2) + "\n")
+        print(json.dumps({"case": loads_case, "point": row["point"], "window": a.window,
+                          "worst_case_droop_mv": summaries[loads_case]["worst_case_droop_mv"],
+                          "em": summaries[loads_case]["em_verdict"]["status"],
                           "islands": r1["island_count"],
-                          "unsolved": len(summaries[f"measured-loads{suffix}"]["warnings_unsolved"])}))
+                          "unsolved": len(summaries[loads_case]["warnings_unsolved"])}))
     return 0
 
 

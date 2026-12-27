@@ -1,7 +1,8 @@
 {
   "gds": "layout/trng_whole/trng_whole.gds",
-  "met1_5_census": "sim/post-layout-whole-block/ir/summary.pads-only.measured.json",
-  "full_stack_census": "sim/post-layout-whole-block/ir/summary.pads-only.full-stack.json",
+  "gds_sha256": "6738c0eb87057caf19bc6b14420a390dcce437f2a218aaf2199db4f420df6ff5",
+  "met1_5_census": "summary.pads-only.measured.json",
+  "full_stack_census": "summary.pads-only.full-stack.json",
   "pad_less_vdd_island_count": 12,
   "counts_by_classification": {
     "connected_via_li1_mcon": 12,
@@ -35,7 +36,8 @@
       "via_m1m2_in_window": 0,
       "merged_into_padded_vdd_in_full_stack": true,
       "classification": "connected_via_li1_mcon",
-      "evidence": "met1 vdd tie carrying vdd, y over the mpa_py, mpa_y, mpb_py, mpb_y, nwell_vdd pmos sources of a sampler-core slice; 7 mcon(s) to li1, 0 met1-met2 via; merged into vdd#0 by the li1+mcon stack"
+      "full_stack_island": "vdd#0",
+      "evidence": "met1 vdd tie carrying vdd, y over the mpa_py, mpa_y, mpb_py, mpb_y, nwell_vdd pmos sources of a sampler-core slice; 7 mcon(s) to li1, 0 met1-met2 via; connected to the pad on vdd#0"
     },
     {
       "island_id": "vdd#2",
@@ -63,7 +65,8 @@
       "via_m1m2_in_window": 0,
       "merged_into_padded_vdd_in_full_stack": true,
       "classification": "connected_via_li1_mcon",
-      "evidence": "met1 vdd tie carrying vdd, y over the mpa_py, mpa_y, mpb_py, mpb_y, nwell_vdd pmos sources of a sampler-core slice; 7 mcon(s) to li1, 0 met1-met2 via; merged into vdd#0 by the li1+mcon stack"
+      "full_stack_island": "vdd#0",
+      "evidence": "met1 vdd tie carrying vdd, y over the mpa_py, mpa_y, mpb_py, mpb_y, nwell_vdd pmos sources of a sampler-core slice; 7 mcon(s) to li1, 0 met1-met2 via; connected to the pad on vdd#0"
     },
     {
       "island_id": "vdd#3",
@@ -91,7 +94,8 @@
       "via_m1m2_in_window": 0,
       "merged_into_padded_vdd_in_full_stack": true,
       "classification": "connected_via_li1_mcon",
-      "evidence": "met1 vdd tie carrying vdd, y over the mpa_py, mpa_y, mpb_py, mpb_y, nwell_vdd pmos sources of a sampler-core slice; 7 mcon(s) to li1, 0 met1-met2 via; merged into vdd#0 by the li1+mcon stack"
+      "full_stack_island": "vdd#0",
+      "evidence": "met1 vdd tie carrying vdd, y over the mpa_py, mpa_y, mpb_py, mpb_y, nwell_vdd pmos sources of a sampler-core slice; 7 mcon(s) to li1, 0 met1-met2 via; connected to the pad on vdd#0"
     },
     {
       "island_id": "vdd#4",
@@ -119,7 +123,8 @@
       "via_m1m2_in_window": 0,
       "merged_into_padded_vdd_in_full_stack": true,
       "classification": "connected_via_li1_mcon",
-      "evidence": "met1 vdd tie carrying vdd, y over the mpa_py, mpa_y, mpb_py, mpb_y, nwell_vdd pmos sources of a sampler-core slice; 7 mcon(s) to li1, 0 met1-met2 via; merged into vdd#0 by the li1+mcon stack"
+      "full_stack_island": "vdd#0",
+      "evidence": "met1 vdd tie carrying vdd, y over the mpa_py, mpa_y, mpb_py, mpb_y, nwell_vdd pmos sources of a sampler-core slice; 7 mcon(s) to li1, 0 met1-met2 via; connected to the pad on vdd#0"
     },
     {
       "island_id": "vdd#5",
@@ -147,7 +152,8 @@
       "via_m1m2_in_window": 0,
       "merged_into_padded_vdd_in_full_stack": true,
       "classification": "connected_via_li1_mcon",
-      "evidence": "met1 vdd tie carrying vdd, y over the mpa_py, mpa_y, mpb_py, mpb_y, nwell_vdd pmos sources of a sampler-core slice; 7 mcon(s) to li1, 0 met1-met2 via; merged into vdd#0 by the li1+mcon stack"
+      "full_stack_island": "vdd#0",
+      "evidence": "met1 vdd tie carrying vdd, y over the mpa_py, mpa_y, mpb_py, mpb_y, nwell_vdd pmos sources of a sampler-core slice; 7 mcon(s) to li1, 0 met1-met2 via; connected to the pad on vdd#0"
     },
     {
       "island_id": "vdd#6",
@@ -175,7 +181,8 @@
       "via_m1m2_in_window": 0,
       "merged_into_padded_vdd_in_full_stack": true,
       "classification": "connected_via_li1_mcon",
-      "evidence": "met1 vdd tie carrying vdd, y over the mpa_py, mpa_y, mpb_py, mpb_y, nwell_vdd pmos sources of a sampler-core slice; 7 mcon(s) to li1, 0 met1-met2 via; merged into vdd#0 by the li1+mcon stack"
+      "full_stack_island": "vdd#0",
+      "evidence": "met1 vdd tie carrying vdd, y over the mpa_py, mpa_y, mpb_py, mpb_y, nwell_vdd pmos sources of a sampler-core slice; 7 mcon(s) to li1, 0 met1-met2 via; connected to the pad on vdd#0"
     },
     {
       "island_id": "vdd#7",
@@ -203,7 +210,8 @@
       "via_m1m2_in_window": 0,
       "merged_into_padded_vdd_in_full_stack": true,
       "classification": "connected_via_li1_mcon",
-      "evidence": "met1 vdd tie carrying vdd, y over the mpa_py, mpa_y, mpb_py, mpb_y, nwell_vdd pmos sources of a sampler-core slice; 7 mcon(s) to li1, 0 met1-met2 via; merged into vdd#0 by the li1+mcon stack"
+      "full_stack_island": "vdd#0",
+      "evidence": "met1 vdd tie carrying vdd, y over the mpa_py, mpa_y, mpb_py, mpb_y, nwell_vdd pmos sources of a sampler-core slice; 7 mcon(s) to li1, 0 met1-met2 via; connected to the pad on vdd#0"
     },
     {
       "island_id": "vdd#8",
@@ -231,7 +239,8 @@
       "via_m1m2_in_window": 0,
       "merged_into_padded_vdd_in_full_stack": true,
       "classification": "connected_via_li1_mcon",
-      "evidence": "met1 vdd tie carrying vdd, y over the mpa_py, mpa_y, mpb_py, mpb_y, nwell_vdd pmos sources of a sampler-core slice; 7 mcon(s) to li1, 0 met1-met2 via; merged into vdd#0 by the li1+mcon stack"
+      "full_stack_island": "vdd#0",
+      "evidence": "met1 vdd tie carrying vdd, y over the mpa_py, mpa_y, mpb_py, mpb_y, nwell_vdd pmos sources of a sampler-core slice; 7 mcon(s) to li1, 0 met1-met2 via; connected to the pad on vdd#0"
     },
     {
       "island_id": "vdd#9",
@@ -259,7 +268,8 @@
       "via_m1m2_in_window": 0,
       "merged_into_padded_vdd_in_full_stack": true,
       "classification": "connected_via_li1_mcon",
-      "evidence": "met1 vdd tie carrying vdd, y over the mpa_py, mpa_y, mpb_py, mpb_y, nwell_vdd pmos sources of a sampler-core slice; 7 mcon(s) to li1, 0 met1-met2 via; merged into vdd#0 by the li1+mcon stack"
+      "full_stack_island": "vdd#0",
+      "evidence": "met1 vdd tie carrying vdd, y over the mpa_py, mpa_y, mpb_py, mpb_y, nwell_vdd pmos sources of a sampler-core slice; 7 mcon(s) to li1, 0 met1-met2 via; connected to the pad on vdd#0"
     },
     {
       "island_id": "vdd#10",
@@ -287,7 +297,8 @@
       "via_m1m2_in_window": 0,
       "merged_into_padded_vdd_in_full_stack": true,
       "classification": "connected_via_li1_mcon",
-      "evidence": "met1 vdd tie carrying vdd, y over the mpa_py, mpa_y, mpb_py, mpb_y, nwell_vdd pmos sources of a sampler-core slice; 7 mcon(s) to li1, 0 met1-met2 via; merged into vdd#0 by the li1+mcon stack"
+      "full_stack_island": "vdd#0",
+      "evidence": "met1 vdd tie carrying vdd, y over the mpa_py, mpa_y, mpb_py, mpb_y, nwell_vdd pmos sources of a sampler-core slice; 7 mcon(s) to li1, 0 met1-met2 via; connected to the pad on vdd#0"
     },
     {
       "island_id": "vdd#11",
@@ -315,7 +326,8 @@
       "via_m1m2_in_window": 0,
       "merged_into_padded_vdd_in_full_stack": true,
       "classification": "connected_via_li1_mcon",
-      "evidence": "met1 vdd tie carrying vdd, y over the mpa_py, mpa_y, mpb_py, mpb_y, nwell_vdd pmos sources of a sampler-core slice; 7 mcon(s) to li1, 0 met1-met2 via; merged into vdd#0 by the li1+mcon stack"
+      "full_stack_island": "vdd#0",
+      "evidence": "met1 vdd tie carrying vdd, y over the mpa_py, mpa_y, mpb_py, mpb_y, nwell_vdd pmos sources of a sampler-core slice; 7 mcon(s) to li1, 0 met1-met2 via; connected to the pad on vdd#0"
     },
     {
       "island_id": "vdd#12",
@@ -343,8 +355,8 @@
       "via_m1m2_in_window": 0,
       "merged_into_padded_vdd_in_full_stack": true,
       "classification": "connected_via_li1_mcon",
-      "evidence": "met1 vdd tie carrying vdd, y over the mpa_py, mpa_y, mpb_py, mpb_y, nwell_vdd pmos sources of a sampler-core slice; 7 mcon(s) to li1, 0 met1-met2 via; merged into vdd#0 by the li1+mcon stack"
+      "full_stack_island": "vdd#0",
+      "evidence": "met1 vdd tie carrying vdd, y over the mpa_py, mpa_y, mpb_py, mpb_y, nwell_vdd pmos sources of a sampler-core slice; 7 mcon(s) to li1, 0 met1-met2 via; connected to the pad on vdd#0"
     }
-  ],
-  "note": "the analog macro's supply reaches these met1 ties through the slice's li1 rail (li1 = 12.8 ohm/sq, about 100x met1): a li1-carried supply path worth a layout look, not a disconnect; no repair in #308"
+  ]
 }
