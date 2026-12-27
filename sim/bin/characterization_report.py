@@ -187,8 +187,8 @@ EVIDENCE: dict[str, list[dict]] = {
         "field": "area_mm2", "op": "lt", "value": 0.05, "pvt": None,
     }],
     # DR-0018: idle envelope ratified at <= 200 uW worst-corner. The idle half
-    # is evidenced pre-layout; the 125 C digital Liberty term is a labelled
-    # extrapolation from the ff_100C_1v95 view (no 125 C library corner).
+    # is evidenced pre-layout using the current 50 kHz mapping. The 125 C
+    # digital Liberty term is extrapolated above the hottest library view.
     # The whole-block active figure (< 500 uW) has no record yet: #308 (gated
     # on #307) must land one. Its declared path is absent on purpose -- an
     # absent record renders `not measured`; pointing at the existing
@@ -196,11 +196,10 @@ EVIDENCE: dict[str, list[dict]] = {
     # misreport "not yet measured" as "target failed".
     "Power": [
         {
-            "record": "sim/ro-array-idle-leakage/records/20261203-170822-4eb71307.json",
-            "check": "idle: two-word FIFO worst-corner standby 84.87 uW (analog .op + digital Liberty "
-                     "leakage) <= 200 uW envelope (DR-0018); the 125 C digital term is a LABELLED "
-                     "EXTRAPOLATION from the ff_100C_1v95 view, not a 125 C library corner "
-                     "(30.40 uW with the hottest Liberty view). Pre-layout sampler_core; provisional until silicon.",
+            "record": "sim/ro-array-idle-leakage/records/20261227-195433-20240afe.json",
+            "check": "idle: worst-corner standby <= 200 uW (DR-0018). Pre-layout estimate from analog .op "
+                     "and 50 kHz mapped digital Liberty leakage, with the 125 C digital term extrapolated "
+                     "above the hottest library view. Provisional until silicon.",
             "field": "worst.combined_with_hot_extrapolation.value_uw", "op": "le", "value": 200,
             "pvt": "rows[]",
         },

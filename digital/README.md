@@ -142,7 +142,10 @@ cell-count baseline), one at this block's own 50 kHz sample-clock period
 (16330.66 µm² unconstrained, 16218.05 µm² at 50 kHz).
 [Synthesis and gate co-simulation record](../sim/digital-synthesis/records/20261227-185420-695dbd54.md).
 The #909 stream-pop repair mapped to 1774 instances (16279.36 µm² / 16178.02 µm²).
-DR-0004 §4.5 quotes the standby estimate for that mapping. The pre-#909 two-word mapping was 1748
+The #1003 mapping gives a worst-corner standby estimate of 85.90 µW with
+the digital leakage extrapolated to 125 °C.
+[Standby record](../sim/ro-array-idle-leakage/records/20261227-195433-20240afe.md).
+The pre-#909 two-word mapping was 1748
 instances, 16264.35 / 16179.27 µm², and the pre-#701 four-word design
 mapped to 2320 instances, 22203.80 µm² / 22099.95 µm² (record
 `20260910-001436-a4c3194`); both are kept as append-only history. `klt equiv` (`"yosys-sequential"` engine --

@@ -325,7 +325,7 @@ class Committed(unittest.TestCase):
         self.assertEqual(len(power["evidence"]), 2)
         idle, active = power["evidence"]
         self.assertEqual(idle["verdict"], "met")
-        self.assertEqual(idle["record_id"], "20261203-170822-4eb71307")
+        self.assertEqual(idle["record_id"], Path(idle["record_path"]).stem)
         self.assertEqual(active["verdict"], "not measured")
         self.assertIsNone(active["record_id"])
         self.assertIn("#308", active["check"])
@@ -337,6 +337,21 @@ class Committed(unittest.TestCase):
         # (3 process x 3 temp x 3 vdd), each process-prefixed
         self.assertEqual(len(idle["pvt"]), 27)
         self.assertIn("ff 125C 1.98V", idle["pvt"])
+
+    def test_idle_power_uses_current_constrained_mapping(self):
+        idle, _ = cr.EVIDENCE["Power"]
+        standby = json.loads((REPO / idle["record"]).read_text())
+        digital = standby["digital"]
+        self.assertEqual(digital.get("synthesis_record"), cr.SYNTHESIS)
+        synthesis = json.loads((REPO / cr.SYNTHESIS).read_text())
+        constrained = next(c for c in synthesis["configs"] if c["clock_period_ns"] == 20_000)
+        self.assertEqual(f"sha256:{digital['rtl_sha256']}", constrained["netlist_content_hash_input"])
+        self.assertEqual(digital["instance_count"], constrained["instance_count"])
+        self.assertEqual(sum(digital["instance_counts_by_type"].values()), constrained["instance_count"])
+        manifest = json.loads((REPO / synthesis["artifact_manifest"]).read_text())
+        netlist = next(e for e in manifest["entries"]
+                       if e["name"].endswith(f"/{constrained['label']}-trng_digital_synth.v"))
+        self.assertEqual(digital["netlist_sha256"], netlist["sha256"])
 
     def test_strict_targets_graded_strictly(self):
         # issue #538: a strict README target must not be graded with an
