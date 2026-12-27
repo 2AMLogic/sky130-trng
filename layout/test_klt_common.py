@@ -40,6 +40,15 @@ diverged in the failure direction:
 - ``klt_env`` must force ``PDK=sky130A``, honour an explicit ``pdk_root``
   over the ambient ``$PDK_ROOT``, and inherit the ambient environment
   otherwise.
+- the two layout entry points that select a PDK install root (issue #1006)
+  must build their klt environment with ``klt_env()`` and read the root
+  through ``pdk_root()``: ``lvs-digital-macro.py``'s private copy of the
+  root-selection policy and ``verify-whole.py``'s redundant
+  ``klt_env(os.environ.get("PDK_ROOT"))`` are gone, and the dispatch each
+  klt call sees is pinned over the three root settings -- ``PDK=sky130A``
+  whatever the ambient ``$PDK``, a preset root passed through with no
+  lookup, exactly one lookup for an empty or an absent root, and a lookup
+  response carrying no root stopping the producer before it writes.
 - ``klayout_db`` must fail as a ``BuildError`` when the python klayout
   package is missing.
 - ``dumps`` must stay byte-equal to :func:`write_json`'s file content, so a
@@ -77,6 +86,7 @@ diverged in the failure direction:
 """
 from __future__ import annotations
 
+import argparse
 import ast
 import contextlib
 import functools
@@ -91,6 +101,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "bin"))
+from _hashing import sha256_text  # noqa: E402
 from _klt_common import (  # noqa: E402
     REPO_ROOT,
     BuildError,
@@ -853,6 +864,228 @@ def check_klt_env_sets_the_pdk_and_optional_root() -> None:
             os.environ["PDK_ROOT"] = ambient
 
 
+#: Issue #1006: the two layout entry points that select a PDK install root.
+#: The digital macro's signoff LVS producer used to carry a private copy of
+#: ``pdk_root``'s policy; the whole-block verifier used to hand ``klt_env``
+#: the ambient ``$PDK_ROOT`` it already inherits.
+_DIGITAL_LVS_PRODUCER = "layout/bin/lvs-digital-macro.py"
+_WHOLE_BLOCK_VERIFIER = "layout/bin/verify-whole.py"
+
+#: The three ambient ``$PDK_ROOT`` settings both must read the same way: a
+#: preset wins without a lookup; an empty and an absent one each ask once.
+_ROOT_SETTINGS = (("preset", "/preset/root"), ("empty", ""), ("absent", None))
+
+#: A native extraction fixture for the producer: one pin-only standard-cell
+#: stub carrying the substrate pin ``strip_substrate_pins`` removes, one
+#: instance of it under the macro's top, and nothing else.
+_LVS_NATIVE = (".subckt sky130_fd_sc_hd__inv_1 A VPWR VGND VPB VNB Y\n"
+               ".ends\n\n"
+               ".subckt trng_digital A Y VPWR VGND VPB\n"
+               "X0 A Y VPWR VGND VPB VNB sky130_fd_sc_hd__inv_1\n"
+               ".ends\n")
+
+
+class _Stop(Exception):
+    """A patched stage's stop signal: the dispatch reached it."""
+
+
+def _recording_klt(directory: Path, log: Path, *, version: str, root: str | None) -> str:
+    """A fake ``klt`` for the #1006 dispatch checks: answers ``version`` with
+    *version* and ``pdk find`` with a clean install at *root* -- or a
+    response carrying no root when *root* is None -- refuses every other
+    subcommand, and logs each invocation's argv, cwd, ``$PDK`` and
+    ``$PDK_ROOT``."""
+    response = {"root": root, "assets": {"libs_ref": f"{root}/sky130A/libs.ref"},
+                "compatibility": "match", "ambiguous_roots": [], "broken_symlinks": []}
+    body = (
+        "import os\n"
+        f"with open({str(log)!r}, 'a') as fh:\n"
+        "    fh.write(json.dumps({'argv': argv, 'cwd': os.getcwd(), "
+        "'PDK': os.environ.get('PDK'), 'PDK_ROOT': os.environ.get('PDK_ROOT')}) + '\\n')\n"
+        "if argv[:1] == ['version']:\n"
+        f"    print(json.dumps({{'version': {version!r}}}))\n"
+        "elif argv[:2] == ['pdk', 'find']:\n"
+        f"    print(json.dumps({response!r}))\n"
+        "else:\n"
+        "    sys.exit(2)\n"
+    )
+    directory.mkdir(parents=True, exist_ok=True)
+    return _fake_klt(directory, body)
+
+
+def _records(log: Path) -> list[dict]:
+    return [json.loads(ln) for ln in log.read_text().splitlines()] if log.exists() else []
+
+
+def _under_pdk_root(value: str | None, fn):
+    """``fn()`` with ``$PDK_ROOT`` set to *value* (None: unset) and ``$PDK``
+    set to a decoy variant the shared environment must override; the
+    ambient environment is restored afterwards."""
+    changes = {"PDK": "sky130B"}
+    if value is not None:
+        changes["PDK_ROOT"] = value
+    with mock.patch.dict(os.environ, changes, clear=False):
+        if value is None:
+            os.environ.pop("PDK_ROOT", None)
+        return fn()
+
+
+def check_layout_entry_points_share_the_environment_and_root_lookup() -> None:
+    """Issue #1006's regression guard: both entry points are driven through
+    their real code with every klt invocation recorded, over the three root
+    settings. The producer's ``main`` runs over a fixture macro directory
+    with the fake refusing the compare -- the dispatch up to that refusal
+    is what is under test. The verifier's ``build_baseline`` runs up to its
+    tool-pin step, and its three audit paths up to their first klt stage,
+    with those stages patched to capture the environment they are handed.
+    A lookup response carrying no root must stop the producer before it
+    writes anything into the macro directory. The dispatch is the same
+    before and after #1006 by design, so the regrowth guard comes first:
+    the inline ``{**os.environ, "PDK": ...}`` fork and the redundant
+    ``klt_env(os.environ.get("PDK_ROOT"))`` hand-back are both spelled
+    ``os.environ``, and neither entry point may carry that spelling."""
+    repo = Path(__file__).resolve().parent.parent
+    found = "/fake/.ciel"
+    lookup = ["pdk", "find", "--pdk", "sky130A", "--format", "json"]
+    own_read = re.compile(r"os\.environ\b")
+    for relpath in (_DIGITAL_LVS_PRODUCER, _WHOLE_BLOCK_VERIFIER):
+        hit = own_read.search((repo / relpath).read_text())
+        _check(f"{relpath} reads no ambient environment itself (klt_env's job, #1006)",
+               hit is None, hit.group(0) if hit else None)
+        _, taken = imports_of(repo / relpath)
+        _check(f"{relpath} takes klt_env from _klt_common",
+               "klt_env" in taken.get("_klt_common", set()), sorted(taken.get("_klt_common", set())))
+    for spelling in ('env = {**os.environ, "PDK": PDK}', 'env = klt_env(os.environ.get("PDK_ROOT"))'):
+        _check(f"the regrowth regex catches the retired spelling {spelling}",
+               own_read.search(spelling) is not None, spelling)
+    _check("the regrowth regex stays silent on the shared spelling",
+           own_read.search("env = klt_env()") is None
+           and own_read.search("os.path.relpath(gds, workdir)") is None)
+
+    producer = load_entry_point(repo / _DIGITAL_LVS_PRODUCER, "lvs_digital_macro_1006")
+    pinned = json.loads(producer.PINS.read_text())["klt_version"]
+    # (ambient $PDK_ROOT, the root the fake's lookup response carries): the
+    # three root settings over a clean install, then a response with no root
+    cases = tuple((label, ambient, found) for label, ambient in _ROOT_SETTINGS) + (("absent", None, None),)
+    for label, ambient, response in cases:
+        with tempfile.TemporaryDirectory(prefix="klt-common-1006-") as t:
+            tmp = Path(t)
+            macro = tmp / "trng_digital_depth2"
+            macro.mkdir()
+            compare = ["lvs", str(macro / producer.REQUEST), "--format", "json"]
+            (macro / producer.NATIVE).write_text(_LVS_NATIVE)
+            (macro / "extract.json").write_text(dumps({"netlist_sha256": sha256_text(_LVS_NATIVE)}))
+            klt = _recording_klt(tmp / "bin", tmp / "calls.log", version=pinned, root=response)
+
+            def run():
+                with mock.patch.object(producer, "MACRO", macro):
+                    try:
+                        producer.main(["--klt", klt])
+                    except BuildError as exc:
+                        return str(exc)
+                return ""
+
+            error = _under_pdk_root(ambient, run)
+            records = _records(tmp / "calls.log")
+            written = sorted(p.name for p in macro.iterdir())
+        tag = f"lvs-digital-macro ({label} $PDK_ROOT"
+        if response is None:
+            _check(f"{tag}, lookup without a root): fails naming the missing root",
+                   "carried no 'root' string" in error, error)
+            _check(f"{tag}, lookup without a root): no compare is attempted",
+                   [r["argv"] for r in records] == [["version", "--format", "json"], lookup],
+                   [r["argv"] for r in records])
+            _check(f"{tag}, lookup without a root): writes nothing into the macro directory",
+                   written == sorted([producer.NATIVE, "extract.json"]), written)
+            continue
+        # every klt call after the version gate: what it was asked, from
+        # where, and under which $PDK / $PDK_ROOT
+        dispatch = [(r["argv"], r["cwd"], r["PDK"], r["PDK_ROOT"]) for r in records[1:]]
+        lookups = [] if ambient else [(lookup, str(repo), "sky130A", ambient)]
+        _check(f"{tag}): version gate, {'no lookup' if ambient else 'one lookup'} and the compare, "
+               f"under PDK=sky130A and the {'preset' if ambient else 'found'} root",
+               dispatch == lookups + [(compare, str(macro), "sky130A", ambient if ambient else found)],
+               dispatch)
+        _check(f"{tag}): the refused compare is a BuildError, not a traceback",
+               "produced no JSON response" in error, error)
+
+    try:
+        vw = load_entry_point(repo / _WHOLE_BLOCK_VERIFIER, "verify_whole_1006")
+    except Exception as exc:  # noqa: BLE001 -- optional deps of the entry point
+        print(f"skip   verify-whole dispatch (cannot import verify-whole.py: {exc})")
+        return
+    # build_baseline's tool-pin step is where the resolved root and the
+    # environment land; the three audit paths only pass the environment on
+    for label, ambient in _ROOT_SETTINGS:
+        root = ambient if ambient else found
+        seen: dict = {}
+
+        def hand_off(klt, env, pdk_root=None):
+            seen.update(env=dict(env), pdk_root=pdk_root)
+            raise _Stop
+
+        with tempfile.TemporaryDirectory(prefix="klt-common-1006-") as t:
+            tmp = Path(t)
+            log = tmp / "calls.log"
+
+            def stage(call):
+                """``call(klt)`` under this root setting, with the entry
+                point's first klt stage patched to ``hand_off``: what that
+                stage was handed, the klt calls made, and the ambient
+                environment at that moment."""
+                klt = _recording_klt(tmp / "bin", log, version="0.8.0", root=found)
+
+                def run():
+                    log.write_text("")
+                    try:
+                        call(klt)
+                    except _Stop:
+                        pass
+                    return dict(seen, ambient=dict(os.environ), records=_records(log))
+
+                return _under_pdk_root(ambient, run)
+
+            def baseline(klt):
+                vw.build_baseline(argparse.Namespace(klt=klt, allow_tool_drift=False), tmp)
+
+            with contextlib.ExitStack() as stack:
+                for name, replacement in (("Inputs", lambda: None), ("tool_pins", hand_off),
+                                          ("audit_check", hand_off), ("compute_audit", hand_off),
+                                          ("estimates_check", lambda: [])):
+                    stack.enter_context(mock.patch.object(vw, name, replacement))
+                stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
+                stack.enter_context(contextlib.redirect_stderr(io.StringIO()))
+                got = {
+                    "build_baseline": stage(baseline),
+                    "check --audit-only": stage(lambda klt: vw.main(["check", "--audit-only", "--klt", klt])),
+                    "check": stage(lambda klt: vw.main(["check", "--klt", klt])),
+                    "audit": stage(lambda klt: vw.main(["audit", "--no-publish", "--klt", klt])),
+                }
+        for site, resolves in (("build_baseline", True), ("check --audit-only", False),
+                               ("check", False), ("audit", False)):
+            tag = f"verify-whole {site} ({label} $PDK_ROOT)"
+            lookups = [r["argv"] for r in got[site]["records"] if r["argv"][:2] == ["pdk", "find"]]
+            _check(f"{tag}: reaches its klt stage", "env" in got[site], sorted(got[site]))
+            if "env" not in got[site]:
+                continue
+            env = got[site]["env"]
+            # everything but $PDK inherited untouched; $PDK forced; $PDK_ROOT
+            # the preset (passed through), the empty/absent setting, or --
+            # for build_baseline only -- the root the single lookup found
+            inherited = {k: v for k, v in env.items() if k not in ("PDK", "PDK_ROOT")}
+            ambient_rest = {k: v for k, v in got[site]["ambient"].items() if k not in ("PDK", "PDK_ROOT")}
+            _check(f"{tag}: its klt stage is handed PDK=sky130A, the ambient environment, and "
+                   f"the {'resolved' if resolves else 'ambient'} root {root if resolves else ambient!r}",
+                   env.get("PDK") == "sky130A" and inherited == ambient_rest
+                   and env.get("PDK_ROOT") == (root if resolves else ambient)
+                   and (not resolves or got[site]["pdk_root"] == root),
+                   (env.get("PDK"), env.get("PDK_ROOT"), got[site]["pdk_root"],
+                    sorted(set(inherited) ^ set(ambient_rest))))
+            _check(f"{tag}: {'exactly one' if resolves and not ambient else 'no'} PDK lookup, asked as JSON",
+                   len(lookups) == (1 if resolves and not ambient else 0)
+                   and all(a == lookup for a in lookups), lookups)
+
+
 def check_klayout_db_fails_closed_without_klayout() -> None:
     """A missing python klayout package is a BuildError, not a raw
     ImportError traceback. The None-in-sys.modules trick makes the import
@@ -1255,6 +1488,7 @@ def main() -> int:
     check_rel_spells_repo_relative_posix()
     check_load_json_fails_closed()
     check_klt_env_sets_the_pdk_and_optional_root()
+    check_layout_entry_points_share_the_environment_and_root_lookup()
     check_klayout_db_fails_closed_without_klayout()
     check_dumps_matches_write_json()
     check_the_consolidated_helpers_live_in_one_place()
