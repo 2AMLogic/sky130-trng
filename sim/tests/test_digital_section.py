@@ -14,9 +14,10 @@ that DR-0004 (the digital section architecture) depends on. Following
 rather than part of a pytest suite -- this repository has no pytest
 configuration.
 
-The streaming-port classes at the end (issue #909) also replay their
-stimulus through ``digital/rtl/trng_digital.v`` with Icarus Verilog and
-skip when ``iverilog``/``vvp`` are not installed.
+The streaming-port classes at the end (issue #909) and the alarm-clear class
+after them (issue #1003) also replay their stimulus through
+``digital/rtl/trng_digital.v`` with Icarus Verilog and skip when
+``iverilog``/``vvp`` are not installed.
 """
 
 from __future__ import annotations
@@ -277,6 +278,20 @@ class TestRegisterInterface(unittest.TestCase):
         dut.write(rm.ALARM, rm.AL_RCT)
         self.assertEqual(dut.read(rm.ALARM), rm.AL_STARTUP)
         dut.write(rm.ALARM, rm.AL_MASK)
+        self.assertEqual(dut.read(rm.ALARM), 0)
+
+    def test_alarm_clear_on_the_trip_edge_keeps_the_flag(self):
+        # The write lands after the same-edge health update and must not
+        # erase the failure it would have acknowledged (#1003).
+        dut = self.enabled_dut()
+        self.feed(dut, [(i & 1) for i in range(params.STARTUP_SAMPLES)])
+        self.feed(dut, [0] * (params.C_RCT - 1))
+        self.assertEqual(dut.observe()["alarm"], 0)
+        dut.cycle(raw_bit=0, raw_valid=1, addr=rm.ALARM, we=1, wdata=rm.AL_RCT)
+        self.assertEqual(dut.observe()["alarm"], 1)
+        self.assertEqual(dut.read(rm.ALARM), rm.AL_RCT)
+        dut.write(rm.ALARM, rm.AL_RCT)                  # any later edge: clears
+        self.assertEqual(dut.observe()["alarm"], 0)
         self.assertEqual(dut.read(rm.ALARM), 0)
 
     def test_mid_run_trip_raises_only_the_failing_test_bit(self):
@@ -694,6 +709,156 @@ class TestStreamPopQualification(unittest.TestCase):
         self.assertEqual(dut.cond_fifo.level, 0)
         self.assertEqual(dut.read(rm.STATUS) & rm.ST_COND_FIFO_VALID, 0)
         self.assertEqual(dut.observe()["out_valid"], 0)
+
+
+# Issue #1003: the issue's reproduction streams. ALTERNATING clears the
+# start-up window and queues one conditioned word; APT_PATTERN is one APT
+# window (200 x 00001, then 24 zeros: 824 matches against a 0 reference) that
+# trips APT on its last bit and never RCT.
+ALTERNATING = [i & 1 for i in range(params.STARTUP_SAMPLES + params.COND_BLOCK_BITS)]
+APT_PATTERN = [0, 0, 0, 0, 1] * 200 + [0] * 24
+
+
+def trip_edge_stimulus(bits: list[int], mask: int) -> list[tuple]:
+    """CTRL = EN | OUT_MODE, the bits one per cycle with ``out_ready`` low and
+    the ALARM write riding the last bit, then an ALARM read and an idle cycle:
+    the last three rows are the trip edge, the pin in the cycle after it and
+    the registered ALARM read."""
+    ctrl = rm.CTRL_EN | rm.CTRL_OUT_MODE
+    cycles = [(0, 0, rm.CTRL, 1, 0, ctrl, 0)]
+    cycles += [(bit, 1, 0, 0, 0, 0, 0) for bit in bits[:-1]]
+    cycles += [(bits[-1], 1, rm.ALARM, 1, 0, mask, 0),
+               (0, 0, rm.ALARM, 0, 1, 0, 0),
+               (0, 0, 0, 0, 0, 0, 0)]
+    return cycles
+
+
+class TestAlarmClearOnTheTripEdge(unittest.TestCase):
+    """Issue #1003: a flag raised on an edge survives a write-1-to-clear of
+    that bit on the same edge; the clear still works on every other edge."""
+
+    # (case, bits, mask written on the last bit, ALARM afterwards, START-UP
+    #  DONE before the edge)
+    CASES = (
+        ("running RCT", ALTERNATING + [0] * params.C_RCT, rm.AL_RCT, rm.AL_RCT, 1),
+        ("running APT", ALTERNATING[:params.STARTUP_SAMPLES] + APT_PATTERN,
+         rm.AL_APT, rm.AL_APT, 1),
+        ("start-up RCT", [0] * params.C_RCT, rm.AL_STARTUP,
+         rm.AL_RCT | rm.AL_STARTUP, 0),
+        ("start-up RCT, mask 0x5", [0] * params.C_RCT, rm.AL_MASK,
+         rm.AL_RCT | rm.AL_STARTUP, 0),
+    )
+
+    def _traces(self, cycles):
+        """The model trace, then the RTL trace (skipped without a simulator)."""
+        yield "model", rtl_cosim.model_trace(cycles)
+        if not IVERILOG:
+            self.skipTest("iverilog/vvp required for the RTL trace")
+        with tempfile.TemporaryDirectory() as td:
+            trace, _ = rtl_cosim.rtl_trace(cycles, Path(td))
+        yield "RTL", trace
+
+    def alarm_write_readback(self, cycles: list[tuple], mask: int,
+                             bit: int | None = None) -> int:
+        """Append an ALARM write (riding a sampled ``bit`` if given), the read
+        that follows and an idle cycle. Returns the row whose ``bus_rdata``
+        carries the register; the row before it shows the pin after the write."""
+        sampled = bit is not None
+        cycles.append((bit if sampled else 0, int(sampled), rm.ALARM, 1, 0, mask, 0))
+        cycles.append((0, 0, rm.ALARM, 0, 1, 0, 0))
+        cycles.append((0, 0, 0, 0, 0, 0, 0))
+        return len(cycles) - 1
+
+    def test_reproduction_streams_match_the_issue(self):
+        self.assertEqual(len(ALTERNATING), 1280)
+        self.assertEqual(ALTERNATING[0], 0)
+        self.assertEqual(len(APT_PATTERN), params.W_APT)
+        self.assertEqual(APT_PATTERN.count(0), params.C_APT)
+        self.assertLessEqual(max(len(run) for run in "".join(map(str, APT_PATTERN)).split("1")),
+                             params.C_RCT - 1)
+
+    def test_a_flag_raised_on_the_edge_survives_a_simultaneous_clear(self):
+        for case, bits, mask, expected, done_before in self.CASES:
+            cycles = trip_edge_stimulus(bits, mask)
+            trip = len(cycles) - 3
+            traces = []
+            for implementation, trace in self._traces(cycles):
+                with self.subTest(case=case, implementation=implementation):
+                    traces.append(trace)
+                    self.assertEqual(trace[trip].split()[3], "0")            # clear before the edge
+                    self.assertEqual(trace[trip + 1].split()[3], "1")        # the pin, right after it
+                    self.assertEqual(trace[trip].split()[5], str(done_before))
+                    self.assertEqual(trace[trip + 1].split()[5], "0")        # start-up (re-)armed
+                    self.assertEqual(trace[trip + 2].split()[0], f"{expected:08x}")
+            self.assertEqual(traces[0], traces[1])
+
+    def test_a_clear_still_removes_flags_that_did_not_trip_on_that_edge(self):
+        cycles = [(0, 0, rm.CTRL, 1, 0, rm.CTRL_EN | rm.CTRL_OUT_MODE, 0)]
+        cycles += [(bit, 1, 0, 0, 0, 0, 0) for bit in ALTERNATING + [0] * (params.C_RCT - 1)]
+        rct = self.alarm_write_readback(cycles, rm.AL_RCT, bit=0)          # the running RCT trip
+        # the APT pattern during the re-armed start-up window: APT and
+        # START-UP trip under a clear of all three bits
+        cycles += [(bit, 1, 0, 0, 0, 0, 0) for bit in APT_PATTERN[:-1]]
+        apt = self.alarm_write_readback(cycles, rm.AL_MASK, bit=APT_PATTERN[-1])
+        startup = self.alarm_write_readback(cycles, rm.AL_STARTUP)
+        cleared = self.alarm_write_readback(cycles, rm.AL_APT)
+        traces = []
+        for implementation, trace in self._traces(cycles):
+            with self.subTest(implementation=implementation):
+                traces.append(trace)
+                rows = (rct, apt, startup, cleared)
+                self.assertEqual([trace[r].split()[0] for r in rows],
+                                 ["00000001", "00000006", "00000002", "00000000"])
+                self.assertEqual([trace[r - 1].split()[3] for r in rows], ["1", "1", "1", "0"])
+        self.assertEqual(traces[0], traces[1])
+
+    def test_a_retrip_on_the_clear_edge_keeps_the_flag_that_was_already_set(self):
+        # The rule is per edge: RCT fails again under a clear of its bit, so
+        # the old bit is not erased either, and START-UP joins it.
+        cycles = [(0, 0, rm.CTRL, 1, 0, rm.CTRL_EN | rm.CTRL_OUT_MODE, 0)]
+        cycles += [(bit, 1, 0, 0, 0, 0, 0) for bit in ALTERNATING + [0] * (params.C_RCT - 1)]
+        self.alarm_write_readback(cycles, rm.AL_RCT, bit=0)                # 0x1 stands
+        cycles += [(0, 1, 0, 0, 0, 0, 0) for _ in range(params.C_RCT - 1)]
+        retrip = self.alarm_write_readback(cycles, rm.AL_RCT, bit=0)
+        traces = []
+        for implementation, trace in self._traces(cycles):
+            with self.subTest(implementation=implementation):
+                traces.append(trace)
+                self.assertEqual(trace[retrip - 1].split()[3], "1")
+                self.assertEqual(trace[retrip].split()[0], f"{rm.AL_RCT | rm.AL_STARTUP:08x}")
+        self.assertEqual(traces[0], traces[1])
+
+    def test_a_passing_start_up_alone_leaves_the_conditioned_path_gated(self):
+        cycles = [(0, 0, rm.CTRL, 1, 0, rm.CTRL_EN | rm.CTRL_OUT_MODE, 0)]
+        cycles += [(bit, 1, 0, 0, 0, 0, 0) for bit in ALTERNATING + [0] * (params.C_RCT - 1)]
+        kept = self.alarm_write_readback(cycles, rm.AL_RCT, bit=0)         # the flag survives
+        # a fresh window passes with the receiver ready throughout
+        window = len(cycles)
+        cycles += [(i & 1, 1, 0, 0, 0, 0, 1) for i in range(params.STARTUP_SAMPLES)]
+        passed = len(cycles)
+        cycles.append((0, 0, rm.DATA, 0, 1, 0, 1))                        # START-UP done, still gated
+        cycles.append((0, 0, rm.ALARM, 1, 0, rm.AL_RCT, 0))               # the acknowledgement
+        acked = len(cycles)
+        # the first bits after it are the first the conditioner absorbs
+        block = [(i & 1) for i in range(params.COND_BLOCK_BITS)]
+        cycles += [(bit, 1, 0, 0, 0, 0, 0) for bit in block]
+        cycles.append((0, 0, 0, 0, 0, 0, 0))                              # the word is visible
+        cycles.append((0, 0, rm.DATA, 0, 1, 0, 0))
+        cycles.append((0, 0, 0, 0, 0, 0, 0))
+        traces = []
+        for implementation, trace in self._traces(cycles):
+            with self.subTest(implementation=implementation):
+                traces.append(trace)
+                self.assertEqual(trace[kept].split()[0], f"{rm.AL_RCT:08x}")
+                rows = trace[window:passed + 1]
+                self.assertEqual({row.split()[4] for row in rows}, {"1"})  # gated throughout
+                self.assertEqual({row.split()[1] for row in rows}, {"0"})  # nothing handed over
+                self.assertEqual(trace[passed].split()[5], "1")            # the window passed
+                self.assertEqual(trace[passed + 1].split()[0], "00000000")  # DATA still returns 0
+                self.assertEqual(trace[acked].split()[3:6], ["0", "0", "1"])  # ungated by the clear
+                self.assertEqual(trace[acked + len(block)].split()[1], "1")
+                self.assertEqual(trace[-1].split()[0], f"{crc32_polynomial_remainder(block):08x}")
+        self.assertEqual(traces[0], traces[1])
 
 
 if __name__ == "__main__":
