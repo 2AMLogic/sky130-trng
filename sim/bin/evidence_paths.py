@@ -37,6 +37,7 @@ than string prefix. Issue #465; same consolidation shape as #133.
 
 from __future__ import annotations
 
+import re
 import tempfile
 from pathlib import Path
 
@@ -46,6 +47,40 @@ HOME = Path.home().resolve()
 EXTERNAL_PATH_MARKER = ("<external -- not recorded by absolute location; "
                         "see this record's PDK name/version and deck "
                         "content_hash instead>")
+
+# The public simulation record contract (#708) also applies to responses
+# from other hosts. Their worktree, PDK and scratch roots can be anywhere.
+_CLIENT_PATH = re.compile(
+    r"""(?:^|[\s"'\[(:,=])/(?!/)[^\s/"']"""  # an absolute path on its own or in text
+    r"|\.loom[/\\]worktrees[/\\]|file://|[A-Za-z]:\\"
+)
+_PRIVATE_KEYS = {"instance_id", "ami_id", "availability_zone", "client_ngspice_binary"}
+
+
+def redact_sim_metadata(data):
+    """Redact private IDs and client locations in a JSON container in place.
+
+    Return whether anything changed. A producer with a portable name (e.g.
+    the GDS) sets it first. Avoid a second copy of large solver networks.
+    """
+    changed = False
+    if isinstance(data, dict):
+        for key in list(data):
+            if key in _PRIVATE_KEYS or _CLIENT_PATH.search(key):
+                del data[key]
+                changed = True
+        items = data.items()
+    elif isinstance(data, list):
+        items = enumerate(data)
+    else:
+        raise ValueError("expected a JSON object or array")
+    for key, value in items:
+        if isinstance(value, str) and _CLIENT_PATH.search(value):
+            data[key] = None
+            changed = True
+        elif isinstance(value, (dict, list)) and redact_sim_metadata(value):
+            changed = True
+    return changed
 
 
 def temp_roots():

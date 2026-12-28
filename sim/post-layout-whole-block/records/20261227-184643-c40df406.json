@@ -1,0 +1,3801 @@
+{
+ "record_id": "20261227-184643-c40df406",
+ "slug": "post-layout-whole-block",
+ "level": "mixed-level (analog transistor / digital gate-level), connectivity-only extract (no R/C) currents reused from 20261201-034131-ca14b027 + klt power static IR / EM on the composed GDS (met1-met5, and li1+mcon full stack for the census); no digital switching current exists",
+ "claim": "whole-block (layout/trng_whole) active power at Ts = 20 us from the 12-point coupled matrix's measured per-supply currents (rings + sampler; digital switching NOT in the deck), the digital halves' separation from the sampler, and static IR / EM with those measured loads -- analog term FAILS < 500 uW at ff/-40C, ff/125C and tt/125C on 1.98 V; O5d, O7, O8 stay UNMET",
+ "seeds": {},
+ "supersedes": null,
+ "supplements": "20261201-034131-ca14b027",
+ "author": "loom-builder@sky130-trng",
+ "timestamp_utc": "2026-12-27T18:46:43+00:00",
+ "repo_sha": "c40df406",
+ "repo_dirty": true,
+ "repo_dirty_paths": [
+  "M .github/workflows/ci.yml",
+  " M docs/chipalooza/challenge-4-proposal.md",
+  " M signoff/attest/10.inventory.json",
+  " M signoff/attest/10.json",
+  " M signoff/block-manifest.json",
+  " M signoff/characterization-envelope.json",
+  " M signoff/characterization-report.json",
+  " M signoff/characterization-report.md",
+  " M sim/bin/characterization_report.py",
+  " M sim/post-layout-whole-block/README.md",
+  " M sim/post-layout-whole-block/ir/run-ir.py",
+  " M sim/tests/test_characterization_report.py",
+  "?? sim/post-layout-whole-block/ir/bridge-check.json",
+  "?? sim/post-layout-whole-block/ir/bridge-check.py",
+  "?? sim/post-layout-whole-block/ir/collect-currents.py",
+  "?? sim/post-layout-whole-block/ir/digital-leakage.py",
+  "?? sim/post-layout-whole-block/ir/island-classification.json",
+  "?? sim/post-layout-whole-block/ir/island-classify.py",
+  "?? sim/post-layout-whole-block/ir/measured-currents.json",
+  "?? sim/post-layout-whole-block/ir/record-308.py"
+ ],
+ "tools": {
+  "klt": "0.10.14.dev1239+ga53d10ccab03",
+  "klayout": "0.30.14",
+  "ngspice_local": "ngspice-47 done",
+  "python": "3.12.3",
+  "scripts": [
+   "ir/collect-currents.py",
+   "ir/run-ir.py",
+   "ir/bridge-check.py",
+   "ir/digital-leakage.py",
+   "ir/island-classify.py",
+   "ir/record-308.py"
+  ]
+ },
+ "artifacts": [
+  "sim/post-layout-whole-block/ir/bridge-check.json",
+  "sim/post-layout-whole-block/ir/bridge-check.py",
+  "sim/post-layout-whole-block/ir/collect-currents.py",
+  "sim/post-layout-whole-block/ir/digital-leakage.py",
+  "sim/post-layout-whole-block/ir/island-classification.json",
+  "sim/post-layout-whole-block/ir/island-classify.py",
+  "sim/post-layout-whole-block/ir/measured-currents.json",
+  "sim/post-layout-whole-block/ir/record-308.py",
+  "sim/post-layout-whole-block/ir/response.measured-loads.json.gz",
+  "sim/post-layout-whole-block/ir/response.pads-only.json.gz",
+  "sim/post-layout-whole-block/ir/response.ring-loads.json.gz",
+  "sim/post-layout-whole-block/ir/run-ir.py",
+  "sim/post-layout-whole-block/ir/spec.measured-loads.json",
+  "sim/post-layout-whole-block/ir/spec.measured-loads.port.json",
+  "sim/post-layout-whole-block/ir/spec.measured-loads.w2.json",
+  "sim/post-layout-whole-block/ir/spec.pads-only.full-stack.json",
+  "sim/post-layout-whole-block/ir/spec.pads-only.json",
+  "sim/post-layout-whole-block/ir/spec.pads-only.measured.json",
+  "sim/post-layout-whole-block/ir/spec.ring-loads.json",
+  "sim/post-layout-whole-block/ir/summary.json",
+  "sim/post-layout-whole-block/ir/summary.measured-loads.json",
+  "sim/post-layout-whole-block/ir/summary.measured-loads.port.json",
+  "sim/post-layout-whole-block/ir/summary.measured-loads.w2.json",
+  "sim/post-layout-whole-block/ir/summary.pads-only.full-stack.json",
+  "sim/post-layout-whole-block/ir/summary.pads-only.measured.json"
+ ],
+ "artifact_manifest": "manifests/artifacts/post-layout-whole-block-20261201-034131-ca14b027.manifest.json",
+ "reduction": {
+  "source_record": {
+   "record_id": "20261201-034131-ca14b027",
+   "path": "sim/post-layout-whole-block/records/20261201-034131-ca14b027.json",
+   "sha256": "636a5d32492c2aa55984bb60bf3a4916e7cb1c4173cbc179f8c94a7f997c559f",
+   "status": "12 of 12 points MET",
+   "reused": "every rail current of every point (report sha256 re-verified by collect-currents.py)"
+  },
+  "inputs": {
+   "trng_whole_gds_sha256": "6738c0eb87057caf19bc6b14420a390dcce437f2a218aaf2199db4f420df6ff5",
+   "interface_json_sha256": "827e59097d9b859f804dbfb26cfd44922bbd148283d1bd6e8378c5a1a3ce8a01",
+   "trng_digital_routed_v_sha256": "9f3956848e6e75223f75bd154df905fecbb4e988593e78d1a92e347969fbf37f",
+   "flat_whole_netlist_sha256": "fb43e87e27a6254296b517408d07caab421e9a84a23fab9d0eab6b3f8841165d",
+   "program_py_sha256": "fea34efaca2baa23163773a982783e3b61815386cca5f09662b7f1b4322bc4c0",
+   "reduce_whole_block_py_sha256": "97e86e5f02d11622d9f39ca6fa10d443ca7a5403c018e77711ad5b15657242d0",
+   "measured_currents_json_sha256": "975104251d1b1731578ac6130f68b562fcc03a36f788cef6892f0090a87ff62c",
+   "summary_measured_loads_sha256": "fc557065176fe5408d2235c49e78a20fc5d8094f27858c181d88767e194971d5",
+   "summary_measured_loads_port_sha256": "00b45b4facbe2874459d0358eb1f34b5b01a7a65da35885d20918fec7f3a652b",
+   "summary_measured_loads_w2_sha256": "f04589042b02b2ce2da6188103b99deb8a66547bb54ba19a052fd61810259540",
+   "summary_pads_only_measured_sha256": "59017d560558922460225bef978dd6748614f88a1dde818eb4a318617a7eeb53",
+   "summary_pads_only_full_stack_sha256": "f3eca4ad644f35518c1dd13401d75c1b203f983efd5c7a7096d351a2582fd7cf",
+   "summary_measured_loads_full_stack_sha256": null,
+   "island_classification_sha256": "4825cc1409a24cb620eeb5eda96ffda248ae22a974218aa935e888b0c16dc5be",
+   "bridge_check_sha256": "963e33f9eeddc606a63037eb2efe078b31b9bc0c5cdc101f4f08461121a7b55f",
+   "spec_measured_loads_sha256": "891d5b464e9d5716017da21781ecd82634a81caee81768f6471aec393d115239",
+   "response_measured_loads_sha256": "21c01d0c34c1f1f313bd8bc50b2d825541908ec7087053892edbb50bf4de62ac",
+   "lef_sha256": "5de46c6f7c2cf82599b93d30a6459465f770f63c85b36182c672782219938519"
+  },
+  "program": {
+   "deck": "DR-0017 option (b) coupled deck: extracted analog partition (264 transistors, connectivity-only extract, no R/C) driving the point's gate model (2 264 primitives, one delay each); analog transistor / digital gate-level",
+   "pvt": "3 process x 4 (T, Vdd): tt/ss/ff x (-40 C, 1.62 V), (27 C, 1.80 V), (-40 C, 1.98 V), (125 C, 1.98 V); all five rails at the point's supply (klt sim corner alter)",
+   "clock": "clk 1.8 V PULSE from T0 = 320 ns, period Ts = 100 ns (10 MHz), 49.8 ns wide; rst_n released at 300 ns",
+   "stimulus": "the one directed bus program (75 cycles): ID/HT_STARTUP/STATUS reads, CTRL.EN write, 32 raw samples, STATUS/RAW_DATA/DATA/ALARM reads, 32 samples with out_ready, final STATUS; digital inputs 1.8 V PWL, 0.1 ns edges, 20 ns after each edge",
+   "ring_enable": "en1..en4 1.8 V PULSE from 5 ns, 1 us high every 2 us: duty 100 % in W1, 48.07 % in W2",
+   "windows": {
+    "w1_ns": [
+     50.0,
+     250.0
+    ],
+    "w2_ns": [
+     520.0,
+     7770.0
+    ],
+    "w1": "rings enabled, rst_n low, clk not started",
+    "w2": "every program cycle at Ts = 100 ns"
+   },
+   "sign_convention": "delivered current = -i(V<rail>) in A; vss return = +i(Vvss) in A; power = supply_v * delivered current per rail, summed over the five rails",
+   "units": {
+    "current": "A",
+    "charge": "C",
+    "power": "W"
+   },
+   "rail_voltages": "Vvdd = Vvddr1..4 = the point's supply (1.62 / 1.80 / 1.98 V); Vvss = 0",
+   "tool_pdk": {
+    "client_klt": "0.9.3.dev6234+g6c59ae56d8d5",
+    "runner_klt": "0.9.0",
+    "open_pdks": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+    "ngspice": "ngspice-47 (runner binary sha256 e12148baf532d879)",
+    "fifo_depth_and_rtl": {
+     "composed_digital_macro": "the four-word route (FIFO_DEPTH = 4, pre-#701): routed netlist layout/trng_digital/trng_digital.routed.v sha256 9f3956848e6e7522, the gate model's source (2 264 primitives) and the digital half of trng_whole",
+     "macro_gds_sha256": "c65e15818ebb0bf3 (layout/trng_whole/report.json inputs_sha256)",
+     "rtl_file_pinned_by_the_composition": "digital/rtl/trng_digital.v sha256 a29632d4b325dcf1 -- the post-#701 two-word source (FIFO_DEPTH = 2 in digital/model/params.py); the composition read only its port list (records/20261123-fifo-depth-rtl-repin.md)",
+     "rtl_git_revision": "e7dce94e",
+     "route_git_revision": "1e13a114",
+     "flat_whole_netlist_sha256": "fb43e87e27a6254296b517408d07caab421e9a84a23fab9d0eab6b3f8841165d"
+    }
+   }
+  },
+  "points": [
+   {
+    "point": "tt/-40C/1.62V",
+    "source": "grid-tt-m40C-1.62V",
+    "process": "tt",
+    "temperature_c": -40.0,
+    "temp_c": -40.0,
+    "vdd_v": 1.62,
+    "status": "MET",
+    "report_sha256": "3ca88c76915270ec5fc8eb8fb3f7a6ecf380318239f8118a1001b9d70047165b",
+    "netlist_sha256": "6ff2e8dbe0d6ccfb63c4e1d27dd055ed2931683ebf981bcee70b306d984d7dc0",
+    "remote_job_id": [
+     "klt-sim-c4aaada4b4b5"
+    ],
+    "currents_a": {
+     "vdd_w1_a": 5.9743e-05,
+     "vdd_w2_a": 3.18415e-05,
+     "vddr1_w1_a": 6.77349e-06,
+     "vddr1_w2_a": 3.26041e-06,
+     "vddr2_w1_a": 7.03889e-06,
+     "vddr2_w2_a": 3.38677e-06,
+     "vddr3_w1_a": 7.31049e-06,
+     "vddr3_w2_a": 3.51543e-06,
+     "vddr4_w1_a": 7.58282e-06,
+     "vddr4_w2_a": 3.64774e-06,
+     "vss_w2_return_a": 4.56492e-05
+    },
+    "sum_w1_a": 8.844869e-05,
+    "sum_w2_a": 4.5651850000000006e-05,
+    "return_minus_sum_w2_a": -2.6500000000024226e-09,
+    "p_w1_w": 0.00014328687780000002,
+    "p_w2_w": 7.395599700000002e-05,
+    "ts20us": {
+     "analog_and_digital_idle_uw": 143.2868778,
+     "sampler_clock_term_bound_uw": 0.025296623190000013,
+     "digital_leakage_liberty_uw": 0.0104420244456,
+     "digital_switching_uw": null,
+     "measured_total_uw": 143.31217442319002,
+     "verdict": "pass_measured_terms_only",
+     "digital_leakage_liberty_view": "tt_025C_1v80",
+     "digital_leakage_note": "25 C view for the -40 C point (Liberty has no -40 C tt view)"
+    }
+   },
+   {
+    "point": "ss/-40C/1.62V",
+    "source": "grid-ss-m40C-1.62V",
+    "process": "ss",
+    "temperature_c": -40.0,
+    "temp_c": -40.0,
+    "vdd_v": 1.62,
+    "status": "MET",
+    "report_sha256": "747b589b9521184a57e9789010e718e48bc97ba900f848739ecdd9ebf3510582",
+    "netlist_sha256": "f9959d0f057c3f883d475c230c276b0de73b5944e5ca669bdeed942e24007d1f",
+    "remote_job_id": [
+     "klt-sim-19b31624b9e1"
+    ],
+    "currents_a": {
+     "vdd_w1_a": 4.62742e-05,
+     "vdd_w2_a": 2.5027e-05,
+     "vddr1_w1_a": 5.39584e-06,
+     "vddr1_w2_a": 2.59631e-06,
+     "vddr2_w1_a": 5.59835e-06,
+     "vddr2_w2_a": 2.70308e-06,
+     "vddr3_w1_a": 5.81308e-06,
+     "vddr3_w2_a": 2.79687e-06,
+     "vddr4_w1_a": 6.02325e-06,
+     "vddr4_w2_a": 2.90308e-06,
+     "vss_w2_return_a": 3.6024e-05
+    },
+    "sum_w1_a": 6.910472e-05,
+    "sum_w2_a": 3.602634e-05,
+    "return_minus_sum_w2_a": -2.340000000001065e-09,
+    "p_w1_w": 0.00011194964640000001,
+    "p_w2_w": 5.836267080000001e-05,
+    "ts20us": {
+     "analog_and_digital_idle_uw": 111.9496464,
+     "sampler_clock_term_bound_uw": 0.022542235686000008,
+     "digital_leakage_liberty_uw": 0.004932433595599999,
+     "digital_switching_uw": null,
+     "measured_total_uw": 111.97218863568601,
+     "verdict": "pass_measured_terms_only",
+     "digital_leakage_liberty_view": "ss_n40C_1v76",
+     "digital_leakage_note": null
+    }
+   },
+   {
+    "point": "ff/-40C/1.62V",
+    "source": "grid-ff-m40C-1.62V",
+    "process": "ff",
+    "temperature_c": -40.0,
+    "temp_c": -40.0,
+    "vdd_v": 1.62,
+    "status": "MET",
+    "report_sha256": "ff922fe96f97f6355b4936d6b1135fafd520b5222dd1ae443d6f8fa8980e225f",
+    "netlist_sha256": "45822f31ee87d6f4f48f99f63eb7a92fc3dce89f6b2f50f3d3fa4909e91e1b35",
+    "remote_job_id": [
+     "klt-sim-5f4f2c65148e"
+    ],
+    "currents_a": {
+     "vdd_w1_a": 7.602e-05,
+     "vdd_w2_a": 4.05032e-05,
+     "vddr1_w1_a": 8.50881e-06,
+     "vddr1_w2_a": 4.09861e-06,
+     "vddr2_w1_a": 8.84225e-06,
+     "vddr2_w2_a": 4.25543e-06,
+     "vddr3_w1_a": 9.17555e-06,
+     "vddr3_w2_a": 4.41162e-06,
+     "vddr4_w1_a": 9.51609e-06,
+     "vddr4_w2_a": 4.57598e-06,
+     "vss_w2_return_a": 5.78423e-05
+    },
+    "sum_w1_a": 0.0001120627,
+    "sum_w2_a": 5.784484e-05,
+    "return_minus_sum_w2_a": -2.5400000000015037e-09,
+    "p_w1_w": 0.000181541574,
+    "p_w2_w": 9.370864080000001e-05,
+    "ts20us": {
+     "analog_and_digital_idle_uw": 181.541574,
+     "sampler_clock_term_bound_uw": 0.03207912660000005,
+     "digital_leakage_liberty_uw": 0.016068745238699996,
+     "digital_switching_uw": null,
+     "measured_total_uw": 181.57365312660002,
+     "verdict": "pass_measured_terms_only",
+     "digital_leakage_liberty_view": "ff_n40C_1v95",
+     "digital_leakage_note": null
+    }
+   },
+   {
+    "point": "tt/27C/1.80V",
+    "source": "grid-tt-27C-1.80V",
+    "process": "tt",
+    "temperature_c": 27.0,
+    "temp_c": 27.0,
+    "vdd_v": 1.8,
+    "status": "MET",
+    "report_sha256": "2feaaaaebfaf7893f77b51c33abfdc05afaee1b6debc65c63455d269932cb619",
+    "netlist_sha256": "4783527500aae110a8fc0495e3d3e9f901eeba86076df2e6276d86489991a055",
+    "remote_job_id": [
+     "klt-sim-eb10483d8477"
+    ],
+    "currents_a": {
+     "vdd_w1_a": 0.00010965,
+     "vdd_w2_a": 5.9087e-05,
+     "vddr1_w1_a": 1.2198e-05,
+     "vddr1_w2_a": 5.86967e-06,
+     "vddr2_w1_a": 1.27809e-05,
+     "vddr2_w2_a": 6.14387e-06,
+     "vddr3_w1_a": 1.33574e-05,
+     "vddr3_w2_a": 6.41933e-06,
+     "vddr4_w1_a": 1.39348e-05,
+     "vddr4_w2_a": 6.69698e-06,
+     "vss_w2_return_a": 8.42144e-05
+    },
+    "sum_w1_a": 0.0001619211,
+    "sum_w2_a": 8.421685e-05,
+    "return_minus_sum_w2_a": -2.4499999999952077e-09,
+    "p_w1_w": 0.00029145798,
+    "p_w2_w": 0.00015159033,
+    "ts20us": {
+     "analog_and_digital_idle_uw": 291.45798,
+     "sampler_clock_term_bound_uw": 0.057404204999999965,
+     "digital_leakage_liberty_uw": 0.0104420244456,
+     "digital_switching_uw": null,
+     "measured_total_uw": 291.51538420500003,
+     "verdict": "pass_measured_terms_only",
+     "digital_leakage_liberty_view": "tt_025C_1v80",
+     "digital_leakage_note": "25 C view for the -40 C point (Liberty has no -40 C tt view)"
+    }
+   },
+   {
+    "point": "ss/27C/1.80V",
+    "source": "grid-ss-27C-1.80V",
+    "process": "ss",
+    "temperature_c": 27.0,
+    "temp_c": 27.0,
+    "vdd_v": 1.8,
+    "status": "MET",
+    "report_sha256": "e00eaa6f2881b70775218877653d7667ddba5b733f9581e29ab06c6351f2c55e",
+    "netlist_sha256": "d25d3b03001da95a521ec16bb67b5454af10175a9af275d4e92e3dc08dad231a",
+    "remote_job_id": [
+     "klt-sim-71c50fc56d39"
+    ],
+    "currents_a": {
+     "vdd_w1_a": 8.35364e-05,
+     "vdd_w2_a": 4.46803e-05,
+     "vddr1_w1_a": 9.55093e-06,
+     "vddr1_w2_a": 4.5961e-06,
+     "vddr2_w1_a": 1.003e-05,
+     "vddr2_w2_a": 4.82406e-06,
+     "vddr3_w1_a": 1.05018e-05,
+     "vddr3_w2_a": 5.0519e-06,
+     "vddr4_w1_a": 1.09715e-05,
+     "vddr4_w2_a": 5.27733e-06,
+     "vss_w2_return_a": 6.44274e-05
+    },
+    "sum_w1_a": 0.00012459063,
+    "sum_w2_a": 6.442969e-05,
+    "return_minus_sum_w2_a": -2.2899999999975674e-09,
+    "p_w1_w": 0.000224263134,
+    "p_w2_w": 0.00011597344199999999,
+    "ts20us": {
+     "analog_and_digital_idle_uw": 224.263134,
+     "sampler_clock_term_bound_uw": 0.04071917268,
+     "digital_leakage_liberty_uw": 0.004932433595599999,
+     "digital_switching_uw": null,
+     "measured_total_uw": 224.30385317268,
+     "verdict": "pass_measured_terms_only",
+     "digital_leakage_liberty_view": "ss_n40C_1v76",
+     "digital_leakage_note": null
+    }
+   },
+   {
+    "point": "ff/27C/1.80V",
+    "source": "grid-ff-27C-1.80V",
+    "process": "ff",
+    "temperature_c": 27.0,
+    "temp_c": 27.0,
+    "vdd_v": 1.8,
+    "status": "MET",
+    "report_sha256": "702030cb61d57c4e79358854b18fa5661c5a30a752d1fbacb6716b836e41179f",
+    "netlist_sha256": "477564a1f8f13f4353646a81cf043f09c11c6b821eb227e92d4c086dc5f10eef",
+    "remote_job_id": [
+     "klt-sim-d9aa18a6ac22"
+    ],
+    "currents_a": {
+     "vdd_w1_a": 0.000143552,
+     "vdd_w2_a": 7.63218e-05,
+     "vddr1_w1_a": 1.54882e-05,
+     "vddr1_w2_a": 7.45051e-06,
+     "vddr2_w1_a": 1.61831e-05,
+     "vddr2_w2_a": 7.77777e-06,
+     "vddr3_w1_a": 1.68671e-05,
+     "vddr3_w2_a": 8.10665e-06,
+     "vddr4_w1_a": 1.75529e-05,
+     "vddr4_w2_a": 8.43435e-06,
+     "vss_w2_return_a": 0.000108089
+    },
+    "sum_w1_a": 0.0002096433,
+    "sum_w2_a": 0.00010809108,
+    "return_minus_sum_w2_a": -2.0799999999964293e-09,
+    "p_w1_w": 0.00037735793999999997,
+    "p_w2_w": 0.000194563944,
+    "ts20us": {
+     "analog_and_digital_idle_uw": 377.35794,
+     "sampler_clock_term_bound_uw": 0.06584718239999998,
+     "digital_leakage_liberty_uw": 0.016068745238699996,
+     "digital_switching_uw": null,
+     "measured_total_uw": 377.42378718239996,
+     "verdict": "pass_measured_terms_only",
+     "digital_leakage_liberty_view": "ff_n40C_1v95",
+     "digital_leakage_note": null
+    }
+   },
+   {
+    "point": "tt/-40C/1.98V",
+    "source": "grid-tt-m40C-1.98V",
+    "process": "tt",
+    "temperature_c": -40.0,
+    "temp_c": -40.0,
+    "vdd_v": 1.98,
+    "status": "MET",
+    "report_sha256": "9043c5d877d9a6596aea9b01ea43b2f4a0c505ab7e04ce3a1c3ac56de8465d28",
+    "netlist_sha256": "1ea378e7fd09b9449d91a541a396e6efba4858546b62d59eb24b06952ce59b89",
+    "remote_job_id": [
+     "klt-sim-92eee9da4999"
+    ],
+    "currents_a": {
+     "vdd_w1_a": 0.00016299,
+     "vdd_w2_a": 8.75055e-05,
+     "vddr1_w1_a": 1.88662e-05,
+     "vddr1_w2_a": 9.06562e-06,
+     "vddr2_w1_a": 1.95799e-05,
+     "vddr2_w2_a": 9.40944e-06,
+     "vddr3_w1_a": 2.03117e-05,
+     "vddr3_w2_a": 9.76198e-06,
+     "vddr4_w1_a": 2.10659e-05,
+     "vddr4_w2_a": 1.01262e-05,
+     "vss_w2_return_a": 0.000125866
+    },
+    "sum_w1_a": 0.0002428137,
+    "sum_w2_a": 0.00012586874,
+    "return_minus_sum_w2_a": -2.7400000000019423e-09,
+    "p_w1_w": 0.000480771126,
+    "p_w2_w": 0.0002492201052,
+    "ts20us": {
+     "analog_and_digital_idle_uw": 480.771126,
+     "sampler_clock_term_bound_uw": 0.09064644929999992,
+     "digital_leakage_liberty_uw": 0.0104420244456,
+     "digital_switching_uw": null,
+     "measured_total_uw": 480.8617724493,
+     "verdict": "pass_measured_terms_only",
+     "digital_leakage_liberty_view": "tt_025C_1v80",
+     "digital_leakage_note": "25 C view for the -40 C point (Liberty has no -40 C tt view)"
+    }
+   },
+   {
+    "point": "ss/-40C/1.98V",
+    "source": "grid-ss-m40C-1.98V",
+    "process": "ss",
+    "temperature_c": -40.0,
+    "temp_c": -40.0,
+    "vdd_v": 1.98,
+    "status": "MET",
+    "report_sha256": "88779f8fed2644e410d317b4e377055603b7a0cddfb281763aa2c7f4ed6dc386",
+    "netlist_sha256": "467490c1cef2cca721e9cd1be9c9b827fcf6425330bd0664f1af4d1c0f00f20c",
+    "remote_job_id": [
+     "klt-sim-11b4fa51fa8b"
+    ],
+    "currents_a": {
+     "vdd_w1_a": 0.00013174,
+     "vdd_w2_a": 6.9561e-05,
+     "vddr1_w1_a": 1.55618e-05,
+     "vddr1_w2_a": 7.48361e-06,
+     "vddr2_w1_a": 1.60311e-05,
+     "vddr2_w2_a": 7.7112e-06,
+     "vddr3_w1_a": 1.65643e-05,
+     "vddr3_w2_a": 7.96026e-06,
+     "vddr4_w1_a": 1.71396e-05,
+     "vddr4_w2_a": 8.23962e-06,
+     "vss_w2_return_a": 0.000100953
+    },
+    "sum_w1_a": 0.00019703680000000002,
+    "sum_w2_a": 0.00010095568999999999,
+    "return_minus_sum_w2_a": -2.6899999999984445e-09,
+    "p_w1_w": 0.00039013286400000003,
+    "p_w2_w": 0.0001998922662,
+    "ts20us": {
+     "analog_and_digital_idle_uw": 390.13286400000004,
+     "sampler_clock_term_bound_uw": 0.06171246179999985,
+     "digital_leakage_liberty_uw": 0.004932433595599999,
+     "digital_switching_uw": null,
+     "measured_total_uw": 390.1945764618,
+     "verdict": "pass_measured_terms_only",
+     "digital_leakage_liberty_view": "ss_n40C_1v76",
+     "digital_leakage_note": null
+    }
+   },
+   {
+    "point": "ff/-40C/1.98V",
+    "source": "grid-ff-m40C-1.98V",
+    "process": "ff",
+    "temperature_c": -40.0,
+    "temp_c": -40.0,
+    "vdd_v": 1.98,
+    "status": "MET",
+    "report_sha256": "9261c3d19a0cb76c98918f84cfcb31accd2d205380584a721748a8f874c0253b",
+    "netlist_sha256": "3256c614b537930f120a1c27297e704eff022795b2b5a3ba6ec0684b2dbb69bb",
+    "remote_job_id": [
+     "klt-sim-e047cf3886af"
+    ],
+    "currents_a": {
+     "vdd_w1_a": 0.000206685,
+     "vdd_w2_a": 0.00010937,
+     "vddr1_w1_a": 2.31663e-05,
+     "vddr1_w2_a": 1.1135e-05,
+     "vddr2_w1_a": 2.40616e-05,
+     "vddr2_w2_a": 1.15656e-05,
+     "vddr3_w1_a": 2.49584e-05,
+     "vddr3_w2_a": 1.19879e-05,
+     "vddr4_w1_a": 2.58573e-05,
+     "vddr4_w2_a": 1.24282e-05,
+     "vss_w2_return_a": 0.000156484
+    },
+    "sum_w1_a": 0.0003047286,
+    "sum_w2_a": 0.0001564867,
+    "return_minus_sum_w2_a": -2.699999999999144e-09,
+    "p_w1_w": 0.000603362628,
+    "p_w2_w": 0.000309843666,
+    "ts20us": {
+     "analog_and_digital_idle_uw": 603.362628,
+     "sampler_clock_term_bound_uw": 0.09916355295000001,
+     "digital_leakage_liberty_uw": 0.016068745238699996,
+     "digital_switching_uw": null,
+     "measured_total_uw": 603.46179155295,
+     "verdict": "fail",
+     "digital_leakage_liberty_view": "ff_n40C_1v95",
+     "digital_leakage_note": null
+    }
+   },
+   {
+    "point": "tt/125C/1.98V",
+    "source": "grid-tt-125C-1.98V",
+    "process": "tt",
+    "temperature_c": 125.0,
+    "temp_c": 125.0,
+    "vdd_v": 1.98,
+    "status": "MET",
+    "report_sha256": "4de4e762471a816fd3e46b394ce948cb1940737f8d385b6c3a59ab77af6b2761",
+    "netlist_sha256": "e9ae561ace40df88ec1a5a1738a4840732e659bc5ef508e1ca55f6ef3c5c0107",
+    "remote_job_id": [
+     "klt-sim-9e6c5984a099"
+    ],
+    "currents_a": {
+     "vdd_w1_a": 0.00018453,
+     "vdd_w2_a": 0.000100509,
+     "vddr1_w1_a": 1.83793e-05,
+     "vddr1_w2_a": 8.85263e-06,
+     "vddr2_w1_a": 1.94431e-05,
+     "vddr2_w2_a": 9.36421e-06,
+     "vddr3_w1_a": 2.04937e-05,
+     "vddr3_w2_a": 9.86414e-06,
+     "vddr4_w1_a": 2.15188e-05,
+     "vddr4_w2_a": 1.03611e-05,
+     "vss_w2_return_a": 0.000138948
+    },
+    "sum_w1_a": 0.0002643649,
+    "sum_w2_a": 0.00013895107999999998,
+    "return_minus_sum_w2_a": -3.079999999971517e-09,
+    "p_w1_w": 0.000523442502,
+    "p_w2_w": 0.00027512313839999996,
+    "ts20us": {
+     "analog_and_digital_idle_uw": 523.442502,
+     "sampler_clock_term_bound_uw": 0.11687374709999993,
+     "digital_leakage_liberty_uw": 3.2308965518790003,
+     "digital_switching_uw": null,
+     "measured_total_uw": 523.5593757471,
+     "verdict": "fail",
+     "digital_leakage_liberty_view": "tt_100C_1v80",
+     "digital_leakage_note": "100 C view, a LOWER bound for 125 C"
+    }
+   },
+   {
+    "point": "ss/125C/1.98V",
+    "source": "grid-ss-125C-1.98V",
+    "process": "ss",
+    "temperature_c": 125.0,
+    "temp_c": 125.0,
+    "vdd_v": 1.98,
+    "status": "MET",
+    "report_sha256": "854c30a34cd47c8d79ce9b4ed65911638c2009bb17beafa887f2c3160e9abfe9",
+    "netlist_sha256": "f7c4b074caa0ff96e0e1d4fd81253cc61d8b9dc660584e1adf9e95779094506d",
+    "remote_job_id": [
+     "klt-sim-05b2252fda9a"
+    ],
+    "currents_a": {
+     "vdd_w1_a": 0.000139834,
+     "vdd_w2_a": 7.56615e-05,
+     "vddr1_w1_a": 1.44364e-05,
+     "vddr1_w2_a": 6.94645e-06,
+     "vddr2_w1_a": 1.5336e-05,
+     "vddr2_w2_a": 7.37779e-06,
+     "vddr3_w1_a": 1.62043e-05,
+     "vddr3_w2_a": 7.79334e-06,
+     "vddr4_w1_a": 1.70508e-05,
+     "vddr4_w2_a": 8.19339e-06,
+     "vss_w2_return_a": 0.00010597
+    },
+    "sum_w1_a": 0.0002028615,
+    "sum_w2_a": 0.00010597247,
+    "return_minus_sum_w2_a": -2.469999999996607e-09,
+    "p_w1_w": 0.00040166576999999996,
+    "p_w2_w": 0.0002098254906,
+    "ts20us": {
+     "analog_and_digital_idle_uw": 401.66576999999995,
+     "sampler_clock_term_bound_uw": 0.08358863237999993,
+     "digital_leakage_liberty_uw": 14.517772280677002,
+     "digital_switching_uw": null,
+     "measured_total_uw": 401.74935863237994,
+     "verdict": "pass_measured_terms_only",
+     "digital_leakage_liberty_view": "ss_100C_1v60",
+     "digital_leakage_note": "100 C view, a LOWER bound for 125 C"
+    }
+   },
+   {
+    "point": "ff/125C/1.98V",
+    "source": "grid-ff-125C-1.98V",
+    "process": "ff",
+    "temperature_c": 125.0,
+    "temp_c": 125.0,
+    "vdd_v": 1.98,
+    "status": "MET",
+    "report_sha256": "468bd0129b926257e021ea0259e4b1886e5fc2d1b8c14ec5e8dcb4b9f746034f",
+    "netlist_sha256": "fb43e87e27a6254296b517408d07caab421e9a84a23fab9d0eab6b3f8841165d",
+    "remote_job_id": [
+     "klt-sim-29f18b13584b"
+    ],
+    "currents_a": {
+     "vdd_w1_a": 0.000237943,
+     "vdd_w2_a": 0.000137291,
+     "vddr1_w1_a": 2.27989e-05,
+     "vddr1_w2_a": 1.10901e-05,
+     "vddr2_w1_a": 2.40065e-05,
+     "vddr2_w2_a": 1.16657e-05,
+     "vddr3_w1_a": 2.52131e-05,
+     "vddr3_w2_a": 1.22441e-05,
+     "vddr4_w1_a": 2.64171e-05,
+     "vddr4_w2_a": 1.28224e-05,
+     "vss_w2_return_a": 0.000185111
+    },
+    "sum_w1_a": 0.0003363786,
+    "sum_w2_a": 0.0001851133,
+    "return_minus_sum_w2_a": -2.299999999998267e-09,
+    "p_w1_w": 0.000666029628,
+    "p_w2_w": 0.00036652433400000004,
+    "ts20us": {
+     "analog_and_digital_idle_uw": 666.029628,
+     "sampler_clock_term_bound_uw": 0.22682681900999993,
+     "digital_leakage_liberty_uw": 27.455295925651004,
+     "digital_switching_uw": null,
+     "measured_total_uw": 666.2564548190101,
+     "verdict": "fail",
+     "digital_leakage_liberty_view": "ff_100C_1v95",
+     "digital_leakage_note": "100 C view, a LOWER bound for 125 C"
+    }
+   }
+  ],
+  "worst_current_point": {
+   "w1": "ff/125C/1.98V",
+   "w2": "ff/125C/1.98V"
+  },
+  "ground_return": {
+   "measured": "i_vss_w2 = +i(Vvss) over W2 at every point",
+   "return_minus_rail_sum_w2_a_range": [
+    -3.079999999971517e-09,
+    -2.0799999999964293e-09
+   ],
+   "relative": "0.001 to 0.006 % of the W2 rail sum at every point (-2.0 to -3.1 nA); the W1 return was not measured"
+  },
+  "sampler_vs_digital": {
+   "vdd_current_is": "the sampler's transistor-level current: the gate model has no supply terminal",
+   "bridge_check": {
+    "adc_bridge_input_current_a": 0.0,
+    "adc_bridge_card": "adc_bridge(in_low=0.99 in_high=0.99) at 1.98 V DC",
+    "dac_bridge_driver_charge_c": 0.0,
+    "dac_bridge_card": "dac_bridge(out_low=0 out_high=1.98 out_undef=0.99 t_rise=1e-10 t_fall=1e-10), 0/1 square wave over 300 ns into an open port",
+    "engine": "ngspice-47 done",
+    "conclusion": "the gate model has no supply terminal and its bridges draw no current from the sampler's supply nets: i_vdd (W1, W2) of record 20261201-034131-ca14b027 is the sampler's transistor-level current; no digital switching current is in it"
+   },
+   "digital_delta_i_a_is_not_switching": "I_vdd[W2] - I_vdd[W1] is negative at every point because the sampler follows the ring duty (rings' W2/W1 = 0.4806..0.4858) and its clocked DFFs run at 10 MHz only in W2",
+   "digital_leakage_liberty": {
+    "netlist": "layout/trng_digital/trng_digital.routed.v",
+    "netlist_sha256": "9f3956848e6e75223f75bd154df905fecbb4e988593e78d1a92e347969fbf37f",
+    "instance_count": 2321,
+    "cell_types": 64,
+    "level": "Liberty cell_leakage_power summed over the routed netlist's instances (static, state-independent)",
+    "views": {
+     "ff_n40C_1v95": {
+      "liberty_sha256": "fb61d91c55a7f85b1989e8149d040b13ba5e7f5478f5bf0c3c16c5da30720139",
+      "leakage_nw": 16.068745238699996,
+      "unit_scale_to_nw": 1.0,
+      "temperature_c": -40.0,
+      "vdd_v": 1.95
+     },
+     "ff_100C_1v95": {
+      "liberty_sha256": "15c9ccefec536ff35d694314af5812e7c03b4e5a356ec8ea28f2e40bbeec04e7",
+      "leakage_nw": 27455.295925651004,
+      "unit_scale_to_nw": 1.0,
+      "temperature_c": 100.0,
+      "vdd_v": 1.95
+     },
+     "tt_025C_1v80": {
+      "liberty_sha256": "8e78e14442062dba34d414fca6490b2f6b96038d4510d1438ca44fee31487135",
+      "leakage_nw": 10.442024445600001,
+      "unit_scale_to_nw": 1.0,
+      "temperature_c": 25.0,
+      "vdd_v": 1.8
+     },
+     "tt_100C_1v80": {
+      "liberty_sha256": "7c6b9fc62d7e83b8317cdca883d79107d8f2ff1061b04519fda7d3088560015b",
+      "leakage_nw": 3230.896551879,
+      "unit_scale_to_nw": 1.0,
+      "temperature_c": 100.0,
+      "vdd_v": 1.8
+     },
+     "ss_n40C_1v76": {
+      "liberty_sha256": "f4f16d4f7040623afb60d0480a035e4128c5c1212361ae3bd13c3a52d9692a84",
+      "leakage_nw": 4.932433595599999,
+      "unit_scale_to_nw": 1.0,
+      "temperature_c": -40.0,
+      "vdd_v": 1.76
+     },
+     "ss_100C_1v60": {
+      "liberty_sha256": "9b24f0db3967ac67b4cae1f74bb480fd47922d18d0ed577e3c121739b412c361",
+      "leakage_nw": 14517.772280677002,
+      "unit_scale_to_nw": 1.0,
+      "temperature_c": 100.0,
+      "vdd_v": 1.6
+     }
+    }
+   },
+   "digital_switching_power": {
+    "measured": false,
+    "value_w": null,
+    "reason": "no transistor-level digital transient exists (flat whole-block probe timed out, records/20261106b-rate-probe-repinned-timeout.md); the gate model draws no supply current; a Liberty activity estimate would be gate-level evidence and is not made here"
+   }
+  },
+  "active_power": {
+   "target": "< 500 uW active at Ts = 20 us with rings enabled (README row 8; DR-0021 keeps the target)",
+   "basis": "analog + digital-idle term = Vdd x sum of the five rails' W1 currents (rings enabled, clk stopped); sampler clock term bounded from W2 at 50 kHz; digital leakage = Liberty sum (gate-level); digital switching NOT included (unmeasured) -- the measured total is a LOWER bound on the true total",
+   "worst_measured_uw": 666.2564548190101,
+   "worst_point": "ff/125C/1.98V",
+   "active_power_uw": 666.2564548190101,
+   "verdict": "unmet",
+   "failing_points": [
+    "ff/-40C/1.98V",
+    "tt/125C/1.98V",
+    "ff/125C/1.98V"
+   ],
+   "missing_terms": [
+    "digital switching power at 50 kHz (unmeasured)",
+    "125 C digital leakage (100 C Liberty view, lower bound)",
+    "sampler clock term at 50 kHz (bounded, not measured)",
+    "W1 ground return (not measured)"
+   ],
+   "program_kept_separate": "the W2 figures (Ts = 100 ns, 48.1 % ring duty) are the directed program's own and are not the operating point"
+  },
+  "ir": {
+   "scope": "klt power on layout/trng_whole/trng_whole.gds (sha256 above), top trng_whole; PARTIAL: no via cut counting, no device bodies, static loads; met1-met5 model omits li1/mcon",
+   "load_case": {
+    "point": "ff/125C/1.98V",
+    "source": "grid-ff-125C-1.98V",
+    "process": "ff",
+    "temperature_c": 125.0,
+    "supply_v": 1.98,
+    "window": "w1",
+    "window_definition": "rings enabled, rst_n low, clk not started (50-250 ns)",
+    "status": "measured loads, no digital load",
+    "report_sha256": "468bd0129b926257e021ea0259e4b1886e5fc2d1b8c14ec5e8dcb4b9f746034f",
+    "netlist_sha256": "fb43e87e27a6254296b517408d07caab421e9a84a23fab9d0eab6b3f8841165d",
+    "remote_job_id": [
+     "klt-sim-29f18b13584b"
+    ],
+    "record_id": "20261201-034131-ca14b027"
+   },
+   "measured_loads_met1_5": {
+    "spec": {
+     "path": "spec.measured-loads.json",
+     "sha256": "891d5b464e9d5716017da21781ecd82634a81caee81768f6471aec393d115239"
+    },
+    "klt_version": "0.10.14.dev1239+ga53d10ccab03",
+    "klt_status": "pass_partial",
+    "node_count": 11748,
+    "edge_count": 20291,
+    "island_count": 18,
+    "worst_case_droop_mv": 28.018128424,
+    "nets": [
+     {
+      "net": "vdd",
+      "pad_count": 1,
+      "instance_count": 16,
+      "current_a": 0.000237943,
+      "solved_island_count": 1,
+      "unsolved_island_count": 12,
+      "worst_case_droop_mv": 21.200029027,
+      "worst_case_node": {
+       "net": "vdd",
+       "island_id": "vdd#0",
+       "node_id": "n761",
+       "layer": "met1",
+       "x_um": 304.0225,
+       "y_um": 274.42,
+       "voltage_v": 1.958799971,
+       "droop_mv": 21.200029027
+      },
+      "islands": [
+       {
+        "island_id": "vdd#0",
+        "solved": true,
+        "unsolved_reason": null,
+        "current_a": 0.000237943,
+        "pad_current_a": 0.000237943,
+        "worst_case_droop_mv": 21.200029027,
+        "worst_case_node_id": "n761"
+       },
+       {
+        "island_id": "vdd#1",
+        "solved": false,
+        "unsolved_reason": "no_pad",
+        "current_a": 0.0,
+        "pad_current_a": null,
+        "worst_case_droop_mv": null,
+        "worst_case_node_id": null
+       },
+       {
+        "island_id": "vdd#2",
+        "solved": false,
+        "unsolved_reason": "no_pad",
+        "current_a": 0.0,
+        "pad_current_a": null,
+        "worst_case_droop_mv": null,
+        "worst_case_node_id": null
+       },
+       {
+        "island_id": "vdd#3",
+        "solved": false,
+        "unsolved_reason": "no_pad",
+        "current_a": 0.0,
+        "pad_current_a": null,
+        "worst_case_droop_mv": null,
+        "worst_case_node_id": null
+       },
+       {
+        "island_id": "vdd#4",
+        "solved": false,
+        "unsolved_reason": "no_pad",
+        "current_a": 0.0,
+        "pad_current_a": null,
+        "worst_case_droop_mv": null,
+        "worst_case_node_id": null
+       },
+       {
+        "island_id": "vdd#5",
+        "solved": false,
+        "unsolved_reason": "no_pad",
+        "current_a": 0.0,
+        "pad_current_a": null,
+        "worst_case_droop_mv": null,
+        "worst_case_node_id": null
+       },
+       {
+        "island_id": "vdd#6",
+        "solved": false,
+        "unsolved_reason": "no_pad",
+        "current_a": 0.0,
+        "pad_current_a": null,
+        "worst_case_droop_mv": null,
+        "worst_case_node_id": null
+       },
+       {
+        "island_id": "vdd#7",
+        "solved": false,
+        "unsolved_reason": "no_pad",
+        "current_a": 0.0,
+        "pad_current_a": null,
+        "worst_case_droop_mv": null,
+        "worst_case_node_id": null
+       },
+       {
+        "island_id": "vdd#8",
+        "solved": false,
+        "unsolved_reason": "no_pad",
+        "current_a": 0.0,
+        "pad_current_a": null,
+        "worst_case_droop_mv": null,
+        "worst_case_node_id": null
+       },
+       {
+        "island_id": "vdd#9",
+        "solved": false,
+        "unsolved_reason": "no_pad",
+        "current_a": 0.0,
+        "pad_current_a": null,
+        "worst_case_droop_mv": null,
+        "worst_case_node_id": null
+       },
+       {
+        "island_id": "vdd#10",
+        "solved": false,
+        "unsolved_reason": "no_pad",
+        "current_a": 0.0,
+        "pad_current_a": null,
+        "worst_case_droop_mv": null,
+        "worst_case_node_id": null
+       },
+       {
+        "island_id": "vdd#11",
+        "solved": false,
+        "unsolved_reason": "no_pad",
+        "current_a": 0.0,
+        "pad_current_a": null,
+        "worst_case_droop_mv": null,
+        "worst_case_node_id": null
+       },
+       {
+        "island_id": "vdd#12",
+        "solved": false,
+        "unsolved_reason": "no_pad",
+        "current_a": 0.0,
+        "pad_current_a": null,
+        "worst_case_droop_mv": null,
+        "worst_case_node_id": null
+       }
+      ]
+     },
+     {
+      "net": "vddr1",
+      "pad_count": 1,
+      "instance_count": 1,
+      "current_a": 2.27989e-05,
+      "solved_island_count": 1,
+      "unsolved_island_count": 0,
+      "worst_case_droop_mv": 0.389208886,
+      "worst_case_node": {
+       "net": "vddr1",
+       "island_id": "vddr1#0",
+       "node_id": "n215",
+       "layer": "met1",
+       "x_um": 310.8725,
+       "y_um": 295.8675,
+       "voltage_v": 1.979610791,
+       "droop_mv": 0.389208886
+      },
+      "islands": [
+       {
+        "island_id": "vddr1#0",
+        "solved": true,
+        "unsolved_reason": null,
+        "current_a": 2.27989e-05,
+        "pad_current_a": 2.27989e-05,
+        "worst_case_droop_mv": 0.389208886,
+        "worst_case_node_id": "n215"
+       }
+      ]
+     },
+     {
+      "net": "vddr2",
+      "pad_count": 1,
+      "instance_count": 1,
+      "current_a": 2.40065e-05,
+      "solved_island_count": 1,
+      "unsolved_island_count": 0,
+      "worst_case_droop_mv": 0.415119846,
+      "worst_case_node": {
+       "net": "vddr2",
+       "island_id": "vddr2#0",
+       "node_id": "n215",
+       "layer": "met1",
+       "x_um": 255.5725,
+       "y_um": 295.8675,
+       "voltage_v": 1.97958488,
+       "droop_mv": 0.415119846
+      },
+      "islands": [
+       {
+        "island_id": "vddr2#0",
+        "solved": true,
+        "unsolved_reason": null,
+        "current_a": 2.40065e-05,
+        "pad_current_a": 2.40065e-05,
+        "worst_case_droop_mv": 0.415119846,
+        "worst_case_node_id": "n215"
+       }
+      ]
+     },
+     {
+      "net": "vddr3",
+      "pad_count": 1,
+      "instance_count": 1,
+      "current_a": 2.52131e-05,
+      "solved_island_count": 1,
+      "unsolved_island_count": 0,
+      "worst_case_droop_mv": 0.373785853,
+      "worst_case_node": {
+       "net": "vddr3",
+       "island_id": "vddr3#0",
+       "node_id": "n275",
+       "layer": "met1",
+       "x_um": 198.505,
+       "y_um": 296.885,
+       "voltage_v": 1.979626214,
+       "droop_mv": 0.373785853
+      },
+      "islands": [
+       {
+        "island_id": "vddr3#0",
+        "solved": true,
+        "unsolved_reason": null,
+        "current_a": 2.52131e-05,
+        "pad_current_a": 2.52131e-05,
+        "worst_case_droop_mv": 0.373785853,
+        "worst_case_node_id": "n275"
+       }
+      ]
+     },
+     {
+      "net": "vddr4",
+      "pad_count": 1,
+      "instance_count": 1,
+      "current_a": 2.64171e-05,
+      "solved_island_count": 1,
+      "unsolved_island_count": 0,
+      "worst_case_droop_mv": 0.468458489,
+      "worst_case_node": {
+       "net": "vddr4",
+       "island_id": "vddr4#0",
+       "node_id": "n215",
+       "layer": "met1",
+       "x_um": 144.9725,
+       "y_um": 295.8675,
+       "voltage_v": 1.979531542,
+       "droop_mv": 0.468458489
+      },
+      "islands": [
+       {
+        "island_id": "vddr4#0",
+        "solved": true,
+        "unsolved_reason": null,
+        "current_a": 2.64171e-05,
+        "pad_current_a": 2.64171e-05,
+        "worst_case_droop_mv": 0.468458489,
+        "worst_case_node_id": "n215"
+       }
+      ]
+     },
+     {
+      "net": "vss",
+      "pad_count": 1,
+      "instance_count": 20,
+      "current_a": 0.0003363786,
+      "solved_island_count": 1,
+      "unsolved_island_count": 0,
+      "worst_case_droop_mv": 28.018128424,
+      "worst_case_node": {
+       "net": "vss",
+       "island_id": "vss#0",
+       "node_id": "n965",
+       "layer": "met1",
+       "x_um": 304.17,
+       "y_um": 266.57,
+       "voltage_v": 0.028018128,
+       "droop_mv": 28.018128424
+      },
+      "islands": [
+       {
+        "island_id": "vss#0",
+        "solved": true,
+        "unsolved_reason": null,
+        "current_a": 0.0003363786,
+        "pad_current_a": -0.0003363786,
+        "worst_case_droop_mv": 28.018128424,
+        "worst_case_node_id": "n965"
+       }
+      ]
+     }
+    ],
+    "em": {
+     "status": "pass_partial",
+     "checked_edge_count": 19199,
+     "unchecked_edge_count": 1092,
+     "fail_count": 0,
+     "worst_edge": {
+      "net": "vdd",
+      "island_id": "vdd#0",
+      "edge_id": "e2303",
+      "kind": "via",
+      "layer": "via",
+      "current_a": 0.000223071563,
+      "current_limit_a": 0.00029,
+      "current_limit_source": "sky130_fd_sc_hd__nom.tlef sha256 5de46c6f7c2cf825 via DCCURRENTDENSITY AVERAGE 0.29 mA_per_via (Iavg_max at Tj = 90.0 C)",
+      "margin_a": 6.6928437e-05,
+      "status": "pass"
+     },
+     "utilization_by_net": {
+      "vdd": {
+       "metal": {
+        "utilization": 0.46863773739495795,
+        "edge_id": "e989",
+        "island_id": "vdd#0",
+        "layer": "met1",
+        "current_a": 0.000223071563,
+        "current_limit_a": 0.000476,
+        "margin_a": 0.000252928437,
+        "cross_um": 0.17,
+        "area_um2": null,
+        "n_cuts": null,
+        "from": "n1066",
+        "to": "n1069"
+       },
+       "via": {
+        "utilization": 0.7692122862068965,
+        "edge_id": "e2303",
+        "island_id": "vdd#0",
+        "layer": "via",
+        "current_a": 0.000223071563,
+        "current_limit_a": 0.00029,
+        "margin_a": 6.6928437e-05,
+        "cross_um": null,
+        "area_um2": 0.0225,
+        "n_cuts": 1,
+        "from": "n1381",
+        "to": "n1726"
+       }
+      },
+      "vddr1": {
+       "metal": {
+        "utilization": 0.0478968487394958,
+        "edge_id": "e278",
+        "island_id": "vddr1#0",
+        "layer": "met1",
+        "current_a": 2.27989e-05,
+        "current_limit_a": 0.000476,
+        "margin_a": 0.0004532011,
+        "cross_um": 0.17,
+        "area_um2": null,
+        "n_cuts": null,
+        "from": "n262",
+        "to": "n263"
+       },
+       "via": {
+        "utilization": 0.07861689655172413,
+        "edge_id": "e642",
+        "island_id": "vddr1#0",
+        "layer": "via",
+        "current_a": 2.27989e-05,
+        "current_limit_a": 0.00029,
+        "margin_a": 0.0002672011,
+        "cross_um": null,
+        "area_um2": 0.0225,
+        "n_cuts": 1,
+        "from": "n262",
+        "to": "n481"
+       }
+      },
+      "vddr2": {
+       "metal": {
+        "utilization": 0.05043382352941177,
+        "edge_id": "e278",
+        "island_id": "vddr2#0",
+        "layer": "met1",
+        "current_a": 2.40065e-05,
+        "current_limit_a": 0.000476,
+        "margin_a": 0.00045199350000000004,
+        "cross_um": 0.17,
+        "area_um2": null,
+        "n_cuts": null,
+        "from": "n262",
+        "to": "n263"
+       },
+       "via": {
+        "utilization": 0.08278103448275863,
+        "edge_id": "e642",
+        "island_id": "vddr2#0",
+        "layer": "via",
+        "current_a": 2.40065e-05,
+        "current_limit_a": 0.00029,
+        "margin_a": 0.0002659935,
+        "cross_um": null,
+        "area_um2": 0.0225,
+        "n_cuts": 1,
+        "from": "n262",
+        "to": "n481"
+       }
+      },
+      "vddr3": {
+       "metal": {
+        "utilization": 0.0529686974789916,
+        "edge_id": "e511",
+        "island_id": "vddr3#0",
+        "layer": "met2",
+        "current_a": 2.52131e-05,
+        "current_limit_a": 0.000476,
+        "margin_a": 0.00045078690000000004,
+        "cross_um": 0.17,
+        "area_um2": null,
+        "n_cuts": null,
+        "from": "n481",
+        "to": "n484"
+       },
+       "via": {
+        "utilization": 0.08694172413793104,
+        "edge_id": "e643",
+        "island_id": "vddr3#0",
+        "layer": "via",
+        "current_a": 2.52131e-05,
+        "current_limit_a": 0.00029,
+        "margin_a": 0.0002647869,
+        "cross_um": null,
+        "area_um2": 0.0225,
+        "n_cuts": 1,
+        "from": "n262",
+        "to": "n481"
+       }
+      },
+      "vddr4": {
+       "metal": {
+        "utilization": 0.05549810924369748,
+        "edge_id": "e278",
+        "island_id": "vddr4#0",
+        "layer": "met1",
+        "current_a": 2.64171e-05,
+        "current_limit_a": 0.000476,
+        "margin_a": 0.0004495829,
+        "cross_um": 0.17,
+        "area_um2": null,
+        "n_cuts": null,
+        "from": "n262",
+        "to": "n263"
+       },
+       "via": {
+        "utilization": 0.09109344827586208,
+        "edge_id": "e643",
+        "island_id": "vddr4#0",
+        "layer": "via",
+        "current_a": 2.64171e-05,
+        "current_limit_a": 0.00029,
+        "margin_a": 0.0002635829,
+        "cross_um": null,
+        "area_um2": 0.0225,
+        "n_cuts": 1,
+        "from": "n262",
+        "to": "n481"
+       }
+      },
+      "vss": {
+       "metal": {
+        "utilization": 0.43739522058823527,
+        "edge_id": "e1256",
+        "island_id": "vss#0",
+        "layer": "met1",
+        "current_a": 0.000208200125,
+        "current_limit_a": 0.000476,
+        "margin_a": 0.000267799875,
+        "cross_um": 0.17,
+        "area_um2": null,
+        "n_cuts": null,
+        "from": "n1299",
+        "to": "n1302"
+       },
+       "via": {
+        "utilization": 0.7179314655172414,
+        "edge_id": "e4782",
+        "island_id": "vss#0",
+        "layer": "via",
+        "current_a": 0.000208200125,
+        "current_limit_a": 0.00029,
+        "margin_a": 8.1799875e-05,
+        "cross_um": null,
+        "area_um2": 0.0225,
+        "n_cuts": 1,
+        "from": "n1291",
+        "to": "n3706"
+       }
+      }
+     }
+    },
+    "reconciliation": {
+     "rails": {
+      "vdd": {
+       "attached_a": 0.000237943,
+       "measured_a": 0.000237943,
+       "attached_minus_measured_a": 0.0
+      },
+      "vddr1": {
+       "attached_a": 2.27989e-05,
+       "measured_a": 2.27989e-05,
+       "attached_minus_measured_a": 0.0
+      },
+      "vddr2": {
+       "attached_a": 2.40065e-05,
+       "measured_a": 2.40065e-05,
+       "attached_minus_measured_a": 0.0
+      },
+      "vddr3": {
+       "attached_a": 2.52131e-05,
+       "measured_a": 2.52131e-05,
+       "attached_minus_measured_a": 0.0
+      },
+      "vddr4": {
+       "attached_a": 2.64171e-05,
+       "measured_a": 2.64171e-05,
+       "attached_minus_measured_a": 0.0
+      },
+      "vss": {
+       "attached_a": 0.0003363786,
+       "measured_a": null,
+       "attached_minus_measured_a": null
+      }
+     },
+     "vss": {
+      "attached_a": 0.0003363786,
+      "expected_return_a": 0.0003363786,
+      "measured_return_w2_a": 0.000185111,
+      "measured_minus_rail_sum_w2_a": -2.299999999971162e-09,
+      "note": "attached/expected use the load window; the measured return exists for W2 only"
+     }
+    },
+    "independent_checks": {
+     "vdd": {
+      "kcl_max_residual_a": 1.0000000027804608e-12,
+      "path": {
+       "pad_node": "n2979",
+       "target_node": "n761",
+       "edges": 297,
+       "sum_ir_v": 0.021200029080392188,
+       "delta_v": 0.021200029000000065,
+       "difference_v": -8.039212351373948e-11
+      },
+      "pad_current_a": 0.000237943,
+      "residual": 1.338375563578683e-09,
+      "iterations": 2877
+     },
+     "vddr1": {
+      "kcl_max_residual_a": 0.0,
+      "path": {
+       "pad_node": "n607",
+       "target_node": "n215",
+       "edges": 40,
+       "sum_ir_v": 0.0003892088858615321,
+       "delta_v": 0.00038920899999994596,
+       "difference_v": 1.1413841383535808e-10
+      },
+      "pad_current_a": 2.27989e-05,
+      "residual": 3.026221303885881e-11,
+      "iterations": 756
+     },
+     "vddr2": {
+      "kcl_max_residual_a": 0.0,
+      "path": {
+       "pad_node": "n607",
+       "target_node": "n215",
+       "edges": 40,
+       "sum_ir_v": 0.00041511984640264955,
+       "delta_v": 0.00041511999999999105,
+       "difference_v": 1.535973414971449e-10
+      },
+      "pad_current_a": 2.40065e-05,
+      "residual": 2.9308736299595804e-11,
+      "iterations": 747
+     },
+     "vddr3": {
+      "kcl_max_residual_a": 0.0,
+      "path": {
+       "pad_node": "n608",
+       "target_node": "n275",
+       "edges": 27,
+       "sum_ir_v": 0.00037378585283126683,
+       "delta_v": 0.00037378599999993156,
+       "difference_v": 1.4716866473304252e-10
+      },
+      "pad_current_a": 2.52131e-05,
+      "residual": 2.151386583842048e-11,
+      "iterations": 761
+     },
+     "vddr4": {
+      "kcl_max_residual_a": 0.0,
+      "path": {
+       "pad_node": "n608",
+       "target_node": "n215",
+       "edges": 40,
+       "sum_ir_v": 0.0004684584891927646,
+       "delta_v": 0.00046845800000006044,
+       "difference_v": -4.8919270414019e-10
+      },
+      "pad_current_a": 2.64171e-05,
+      "residual": 2.5118577369082065e-11,
+      "iterations": 747
+     },
+     "vss": {
+      "kcl_max_residual_a": 1.0000000095567244e-12,
+      "path": {
+       "pad_node": "n5301",
+       "target_node": "n965",
+       "edges": 381,
+       "sum_ir_v": -0.028018128455052964,
+       "delta_v": -0.028018128,
+       "difference_v": 4.5505296406012086e-10
+      },
+      "pad_current_a": -0.0003363786,
+      "residual": 6.786351482961525e-09,
+      "iterations": 7767
+     }
+    },
+    "loads": {
+     "instances": [
+      {
+       "name": "ring1_w1",
+       "x_um": 309.326,
+       "y_um": 296.88,
+       "current_a": 2.27989e-05,
+       "supply_net": "vddr1",
+       "ground_net": "vss"
+      },
+      {
+       "name": "ring2_w1",
+       "x_um": 254.045,
+       "y_um": 296.883,
+       "current_a": 2.40065e-05,
+       "supply_net": "vddr2",
+       "ground_net": "vss"
+      },
+      {
+       "name": "ring3_w1",
+       "x_um": 198.341,
+       "y_um": 296.887,
+       "current_a": 2.52131e-05,
+       "supply_net": "vddr3",
+       "ground_net": "vss"
+      },
+      {
+       "name": "ring4_w1",
+       "x_um": 143.506,
+       "y_um": 296.89,
+       "current_a": 2.64171e-05,
+       "supply_net": "vddr4",
+       "ground_net": "vss"
+      },
+      {
+       "name": "sampler_w1_00",
+       "x_um": 1.23,
+       "y_um": 274.42,
+       "current_a": 1.48714375e-05,
+       "supply_net": "vdd",
+       "ground_net": "vss"
+      },
+      {
+       "name": "sampler_w1_01",
+       "x_um": 20.94,
+       "y_um": 275.64,
+       "current_a": 1.48714375e-05,
+       "supply_net": "vdd",
+       "ground_net": "vss"
+      },
+      {
+       "name": "sampler_w1_02",
+       "x_um": 45.245,
+       "y_um": 275.64,
+       "current_a": 1.48714375e-05,
+       "supply_net": "vdd",
+       "ground_net": "vss"
+      },
+      {
+       "name": "sampler_w1_03",
+       "x_um": 71.25,
+       "y_um": 273.33,
+       "current_a": 1.48714375e-05,
+       "supply_net": "vdd",
+       "ground_net": "vss"
+      },
+      {
+       "name": "sampler_w1_04",
+       "x_um": 95.532,
+       "y_um": 273.54,
+       "current_a": 1.48714375e-05,
+       "supply_net": "vdd",
+       "ground_net": "vss"
+      },
+      {
+       "name": "sampler_w1_05",
+       "x_um": 112.97,
+       "y_um": 274.42,
+       "current_a": 1.48714375e-05,
+       "supply_net": "vdd",
+       "ground_net": "vss"
+      },
+      {
+       "name": "sampler_w1_06",
+       "x_um": 120.48,
+       "y_um": 274.63,
+       "current_a": 1.48714375e-05,
+       "supply_net": "vdd",
+       "ground_net": "vss"
+      },
+      {
+       "name": "sampler_w1_07",
+       "x_um": 139.36,
+       "y_um": 299.775,
+       "current_a": 1.48714375e-05,
+       "supply_net": "vdd",
+       "ground_net": "vss"
+      },
+      {
+       "name": "sampler_w1_08",
+       "x_um": 162.91,
+       "y_um": 273.75,
+       "current_a": 1.48714375e-05,
+       "supply_net": "vdd",
+       "ground_net": "vss"
+      },
+      {
+       "name": "sampler_w1_09",
+       "x_um": 182.57,
+       "y_um": 275.555,
+       "current_a": 1.48714375e-05,
+       "supply_net": "vdd",
+       "ground_net": "vss"
+      },
+      {
+       "name": "sampler_w1_10",
+       "x_um": 207.0,
+       "y_um": 274.42,
+       "current_a": 1.48714375e-05,
+       "supply_net": "vdd",
+       "ground_net": "vss"
+      },
+      {
+       "name": "sampler_w1_11",
+       "x_um": 231.59,
+       "y_um": 273.54,
+       "current_a": 1.48714375e-05,
+       "supply_net": "vdd",
+       "ground_net": "vss"
+      },
+      {
+       "name": "sampler_w1_12",
+       "x_um": 248.657,
+       "y_um": 275.64,
+       "current_a": 1.48714375e-05,
+       "supply_net": "vdd",
+       "ground_net": "vss"
+      },
+      {
+       "name": "sampler_w1_13",
+       "x_um": 266.53,
+       "y_um": 269.84,
+       "current_a": 1.48714375e-05,
+       "supply_net": "vdd",
+       "ground_net": "vss"
+      },
+      {
+       "name": "sampler_w1_14",
+       "x_um": 287.25,
+       "y_um": 275.64,
+       "current_a": 1.48714375e-05,
+       "supply_net": "vdd",
+       "ground_net": "vss"
+      },
+      {
+       "name": "sampler_w1_15",
+       "x_um": 304.17,
+       "y_um": 275.555,
+       "current_a": 1.48714375e-05,
+       "supply_net": "vdd",
+       "ground_net": "vss"
+      }
+     ],
+     "sampler_placement": "distributed",
+     "ring_total_a": 9.84356e-05,
+     "sampler_vdd_a": 0.000237943,
+     "digital": {
+      "modelled": false,
+      "current_a": null,
+      "reason": "no transistor-level digital current exists: the coupled deck's gate model has no supply connection (adc_bridge input current 0 A, dac_bridge driver charge 0 C); the W2 - W1 delta is the sampler's own duty/clock dependence"
+     },
+     "ground_return": "every instance returns its current to vss"
+    },
+    "unsolved": [
+     "12 island(s) have no pad and no modelled current, so they have no DC operating point and were not solved (first: 'vdd#1') -- see ir_drop_map.nets[].islands[].unsolved_reason for the full list"
+    ]
+   },
+   "measured_loads_port_placement": {
+    "spec": {
+     "path": "spec.measured-loads.json",
+     "sha256": "f1e71e920e12e7e60de8c2116dc4e9756a2f20525ecfec5efd1282ee5e8b31dc"
+    },
+    "worst_case_droop_mv": 14.602117132,
+    "nets": [
+     {
+      "net": "vdd",
+      "pad_count": 1,
+      "instance_count": 1,
+      "current_a": 0.000237943,
+      "solved_island_count": 1,
+      "unsolved_island_count": 12,
+      "worst_case_droop_mv": 0.138761666,
+      "worst_case_node": {
+       "net": "vdd",
+       "island_id": "vdd#0",
+       "node_id": "n243",
+       "layer": "met1",
+       "x_um": 310.4525,
+       "y_um": 272.88,
+       "voltage_v": 1.979861238,
+       "droop_mv": 0.138761666
+      },
+      "islands": [
+       {
+        "island_id": "vdd#0",
+        "solved": true,
+        "unsolved_reason": null,
+        "current_a": 0.000237943,
+        "pad_current_a": 0.000237943,
+        "worst_case_droop_mv": 0.138761666,
+        "worst_case_node_id": "n243"
+       },
+       {
+        "island_id": "vdd#1",
+        "solved": false,
+        "unsolved_reason": "no_pad",
+        "current_a": 0.0,
+        "pad_current_a": null,
+        "worst_case_droop_mv": null,
+        "worst_case_node_id": null
+       },
+       {
+        "island_id": "vdd#2",
+        "solved": false,
+        "unsolved_reason": "no_pad",
+        "current_a": 0.0,
+        "pad_current_a": null,
+        "worst_case_droop_mv": null,
+        "worst_case_node_id": null
+       },
+       {
+        "island_id": "vdd#3",
+        "solved": false,
+        "unsolved_reason": "no_pad",
+        "current_a": 0.0,
+        "pad_current_a": null,
+        "worst_case_droop_mv": null,
+        "worst_case_node_id": null
+       },
+       {
+        "island_id": "vdd#4",
+        "solved": false,
+        "unsolved_reason": "no_pad",
+        "current_a": 0.0,
+        "pad_current_a": null,
+        "worst_case_droop_mv": null,
+        "worst_case_node_id": null
+       },
+       {
+        "island_id": "vdd#5",
+        "solved": false,
+        "unsolved_reason": "no_pad",
+        "current_a": 0.0,
+        "pad_current_a": null,
+        "worst_case_droop_mv": null,
+        "worst_case_node_id": null
+       },
+       {
+        "island_id": "vdd#6",
+        "solved": false,
+        "unsolved_reason": "no_pad",
+        "current_a": 0.0,
+        "pad_current_a": null,
+        "worst_case_droop_mv": null,
+        "worst_case_node_id": null
+       },
+       {
+        "island_id": "vdd#7",
+        "solved": false,
+        "unsolved_reason": "no_pad",
+        "current_a": 0.0,
+        "pad_current_a": null,
+        "worst_case_droop_mv": null,
+        "worst_case_node_id": null
+       },
+       {
+        "island_id": "vdd#8",
+        "solved": false,
+        "unsolved_reason": "no_pad",
+        "current_a": 0.0,
+        "pad_current_a": null,
+        "worst_case_droop_mv": null,
+        "worst_case_node_id": null
+       },
+       {
+        "island_id": "vdd#9",
+        "solved": false,
+        "unsolved_reason": "no_pad",
+        "current_a": 0.0,
+        "pad_current_a": null,
+        "worst_case_droop_mv": null,
+        "worst_case_node_id": null
+       },
+       {
+        "island_id": "vdd#10",
+        "solved": false,
+        "unsolved_reason": "no_pad",
+        "current_a": 0.0,
+        "pad_current_a": null,
+        "worst_case_droop_mv": null,
+        "worst_case_node_id": null
+       },
+       {
+        "island_id": "vdd#11",
+        "solved": false,
+        "unsolved_reason": "no_pad",
+        "current_a": 0.0,
+        "pad_current_a": null,
+        "worst_case_droop_mv": null,
+        "worst_case_node_id": null
+       },
+       {
+        "island_id": "vdd#12",
+        "solved": false,
+        "unsolved_reason": "no_pad",
+        "current_a": 0.0,
+        "pad_current_a": null,
+        "worst_case_droop_mv": null,
+        "worst_case_node_id": null
+       }
+      ]
+     },
+     {
+      "net": "vddr1",
+      "pad_count": 1,
+      "instance_count": 1,
+      "current_a": 2.27989e-05,
+      "solved_island_count": 1,
+      "unsolved_island_count": 0,
+      "worst_case_droop_mv": 0.389208886,
+      "worst_case_node": {
+       "net": "vddr1",
+       "island_id": "vddr1#0",
+       "node_id": "n215",
+       "layer": "met1",
+       "x_um": 310.8725,
+       "y_um": 295.8675,
+       "voltage_v": 1.979610791,
+       "droop_mv": 0.389208886
+      },
+      "islands": [
+       {
+        "island_id": "vddr1#0",
+        "solved": true,
+        "unsolved_reason": null,
+        "current_a": 2.27989e-05,
+        "pad_current_a": 2.27989e-05,
+        "worst_case_droop_mv": 0.389208886,
+        "worst_case_node_id": "n215"
+       }
+      ]
+     },
+     {
+      "net": "vddr2",
+      "pad_count": 1,
+      "instance_count": 1,
+      "current_a": 2.40065e-05,
+      "solved_island_count": 1,
+      "unsolved_island_count": 0,
+      "worst_case_droop_mv": 0.415119846,
+      "worst_case_node": {
+       "net": "vddr2",
+       "island_id": "vddr2#0",
+       "node_id": "n215",
+       "layer": "met1",
+       "x_um": 255.5725,
+       "y_um": 295.8675,
+       "voltage_v": 1.97958488,
+       "droop_mv": 0.415119846
+      },
+      "islands": [
+       {
+        "island_id": "vddr2#0",
+        "solved": true,
+        "unsolved_reason": null,
+        "current_a": 2.40065e-05,
+        "pad_current_a": 2.40065e-05,
+        "worst_case_droop_mv": 0.415119846,
+        "worst_case_node_id": "n215"
+       }
+      ]
+     },
+     {
+      "net": "vddr3",
+      "pad_count": 1,
+      "instance_count": 1,
+      "current_a": 2.52131e-05,
+      "solved_island_count": 1,
+      "unsolved_island_count": 0,
+      "worst_case_droop_mv": 0.373785853,
+      "worst_case_node": {
+       "net": "vddr3",
+       "island_id": "vddr3#0",
+       "node_id": "n275",
+       "layer": "met1",
+       "x_um": 198.505,
+       "y_um": 296.885,
+       "voltage_v": 1.979626214,
+       "droop_mv": 0.373785853
+      },
+      "islands": [
+       {
+        "island_id": "vddr3#0",
+        "solved": true,
+        "unsolved_reason": null,
+        "current_a": 2.52131e-05,
+        "pad_current_a": 2.52131e-05,
+        "worst_case_droop_mv": 0.373785853,
+        "worst_case_node_id": "n275"
+       }
+      ]
+     },
+     {
+      "net": "vddr4",
+      "pad_count": 1,
+      "instance_count": 1,
+      "current_a": 2.64171e-05,
+      "solved_island_count": 1,
+      "unsolved_island_count": 0,
+      "worst_case_droop_mv": 0.468458489,
+      "worst_case_node": {
+       "net": "vddr4",
+       "island_id": "vddr4#0",
+       "node_id": "n215",
+       "layer": "met1",
+       "x_um": 144.9725,
+       "y_um": 295.8675,
+       "voltage_v": 1.979531542,
+       "droop_mv": 0.468458489
+      },
+      "islands": [
+       {
+        "island_id": "vddr4#0",
+        "solved": true,
+        "unsolved_reason": null,
+        "current_a": 2.64171e-05,
+        "pad_current_a": 2.64171e-05,
+        "worst_case_droop_mv": 0.468458489,
+        "worst_case_node_id": "n215"
+       }
+      ]
+     },
+     {
+      "net": "vss",
+      "pad_count": 1,
+      "instance_count": 5,
+      "current_a": 0.0003363786,
+      "solved_island_count": 1,
+      "unsolved_island_count": 0,
+      "worst_case_droop_mv": 14.602117132,
+      "worst_case_node": {
+       "net": "vss",
+       "island_id": "vss#0",
+       "node_id": "n2314",
+       "layer": "met1",
+       "x_um": 308.69,
+       "y_um": 294.8975,
+       "voltage_v": 0.014602117,
+       "droop_mv": 14.602117132
+      },
+      "islands": [
+       {
+        "island_id": "vss#0",
+        "solved": true,
+        "unsolved_reason": null,
+        "current_a": 0.0003363786,
+        "pad_current_a": -0.0003363786,
+        "worst_case_droop_mv": 14.602117132,
+        "worst_case_node_id": "n2314"
+       }
+      ]
+     }
+    ],
+    "em": {
+     "status": "pass_partial",
+     "checked_edge_count": 19199,
+     "unchecked_edge_count": 1092,
+     "fail_count": 0,
+     "worst_edge": {
+      "net": "vss",
+      "island_id": "vss#0",
+      "edge_id": "e1524",
+      "kind": "metal",
+      "layer": "met1",
+      "current_a": 2.361685e-06,
+      "current_limit_a": 0.000126,
+      "current_limit_source": "sky130_fd_sc_hd__nom.tlef sha256 5de46c6f7c2cf825 met1 DCCURRENTDENSITY AVERAGE 2.8 mA/um (Iavg_max at Tj = 90.0 C)",
+      "margin_a": 0.000123638315,
+      "status": "pass"
+     },
+     "utilization_by_net": {
+      "vdd": {
+       "metal": {
+        "utilization": 0.014622849065880041,
+        "edge_id": "e2210",
+        "island_id": "vdd#0",
+        "layer": "met5",
+        "current_a": 0.000237943,
+        "current_limit_a": 0.016272,
+        "margin_a": 0.016034056999999997,
+        "cross_um": 1.6,
+        "area_um2": null,
+        "n_cuts": null,
+        "from": "n2967",
+        "to": "n2969"
+       },
+       "via": {
+        "utilization": 0.0,
+        "edge_id": "e2227",
+        "island_id": "vdd#0",
+        "layer": "via",
+        "current_a": 0.0,
+        "current_limit_a": 0.00029,
+        "margin_a": 0.00029,
+        "cross_um": null,
+        "area_um2": 0.0225,
+        "n_cuts": 1,
+        "from": "n59",
+        "to": "n1527"
+       }
+      },
+      "vddr1": {
+       "metal": {
+        "utilization": 0.0478968487394958,
+        "edge_id": "e278",
+        "island_id": "vddr1#0",
+        "layer": "met1",
+        "current_a": 2.27989e-05,
+        "current_limit_a": 0.000476,
+        "margin_a": 0.0004532011,
+        "cross_um": 0.17,
+        "area_um2": null,
+        "n_cuts": null,
+        "from": "n262",
+        "to": "n263"
+       },
+       "via": {
+        "utilization": 0.07861689655172413,
+        "edge_id": "e642",
+        "island_id": "vddr1#0",
+        "layer": "via",
+        "current_a": 2.27989e-05,
+        "current_limit_a": 0.00029,
+        "margin_a": 0.0002672011,
+        "cross_um": null,
+        "area_um2": 0.0225,
+        "n_cuts": 1,
+        "from": "n262",
+        "to": "n481"
+       }
+      },
+      "vddr2": {
+       "metal": {
+        "utilization": 0.05043382352941177,
+        "edge_id": "e278",
+        "island_id": "vddr2#0",
+        "layer": "met1",
+        "current_a": 2.40065e-05,
+        "current_limit_a": 0.000476,
+        "margin_a": 0.00045199350000000004,
+        "cross_um": 0.17,
+        "area_um2": null,
+        "n_cuts": null,
+        "from": "n262",
+        "to": "n263"
+       },
+       "via": {
+        "utilization": 0.08278103448275863,
+        "edge_id": "e642",
+        "island_id": "vddr2#0",
+        "layer": "via",
+        "current_a": 2.40065e-05,
+        "current_limit_a": 0.00029,
+        "margin_a": 0.0002659935,
+        "cross_um": null,
+        "area_um2": 0.0225,
+        "n_cuts": 1,
+        "from": "n262",
+        "to": "n481"
+       }
+      },
+      "vddr3": {
+       "metal": {
+        "utilization": 0.0529686974789916,
+        "edge_id": "e511",
+        "island_id": "vddr3#0",
+        "layer": "met2",
+        "current_a": 2.52131e-05,
+        "current_limit_a": 0.000476,
+        "margin_a": 0.00045078690000000004,
+        "cross_um": 0.17,
+        "area_um2": null,
+        "n_cuts": null,
+        "from": "n481",
+        "to": "n484"
+       },
+       "via": {
+        "utilization": 0.08694172413793104,
+        "edge_id": "e643",
+        "island_id": "vddr3#0",
+        "layer": "via",
+        "current_a": 2.52131e-05,
+        "current_limit_a": 0.00029,
+        "margin_a": 0.0002647869,
+        "cross_um": null,
+        "area_um2": 0.0225,
+        "n_cuts": 1,
+        "from": "n262",
+        "to": "n481"
+       }
+      },
+      "vddr4": {
+       "metal": {
+        "utilization": 0.05549810924369748,
+        "edge_id": "e278",
+        "island_id": "vddr4#0",
+        "layer": "met1",
+        "current_a": 2.64171e-05,
+        "current_limit_a": 0.000476,
+        "margin_a": 0.0004495829,
+        "cross_um": 0.17,
+        "area_um2": null,
+        "n_cuts": null,
+        "from": "n262",
+        "to": "n263"
+       },
+       "via": {
+        "utilization": 0.09109344827586208,
+        "edge_id": "e643",
+        "island_id": "vddr4#0",
+        "layer": "via",
+        "current_a": 2.64171e-05,
+        "current_limit_a": 0.00029,
+        "margin_a": 0.0002635829,
+        "cross_um": null,
+        "area_um2": 0.0225,
+        "n_cuts": 1,
+        "from": "n262",
+        "to": "n481"
+       }
+      },
+      "vss": {
+       "metal": {
+        "utilization": 0.28603622448979593,
+        "edge_id": "e3603",
+        "island_id": "vss#0",
+        "layer": "met2",
+        "current_a": 0.0003363786,
+        "current_limit_a": 0.001176,
+        "margin_a": 0.0008396214,
+        "cross_um": 0.42,
+        "area_um2": null,
+        "n_cuts": null,
+        "from": "n3527",
+        "to": "n3528"
+       },
+       "via": {
+        "utilization": 0.70078875,
+        "edge_id": "e6594",
+        "island_id": "vss#0",
+        "layer": "via2",
+        "current_a": 0.0003363786,
+        "current_limit_a": 0.00048,
+        "margin_a": 0.0001436214,
+        "cross_um": null,
+        "area_um2": 0.04,
+        "n_cuts": 1,
+        "from": "n3563",
+        "to": "n4566"
+       }
+      }
+     }
+    }
+   },
+   "pads_only_met1_5": {
+    "spec": {
+     "path": "spec.pads-only.json",
+     "sha256": "e263c5c1952b5a970e287b301de9261ff290dee6fb758dce0e865b84c372922d"
+    },
+    "islands": {
+     "vdd": [
+      {
+       "island_id": "vdd#0",
+       "node_count": 2986,
+       "edge_count": 6775,
+       "unsolved_reason": null,
+       "bbox_um": [
+        -47.2,
+        7.92,
+        330.1,
+        333.5
+       ]
+      },
+      {
+       "island_id": "vdd#1",
+       "node_count": 83,
+       "edge_count": 91,
+       "unsolved_reason": null,
+       "bbox_um": [
+        5.6375,
+        272.62,
+        8.66,
+        273.675
+       ]
+      },
+      {
+       "island_id": "vdd#2",
+       "node_count": 83,
+       "edge_count": 91,
+       "unsolved_reason": null,
+       "bbox_um": [
+        36.4975,
+        272.62,
+        39.52,
+        273.675
+       ]
+      },
+      {
+       "island_id": "vdd#3",
+       "node_count": 83,
+       "edge_count": 91,
+       "unsolved_reason": null,
+       "bbox_um": [
+        61.2975,
+        272.62,
+        64.32,
+        273.675
+       ]
+      },
+      {
+       "island_id": "vdd#4",
+       "node_count": 83,
+       "edge_count": 91,
+       "unsolved_reason": null,
+       "bbox_um": [
+        92.1575,
+        272.62,
+        95.18,
+        273.675
+       ]
+      },
+      {
+       "island_id": "vdd#5",
+       "node_count": 83,
+       "edge_count": 91,
+       "unsolved_reason": null,
+       "bbox_um": [
+        116.9575,
+        272.62,
+        119.98,
+        273.675
+       ]
+      },
+      {
+       "island_id": "vdd#6",
+       "node_count": 83,
+       "edge_count": 91,
+       "unsolved_reason": null,
+       "bbox_um": [
+        147.8175,
+        272.62,
+        150.84,
+        273.675
+       ]
+      },
+      {
+       "island_id": "vdd#7",
+       "node_count": 83,
+       "edge_count": 91,
+       "unsolved_reason": null,
+       "bbox_um": [
+        172.6175,
+        272.62,
+        175.64,
+        273.675
+       ]
+      },
+      {
+       "island_id": "vdd#8",
+       "node_count": 83,
+       "edge_count": 91,
+       "unsolved_reason": null,
+       "bbox_um": [
+        203.4775,
+        272.62,
+        206.5,
+        273.675
+       ]
+      },
+      {
+       "island_id": "vdd#9",
+       "node_count": 83,
+       "edge_count": 91,
+       "unsolved_reason": null,
+       "bbox_um": [
+        228.2775,
+        272.62,
+        231.3,
+        273.675
+       ]
+      },
+      {
+       "island_id": "vdd#10",
+       "node_count": 83,
+       "edge_count": 91,
+       "unsolved_reason": null,
+       "bbox_um": [
+        259.1375,
+        272.62,
+        262.16,
+        273.675
+       ]
+      },
+      {
+       "island_id": "vdd#11",
+       "node_count": 83,
+       "edge_count": 91,
+       "unsolved_reason": null,
+       "bbox_um": [
+        283.9375,
+        272.62,
+        286.96,
+        273.675
+       ]
+      },
+      {
+       "island_id": "vdd#12",
+       "node_count": 83,
+       "edge_count": 91,
+       "unsolved_reason": null,
+       "bbox_um": [
+        314.7975,
+        272.62,
+        317.82,
+        273.675
+       ]
+      }
+     ],
+     "vddr1": [
+      {
+       "island_id": "vddr1#0",
+       "node_count": 614,
+       "edge_count": 648,
+       "unsolved_reason": null,
+       "bbox_um": [
+        290.27,
+        293.245,
+        328.6425,
+        333.5
+       ]
+      }
+     ],
+     "vddr2": [
+      {
+       "island_id": "vddr2#0",
+       "node_count": 614,
+       "edge_count": 648,
+       "unsolved_reason": null,
+       "bbox_um": [
+        234.97,
+        293.255,
+        273.3425,
+        333.5
+       ]
+      }
+     ],
+     "vddr3": [
+      {
+       "island_id": "vddr3#0",
+       "node_count": 615,
+       "edge_count": 649,
+       "unsolved_reason": null,
+       "bbox_um": [
+        179.67,
+        293.265,
+        218.0425,
+        333.5
+       ]
+      }
+     ],
+     "vddr4": [
+      {
+       "island_id": "vddr4#0",
+       "node_count": 615,
+       "edge_count": 649,
+       "unsolved_reason": null,
+       "bbox_um": [
+        124.37,
+        293.275,
+        162.7425,
+        333.5
+       ]
+      }
+     ],
+     "vss": [
+      {
+       "island_id": "vss#0",
+       "node_count": 5308,
+       "edge_count": 9830,
+       "unsolved_reason": null,
+       "bbox_um": [
+        -39.66,
+        5.2,
+        330.2,
+        333.5
+       ]
+      }
+     ]
+    },
+    "unsolved": [
+     "12 island(s) have no pad and no modelled current, so they have no DC operating point and were not solved (first: 'vdd#1') -- see ir_drop_map.nets[].islands[].unsolved_reason for the full list"
+    ]
+   },
+   "measured_loads_w2_program": {
+    "spec": {
+     "path": "spec.measured-loads.json",
+     "sha256": "7b46837b388932b105ad1874a592e7ab44153dfc8b7b1c016523e57a4ffe492c"
+    },
+    "load_case": {
+     "point": "ff/125C/1.98V",
+     "source": "grid-ff-125C-1.98V",
+     "process": "ff",
+     "temperature_c": 125.0,
+     "supply_v": 1.98,
+     "window": "w2",
+     "window_definition": "every program cycle at Ts = 100 ns, ring enable duty 48.07 % (520-7770 ns)",
+     "status": "measured loads, no digital load",
+     "report_sha256": "468bd0129b926257e021ea0259e4b1886e5fc2d1b8c14ec5e8dcb4b9f746034f",
+     "netlist_sha256": "fb43e87e27a6254296b517408d07caab421e9a84a23fab9d0eab6b3f8841165d",
+     "remote_job_id": [
+      "klt-sim-29f18b13584b"
+     ],
+     "record_id": "20261201-034131-ca14b027"
+    },
+    "worst_case_droop_mv": 15.880806313,
+    "nets": [
+     {
+      "net": "vdd",
+      "pad_count": 1,
+      "instance_count": 16,
+      "current_a": 0.000137291,
+      "solved_island_count": 1,
+      "unsolved_island_count": 12,
+      "worst_case_droop_mv": 12.232228665,
+      "worst_case_node": {
+       "net": "vdd",
+       "island_id": "vdd#0",
+       "node_id": "n761",
+       "layer": "met1",
+       "x_um": 304.0225,
+       "y_um": 274.42,
+       "voltage_v": 1.967767771,
+       "droop_mv": 12.232228665
+      },
+      "islands": [
+       {
+        "island_id": "vdd#0",
+        "solved": true,
+        "unsolved_reason": null,
+        "current_a": 0.000137291,
+        "pad_current_a": 0.000137291,
+        "worst_case_droop_mv": 12.232228665,
+        "worst_case_node_id": "n761"
+       },
+       {
+        "island_id": "vdd#1",
+        "solved": false,
+        "unsolved_reason": "no_pad",
+        "current_a": 0.0,
+        "pad_current_a": null,
+        "worst_case_droop_mv": null,
+        "worst_case_node_id": null
+       },
+       {
+        "island_id": "vdd#2",
+        "solved": false,
+        "unsolved_reason": "no_pad",
+        "current_a": 0.0,
+        "pad_current_a": null,
+        "worst_case_droop_mv": null,
+        "worst_case_node_id": null
+       },
+       {
+        "island_id": "vdd#3",
+        "solved": false,
+        "unsolved_reason": "no_pad",
+        "current_a": 0.0,
+        "pad_current_a": null,
+        "worst_case_droop_mv": null,
+        "worst_case_node_id": null
+       },
+       {
+        "island_id": "vdd#4",
+        "solved": false,
+        "unsolved_reason": "no_pad",
+        "current_a": 0.0,
+        "pad_current_a": null,
+        "worst_case_droop_mv": null,
+        "worst_case_node_id": null
+       },
+       {
+        "island_id": "vdd#5",
+        "solved": false,
+        "unsolved_reason": "no_pad",
+        "current_a": 0.0,
+        "pad_current_a": null,
+        "worst_case_droop_mv": null,
+        "worst_case_node_id": null
+       },
+       {
+        "island_id": "vdd#6",
+        "solved": false,
+        "unsolved_reason": "no_pad",
+        "current_a": 0.0,
+        "pad_current_a": null,
+        "worst_case_droop_mv": null,
+        "worst_case_node_id": null
+       },
+       {
+        "island_id": "vdd#7",
+        "solved": false,
+        "unsolved_reason": "no_pad",
+        "current_a": 0.0,
+        "pad_current_a": null,
+        "worst_case_droop_mv": null,
+        "worst_case_node_id": null
+       },
+       {
+        "island_id": "vdd#8",
+        "solved": false,
+        "unsolved_reason": "no_pad",
+        "current_a": 0.0,
+        "pad_current_a": null,
+        "worst_case_droop_mv": null,
+        "worst_case_node_id": null
+       },
+       {
+        "island_id": "vdd#9",
+        "solved": false,
+        "unsolved_reason": "no_pad",
+        "current_a": 0.0,
+        "pad_current_a": null,
+        "worst_case_droop_mv": null,
+        "worst_case_node_id": null
+       },
+       {
+        "island_id": "vdd#10",
+        "solved": false,
+        "unsolved_reason": "no_pad",
+        "current_a": 0.0,
+        "pad_current_a": null,
+        "worst_case_droop_mv": null,
+        "worst_case_node_id": null
+       },
+       {
+        "island_id": "vdd#11",
+        "solved": false,
+        "unsolved_reason": "no_pad",
+        "current_a": 0.0,
+        "pad_current_a": null,
+        "worst_case_droop_mv": null,
+        "worst_case_node_id": null
+       },
+       {
+        "island_id": "vdd#12",
+        "solved": false,
+        "unsolved_reason": "no_pad",
+        "current_a": 0.0,
+        "pad_current_a": null,
+        "worst_case_droop_mv": null,
+        "worst_case_node_id": null
+       }
+      ]
+     },
+     {
+      "net": "vddr1",
+      "pad_count": 1,
+      "instance_count": 1,
+      "current_a": 1.10901e-05,
+      "solved_island_count": 1,
+      "unsolved_island_count": 0,
+      "worst_case_droop_mv": 0.189323409,
+      "worst_case_node": {
+       "net": "vddr1",
+       "island_id": "vddr1#0",
+       "node_id": "n215",
+       "layer": "met1",
+       "x_um": 310.8725,
+       "y_um": 295.8675,
+       "voltage_v": 1.979810677,
+       "droop_mv": 0.189323409
+      },
+      "islands": [
+       {
+        "island_id": "vddr1#0",
+        "solved": true,
+        "unsolved_reason": null,
+        "current_a": 1.10901e-05,
+        "pad_current_a": 1.10901e-05,
+        "worst_case_droop_mv": 0.189323409,
+        "worst_case_node_id": "n215"
+       }
+      ]
+     },
+     {
+      "net": "vddr2",
+      "pad_count": 1,
+      "instance_count": 1,
+      "current_a": 1.16657e-05,
+      "solved_island_count": 1,
+      "unsolved_island_count": 0,
+      "worst_case_droop_mv": 0.201723016,
+      "worst_case_node": {
+       "net": "vddr2",
+       "island_id": "vddr2#0",
+       "node_id": "n215",
+       "layer": "met1",
+       "x_um": 255.5725,
+       "y_um": 295.8675,
+       "voltage_v": 1.979798277,
+       "droop_mv": 0.201723016
+      },
+      "islands": [
+       {
+        "island_id": "vddr2#0",
+        "solved": true,
+        "unsolved_reason": null,
+        "current_a": 1.16657e-05,
+        "pad_current_a": 1.16657e-05,
+        "worst_case_droop_mv": 0.201723016,
+        "worst_case_node_id": "n215"
+       }
+      ]
+     },
+     {
+      "net": "vddr3",
+      "pad_count": 1,
+      "instance_count": 1,
+      "current_a": 1.22441e-05,
+      "solved_island_count": 1,
+      "unsolved_island_count": 0,
+      "worst_case_droop_mv": 0.181519582,
+      "worst_case_node": {
+       "net": "vddr3",
+       "island_id": "vddr3#0",
+       "node_id": "n275",
+       "layer": "met1",
+       "x_um": 198.505,
+       "y_um": 296.885,
+       "voltage_v": 1.97981848,
+       "droop_mv": 0.181519582
+      },
+      "islands": [
+       {
+        "island_id": "vddr3#0",
+        "solved": true,
+        "unsolved_reason": null,
+        "current_a": 1.22441e-05,
+        "pad_current_a": 1.22441e-05,
+        "worst_case_droop_mv": 0.181519582,
+        "worst_case_node_id": "n275"
+       }
+      ]
+     },
+     {
+      "net": "vddr4",
+      "pad_count": 1,
+      "instance_count": 1,
+      "current_a": 1.28224e-05,
+      "solved_island_count": 1,
+      "unsolved_island_count": 0,
+      "worst_case_droop_mv": 0.227381587,
+      "worst_case_node": {
+       "net": "vddr4",
+       "island_id": "vddr4#0",
+       "node_id": "n215",
+       "layer": "met1",
+       "x_um": 144.9725,
+       "y_um": 295.8675,
+       "voltage_v": 1.979772618,
+       "droop_mv": 0.227381587
+      },
+      "islands": [
+       {
+        "island_id": "vddr4#0",
+        "solved": true,
+        "unsolved_reason": null,
+        "current_a": 1.28224e-05,
+        "pad_current_a": 1.28224e-05,
+        "worst_case_droop_mv": 0.227381587,
+        "worst_case_node_id": "n215"
+       }
+      ]
+     },
+     {
+      "net": "vss",
+      "pad_count": 1,
+      "instance_count": 20,
+      "current_a": 0.0001851133,
+      "solved_island_count": 1,
+      "unsolved_island_count": 0,
+      "worst_case_droop_mv": 15.880806313,
+      "worst_case_node": {
+       "net": "vss",
+       "island_id": "vss#0",
+       "node_id": "n965",
+       "layer": "met1",
+       "x_um": 304.17,
+       "y_um": 266.57,
+       "voltage_v": 0.015880806,
+       "droop_mv": 15.880806313
+      },
+      "islands": [
+       {
+        "island_id": "vss#0",
+        "solved": true,
+        "unsolved_reason": null,
+        "current_a": 0.0001851133,
+        "pad_current_a": -0.0001851133,
+        "worst_case_droop_mv": 15.880806313,
+        "worst_case_node_id": "n965"
+       }
+      ]
+     }
+    ],
+    "em": {
+     "status": "pass_partial",
+     "checked_edge_count": 19199,
+     "unchecked_edge_count": 1092,
+     "fail_count": 0,
+     "worst_edge": {
+      "net": "vss",
+      "island_id": "vss#0",
+      "edge_id": "e1524",
+      "kind": "metal",
+      "layer": "met1",
+      "current_a": 1.146321e-06,
+      "current_limit_a": 0.000126,
+      "current_limit_source": "sky130_fd_sc_hd__nom.tlef sha256 5de46c6f7c2cf825 met1 DCCURRENTDENSITY AVERAGE 2.8 mA/um (Iavg_max at Tj = 90.0 C)",
+      "margin_a": 0.000124853679,
+      "status": "pass"
+     },
+     "utilization_by_net": {
+      "vdd": {
+       "metal": {
+        "utilization": 0.27039981722689077,
+        "edge_id": "e989",
+        "island_id": "vdd#0",
+        "layer": "met1",
+        "current_a": 0.000128710313,
+        "current_limit_a": 0.000476,
+        "margin_a": 0.00034728968700000005,
+        "cross_um": 0.17,
+        "area_um2": null,
+        "n_cuts": null,
+        "from": "n1066",
+        "to": "n1069"
+       },
+       "via": {
+        "utilization": 0.44382866551724137,
+        "edge_id": "e2303",
+        "island_id": "vdd#0",
+        "layer": "via",
+        "current_a": 0.000128710313,
+        "current_limit_a": 0.00029,
+        "margin_a": 0.000161289687,
+        "cross_um": null,
+        "area_um2": 0.0225,
+        "n_cuts": 1,
+        "from": "n1381",
+        "to": "n1726"
+       }
+      },
+      "vddr1": {
+       "metal": {
+        "utilization": 0.023298529411764708,
+        "edge_id": "e278",
+        "island_id": "vddr1#0",
+        "layer": "met1",
+        "current_a": 1.10901e-05,
+        "current_limit_a": 0.000476,
+        "margin_a": 0.00046490990000000004,
+        "cross_um": 0.17,
+        "area_um2": null,
+        "n_cuts": null,
+        "from": "n262",
+        "to": "n263"
+       },
+       "via": {
+        "utilization": 0.03824172413793104,
+        "edge_id": "e642",
+        "island_id": "vddr1#0",
+        "layer": "via",
+        "current_a": 1.10901e-05,
+        "current_limit_a": 0.00029,
+        "margin_a": 0.0002789099,
+        "cross_um": null,
+        "area_um2": 0.0225,
+        "n_cuts": 1,
+        "from": "n262",
+        "to": "n481"
+       }
+      },
+      "vddr2": {
+       "metal": {
+        "utilization": 0.024507773109243697,
+        "edge_id": "e278",
+        "island_id": "vddr2#0",
+        "layer": "met1",
+        "current_a": 1.16657e-05,
+        "current_limit_a": 0.000476,
+        "margin_a": 0.0004643343,
+        "cross_um": 0.17,
+        "area_um2": null,
+        "n_cuts": null,
+        "from": "n262",
+        "to": "n263"
+       },
+       "via": {
+        "utilization": 0.040226551724137936,
+        "edge_id": "e642",
+        "island_id": "vddr2#0",
+        "layer": "via",
+        "current_a": 1.16657e-05,
+        "current_limit_a": 0.00029,
+        "margin_a": 0.0002783343,
+        "cross_um": null,
+        "area_um2": 0.0225,
+        "n_cuts": 1,
+        "from": "n262",
+        "to": "n481"
+       }
+      },
+      "vddr3": {
+       "metal": {
+        "utilization": 0.025722899159663866,
+        "edge_id": "e511",
+        "island_id": "vddr3#0",
+        "layer": "met2",
+        "current_a": 1.22441e-05,
+        "current_limit_a": 0.000476,
+        "margin_a": 0.00046375590000000003,
+        "cross_um": 0.17,
+        "area_um2": null,
+        "n_cuts": null,
+        "from": "n481",
+        "to": "n484"
+       },
+       "via": {
+        "utilization": 0.04222103448275862,
+        "edge_id": "e643",
+        "island_id": "vddr3#0",
+        "layer": "via",
+        "current_a": 1.22441e-05,
+        "current_limit_a": 0.00029,
+        "margin_a": 0.0002777559,
+        "cross_um": null,
+        "area_um2": 0.0225,
+        "n_cuts": 1,
+        "from": "n262",
+        "to": "n481"
+       }
+      },
+      "vddr4": {
+       "metal": {
+        "utilization": 0.026937815126050417,
+        "edge_id": "e278",
+        "island_id": "vddr4#0",
+        "layer": "met1",
+        "current_a": 1.28224e-05,
+        "current_limit_a": 0.000476,
+        "margin_a": 0.00046317760000000004,
+        "cross_um": 0.17,
+        "area_um2": null,
+        "n_cuts": null,
+        "from": "n262",
+        "to": "n263"
+       },
+       "via": {
+        "utilization": 0.0442151724137931,
+        "edge_id": "e643",
+        "island_id": "vddr4#0",
+        "layer": "via",
+        "current_a": 1.28224e-05,
+        "current_limit_a": 0.00029,
+        "margin_a": 0.0002771776,
+        "cross_um": null,
+        "area_um2": 0.0225,
+        "n_cuts": 1,
+        "from": "n262",
+        "to": "n481"
+       }
+      },
+      "vss": {
+       "metal": {
+        "utilization": 0.25237316176470587,
+        "edge_id": "e1256",
+        "island_id": "vss#0",
+        "layer": "met1",
+        "current_a": 0.000120129625,
+        "current_limit_a": 0.000476,
+        "margin_a": 0.000355870375,
+        "cross_um": 0.17,
+        "area_um2": null,
+        "n_cuts": null,
+        "from": "n1299",
+        "to": "n1302"
+       },
+       "via": {
+        "utilization": 0.41424008620689656,
+        "edge_id": "e4782",
+        "island_id": "vss#0",
+        "layer": "via",
+        "current_a": 0.000120129625,
+        "current_limit_a": 0.00029,
+        "margin_a": 0.000169870375,
+        "cross_um": null,
+        "area_um2": 0.0225,
+        "n_cuts": 1,
+        "from": "n1291",
+        "to": "n3706"
+       }
+      }
+     }
+    },
+    "reconciliation": {
+     "rails": {
+      "vdd": {
+       "attached_a": 0.000137291,
+       "measured_a": 0.000137291,
+       "attached_minus_measured_a": 0.0
+      },
+      "vddr1": {
+       "attached_a": 1.10901e-05,
+       "measured_a": 1.10901e-05,
+       "attached_minus_measured_a": 0.0
+      },
+      "vddr2": {
+       "attached_a": 1.16657e-05,
+       "measured_a": 1.16657e-05,
+       "attached_minus_measured_a": 0.0
+      },
+      "vddr3": {
+       "attached_a": 1.22441e-05,
+       "measured_a": 1.22441e-05,
+       "attached_minus_measured_a": 0.0
+      },
+      "vddr4": {
+       "attached_a": 1.28224e-05,
+       "measured_a": 1.28224e-05,
+       "attached_minus_measured_a": 0.0
+      },
+      "vss": {
+       "attached_a": 0.0001851133,
+       "measured_a": 0.000185111,
+       "attached_minus_measured_a": 2.299999999998267e-09
+      }
+     },
+     "vss": {
+      "attached_a": 0.0001851133,
+      "expected_return_a": 0.00018511329999999998,
+      "measured_return_w2_a": 0.000185111,
+      "measured_minus_rail_sum_w2_a": -2.299999999971162e-09,
+      "note": "attached/expected use the load window; the measured return exists for W2 only"
+     }
+    },
+    "note": "the 100 ns program's own window (ring duty 48.07 %), kept separate from the Ts = 20 us case"
+   },
+   "full_stack_pads_only": {
+    "spec": {
+     "path": "spec.pads-only.full-stack.json",
+     "sha256": "a83de9af5d0ea3e3fc05232c188a82907f22a83a67a758d82c06dcdd2a3c9a4d"
+    },
+    "node_count": 390715,
+    "edge_count": 469511,
+    "island_count": 6,
+    "islands": {
+     "vdd": [
+      {
+       "island_id": "vdd#0",
+       "node_count": 224110,
+       "edge_count": 266893,
+       "unsolved_reason": null,
+       "bbox_um": [
+        -47.2,
+        6.91,
+        330.81,
+        333.5
+       ]
+      }
+     ],
+     "vddr1": [
+      {
+       "island_id": "vddr1#0",
+       "node_count": 864,
+       "edge_count": 903,
+       "unsolved_reason": null,
+       "bbox_um": [
+        290.27,
+        293.245,
+        328.6425,
+        333.5
+       ]
+      }
+     ],
+     "vddr2": [
+      {
+       "island_id": "vddr2#0",
+       "node_count": 864,
+       "edge_count": 903,
+       "unsolved_reason": null,
+       "bbox_um": [
+        234.97,
+        293.255,
+        273.3425,
+        333.5
+       ]
+      }
+     ],
+     "vddr3": [
+      {
+       "island_id": "vddr3#0",
+       "node_count": 865,
+       "edge_count": 904,
+       "unsolved_reason": null,
+       "bbox_um": [
+        179.67,
+        293.265,
+        218.0425,
+        333.5
+       ]
+      }
+     ],
+     "vddr4": [
+      {
+       "island_id": "vddr4#0",
+       "node_count": 865,
+       "edge_count": 904,
+       "unsolved_reason": null,
+       "bbox_um": [
+        124.37,
+        293.275,
+        162.7425,
+        333.5
+       ]
+      }
+     ],
+     "vss": [
+      {
+       "island_id": "vss#0",
+       "node_count": 163147,
+       "edge_count": 199004,
+       "unsolved_reason": null,
+       "bbox_um": [
+        -39.66,
+        5.2,
+        330.91,
+        333.5
+       ]
+      }
+     ]
+    },
+    "max_decomposition_cells": 200000,
+    "klt_version": "0.10.14.dev890+g7f510ae0cc2a"
+   },
+   "full_stack_measured_loads": "not completed within the #308 budget: two attempts of the 390k-node Jacobi-CG solve ran 23 and 32 min of CPU without finishing on the shared host and were stopped; reproduce with run-ir.py --stack full",
+   "digital_pin_mapping": "the digital macro's VPWR / VGND are labels on the SAME conductors the pads name vdd / vss (interface.json supply_aliases; klt power matches by any label carried, so the archived runs reported the identical island under both names); loads for a digital current go on vdd / vss at the macro's instance locations -- none placed, no measured current exists",
+   "independent_check": "per net: KCL at every non-pad node (|sum| <= 1e-12 A) and the sum of I*R along the pad-to-worst-node path against the solved node voltages (|diff| < 1e-9 V)"
+  },
+  "island_classification": {
+   "gds": "layout/trng_whole/trng_whole.gds",
+   "met1_5_census": "sim/post-layout-whole-block/ir/summary.pads-only.measured.json",
+   "full_stack_census": "sim/post-layout-whole-block/ir/summary.pads-only.full-stack.json",
+   "pad_less_vdd_island_count": 12,
+   "counts_by_classification": {
+    "connected_via_li1_mcon": 12,
+    "missing_strap": 0,
+    "unresolved": 0
+   },
+   "islands": [
+    {
+     "island_id": "vdd#1",
+     "node_count": 83,
+     "edge_count": 91,
+     "bbox_um": [
+      5.638,
+      272.62,
+      8.66,
+      273.675
+     ],
+     "layers": "met1 only",
+     "met1_labels": [
+      "vdd",
+      "y"
+     ],
+     "li1_labels": [
+      "mpa_py",
+      "mpa_y",
+      "mpb_py",
+      "mpb_y",
+      "nwell_vdd"
+     ],
+     "mcon_cuts_in_window": 7,
+     "via_m1m2_in_window": 0,
+     "merged_into_padded_vdd_in_full_stack": true,
+     "classification": "connected_via_li1_mcon",
+     "evidence": "met1 vdd tie carrying vdd, y over the mpa_py, mpa_y, mpb_py, mpb_y, nwell_vdd pmos sources of a sampler-core slice; 7 mcon(s) to li1, 0 met1-met2 via; merged into vdd#0 by the li1+mcon stack"
+    },
+    {
+     "island_id": "vdd#2",
+     "node_count": 83,
+     "edge_count": 91,
+     "bbox_um": [
+      36.498,
+      272.62,
+      39.52,
+      273.675
+     ],
+     "layers": "met1 only",
+     "met1_labels": [
+      "vdd",
+      "y"
+     ],
+     "li1_labels": [
+      "mpa_py",
+      "mpa_y",
+      "mpb_py",
+      "mpb_y",
+      "nwell_vdd"
+     ],
+     "mcon_cuts_in_window": 7,
+     "via_m1m2_in_window": 0,
+     "merged_into_padded_vdd_in_full_stack": true,
+     "classification": "connected_via_li1_mcon",
+     "evidence": "met1 vdd tie carrying vdd, y over the mpa_py, mpa_y, mpb_py, mpb_y, nwell_vdd pmos sources of a sampler-core slice; 7 mcon(s) to li1, 0 met1-met2 via; merged into vdd#0 by the li1+mcon stack"
+    },
+    {
+     "island_id": "vdd#3",
+     "node_count": 83,
+     "edge_count": 91,
+     "bbox_um": [
+      61.297,
+      272.62,
+      64.32,
+      273.675
+     ],
+     "layers": "met1 only",
+     "met1_labels": [
+      "vdd",
+      "y"
+     ],
+     "li1_labels": [
+      "mpa_py",
+      "mpa_y",
+      "mpb_py",
+      "mpb_y",
+      "nwell_vdd"
+     ],
+     "mcon_cuts_in_window": 7,
+     "via_m1m2_in_window": 0,
+     "merged_into_padded_vdd_in_full_stack": true,
+     "classification": "connected_via_li1_mcon",
+     "evidence": "met1 vdd tie carrying vdd, y over the mpa_py, mpa_y, mpb_py, mpb_y, nwell_vdd pmos sources of a sampler-core slice; 7 mcon(s) to li1, 0 met1-met2 via; merged into vdd#0 by the li1+mcon stack"
+    },
+    {
+     "island_id": "vdd#4",
+     "node_count": 83,
+     "edge_count": 91,
+     "bbox_um": [
+      92.157,
+      272.62,
+      95.18,
+      273.675
+     ],
+     "layers": "met1 only",
+     "met1_labels": [
+      "vdd",
+      "y"
+     ],
+     "li1_labels": [
+      "mpa_py",
+      "mpa_y",
+      "mpb_py",
+      "mpb_y",
+      "nwell_vdd"
+     ],
+     "mcon_cuts_in_window": 7,
+     "via_m1m2_in_window": 0,
+     "merged_into_padded_vdd_in_full_stack": true,
+     "classification": "connected_via_li1_mcon",
+     "evidence": "met1 vdd tie carrying vdd, y over the mpa_py, mpa_y, mpb_py, mpb_y, nwell_vdd pmos sources of a sampler-core slice; 7 mcon(s) to li1, 0 met1-met2 via; merged into vdd#0 by the li1+mcon stack"
+    },
+    {
+     "island_id": "vdd#5",
+     "node_count": 83,
+     "edge_count": 91,
+     "bbox_um": [
+      116.957,
+      272.62,
+      119.98,
+      273.675
+     ],
+     "layers": "met1 only",
+     "met1_labels": [
+      "vdd",
+      "y"
+     ],
+     "li1_labels": [
+      "mpa_py",
+      "mpa_y",
+      "mpb_py",
+      "mpb_y",
+      "nwell_vdd"
+     ],
+     "mcon_cuts_in_window": 7,
+     "via_m1m2_in_window": 0,
+     "merged_into_padded_vdd_in_full_stack": true,
+     "classification": "connected_via_li1_mcon",
+     "evidence": "met1 vdd tie carrying vdd, y over the mpa_py, mpa_y, mpb_py, mpb_y, nwell_vdd pmos sources of a sampler-core slice; 7 mcon(s) to li1, 0 met1-met2 via; merged into vdd#0 by the li1+mcon stack"
+    },
+    {
+     "island_id": "vdd#6",
+     "node_count": 83,
+     "edge_count": 91,
+     "bbox_um": [
+      147.817,
+      272.62,
+      150.84,
+      273.675
+     ],
+     "layers": "met1 only",
+     "met1_labels": [
+      "vdd",
+      "y"
+     ],
+     "li1_labels": [
+      "mpa_py",
+      "mpa_y",
+      "mpb_py",
+      "mpb_y",
+      "nwell_vdd"
+     ],
+     "mcon_cuts_in_window": 7,
+     "via_m1m2_in_window": 0,
+     "merged_into_padded_vdd_in_full_stack": true,
+     "classification": "connected_via_li1_mcon",
+     "evidence": "met1 vdd tie carrying vdd, y over the mpa_py, mpa_y, mpb_py, mpb_y, nwell_vdd pmos sources of a sampler-core slice; 7 mcon(s) to li1, 0 met1-met2 via; merged into vdd#0 by the li1+mcon stack"
+    },
+    {
+     "island_id": "vdd#7",
+     "node_count": 83,
+     "edge_count": 91,
+     "bbox_um": [
+      172.618,
+      272.62,
+      175.64,
+      273.675
+     ],
+     "layers": "met1 only",
+     "met1_labels": [
+      "vdd",
+      "y"
+     ],
+     "li1_labels": [
+      "mpa_py",
+      "mpa_y",
+      "mpb_py",
+      "mpb_y",
+      "nwell_vdd"
+     ],
+     "mcon_cuts_in_window": 7,
+     "via_m1m2_in_window": 0,
+     "merged_into_padded_vdd_in_full_stack": true,
+     "classification": "connected_via_li1_mcon",
+     "evidence": "met1 vdd tie carrying vdd, y over the mpa_py, mpa_y, mpb_py, mpb_y, nwell_vdd pmos sources of a sampler-core slice; 7 mcon(s) to li1, 0 met1-met2 via; merged into vdd#0 by the li1+mcon stack"
+    },
+    {
+     "island_id": "vdd#8",
+     "node_count": 83,
+     "edge_count": 91,
+     "bbox_um": [
+      203.477,
+      272.62,
+      206.5,
+      273.675
+     ],
+     "layers": "met1 only",
+     "met1_labels": [
+      "vdd",
+      "y"
+     ],
+     "li1_labels": [
+      "mpa_py",
+      "mpa_y",
+      "mpb_py",
+      "mpb_y",
+      "nwell_vdd"
+     ],
+     "mcon_cuts_in_window": 7,
+     "via_m1m2_in_window": 0,
+     "merged_into_padded_vdd_in_full_stack": true,
+     "classification": "connected_via_li1_mcon",
+     "evidence": "met1 vdd tie carrying vdd, y over the mpa_py, mpa_y, mpb_py, mpb_y, nwell_vdd pmos sources of a sampler-core slice; 7 mcon(s) to li1, 0 met1-met2 via; merged into vdd#0 by the li1+mcon stack"
+    },
+    {
+     "island_id": "vdd#9",
+     "node_count": 83,
+     "edge_count": 91,
+     "bbox_um": [
+      228.278,
+      272.62,
+      231.3,
+      273.675
+     ],
+     "layers": "met1 only",
+     "met1_labels": [
+      "vdd",
+      "y"
+     ],
+     "li1_labels": [
+      "mpa_py",
+      "mpa_y",
+      "mpb_py",
+      "mpb_y",
+      "nwell_vdd"
+     ],
+     "mcon_cuts_in_window": 7,
+     "via_m1m2_in_window": 0,
+     "merged_into_padded_vdd_in_full_stack": true,
+     "classification": "connected_via_li1_mcon",
+     "evidence": "met1 vdd tie carrying vdd, y over the mpa_py, mpa_y, mpb_py, mpb_y, nwell_vdd pmos sources of a sampler-core slice; 7 mcon(s) to li1, 0 met1-met2 via; merged into vdd#0 by the li1+mcon stack"
+    },
+    {
+     "island_id": "vdd#10",
+     "node_count": 83,
+     "edge_count": 91,
+     "bbox_um": [
+      259.137,
+      272.62,
+      262.16,
+      273.675
+     ],
+     "layers": "met1 only",
+     "met1_labels": [
+      "vdd",
+      "y"
+     ],
+     "li1_labels": [
+      "mpa_py",
+      "mpa_y",
+      "mpb_py",
+      "mpb_y",
+      "nwell_vdd"
+     ],
+     "mcon_cuts_in_window": 7,
+     "via_m1m2_in_window": 0,
+     "merged_into_padded_vdd_in_full_stack": true,
+     "classification": "connected_via_li1_mcon",
+     "evidence": "met1 vdd tie carrying vdd, y over the mpa_py, mpa_y, mpb_py, mpb_y, nwell_vdd pmos sources of a sampler-core slice; 7 mcon(s) to li1, 0 met1-met2 via; merged into vdd#0 by the li1+mcon stack"
+    },
+    {
+     "island_id": "vdd#11",
+     "node_count": 83,
+     "edge_count": 91,
+     "bbox_um": [
+      283.938,
+      272.62,
+      286.96,
+      273.675
+     ],
+     "layers": "met1 only",
+     "met1_labels": [
+      "vdd",
+      "y"
+     ],
+     "li1_labels": [
+      "mpa_py",
+      "mpa_y",
+      "mpb_py",
+      "mpb_y",
+      "nwell_vdd"
+     ],
+     "mcon_cuts_in_window": 7,
+     "via_m1m2_in_window": 0,
+     "merged_into_padded_vdd_in_full_stack": true,
+     "classification": "connected_via_li1_mcon",
+     "evidence": "met1 vdd tie carrying vdd, y over the mpa_py, mpa_y, mpb_py, mpb_y, nwell_vdd pmos sources of a sampler-core slice; 7 mcon(s) to li1, 0 met1-met2 via; merged into vdd#0 by the li1+mcon stack"
+    },
+    {
+     "island_id": "vdd#12",
+     "node_count": 83,
+     "edge_count": 91,
+     "bbox_um": [
+      314.798,
+      272.62,
+      317.82,
+      273.675
+     ],
+     "layers": "met1 only",
+     "met1_labels": [
+      "vdd",
+      "y"
+     ],
+     "li1_labels": [
+      "mpa_py",
+      "mpa_y",
+      "mpb_py",
+      "mpb_y",
+      "nwell_vdd"
+     ],
+     "mcon_cuts_in_window": 7,
+     "via_m1m2_in_window": 0,
+     "merged_into_padded_vdd_in_full_stack": true,
+     "classification": "connected_via_li1_mcon",
+     "evidence": "met1 vdd tie carrying vdd, y over the mpa_py, mpa_y, mpb_py, mpb_y, nwell_vdd pmos sources of a sampler-core slice; 7 mcon(s) to li1, 0 met1-met2 via; merged into vdd#0 by the li1+mcon stack"
+    }
+   ],
+   "note": "the analog macro's supply reaches these met1 ties through the slice's li1 rail (li1 = 12.8 ohm/sq, about 100x met1): a li1-carried supply path worth a layout look, not a disconnect; no repair in #308"
+  },
+  "em": {
+   "limits": {
+    "source": "libs.ref/sky130_fd_sc_hd/techlef/sky130_fd_sc_hd__nom.tlef",
+    "sha256": "5de46c6f7c2cf82599b93d30a6459465f770f63c85b36182c672782219938519",
+    "open_pdks_pin": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+    "pin_verified": true,
+    "limits": {
+     "mcon": {
+      "average": 0.36,
+      "unit": "mA_per_via",
+      "limit": 0.00035999999999999997,
+      "tj_c": 90.0,
+      "comment": "mA per via Iavg_max at Tj = 90oC"
+     },
+     "met1": {
+      "average": 2.8,
+      "unit": "mA/um",
+      "limit": 0.0028,
+      "tj_c": 90.0,
+      "comment": "mA/um Iavg_max at Tj = 90oC"
+     },
+     "via": {
+      "average": 0.29,
+      "unit": "mA_per_via",
+      "limit": 0.00029,
+      "tj_c": 90.0,
+      "comment": "mA per via Iavg_max at Tj = 90oC"
+     },
+     "met2": {
+      "average": 2.8,
+      "unit": "mA/um",
+      "limit": 0.0028,
+      "tj_c": 90.0,
+      "comment": "mA/um Iavg_max at Tj = 90oC"
+     },
+     "via2": {
+      "average": 0.48,
+      "unit": "mA_per_via",
+      "limit": 0.00048,
+      "tj_c": 90.0,
+      "comment": "mA per via Iavg_max at Tj = 90oC"
+     },
+     "met3": {
+      "average": 6.8,
+      "unit": "mA/um",
+      "limit": 0.0068,
+      "tj_c": 90.0,
+      "comment": "mA/um Iavg_max at Tj = 90oC"
+     },
+     "via3": {
+      "average": 0.48,
+      "unit": "mA_per_via",
+      "limit": 0.00048,
+      "tj_c": 90.0,
+      "comment": "mA per via Iavg_max at Tj = 90oC"
+     },
+     "met4": {
+      "average": 6.8,
+      "unit": "mA/um",
+      "limit": 0.0068,
+      "tj_c": 90.0,
+      "comment": "mA/um Iavg_max at Tj = 90oC"
+     },
+     "via4": {
+      "average": 2.49,
+      "unit": "mA_per_via",
+      "limit": 0.0024900000000000005,
+      "tj_c": 90.0,
+      "comment": "mA per via Iavg_max at Tj = 90oC"
+     },
+     "met5": {
+      "average": 10.17,
+      "unit": "mA/um",
+      "limit": 0.01017,
+      "tj_c": 90.0,
+      "comment": "mA/um Iavg_max at Tj = 90oC"
+     }
+    },
+    "conversion": "mA/um -> A/um and mA per via -> A, x 1e-3",
+    "applicability": "DCCURRENTDENSITY AVERAGE = Iavg_max at Tj = 90.0 C; conservative for Tj below that, NOT a pass at Tj = 125 C (no 125 C limit is published in the installed PDK)",
+    "roles_without_limit": []
+   },
+   "verdict_met1_5": "pass_partial",
+   "verdict_port": "pass_partial",
+   "verdict_full_stack": null,
+   "applicability": "DCCURRENTDENSITY AVERAGE = Iavg_max at Tj = 90.0 C; conservative for Tj below that, NOT a pass at Tj = 125 C (no 125 C limit is published in the installed PDK)",
+   "worst_edges": {
+    "distributed": {
+     "vdd": {
+      "metal": {
+       "utilization": 0.46863773739495795,
+       "edge_id": "e989",
+       "island_id": "vdd#0",
+       "layer": "met1",
+       "current_a": 0.000223071563,
+       "current_limit_a": 0.000476,
+       "margin_a": 0.000252928437,
+       "cross_um": 0.17,
+       "area_um2": null,
+       "n_cuts": null,
+       "from": "n1066",
+       "to": "n1069"
+      },
+      "via": {
+       "utilization": 0.7692122862068965,
+       "edge_id": "e2303",
+       "island_id": "vdd#0",
+       "layer": "via",
+       "current_a": 0.000223071563,
+       "current_limit_a": 0.00029,
+       "margin_a": 6.6928437e-05,
+       "cross_um": null,
+       "area_um2": 0.0225,
+       "n_cuts": 1,
+       "from": "n1381",
+       "to": "n1726"
+      }
+     },
+     "vddr1": {
+      "metal": {
+       "utilization": 0.0478968487394958,
+       "edge_id": "e278",
+       "island_id": "vddr1#0",
+       "layer": "met1",
+       "current_a": 2.27989e-05,
+       "current_limit_a": 0.000476,
+       "margin_a": 0.0004532011,
+       "cross_um": 0.17,
+       "area_um2": null,
+       "n_cuts": null,
+       "from": "n262",
+       "to": "n263"
+      },
+      "via": {
+       "utilization": 0.07861689655172413,
+       "edge_id": "e642",
+       "island_id": "vddr1#0",
+       "layer": "via",
+       "current_a": 2.27989e-05,
+       "current_limit_a": 0.00029,
+       "margin_a": 0.0002672011,
+       "cross_um": null,
+       "area_um2": 0.0225,
+       "n_cuts": 1,
+       "from": "n262",
+       "to": "n481"
+      }
+     },
+     "vddr2": {
+      "metal": {
+       "utilization": 0.05043382352941177,
+       "edge_id": "e278",
+       "island_id": "vddr2#0",
+       "layer": "met1",
+       "current_a": 2.40065e-05,
+       "current_limit_a": 0.000476,
+       "margin_a": 0.00045199350000000004,
+       "cross_um": 0.17,
+       "area_um2": null,
+       "n_cuts": null,
+       "from": "n262",
+       "to": "n263"
+      },
+      "via": {
+       "utilization": 0.08278103448275863,
+       "edge_id": "e642",
+       "island_id": "vddr2#0",
+       "layer": "via",
+       "current_a": 2.40065e-05,
+       "current_limit_a": 0.00029,
+       "margin_a": 0.0002659935,
+       "cross_um": null,
+       "area_um2": 0.0225,
+       "n_cuts": 1,
+       "from": "n262",
+       "to": "n481"
+      }
+     },
+     "vddr3": {
+      "metal": {
+       "utilization": 0.0529686974789916,
+       "edge_id": "e511",
+       "island_id": "vddr3#0",
+       "layer": "met2",
+       "current_a": 2.52131e-05,
+       "current_limit_a": 0.000476,
+       "margin_a": 0.00045078690000000004,
+       "cross_um": 0.17,
+       "area_um2": null,
+       "n_cuts": null,
+       "from": "n481",
+       "to": "n484"
+      },
+      "via": {
+       "utilization": 0.08694172413793104,
+       "edge_id": "e643",
+       "island_id": "vddr3#0",
+       "layer": "via",
+       "current_a": 2.52131e-05,
+       "current_limit_a": 0.00029,
+       "margin_a": 0.0002647869,
+       "cross_um": null,
+       "area_um2": 0.0225,
+       "n_cuts": 1,
+       "from": "n262",
+       "to": "n481"
+      }
+     },
+     "vddr4": {
+      "metal": {
+       "utilization": 0.05549810924369748,
+       "edge_id": "e278",
+       "island_id": "vddr4#0",
+       "layer": "met1",
+       "current_a": 2.64171e-05,
+       "current_limit_a": 0.000476,
+       "margin_a": 0.0004495829,
+       "cross_um": 0.17,
+       "area_um2": null,
+       "n_cuts": null,
+       "from": "n262",
+       "to": "n263"
+      },
+      "via": {
+       "utilization": 0.09109344827586208,
+       "edge_id": "e643",
+       "island_id": "vddr4#0",
+       "layer": "via",
+       "current_a": 2.64171e-05,
+       "current_limit_a": 0.00029,
+       "margin_a": 0.0002635829,
+       "cross_um": null,
+       "area_um2": 0.0225,
+       "n_cuts": 1,
+       "from": "n262",
+       "to": "n481"
+      }
+     },
+     "vss": {
+      "metal": {
+       "utilization": 0.43739522058823527,
+       "edge_id": "e1256",
+       "island_id": "vss#0",
+       "layer": "met1",
+       "current_a": 0.000208200125,
+       "current_limit_a": 0.000476,
+       "margin_a": 0.000267799875,
+       "cross_um": 0.17,
+       "area_um2": null,
+       "n_cuts": null,
+       "from": "n1299",
+       "to": "n1302"
+      },
+      "via": {
+       "utilization": 0.7179314655172414,
+       "edge_id": "e4782",
+       "island_id": "vss#0",
+       "layer": "via",
+       "current_a": 0.000208200125,
+       "current_limit_a": 0.00029,
+       "margin_a": 8.1799875e-05,
+       "cross_um": null,
+       "area_um2": 0.0225,
+       "n_cuts": 1,
+       "from": "n1291",
+       "to": "n3706"
+      }
+     }
+    },
+    "port": {
+     "vdd": {
+      "metal": {
+       "utilization": 0.014622849065880041,
+       "edge_id": "e2210",
+       "island_id": "vdd#0",
+       "layer": "met5",
+       "current_a": 0.000237943,
+       "current_limit_a": 0.016272,
+       "margin_a": 0.016034056999999997,
+       "cross_um": 1.6,
+       "area_um2": null,
+       "n_cuts": null,
+       "from": "n2967",
+       "to": "n2969"
+      },
+      "via": {
+       "utilization": 0.0,
+       "edge_id": "e2227",
+       "island_id": "vdd#0",
+       "layer": "via",
+       "current_a": 0.0,
+       "current_limit_a": 0.00029,
+       "margin_a": 0.00029,
+       "cross_um": null,
+       "area_um2": 0.0225,
+       "n_cuts": 1,
+       "from": "n59",
+       "to": "n1527"
+      }
+     },
+     "vddr1": {
+      "metal": {
+       "utilization": 0.0478968487394958,
+       "edge_id": "e278",
+       "island_id": "vddr1#0",
+       "layer": "met1",
+       "current_a": 2.27989e-05,
+       "current_limit_a": 0.000476,
+       "margin_a": 0.0004532011,
+       "cross_um": 0.17,
+       "area_um2": null,
+       "n_cuts": null,
+       "from": "n262",
+       "to": "n263"
+      },
+      "via": {
+       "utilization": 0.07861689655172413,
+       "edge_id": "e642",
+       "island_id": "vddr1#0",
+       "layer": "via",
+       "current_a": 2.27989e-05,
+       "current_limit_a": 0.00029,
+       "margin_a": 0.0002672011,
+       "cross_um": null,
+       "area_um2": 0.0225,
+       "n_cuts": 1,
+       "from": "n262",
+       "to": "n481"
+      }
+     },
+     "vddr2": {
+      "metal": {
+       "utilization": 0.05043382352941177,
+       "edge_id": "e278",
+       "island_id": "vddr2#0",
+       "layer": "met1",
+       "current_a": 2.40065e-05,
+       "current_limit_a": 0.000476,
+       "margin_a": 0.00045199350000000004,
+       "cross_um": 0.17,
+       "area_um2": null,
+       "n_cuts": null,
+       "from": "n262",
+       "to": "n263"
+      },
+      "via": {
+       "utilization": 0.08278103448275863,
+       "edge_id": "e642",
+       "island_id": "vddr2#0",
+       "layer": "via",
+       "current_a": 2.40065e-05,
+       "current_limit_a": 0.00029,
+       "margin_a": 0.0002659935,
+       "cross_um": null,
+       "area_um2": 0.0225,
+       "n_cuts": 1,
+       "from": "n262",
+       "to": "n481"
+      }
+     },
+     "vddr3": {
+      "metal": {
+       "utilization": 0.0529686974789916,
+       "edge_id": "e511",
+       "island_id": "vddr3#0",
+       "layer": "met2",
+       "current_a": 2.52131e-05,
+       "current_limit_a": 0.000476,
+       "margin_a": 0.00045078690000000004,
+       "cross_um": 0.17,
+       "area_um2": null,
+       "n_cuts": null,
+       "from": "n481",
+       "to": "n484"
+      },
+      "via": {
+       "utilization": 0.08694172413793104,
+       "edge_id": "e643",
+       "island_id": "vddr3#0",
+       "layer": "via",
+       "current_a": 2.52131e-05,
+       "current_limit_a": 0.00029,
+       "margin_a": 0.0002647869,
+       "cross_um": null,
+       "area_um2": 0.0225,
+       "n_cuts": 1,
+       "from": "n262",
+       "to": "n481"
+      }
+     },
+     "vddr4": {
+      "metal": {
+       "utilization": 0.05549810924369748,
+       "edge_id": "e278",
+       "island_id": "vddr4#0",
+       "layer": "met1",
+       "current_a": 2.64171e-05,
+       "current_limit_a": 0.000476,
+       "margin_a": 0.0004495829,
+       "cross_um": 0.17,
+       "area_um2": null,
+       "n_cuts": null,
+       "from": "n262",
+       "to": "n263"
+      },
+      "via": {
+       "utilization": 0.09109344827586208,
+       "edge_id": "e643",
+       "island_id": "vddr4#0",
+       "layer": "via",
+       "current_a": 2.64171e-05,
+       "current_limit_a": 0.00029,
+       "margin_a": 0.0002635829,
+       "cross_um": null,
+       "area_um2": 0.0225,
+       "n_cuts": 1,
+       "from": "n262",
+       "to": "n481"
+      }
+     },
+     "vss": {
+      "metal": {
+       "utilization": 0.28603622448979593,
+       "edge_id": "e3603",
+       "island_id": "vss#0",
+       "layer": "met2",
+       "current_a": 0.0003363786,
+       "current_limit_a": 0.001176,
+       "margin_a": 0.0008396214,
+       "cross_um": 0.42,
+       "area_um2": null,
+       "n_cuts": null,
+       "from": "n3527",
+       "to": "n3528"
+      },
+      "via": {
+       "utilization": 0.70078875,
+       "edge_id": "e6594",
+       "island_id": "vss#0",
+       "layer": "via2",
+       "current_a": 0.0003363786,
+       "current_limit_a": 0.00048,
+       "margin_a": 0.0001436214,
+       "cross_um": null,
+       "area_um2": 0.04,
+       "n_cuts": 1,
+       "from": "n3563",
+       "to": "n4566"
+      }
+     }
+    }
+   },
+   "caveats": [
+    "one merged via polygon = one via's limit (klt power's per-shape model): an via array is judged pessimistically",
+    "met1-met5 model: the 12 pad-less tie pieces' 1 092 edges are unchecked"
+   ]
+  },
+  "obligations": [
+   {
+    "id": "O5a",
+    "status": "MET",
+    "reason": "ring currents transistor-level at 12 points (unchanged)",
+    "obligation": "ring-supply currents vddr1-vddr4 (transistor-level)"
+   },
+   {
+    "id": "O5d",
+    "status": "UNMET",
+    "reason": "sampler's own vdd current is now transistor-level (bridge check) but the digital switching current / power is not measured; the sampler's own vss return is derived, not measured",
+    "obligation": "digital supply current / dynamic power; sampler's own vdd/vss current"
+   },
+   {
+    "id": "O7",
+    "status": "UNMET",
+    "reason": "static IR with the measured ring + sampler loads is solved (28.0 mV worst, met1-met5, partial) but with no digital load",
+    "obligation": "static IR with a digital load"
+   },
+   {
+    "id": "O8",
+    "status": "UNMET",
+    "reason": "entropy statistics at the ratified Ts: unchanged",
+    "obligation": "entropy statistics at the ratified Ts"
+   }
+  ],
+  "ac3_claimable": false
+ }
+}

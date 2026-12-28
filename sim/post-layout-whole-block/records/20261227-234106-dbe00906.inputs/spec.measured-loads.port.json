@@ -1,0 +1,197 @@
+{
+  "power_nets": [
+    "vdd",
+    "vddr1",
+    "vddr2",
+    "vddr3",
+    "vddr4",
+    "vss"
+  ],
+  "stackup": [
+    {
+      "name": "met1",
+      "layer": "68/20",
+      "label_layer": "68/5",
+      "sheet_resistance_ohm_per_sq": 0.125,
+      "current_limit_a_per_um": 0.0028,
+      "current_limit_source": "sky130_fd_sc_hd__nom.tlef sha256 5de46c6f7c2cf825 met1 DCCURRENTDENSITY AVERAGE 2.8 mA/um (Iavg_max at Tj = 90.0 C)",
+      "sheet_resistance_source": "sky130A magic tech file, extract section (sheet resistance ohm/sq; via ohm per cut)"
+    },
+    {
+      "name": "met2",
+      "layer": "69/20",
+      "label_layer": "69/5",
+      "sheet_resistance_ohm_per_sq": 0.125,
+      "current_limit_a_per_um": 0.0028,
+      "current_limit_source": "sky130_fd_sc_hd__nom.tlef sha256 5de46c6f7c2cf825 met2 DCCURRENTDENSITY AVERAGE 2.8 mA/um (Iavg_max at Tj = 90.0 C)",
+      "sheet_resistance_source": "sky130A magic tech file, extract section (sheet resistance ohm/sq; via ohm per cut)"
+    },
+    {
+      "name": "met3",
+      "layer": "70/20",
+      "label_layer": "70/5",
+      "sheet_resistance_ohm_per_sq": 0.047,
+      "current_limit_a_per_um": 0.0068,
+      "current_limit_source": "sky130_fd_sc_hd__nom.tlef sha256 5de46c6f7c2cf825 met3 DCCURRENTDENSITY AVERAGE 6.8 mA/um (Iavg_max at Tj = 90.0 C)",
+      "sheet_resistance_source": "sky130A magic tech file, extract section (sheet resistance ohm/sq; via ohm per cut)"
+    },
+    {
+      "name": "met4",
+      "layer": "71/20",
+      "label_layer": "71/5",
+      "sheet_resistance_ohm_per_sq": 0.047,
+      "current_limit_a_per_um": 0.0068,
+      "current_limit_source": "sky130_fd_sc_hd__nom.tlef sha256 5de46c6f7c2cf825 met4 DCCURRENTDENSITY AVERAGE 6.8 mA/um (Iavg_max at Tj = 90.0 C)",
+      "sheet_resistance_source": "sky130A magic tech file, extract section (sheet resistance ohm/sq; via ohm per cut)"
+    },
+    {
+      "name": "met5",
+      "layer": "72/20",
+      "label_layer": "72/5",
+      "sheet_resistance_ohm_per_sq": 0.029,
+      "current_limit_a_per_um": 0.01017,
+      "current_limit_source": "sky130_fd_sc_hd__nom.tlef sha256 5de46c6f7c2cf825 met5 DCCURRENTDENSITY AVERAGE 10.17 mA/um (Iavg_max at Tj = 90.0 C)",
+      "sheet_resistance_source": "sky130A magic tech file, extract section (sheet resistance ohm/sq; via ohm per cut)"
+    }
+  ],
+  "vias": [
+    {
+      "name": "via",
+      "layer": "68/44",
+      "between": [
+        "met1",
+        "met2"
+      ],
+      "resistance_ohm": 4.5,
+      "current_limit_a": 0.00029,
+      "current_limit_source": "sky130_fd_sc_hd__nom.tlef sha256 5de46c6f7c2cf825 via DCCURRENTDENSITY AVERAGE 0.29 mA_per_via (Iavg_max at Tj = 90.0 C)",
+      "resistance_ohm_source": "sky130A magic tech file, extract section (sheet resistance ohm/sq; via ohm per cut)"
+    },
+    {
+      "name": "via2",
+      "layer": "69/44",
+      "between": [
+        "met2",
+        "met3"
+      ],
+      "resistance_ohm": 3.41,
+      "current_limit_a": 0.00048,
+      "current_limit_source": "sky130_fd_sc_hd__nom.tlef sha256 5de46c6f7c2cf825 via2 DCCURRENTDENSITY AVERAGE 0.48 mA_per_via (Iavg_max at Tj = 90.0 C)",
+      "resistance_ohm_source": "sky130A magic tech file, extract section (sheet resistance ohm/sq; via ohm per cut)"
+    },
+    {
+      "name": "via3",
+      "layer": "70/44",
+      "between": [
+        "met3",
+        "met4"
+      ],
+      "resistance_ohm": 3.41,
+      "current_limit_a": 0.00048,
+      "current_limit_source": "sky130_fd_sc_hd__nom.tlef sha256 5de46c6f7c2cf825 via3 DCCURRENTDENSITY AVERAGE 0.48 mA_per_via (Iavg_max at Tj = 90.0 C)",
+      "resistance_ohm_source": "sky130A magic tech file, extract section (sheet resistance ohm/sq; via ohm per cut)"
+    },
+    {
+      "name": "via4",
+      "layer": "71/44",
+      "between": [
+        "met4",
+        "met5"
+      ],
+      "resistance_ohm": 0.38,
+      "current_limit_a": 0.0024900000000000005,
+      "current_limit_source": "sky130_fd_sc_hd__nom.tlef sha256 5de46c6f7c2cf825 via4 DCCURRENTDENSITY AVERAGE 2.49 mA_per_via (Iavg_max at Tj = 90.0 C)",
+      "resistance_ohm_source": "sky130A magic tech file, extract section (sheet resistance ohm/sq; via ohm per cut)"
+    }
+  ],
+  "pads": [
+    {
+      "name": "pad_vdd",
+      "net": "vdd",
+      "x_um": 138.77,
+      "y_um": 332.0,
+      "voltage_v": 1.98
+    },
+    {
+      "name": "pad_vddr1",
+      "net": "vddr1",
+      "x_um": 313.77,
+      "y_um": 332.0,
+      "voltage_v": 1.98
+    },
+    {
+      "name": "pad_vddr2",
+      "net": "vddr2",
+      "x_um": 258.77,
+      "y_um": 332.0,
+      "voltage_v": 1.98
+    },
+    {
+      "name": "pad_vddr3",
+      "net": "vddr3",
+      "x_um": 196.77,
+      "y_um": 332.0,
+      "voltage_v": 1.98
+    },
+    {
+      "name": "pad_vddr4",
+      "net": "vddr4",
+      "x_um": 148.77,
+      "y_um": 332.0,
+      "voltage_v": 1.98
+    },
+    {
+      "name": "pad_vss",
+      "net": "vss",
+      "x_um": 184.77,
+      "y_um": 332.0,
+      "voltage_v": 0.0
+    }
+  ],
+  "current_model": {
+    "supply_net": "vdd",
+    "ground_net": "vss",
+    "instances": [
+      {
+        "name": "ring1_w1",
+        "x_um": 309.326,
+        "y_um": 296.88,
+        "current_a": 2.27989e-05,
+        "supply_net": "vddr1",
+        "ground_net": "vss"
+      },
+      {
+        "name": "ring2_w1",
+        "x_um": 254.045,
+        "y_um": 296.883,
+        "current_a": 2.40065e-05,
+        "supply_net": "vddr2",
+        "ground_net": "vss"
+      },
+      {
+        "name": "ring3_w1",
+        "x_um": 198.341,
+        "y_um": 296.887,
+        "current_a": 2.52131e-05,
+        "supply_net": "vddr3",
+        "ground_net": "vss"
+      },
+      {
+        "name": "ring4_w1",
+        "x_um": 143.506,
+        "y_um": 296.89,
+        "current_a": 2.64171e-05,
+        "supply_net": "vddr4",
+        "ground_net": "vss"
+      },
+      {
+        "name": "sampler_w1_port",
+        "x_um": 138.77,
+        "y_um": 299.775,
+        "current_a": 0.000237943,
+        "supply_net": "vdd",
+        "ground_net": "vss"
+      }
+    ]
+  }
+}

@@ -345,28 +345,61 @@ class Committed(unittest.TestCase):
                 grades = [cr.evaluate(root, e)["verdict"] for e in entries]
                 self.assertEqual(grades.count("unmet"), 1)
 
-    def test_power_row_declared_not_measured(self):
-        # DR-0018 idle envelope is evidenced (met on the committed record);
-        # whole-block active power has no record yet (#308), so the row
-        # stays `not measured` (precedence keeps it from being met).
-        rep = cr.build_report(REPO)
-        power = next(r for r in rep["rows"] if r["parameter"] == "Power")
-        self.assertEqual(power["verdict"], "not measured")
-        self.assertEqual(len(power["evidence"]), 2)
-        idle, active = power["evidence"]
+    def test_power_row_traces_only_qualified_measurements(self):
+        row = next(r for r in cr.build_report(REPO)["rows"] if r["parameter"] == "Power")
+        idle, active = row["evidence"]
         self.assertEqual(idle["verdict"], "met")
         self.assertEqual(idle["record_id"], Path(idle["record_path"]).stem)
-        self.assertEqual(active["verdict"], "not measured")
-        self.assertIsNone(active["record_id"])
-        self.assertIn("#308", active["check"])
-        # the declared active record path must not exist: an absent record
-        # renders `not measured`; pointing at the existing whole-block
-        # record would render `unmet` instead
-        self.assertFalse((REPO / active["record_path"]).exists())
-        # pvt_labels must read the record's `process` key: 27 corners
-        # (3 process x 3 temp x 3 vdd), each process-prefixed
         self.assertEqual(len(idle["pvt"]), 27)
         self.assertIn("ff 125C 1.98V", idle["pvt"])
+        self.assertEqual(active["record_id"], Path(active["record_path"]).stem)
+        self.assertIn("#308", active["check"])
+        rec = json.loads((REPO / active["record_path"]).read_text())
+        a = rec["reduction"]["active_power"]
+        self.assertEqual(active["verdict"], a["verdict"])
+        self.assertEqual(row["verdict"], active["verdict"])
+        self.assertEqual(len(active["pvt"]), len(a["points"]))
+        self.assertEqual(rec["supersedes"], "20261227-234106-dbe00906")
+
+    def test_active_power_needs_full_period_all_corners_and_digital_terms(self):
+        entry = cr.EVIDENCE["Power"][1]
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            path = root / entry["record"]
+            path.parent.mkdir(parents=True)
+            def check(points, verdict):
+                path.write_text(json.dumps({"reduction": {"active_power": {
+                    "worst_measured_uw": 400, "points": points}}}))
+                self.assertEqual(cr.evaluate(root, entry)["verdict"], verdict)
+            points = []
+            for process, temp, voltage in cr.active_power.matrix_points():
+                points.append({"process": process, "temp_c": temp, "vdd_v": voltage,
+                               "clock_period_ns": 20_000, "window_ns": [320, 20320],
+                               "reset_released": True, "rings_on": True,
+                               "delivered_cycle_a": dict.fromkeys(cr.active_power.SUPPLIES, 30e-6),
+                               "measured_digital_leakage_uw": 5, "measured_digital_switching_uw": 10})
+            check([], "not measured")
+            check([points[0]], "not measured")
+            check([points[0]] * 12, "not measured")
+            check(points, "not measured")
+            check([p | {"measured_digital_leakage_uw": 0, "measured_digital_switching_uw": 0}
+                   for p in points], "not measured")
+            check([p | {"measured_digital_switching_uw": None} for p in points], "not measured")
+            high = points[0] | {"delivered_cycle_a": dict.fromkeys(cr.active_power.SUPPLIES, 100e-6),
+                                "measured_digital_switching_uw": None}
+            check([high], "unmet")
+            for bad in ({"clock_period_ns": 100}, {"reset_released": False}, {"rings_on": False},
+                        {"window_ns": [50, 250]}, {"delivered_cycle_a": {}}):
+                check([high | bad], "not measured")
+            # The old 499.9 uW W1 + 0.2985 uW clock estimate has no full cycle.
+            check([{"ts20us": {"measured_total_uw": 500.1985}, "p_w1_w": 499.9e-6}], "not measured")
+            at_limit = points[0] | {"delivered_cycle_a": dict.fromkeys(cr.active_power.SUPPLIES, 0.0),
+                                    "measured_digital_leakage_uw": None, "measured_digital_switching_uw": 500}
+            check([at_limit], "not measured")
+            check([at_limit | {"measured_digital_switching_uw": 499.9}], "not measured")
+            rail = 500 / (1e6 * at_limit["vdd_v"])
+            analog_limit = dict.fromkeys(cr.active_power.SUPPLIES, 0.0) | {"vdd": rail}
+            check([at_limit | {"delivered_cycle_a": analog_limit}], "unmet")
 
     def test_idle_power_uses_current_constrained_mapping(self):
         idle, _ = cr.EVIDENCE["Power"]

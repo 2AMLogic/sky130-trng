@@ -47,6 +47,8 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "layout" / "bin"))
+sys.path.insert(0, str(REPO / "sim/post-layout-whole-block"))
+import active_power
 from _hashing import sha256_bytes  # noqa: E402
 
 OUT_MD = "signoff/characterization-report.md"
@@ -190,11 +192,7 @@ EVIDENCE: dict[str, list[dict]] = {
     # DR-0018: idle envelope ratified at <= 200 uW worst-corner. The idle half
     # is evidenced pre-layout using the current 50 kHz mapping. The 125 C
     # digital Liberty term is extrapolated above the hottest library view.
-    # The whole-block active figure (< 500 uW) has no record yet: #308 (gated
-    # on #307) must land one. Its declared path is absent on purpose -- an
-    # absent record renders `not measured`; pointing at the existing
-    # 20261012-042202-dd84c67 whole-block record would render `unmet` and
-    # misreport "not yet measured" as "target failed".
+    # Active power requires released reset, continuously enabled rings and a full clock period.
     "Power": [
         {
             "record": "sim/ro-array-idle-leakage/records/20261227-204027-bad53a4d.json",
@@ -205,12 +203,12 @@ EVIDENCE: dict[str, list[dict]] = {
             "pvt": "rows[]",
         },
         {
-            "record": "sim/post-layout-whole-block/records/<pending-308>.json",
-            "check": "active: whole-block active power < 500 uW -- NOT MEASURED. No whole-block "
-                     "active-power record exists yet; #308 (gated on #307) must land one. "
-                     "Re-point this entry at the real record id and field when it does.",
-            "field": "active_power_uw", "op": "lt", "value": 500,
-            "pvt": None,
+            "record": "sim/post-layout-whole-block/records/20261228-002040-40de1917.json",
+            "check": "active: whole-block active power < 500 uW at Ts = 20 us with rings enabled. "
+                     "A measured rail sum can demonstrate failure. Compliance requires all "
+                     "twelve corners including measured digital leakage and switching (#308).",
+            "field": "reduction.active_power.points[]", "op": "lt", "value": 500,
+            "basis": "full_period_power", "pvt": None,
         },
     ],
     # DR-0010 row 9: the combining deck is the only committed record family run
@@ -462,11 +460,17 @@ def evaluate(root: Path, entry: dict) -> dict:
         return res
     raw = p.read_bytes()
     rec = json.loads(raw)
-    values, missing = extract_strict(rec, entry["field"])
-    ok, detail = compare(values, entry["op"], entry.get("value"), missing)
-    res.update(verdict=MET if ok else UNMET, detail=detail,
-               record_id=rec.get("record_id"), sha256=sha256_bytes(raw),
-               level=rec.get("level"), pvt=pvt_labels(rec, entry.get("pvt")))
+    if entry.get("basis") == "full_period_power":
+        points = extract(rec, entry["field"])
+        verdict, detail, covered = active_power.grade(points, entry["value"])
+        pvt = pvt_labels({"points": covered}, "points[]")
+    else:
+        values, missing = extract_strict(rec, entry["field"])
+        ok, detail = compare(values, entry["op"], entry.get("value"), missing)
+        verdict = MET if ok else UNMET
+        pvt = pvt_labels(rec, entry.get("pvt"))
+    res.update(verdict=verdict, detail=detail, record_id=rec.get("record_id"),
+               sha256=sha256_bytes(raw), level=rec.get("level"), pvt=pvt)
     return res
 
 
