@@ -45,7 +45,7 @@ from evidence_record import RESERVED_RECORD_KEYS, mint_record
 from pvt_deck_map import deck_row, matrix_points
 from replay_equal import replay_equal
 
-SUPERSEDES = "20261228-070702-9ebdb15c"
+SUPERSEDES = "20261228-090951-9411ef9d"
 SOURCE_RECORD = BLOCK / "records" / COUPLED_MATRIX_RECORD
 TARGET_UW = 500.0
 # Only scenarios consumed by this reduction can become record artifacts.
@@ -302,7 +302,55 @@ def read_scenarios(R, table: dict, ir_dir: Path, digests: dict, gds_sha: str) ->
             summary["em_verdict"] = replayed_em
             del raw
         summaries[case] = summary
+    check_comparable_specs(summaries, ir_dir)
     return summaries
+
+
+def check_comparable_specs(summaries: dict, ir_dir: Path) -> None:
+    """A digital delta is attributed to the digital load only, so each loaded
+    spec must otherwise be its baseline's: same stack, vias, pads, and analog
+    instance positions, nets and currents. Solver budgets may differ (an
+    unconverged side is withheld by ``compare``)."""
+    keys = ("stack", "window", "placement")
+    for case, config in SCENARIOS.items():
+        if config["digital"] is None or case not in summaries:
+            continue
+        base = next((c for c, b in SCENARIOS.items() if c in summaries and b["digital"] is None
+                     and all(b[k] == config[k] for k in keys)), None)
+        if base is None:
+            continue
+        specs = [json.loads((ir_dir / f"spec.{c}.json").read_text()) for c in (base, case)]
+        count = len(specs[0]["current_model"]["instances"])
+        for spec in specs:
+            spec.pop("max_ir_iterations", None)
+            spec.pop("max_decomposition_cells", None)
+            spec["current_model"]["instances"] = spec["current_model"]["instances"][:count]
+        differs = sorted(k for k in specs[0].keys() | specs[1].keys()
+                         if not replay_equal(specs[0].get(k), specs[1].get(k)))
+        if differs:
+            raise ValueError(f"{case}: {', '.join(differs)} differ from the baseline {base}; "
+                             "the difference would not be the digital load's effect")
+
+
+def full_stack_em_note(summary: dict | None) -> str:
+    """Which of the full stack's li1 / mcon roles the solved scenario checked."""
+    if summary is None:
+        return "The full stack was not solved with loads, so li1/mcon EM coverage is not established."
+    limits = summary["em_limits"]
+    if not limits:
+        return "No EM limits were applied to the full-stack solve."
+    notes = []
+    for role in ("li1", "mcon"):
+        if role in limits["roles_without_limit"]:
+            notes.append(f"the installed tech LEF applies no DCCURRENTDENSITY limit to {role}, "
+                         f"so every {role} edge of the full stack is unchecked")
+        else:
+            lim = limits["limits"][role]
+            notes.append(f"{role} edges are checked against {lim['average']:g} "
+                         f"{lim['unit'].replace('_per_via', ' per via')} at Tj = {lim['tj_c']:g} C "
+                         "(not a +125 C check)")
+    text = "; ".join(notes)
+    return text[0].upper() + text[1:] + "."
 
 
 def short_git(*args: str) -> str:
@@ -693,8 +741,8 @@ def build(record_id: str | None = None, ts: str | None = None, ir_dir: Path = IR
                                    "full_stack": full_loads["em_utilization"] if full_loads else None},
                    "caveats": ["one merged via polygon = one via's limit (klt power's per-shape model): a via array is "
                                "judged pessimistically",
-                               "li1 and mcon carry no DCCURRENTDENSITY in the installed tech LEF: every li1/mcon edge of the "
-                               "full stack is unchecked"]},
+                               full_stack_em_note(full_loads)],
+                   "full_stack_coverage": full_stack_em_note(full_loads)},
             "obligations": [
                 {"id": "O5a", "status": "MET", "reason": "ring currents transistor-level at 12 points (unchanged)"},
                 {"id": "O5d", "status": "UNMET", "reason": "sampler's own vdd current is transistor-level (bridge check) and "
@@ -1148,8 +1196,8 @@ def render_full_stack(rec: dict) -> tuple[str, str]:
 **Full stack (li1 + mcon) with loads** (`klt power` {first['klt_version']}, {first['max_decomposition_cells']} decomposition cells,
 iteration cap {first['max_ir_iterations']}; **partial**: no via cut counting, no device bodies, static loads). The response is
 not retained (about 0.5 GB plain); the summary carries the KCL and path checks. The sampler taps are re-spread over the padded
-island's full-stack nodes, so this is a third assumed allocation of the same measured load. li1 and mcon carry no
-DCCURRENTDENSITY in the installed LEF, so every li1/mcon edge is unchecked.
+island's full-stack nodes, so this is a third assumed allocation of the same measured load.
+{r.get('em', {}).get('full_stack_coverage', '')}
 
 | scenario | net | attached (uA) | islands solved / unsolved | worst droop (mV) | worst node | iterations | residual | digital load | delta vs no digital (mV) |
 |---|---|---:|---|---:|---|---:|---:|---|---:|

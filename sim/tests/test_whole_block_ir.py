@@ -35,6 +35,8 @@ import gzip
 import io
 import hashlib
 import importlib.util
+import copy
+import os
 import json
 import math
 import re
@@ -1051,6 +1053,14 @@ class DigitalLoads(unittest.TestCase):
                     dl.main(args)
                 self.assertFalse(out.exists())
 
+    def test_cli_accepts_a_repository_relative_gds_path(self):
+        dl = _load("digital-loads")
+        relative = os.path.relpath(dl.GDS)
+        with mock.patch.object(dl, "build", side_effect=SystemExit("stop")) as build:
+            with self.assertRaisesRegex(SystemExit, "stop"):
+                dl.main(["--gds", relative])
+        self.assertEqual(build.call_args.args[2], dl.GDS.resolve())
+
     def test_def_components_and_pins_parse_and_unplaced_is_refused(self):
         dl = _load("digital-loads")
         doc = dl.parse_def(DEF_TEXT)
@@ -1263,9 +1273,19 @@ class DigitalLoads(unittest.TestCase):
         point = PVT.parse_point("tt:27:1.8")
         self.assertEqual(PVT.format_point(*point), nominal["point"])
         view = PVT.deck_row(*point) | {"temperature_c": 25.0, "vdd_v": 1.8}
+        genuine = _nominal_digital_doc(doc)
+        self.assertEqual((genuine["view"]["temperature_c"], genuine["view"]["vdd_v"]), (25.0, 1.8))
         for label in (nominal["point"], "tt/27C/1.8V"):
-            nominal_loads = doc | {"process": "tt", "temperature_c": 27.0, "supply_v": 1.8, "point": label, "view": view}
-            self.assertEqual(len(R.digital_load_rows(nominal_loads, "leakage", nominal)), 2321)
+            nominal_loads = genuine | {"point": label}
+            rows = R.digital_load_rows(nominal_loads, "leakage", nominal)
+            self.assertEqual(len(rows), 2321)
+        self.assertAlmostEqual(sum(r["current_a"] for r in rows) * 1e9, 5.8011, places=4)
+        # Nominal headers on the fast-corner rows are not nominal loads.
+        relabelled = doc | {k: genuine[k] for k in ("point", "process", "temperature_c", "supply_v", "view")}
+        with self.assertRaisesRegex(ValueError, "leakage rows do not sum"):
+            R.digital_load_rows(relabelled, "leakage", nominal)
+        with self.assertRaisesRegex(ValueError, "switching rows were priced at 'ff_100C_1v95'"):
+            R.digital_load_rows(genuine | {"switching": doc["switching"]}, "leakage", nominal)
         prose = R.DIGITAL.load_correspondence(point, view, (0, 20000))
         self.assertIn("priced at the view's 1.8 V over", prose["switching"])
         with self.assertRaisesRegex(ValueError, "derived for"):
@@ -1282,6 +1302,16 @@ class DigitalLoads(unittest.TestCase):
                 text = R.DIGITAL.leakage_correspondence(case, PVT.deck_row(*case))
                 for phrase in expected:
                     self.assertIn(phrase, text)
+
+
+def _nominal_digital_doc(committed):
+    """The genuine tt:27:1.80 load file: the committed placement with that run's
+    view headers, per-cell leakage and per-instance switching currents."""
+    fx = json.loads((REPO / "sim/tests/fixtures/digital-loads.tt-27C-1.80V.json").read_text())
+    loads = [r | {"leakage_a": fx["leakage_a_by_cell"][r["cell"]], "switching_a": fx["switching_a"].get(r["name"], 0.0)}
+             for r in committed["loads"]]
+    return committed | fx["header"] | {"loads": loads,
+                                       "switching": committed["switching"] | {"selected_view": fx["selected_view"]}}
 
 
 class DigitalLoadedScenario(unittest.TestCase):
@@ -1794,6 +1824,50 @@ class CommittedEvidence(unittest.TestCase):
                 self.assertIsNone(vdd["delta_mv"])
                 self.assertEqual(vdd["incomparable_loaded_islands"], ["vdd#0"])
                 self.assertEqual(comparison["per_rail"]["vss"], control["per_rail"]["vss"])
+
+    def test_digital_delta_requires_the_baselines_analog_loads_stack_and_pads(self):
+        record = _load("record-308")
+        case = "measured-loads.digital-leakage"
+        summaries = {"measured-loads": {}, case: {}}
+        base = json.loads((IR / "spec.measured-loads.json").read_text())
+        loaded = json.loads((IR / f"spec.{case}.json").read_text())
+
+        def move_tap(spec):
+            next(i for i in spec["current_model"]["instances"] if i["name"] == "sampler_w1_07")["x_um"] += 1.0
+
+        def change_current(spec):
+            spec["current_model"]["instances"][0]["current_a"] *= 1.01
+
+        def move_pad(spec):
+            spec["pads"][0]["x_um"] += 1.0
+
+        def change_stack(spec):
+            spec["stackup"][0]["sheet_resistance_ohm_per_sq"] *= 2
+
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            (out / "spec.measured-loads.json").write_text(json.dumps(base))
+            for mutate, field in ((move_tap, "current_model"), (change_current, "current_model"),
+                                  (move_pad, "pads"), (change_stack, "stackup")):
+                with self.subTest(mutation=mutate.__name__):
+                    spec = copy.deepcopy(loaded)
+                    mutate(spec)
+                    (out / f"spec.{case}.json").write_text(json.dumps(spec))
+                    with self.assertRaisesRegex(ValueError, f"{field} differ from the baseline"):
+                        record.check_comparable_specs(summaries, out)
+            # A solver budget is not part of the model being compared.
+            (out / f"spec.{case}.json").write_text(json.dumps(loaded | {"max_ir_iterations": 1}))
+            record.check_comparable_specs(summaries, out)
+        record.check_comparable_specs(summaries, IR)
+
+    def test_full_stack_em_note_names_only_the_roles_without_a_limit(self):
+        record = _load("record-308")
+        summary = json.loads((IR / "summary.measured-loads.digital-leakage.full-stack.json").read_text())
+        note = record.full_stack_em_note(summary)
+        self.assertIn("every li1 edge of the full stack is unchecked", note)
+        self.assertIn("mcon edges are checked against 0.36 mA per via at Tj = 90 C", note)
+        self.assertNotIn("every mcon edge", note)
+        self.assertIn("not established", record.full_stack_em_note(None))
 
     def test_digital_scenarios_are_checked_against_the_load_file(self):
         producer = _load("record-308")

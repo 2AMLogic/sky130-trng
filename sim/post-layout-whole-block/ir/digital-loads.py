@@ -67,6 +67,7 @@ from replay_equal import replay_equal
 
 DEF = REPO / "layout" / "trng_digital" / "trng_digital.def"
 ROUTED_V = REPO / "layout" / "trng_digital" / "trng_digital.routed.v"
+SWITCHING_JSON = Path(__file__).resolve().parent / "digital-switching.json"
 GDS = REPO / "layout" / "trng_whole" / "trng_whole.gds"
 IFACE = REPO / "layout" / "trng_whole" / "interface.json"
 FLOORPLAN = REPO / "layout/trng_whole/floorplan.json"
@@ -385,7 +386,34 @@ def validated_load_rows(doc: dict, mode: str) -> list[dict]:
     if not replay_equal(doc["totals_a"], {"leakage": leakage, "switching": switching,
                                           "leakage+switching": leakage + switching}):
         raise ValueError("digital current totals differ from the load rows")
+    check_view_evidence(doc)
     return rows
+
+
+def check_view_evidence(doc: dict) -> None:
+    """Bind the row totals to the leakage and switching evidence of the view the
+    file claims: matching point and view headers alone do not make another
+    view's currents this view's load."""
+    view, totals = doc["view"], doc["totals_a"]
+    corner = view["liberty_corner"]
+    leak = doc["leakage"]["views"].get(corner)
+    if not leak or any(leak[k] != view[v] for k, v in
+                       (("liberty", "liberty_deck"), ("liberty_sha256", "liberty_sha256"), ("vdd_v", "vdd_v"))):
+        raise ValueError(f"digital loads carry no leakage evidence for their view {corner!r}")
+    if not replay_equal(totals["leakage"], leak["leakage_nw"] * 1e-9 / leak["vdd_v"]):
+        raise ValueError(f"digital leakage rows do not sum to the {corner} leakage evidence")
+    selected = doc["switching"]["selected_view"]
+    if selected["liberty_corner"] != corner:
+        raise ValueError(f"digital switching rows were priced at {selected['liberty_corner']!r}, not the view {corner!r}")
+    priced = (selected["attributed_total_a"] + selected["unattributed_external_driver_a"]
+              - selected["held_at_zero_total_a"])
+    if (not replay_equal(totals["switching"], selected["attributed_total_a"])
+            or not replay_equal(selected["power_uw"] * 1e-6 / view["vdd_v"], priced)):
+        raise ValueError(f"digital switching rows do not sum to the {corner} switching evidence")
+    committed = json.loads(SWITCHING_JSON.read_text())
+    if (doc["switching"]["testbench_sha256"] == committed["testbench_sha256"]
+            and not replay_equal(selected["power_uw"], committed["views"][corner]["power_uw"])):
+        raise ValueError(f"digital switching power differs from {SWITCHING_JSON.name} at {corner}")
 
 
 # ------------------------------------------------------------------------- assembly
@@ -571,6 +599,7 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--check", type=Path, help="require the result to reproduce this load file under the replay rule")
     ap.add_argument("--format", choices=("text", "json"), default="json")
     a = ap.parse_args(argv)
+    a.gds = a.gds.resolve()  # recorded relative to the repository root
     proc, temp, supply = pvt.parse_point(a.point)
     doc = build((proc, temp, supply), a.libs_ref, a.gds, a.raw_bit)
     if a.require_gds_check and doc["placement"]["verification"]["gds"]["status"] != "verified":
