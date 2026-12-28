@@ -359,7 +359,19 @@ class Committed(unittest.TestCase):
         self.assertEqual(active["verdict"], a["verdict"])
         self.assertEqual(row["verdict"], active["verdict"])
         self.assertEqual(len(active["pvt"]), len(a["points"]))
-        self.assertEqual(rec["supersedes"], "20261228-041434-f961791d")
+        # The directory also holds matrix runs. Only compare power records
+        # supplementing the same matrix, in timestamped record-id order.
+        records = (REPO / active["record_path"]).parent
+        previous = None
+        for path in sorted(records.glob("*.json")):
+            candidate = json.loads(path.read_text())
+            if (candidate.get("supplements") != rec["supplements"]
+                    or "active_power" not in candidate["reduction"]):
+                continue
+            if previous is not None:
+                self.assertEqual(candidate["supersedes"], previous, path.name)
+            previous = path.stem
+        self.assertEqual(active["record_id"], previous)
         estimate = json.loads((REPO / "sim/post-layout-whole-block/ir/digital-switching.json").read_text())
         self.assertEqual(rec["reduction"]["sampler_vs_digital"]["digital_switching_power"]["estimate"], estimate)
         # The measured five-rail sum reaches 500 uW at every fleet-run corner on
