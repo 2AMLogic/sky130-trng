@@ -125,7 +125,7 @@ def check_scenario(R, table: dict, summary: dict, ir_dir: Path, case: str, stack
         require(loads["digital"]["modelled"] is False, "no digital load")
         require(replay_equal([i["current_a"] for i in loads["instances"]], want), "load currents")
         return
-    rows, doc = digital_rows(ir_dir, R, digital, row["point"])
+    rows, doc = digital_rows(ir_dir, R, digital, row)
     placed = model[len(analog):]
     require(model[:len(analog)] == loads["instances"], "spec load instances")
     require(len(model) == len(analog) + loads["digital"]["instance_count"], "digital instance count")
@@ -146,7 +146,7 @@ def contact_file(ir_dir: Path) -> Path:
     return path if path.exists() else ir_dir / "island-classification.json"
 
 
-def digital_rows(ir_dir: Path, R, mode: str, point: str) -> tuple[list[dict], dict]:
+def digital_rows(ir_dir: Path, R, mode: str, point: dict) -> tuple[list[dict], dict]:
     """The per-instance digital rows of the committed ``digital-loads.json``
     for ``mode`` at ``point`` (the producer's own validation), with the file."""
     doc = json.loads((ir_dir / DIGITAL_FILE).read_text())
@@ -316,8 +316,9 @@ def period_method(point):
 
 def island_coverage(nets: list[dict]) -> str:
     islands = [i for net in nets for i in net["islands"]]
-    solved = sum(i["solved"] is True for i in islands)
-    reasons = sorted({i["unsolved_reason"] or "unknown" for i in islands if not i["solved"]})
+    reasons = sorted({i["unsolved_reason"] or "unknown" for i in islands
+                      if not i["solved"] or i["unsolved_reason"]})
+    solved = sum(i["solved"] is True and not i["unsolved_reason"] for i in islands)
     detail = f" ({', '.join(reasons)})" if reasons else ""
     return f"{solved}/{len(islands)} islands solved{detail}"
 
@@ -412,11 +413,11 @@ def build(record_id: str | None = None, ts: str | None = None, ir_dir: Path = IR
         if s.get("loads", {}).get("digital", {}).get("modelled"):
             d = s["loads"]["digital"]
             if (d["source"]["sha256"] != digests[DIGITAL_FILE] or d["level"] != digital_doc["level"]
-                    or s.get("unsolved_current_a") not in (0, 0.0, None)
                     or d["view"] != digital_doc["view"] or d["instances"] != digital_doc["instances"]
                     or d["supply_mapping"] != digital_doc["supply_mapping"]
                     or d["placement"]["verification"] != digital_doc["placement"]["verification"]):
-                raise ValueError(f"{s['case']}: digital loads differ from digital-loads.json or landed on a pad-less island")
+                raise ValueError(f"{s['case']}: digital loads differ from digital-loads.json")
+            R.check_unsolved_current(s["ir_drop_nets"], s.get("unsolved_current_a"))
     digital = summaries.get("measured-loads.digital-leakage")
     digital_sw = summaries.get("measured-loads.digital-leakage-switching")
 
@@ -743,6 +744,17 @@ def compare(base: dict | None, *loaded: dict) -> dict:
     def delta(value, baseline):
         return value - baseline if value is not None and baseline is not None else None
 
+    def incomparable_islands(before: dict, after: dict) -> list[str]:
+        pair = [{i["island_id"]: i for i in net["islands"]} for net in (before, after)]
+        missing = []
+        for island_id in sorted(pair[0].keys() | pair[1].keys()):
+            islands = [side.get(island_id) for side in pair]
+            if any(i and i["current_a"] for i in islands) and not all(
+                    i and i["solved"] and not i["unsolved_reason"] and i["worst_case_droop_mv"] is not None
+                    for i in islands):
+                missing.append(island_id)
+        return missing
+
     if base is None:
         return {"baseline": "not run"}
     out = {"baseline": {"case": base["case"], "worst_case_droop_mv": base["worst_case_droop_mv"]}, "scenarios": {}}
@@ -751,22 +763,28 @@ def compare(base: dict | None, *loaded: dict) -> dict:
         if s is None:
             continue
         rows = {}
+        comparable = not (s.get("unsolved_current_a") or base.get("unsolved_current_a"))
         for n in s["ir_drop_nets"]:
             bn = b[n["net"]]
-            rows[n["net"]] = {"droop_mv": n["worst_case_droop_mv"], "baseline_droop_mv": bn["worst_case_droop_mv"],
-                              "delta_mv": delta(n["worst_case_droop_mv"], bn["worst_case_droop_mv"]),
-                              "attached_a": n["current_a"], "baseline_attached_a": bn["current_a"],
-                              "delta_attached_a": n["current_a"] - bn["current_a"],
-                              "worst_node": n["worst_case_node"]["node_id"] if n.get("worst_case_node") else None,
-                              "baseline_worst_node": bn["worst_case_node"]["node_id"] if bn.get("worst_case_node") else None,
-                              "solved_islands": n["solved_island_count"], "unsolved_islands": n["unsolved_island_count"],
-                              "baseline_unsolved_islands": bn["unsolved_island_count"]}
+            missing = incomparable_islands(bn, n)
+            row = {"droop_mv": n["worst_case_droop_mv"], "baseline_droop_mv": bn["worst_case_droop_mv"],
+                   "delta_mv": None if missing else delta(n["worst_case_droop_mv"], bn["worst_case_droop_mv"]),
+                   "attached_a": n["current_a"], "baseline_attached_a": bn["current_a"],
+                   "delta_attached_a": n["current_a"] - bn["current_a"],
+                   "worst_node": n["worst_case_node"]["node_id"] if n.get("worst_case_node") else None,
+                   "baseline_worst_node": bn["worst_case_node"]["node_id"] if bn.get("worst_case_node") else None,
+                   "solved_islands": n["solved_island_count"], "unsolved_islands": n["unsolved_island_count"],
+                   "baseline_unsolved_islands": bn["unsolved_island_count"]}
+            if missing:
+                row["incomparable_loaded_islands"] = missing
+                comparable = False
+            rows[n["net"]] = row
         ev, bev = s["em_verdict"], base["em_verdict"]
         util = {net: {"metal": (s["em_utilization"][net]["metal"] or {}).get("utilization"),
                       "via": (s["em_utilization"][net]["via"] or {}).get("utilization")} for net in s["em_utilization"]}
         out["scenarios"][s["case"]] = {
             "worst_case_droop_mv": s["worst_case_droop_mv"],
-            "delta_worst_mv": delta(s["worst_case_droop_mv"], base["worst_case_droop_mv"]),
+            "delta_worst_mv": delta(s["worst_case_droop_mv"], base["worst_case_droop_mv"]) if comparable else None,
             "digital_current_a": s["loads"]["digital"]["current_a"],
             "digital_fraction_of_vdd": s["loads"]["digital"]["fraction_of_vdd_attached"],
             "per_rail": rows,
@@ -1017,12 +1035,14 @@ def render_digital(rec: dict) -> str:
                 f"{g['max_difference_um']:g} um" if g["status"] == "verified" else f" ({g['status']})")
     sc = r["ir"]["digital_comparison"]
     cmp_rows, checks = [], []
+    incomplete_comparison = False
     for stack, key in (("met1-met5", "met1_5"), ("li1 + mcon full stack", "full_stack")):
         c = sc.get(key) or {}
         if c.get("baseline") == "not run":
             continue
         for case, q in c["scenarios"].items():
             nets = q["per_rail"]
+            incomplete_comparison |= q["delta_worst_mv"] is None
             cmp_rows.append(f"| {stack} | `{case}` | {q['digital_current_a']*1e6:.4f} | {q['digital_fraction_of_vdd']:.2%} | "
                             + " | ".join(_fmt_mv(nets[n]["delta_mv"]) for n in ("vdd", "vss")) + " | "
                             f"{_fmt_mv(c['baseline']['worst_case_droop_mv'])} | {_fmt_mv(q['worst_case_droop_mv'])} | "
@@ -1040,6 +1060,9 @@ def render_digital(rec: dict) -> str:
                 f"({sr['vdd']['distinct_nodes']} distinct nodes for {sr['vdd']['instances']} instances); vss median "
                 f"{sr['vss']['median_um']:.2f} um, max {sr['vss']['max_um']:.2f} um ({sr['vss']['distinct_nodes']} nodes).")
     sv = s["selected_view"]
+    partial_note = (" Incomplete pairs show maxima over the solved nodes and omit the whole-block delta. "
+                    "The per-rail deltas require a solution for every loaded island on that rail."
+                    if incomplete_comparison else "")
     return f"""
 **Digital loads for static IR: ESTIMATE, placed per instance ({d['level']}).** Analog case {d['analog_case']['point']}
 (W1, {d['analog_case']['supply_v']:g} V, {d['analog_case']['temperature_c']:g} C); digital view `{v['liberty_corner']}`
@@ -1074,7 +1097,7 @@ routed netlist sha256 `{d['sources']['routed_netlist']['sha256'][:16]}`, interfa
 |---|---|---|---|---|---:|
 {rows}
 
-**Digital-loaded static IR** (`klt power` {rec['tools']['klt']}; {sc['baseline']}). Droop deltas are against that baseline.
+**Digital-loaded static IR** (`klt power` {rec['tools']['klt']}; {sc['baseline']}). Droop deltas are against that baseline.{partial_note}
 The JSON gives each supply's residual against its measured and estimated loads and the ground residual against their sum.{snap}
 {"; ".join(checks)}.
 

@@ -312,6 +312,11 @@ def deck_row(process: str, temp_c: float, supply_v: float) -> dict:
 _POINT_RE = re.compile(r"^(tt|ss|ff):(-?\d+(?:\.\d+)?):(\d+(?:\.\d+)?)$")
 
 
+def format_point(process: str, temp_c: float, supply_v: float) -> str:
+    """Display name used by the coupled matrix's measured point table."""
+    return f"{process}/{temp_c:g}C/{supply_v:.2f}V"
+
+
 def parse_point(spec: str) -> tuple[str, float, float]:
     """``(process, temperature_c, supply_v)`` from a ``--point`` argument.
 

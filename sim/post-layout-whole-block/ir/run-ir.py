@@ -66,8 +66,10 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / "layout" / "bin"))
 sys.path.insert(0, str(REPO / "sim/bin"))
+sys.path.insert(0, str(REPO / "sim/post-layout-whole-block"))
 from _hashing import sha256_bytes, sha256_file  # noqa: E402
 from evidence_paths import redact_sim_metadata  # noqa: E402
+from pvt_deck_map import deck_corner, deck_row, format_point, parse_point  # noqa: E402
 
 
 def _sibling(name: str):
@@ -108,7 +110,7 @@ VIAS_MET = [
 ]
 VIA_MCON = {"name": "mcon", "layer": "67/44", "between": ["li1", "met1"], "resistance_ohm": 9.3}
 TECH_SOURCE = "sky130A magic tech file, extract section (sheet resistance ohm/sq; via ohm per cut)"
-DIGITAL_MODES = ("leakage", "leakage+switching")
+DIGITAL_MODES = DIGITAL.MODES
 
 
 # --------------------------------------------------------------------------- loads
@@ -149,6 +151,8 @@ def select_point(table: dict, point: str | None, window: str) -> dict:
     if not table.get("points"):
         raise ValueError("measured-currents table has no points")
     if point is not None:
+        if ":" in point:
+            point = format_point(*parse_point(point))
         for row in table["points"]:
             if row["point"] == point:
                 return row
@@ -157,7 +161,7 @@ def select_point(table: dict, point: str | None, window: str) -> dict:
         _finite(row["currents"].get(f"{rail}_{window}_a"), f"{rail}_{window}_a") for rail in SUPPLIES))
 
 
-def digital_load_rows(doc: dict, mode: str, point: str) -> list[dict]:
+def digital_load_rows(doc: dict, mode: str, point: dict) -> list[dict]:
     """The ``current_model`` rows of ``digital-loads.py``'s file for ``mode``.
 
     The file is derived for one analog point's Liberty view, so it is refused
@@ -165,13 +169,18 @@ def digital_load_rows(doc: dict, mode: str, point: str) -> list[dict]:
     (finite position inside the digital macro's composed bbox, finite
     non-negative current, ``vdd`` / ``vss`` after the one VPWR / VGND mapping;
     a row still naming VPWR or VGND is a mapping error and is refused)."""
-    if mode not in DIGITAL_MODES:
-        raise ValueError(f"digital mode {mode!r} is not one of {DIGITAL_MODES}")
-    if doc.get("point") != point:
-        raise ValueError(f"digital loads were derived for {doc.get('point')!r}, not the load case {point!r}")
-    rows = DIGITAL.load_rows(doc, mode, doc["placement"]["bbox_whole_um"])
-    DIGITAL.verify_load_inventory(doc)
-    return rows
+    process, temp, voltage = point["process"], point["temperature_c"], point["vdd_v"]
+    identity = doc.get("process"), doc.get("temperature_c"), doc.get("supply_v")
+    legacy_label = f"{process}/{temp:g}C/{voltage:g}V"
+    if identity != (process, temp, voltage) or doc.get("point") not in (point["point"], legacy_label):
+        raise ValueError(f"digital loads were derived for {doc.get('point')!r}, not the load case {point['point']!r}")
+    mapping = deck_row(process, temp, voltage)
+    _, mapping_temp, mapping_voltage = deck_corner(mapping["liberty_deck"])
+    mapping |= {"temperature_c": mapping_temp, "vdd_v": mapping_voltage}
+    if any(doc["view"].get(field) != mapping[field] for field in
+           ("liberty_corner", "liberty_deck", "liberty_sha256", "temperature_c", "vdd_v", "dT_K", "dV_V", "power_direction")):
+        raise ValueError(f"digital loads do not use the mapped Liberty view for {point['point']!r}")
+    return DIGITAL.validated_load_rows(doc, mode)
 
 
 # ------------------------------------------------------------------------ EM limits
@@ -414,31 +423,30 @@ def injection_check(resp: dict, instances: list[dict]) -> dict:
     Re-derives the solver's snap (nearest node per net, first in extraction
     order on a tie) for every instance of the current model and compares the
     sum per CO-LOCATED node cluster (nodes of one island within 0.1 um of each
-    other: a met2 landing pad and the met3 node its via reaches) with the
-    solved ``injected_current_a``. Per node the solver's exact integer geometry
+    other: a met2 landing pad and the met3 node its via reaches) with
+    ``injected_current_a``, which klt also reports for islands that fail to
+    converge. Per node the solver's exact integer geometry
     can pick either of two nodes 0.02 um apart; per cluster the two must agree.
     A digital instance that landed on a pad-less island shows up as
     ``unsolved_current_a``; one far from any node as a large snap distance."""
     nodes = _net_nodes(resp)
-    solved = {}
-    for n in resp["ir_drop_map"]["nets"]:
-        for isl in n["islands"]:
-            if isl["solved"]:
-                solved[(n["net"], isl["island_id"])] = {v["id"]: v["injected_current_a"] for v in isl["nodes"]}
+    injections = {
+        n["net"]: {(isl["island_id"], v["id"]): v["injected_current_a"]
+                   for isl in n["islands"] for v in isl["nodes"] if v["injected_current_a"]}
+        for n in resp["ir_drop_map"]["nets"]
+    }
     out = {"unsolved_current_a": resp["ir_drop_map"]["unsolved_current_a"], "nets": {}}
     for net in sorted({i["supply_net"] for i in instances} | {i["ground_net"] for i in instances}):
         pts = nodes.get(net, [])
         grid = _Grid(pts)
         sign = -1.0 if any(i["supply_net"] == net for i in instances) else 1.0
-        expected, got = {}, {}
+        expected = {}
         for i in instances:
             if net not in (i["supply_net"], i["ground_net"]):
                 continue
             _, j = grid.nearest(i["x_um"], i["y_um"])
             expected[(pts[j][2], pts[j][3])] = expected.get((pts[j][2], pts[j][3]), 0.0) + i["current_a"]
-        for (n, isl), inj in solved.items():
-            if n == net:
-                got.update({(isl, k): sign * v for k, v in inj.items() if v})
+        got = {key: sign * current for key, current in injections.get(net, {}).items()}
         # cluster co-located nodes of one island (nodes within 0.1 um: a met2
         # landing pad and the met3 node its via reaches); indexed by 0.1 um cell
         cluster, clusters = {}, {}
@@ -466,6 +474,20 @@ def injection_check(resp: dict, instances: list[dict]) -> dict:
                             "max_cluster_difference_a": diffs[worst] if worst else 0.0,
                             "l1_difference_a": l1, "l1_fraction_of_instance_current": l1 / total if total else 0.0}
     return out
+
+
+def check_unsolved_current(nets: list[dict], unsolved_a: float | None) -> None:
+    """Allow unsolved current on nonconverged islands with attached loads."""
+    if not unsolved_a:
+        return
+    failed = [i for n in nets for i in n["islands"] if i["unsolved_reason"] and i["current_a"]]
+    bounded = [i["current_a"] for i in failed if i["unsolved_reason"] == "not_converged"]
+    # klt rounds both the total and each island's current to the nearest pA.
+    rounding_a = (len(bounded) + 1) * 0.5e-12
+    if len(bounded) != len(failed) or not bounded or abs(unsolved_a - math.fsum(bounded)) > rounding_a:
+        reasons = ", ".join(f"{i['island_id']} ({i['unsolved_reason']})" for i in failed)
+        raise ValueError(f"{unsolved_a:g} A of unsolved model current is not accounted for by nonconvergence"
+                         + (f": {reasons}" if reasons else " on any island"))
 
 
 # ------------------------------------------------------------------------------ klt
@@ -678,7 +700,7 @@ def summarize(case: str, resp: dict, spec_file: dict, response_sha: str | None, 
         "pads": pads, "islands": census(resp), "worst_case_droop_mv": resp.get("worst_case_droop_mv"),
         "ir_drop_nets": droop_summary(resp), "em_verdict": em_summary(resp), "em_utilization": em_utilization(resp),
         "klt_status": resp.get("status"),
-        "warnings_unsolved": [w for w in resp.get("warnings", []) if "unsolved" in w],
+        "warnings_unsolved": [w for w in resp.get("warnings", []) if "unsolved" in w or "not_converged" in w],
         "warnings_count": len(resp.get("warnings", [])),
     } | extra
 
@@ -721,7 +743,7 @@ def main(argv: list[str]) -> int:
     if a.digital_loads is not None:
         digital_bytes = a.digital_loads.read_bytes()
         digital_doc = json.loads(digital_bytes)
-        digital_rows = digital_load_rows(digital_doc, a.digital_mode, row["point"])
+        digital_rows = digital_load_rows(digital_doc, a.digital_mode, row)
         digital = {"rows": digital_rows, "sha256": sha256_bytes(digital_bytes), "doc": digital_doc}
     if a.max_ir_iterations < 1:
         ap.error("--max-ir-iterations must be positive")
@@ -777,6 +799,10 @@ def main(argv: list[str]) -> int:
         s1 = json.loads(json.dumps(s0))
         s1["current_model"] = model
         r1, f1, loads_response_sha = run_case(outdir, loads_case, s1, keep_response=not a.no_response)
+        ir_map = r1["ir_drop_map"]
+        if digital is not None:
+            check_unsolved_current(ir_map["nets"], ir_map["unsolved_current_a"])
+        injection = injection_check(r1, inst)
         digital_a = sum(r["current_a"] for r in digital["rows"]) if digital is not None else 0.0
         rec = reconcile(r1, cur, a.window, digital_a)
         isl = dict((f"{n}:{i['island_id']}", i) for n, i in solved_islands(r1))
@@ -798,15 +824,14 @@ def main(argv: list[str]) -> int:
                                        "charge 0 C); the W2 - W1 delta is the sampler's own duty/clock dependence"}
         else:
             doc, mode = digital["doc"], a.digital_mode
+            point = row["process"], row["temperature_c"], supply_v
+            correspondence = doc["correspondence"] | DIGITAL.load_correspondence(
+                point, doc["view"], doc["switching"]["window_ns"])
             snap = snap_resolution(r1, digital["rows"])
             far = max(snap[net]["max_um"] for net in ("vdd", "vss"))
             if far > 25.0:
                 raise SystemExit(f"digital instance {far:.1f} um from its nearest supply/return node: the DEF -> "
                                  "whole-block placement or the VPWR/VGND mapping is wrong")
-            if r1["ir_drop_map"]["unsolved_current_a"] not in (0, 0.0, None):
-                raise SystemExit(f"{r1['ir_drop_map']['unsolved_current_a']} A of digital current landed on a pad-less "
-                                 "island: the placement is wrong")
-            injection = injection_check(r1, inst)
             stray = max(injection["nets"][net]["l1_fraction_of_instance_current"] for net in ("vdd", "vss"))
             if stray > 0.01:
                 raise SystemExit(f"{stray:.1%} of the placed current did not land where the positions snap to: the "
@@ -816,7 +841,7 @@ def main(argv: list[str]) -> int:
                 "level": doc["level"], "source": {"path": str(a.digital_loads.resolve().relative_to(REPO))
                                                    if a.digital_loads.resolve().is_relative_to(REPO) else a.digital_loads.name,
                                                    "sha256": digital["sha256"]},
-                "point": doc["point"], "view": doc["view"], "correspondence": doc["correspondence"],
+                "point": row["point"], "view": doc["view"], "correspondence": correspondence,
                 "supply_mapping": doc["supply_mapping"], "placement": doc["placement"],
                 "instances": doc["instances"], "instance_count": len(digital["rows"]),
                 "current_a": digital_a, "leakage_a": doc["totals_a"]["leakage"],
@@ -850,8 +875,8 @@ def main(argv: list[str]) -> int:
                       "digital": digital_block,
                       "ground_return": "every instance returns its current to vss"},
             "reconciliation": rec, "independent_checks": checks,
-            "injection_check": injection_check(r1, inst),
-            "unsolved_current_a": r1["ir_drop_map"]["unsolved_current_a"],
+            "injection_check": injection,
+            "unsolved_current_a": ir_map["unsolved_current_a"],
             "em_limits": None if lef is None else {
                 "sha256": lef_sha, **lef_provenance(lef), "limits": limits,
                 "conversion": "mA/um -> A/um and mA per via -> A, x 1e-3",
@@ -863,11 +888,15 @@ def main(argv: list[str]) -> int:
         }
         summaries[loads_case] = summarize(loads_case, r1, f1, loads_response_sha, extra)
         (outdir / f"summary.{loads_case}.json").write_text(json.dumps(summaries[loads_case], indent=2) + "\n")
-        print(json.dumps({"case": loads_case, "point": row["point"], "window": a.window,
-                          "worst_case_droop_mv": summaries[loads_case]["worst_case_droop_mv"],
-                          "em": summaries[loads_case]["em_verdict"]["status"],
-                          "islands": r1["island_count"],
-                          "unsolved": len(summaries[loads_case]["warnings_unsolved"])}))
+        result = {"case": loads_case, "point": row["point"], "window": a.window,
+                  "worst_case_droop_mv": summaries[loads_case]["worst_case_droop_mv"],
+                  "em": summaries[loads_case]["em_verdict"]["status"], "islands": r1["island_count"],
+                  "unsolved": len(summaries[loads_case]["warnings_unsolved"])}
+        if ir_map["unsolved_current_a"]:
+            result["unsolved_current_a"] = ir_map["unsolved_current_a"]
+            result["unsolved_loaded_islands"] = {i["island_id"]: i["unsolved_reason"] for n in ir_map["nets"]
+                                                 for i in n["islands"] if i["current_a"] and i["unsolved_reason"]}
+        print(json.dumps(result), flush=True)
     return 0
 
 

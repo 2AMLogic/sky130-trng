@@ -93,7 +93,7 @@ def _load(name: str, path: Path | None = None):
 
 # ---------------------------------------------------------------------- DEF parsing
 def parse_def(text: str) -> dict:
-    """``units_per_um``, ``design`` and ``components`` of a DEF 5.8 file.
+    """Components, die bounds, units and design name of a DEF 5.8 file.
 
     Each component line ``- NAME CELL + SOURCE ... + FIXED|PLACED ( X Y ) ORIENT ;``
     becomes ``components[NAME] = {cell, x_um, y_um, orientation, status}`` in
@@ -124,7 +124,7 @@ def parse_def(text: str) -> dict:
     if len(components) != declared:
         raise ValueError(f"COMPONENTS declares {declared} components, parsed {len(components)}")
     return {"design": design[1], "units_per_um": int(units[1]), "declared_components": declared,
-            "die_um": [int(die[3]) / int(units[1]), int(die[4]) / int(units[1])], "components": components}
+            "die_um": [int(coord) / int(units[1]) for coord in die.groups()], "components": components}
 
 
 def parse_def_pins(text: str) -> dict:
@@ -160,6 +160,28 @@ def to_whole(x: float, y: float, comp: dict) -> tuple[float, float]:
     """Macro-local (x, y) in um -> composed whole-block (x, y) in um."""
     ox, oy = comp["origin_um"]["x"], comp["origin_um"]["y"]
     return (ox - x, oy + y) if comp["orientation"] == "mirror_x" else (ox + x, oy + y)
+
+
+def placement_inputs() -> tuple[str, dict, dict]:
+    def_text = DEF.read_text()
+    floorplan = json.loads(FLOORPLAN.read_text())
+    comp = composition(floorplan)
+    if (FLOORPLAN.parent / comp["def"]).resolve() != DEF.resolve():
+        raise ValueError(f"floorplan.json composes {comp['def']}, expected {DEF.name}")
+    return def_text, floorplan, comp
+
+
+def composed_position(x: float, y: float, comp: dict) -> tuple[float, float]:
+    """Whole-block coordinates at the load file's 0.001 µm resolution."""
+    x, y = to_whole(x, y, comp)
+    return round(x, 3), round(y, 3)
+
+
+def composed_bbox(def_doc: dict, comp: dict) -> dict:
+    x0, y0, x1, y1 = def_doc["die_um"]
+    x0, y0 = composed_position(x0, y0, comp)
+    x1, y1 = composed_position(x1, y1, comp)
+    return {"x0": min(x0, x1), "x1": max(x0, x1), "y0": min(y0, y1), "y1": max(y0, y1)}
 
 
 def klt_python() -> Path | None:
@@ -332,10 +354,16 @@ def digital_total(doc: dict, mode: str) -> float:
     return sum(r["current_a"] for r in load_rows(doc, mode))
 
 
-def verify_load_inventory(doc: dict) -> None:
-    """Bind the validated rows and their advertised totals to the routed design."""
+def validated_load_rows(doc: dict, mode: str) -> list[dict]:
+    """Bind the load inventory, placement and current totals to the routed design."""
+    def_text, _, comp = placement_inputs()
+    def_doc = parse_def(def_text)
     instances, _ = _load("digital-switching").parse_netlist(ROUTED_V.read_text())
-    matched, report = match_instances(parse_def(DEF.read_text())["components"], instances)
+    matched, report = match_instances(def_doc["components"], instances)
+    bbox = composed_bbox(def_doc, comp)
+    rows = load_rows(doc, mode, bbox)
+    if doc["placement"]["bbox_whole_um"] != bbox:
+        raise ValueError("digital load bounding box differs from the composed DEF die area")
     loads = doc["loads"]
     cells = {r["name"]: r["cell"] for r in loads}
     if len(cells) != len(loads):
@@ -344,11 +372,20 @@ def verify_load_inventory(doc: dict) -> None:
         raise ValueError("digital load names or cell types differ from the routed instances")
     if doc["instances"] != report:
         raise ValueError("digital instance inventory differs from the routed netlist and DEF")
+    for row in loads:
+        component = matched[row["name"]]
+        expected = composed_position(component["x_um"], component["y_um"], comp)
+        if (row["x_um"], row["y_um"]) != expected:
+            raise ValueError(f"{row['name']}: whole-block position differs from composed DEF position {expected}")
+        local = row["x_local_um"], row["y_local_um"], row["orientation"]
+        if local != (component["x_um"], component["y_um"], component["orientation"]):
+            raise ValueError(f"{row['name']}: local placement differs from DEF")
     leakage = math.fsum(r["leakage_a"] for r in loads)
     switching = math.fsum(r["switching_a"] for r in loads)
     if not replay_equal(doc["totals_a"], {"leakage": leakage, "switching": switching,
                                           "leakage+switching": leakage + switching}):
         raise ValueError("digital current totals differ from the load rows")
+    return rows
 
 
 # ------------------------------------------------------------------------- assembly
@@ -387,18 +424,50 @@ def sensitivity(views: dict, corner: str, d_t: float) -> dict:
             "level": "one-axis ln-linear extrapolation of the deck pair: direction evidence, not a corrected value"}
 
 
+def leakage_correspondence(point: tuple[str, float, float], row: dict) -> str:
+    process, temp, voltage = pvt.deck_corner(row["liberty_deck"])
+    _, case_temp, case_voltage = point
+    dt, dv = row["dT_K"], row["dV_V"]
+    temp_offset = f"{abs(dt):g} K {'cooler' if dt < 0 else 'warmer'}" if dt else "at the same temperature"
+    voltage_offset = f"{abs(dv):g} V {'lower' if dv < 0 else 'higher'}" if dv else "at the same voltage"
+    if dt < 0 and dv < 0:
+        direction = ", and leakage rises with both, so the placed leakage is a LOWER bound at the analog case"
+    elif dt >= 0 and dv >= 0 and (dt or dv):
+        direction = ", so the view is expected to overestimate leakage at the analog case"
+    elif dt <= 0 and dv <= 0 and (dt or dv):
+        direction = ", so the view is expected to underestimate leakage at the analog case"
+    elif dt or dv:
+        direction = ", with opposing temperature and voltage offsets that leave the leakage direction undetermined"
+    else:
+        direction = ", with both axes matching the analog case"
+    return (f"cell_leakage_power at the view's own {temp:g} C / {voltage:g} V, "
+            f"a static current at the analog case's {process} corner; the view is {temp_offset} and "
+            f"{voltage_offset} {'than' if dt and dv else 'relative to'} {case_temp:g} C / {case_voltage:g} V"
+            f"{direction} (power_direction {row['power_direction']!r} in pvt_deck_map.py); no interpolation is applied")
+
+
+def load_correspondence(point: tuple[str, float, float], row: dict, window_ns) -> dict[str, str]:
+    _, _, voltage = pvt.deck_corner(row["liberty_deck"])
+    pricing = f"{voltage:g} V"
+    if voltage != point[2]:
+        pricing += f" (not the case's {point[2]:g} V)"
+    return {
+        "leakage": leakage_correspondence(point, row),
+        "switching": (f"Liberty pin energies priced at the view's {pricing} over the quiet-bus Ts = 20 us period "
+                      f"({window_ns[0]}-{window_ns[1]} ns), time-averaged; the W1 analog window has the clock "
+                      "stopped, so only leakage is the consistent W1 digital load and the switching term is a "
+                      "labelled superposition bound, never an operating point"),
+    }
+
+
 def build(point: tuple[str, float, float], libs_ref: Path, gds: Path = GDS, raw_bit: int = 0) -> dict:
     switching_mod = _load("digital-switching")
     leak_mod = _load("liberty_leakage", REPO / "sim/digital-synthesis/harness/liberty_leakage.py")
     row = pvt.deck_row(*point)
     view = row["liberty_corner"]
-    def_text = DEF.read_text()
+    def_text, floorplan, comp = placement_inputs()
     def_doc = parse_def(def_text)
     pins = parse_def_pins(def_text)
-    floorplan = json.loads(FLOORPLAN.read_text())
-    comp = composition(floorplan)
-    if Path(comp["def"]).name != DEF.name:
-        raise ValueError(f"floorplan.json composes {comp['def']}, not {DEF.name}")
     iface = json.loads(IFACE.read_text())
     placement = verify_placement(comp, pins, iface, floorplan, gds)
     v_text = ROUTED_V.read_text()
@@ -419,22 +488,21 @@ def build(point: tuple[str, float, float], libs_ref: Path, gds: Path = GDS, raw_
     clamped = []
     for cell, name, _ in instances:
         comp_i = matched[name]
-        x, y = to_whole(comp_i["x_um"], comp_i["y_um"], comp)
+        x, y = composed_position(comp_i["x_um"], comp_i["y_um"], comp)
         pj = by_inst.get(name, {})
         # A Liberty arc may price below zero (charge recovered); a static
         # load cannot source current, so a negative instance is held at 0.
         raw = sum(pj.values()) / period_ns * 1e-3 / v_view
         if raw < 0:
             clamped.append({"name": name, "current_a": raw})
-        loads.append({"name": name, "cell": cell, "x_um": round(x, 3), "y_um": round(y, 3),
+        loads.append({"name": name, "cell": cell, "x_um": x, "y_um": y,
                       "x_local_um": comp_i["x_um"], "y_local_um": comp_i["y_um"], "orientation": comp_i["orientation"],
                       "supply_net": SUPPLY, "ground_net": GROUND,
                       "leakage_a": cell_leak[cell] * 1e-9 / v_view, "switching_a": max(0.0, raw)})
     loads.sort(key=lambda r: r["name"])
     clamped_total = -sum(c["current_a"] for c in clamped)
-    corners = [to_whole(x, y, comp) for x in (0.0, def_doc["die_um"][0]) for y in (0.0, def_doc["die_um"][1])]
-    bbox = {"x0": round(min(c[0] for c in corners), 3), "x1": round(max(c[0] for c in corners), 3),
-            "y0": round(min(c[1] for c in corners), 3), "y1": round(max(c[1] for c in corners), 3)}
+    bbox = composed_bbox(def_doc, comp)
+    x_sign = "-" if comp["orientation"] == "mirror_x" else "+"
     iverilog = subprocess.run(["iverilog", "-V"], capture_output=True, text=True, check=True).stdout.splitlines()[0]
     verilog = libs_ref / "sky130_fd_sc_hd/verilog"
     leakage_total = sum(r["leakage_a"] for r in loads)
@@ -446,22 +514,12 @@ def build(point: tuple[str, float, float], libs_ref: Path, gds: Path = GDS, raw_
         raise ValueError("per-instance switching does not sum to the view total")
     return {
         "level": LEVEL,
-        "point": f"{point[0]}/{point[1]:g}C/{point[2]:g}V", "process": point[0], "temperature_c": point[1],
+        "point": pvt.format_point(*point), "process": point[0], "temperature_c": point[1],
         "supply_v": point[2],
         "view": {"liberty_corner": view, "liberty_deck": row["liberty_deck"], "liberty_sha256": row["liberty_sha256"],
                  "temperature_c": views[view]["temperature_c"], "vdd_v": views[view]["vdd_v"],
                  "dT_K": row["dT_K"], "dV_V": row["dV_V"], "power_direction": row["power_direction"], "note": row["note"]},
-        "correspondence": {
-            "leakage": (f"cell_leakage_power at the view's own {views[view]['temperature_c']:g} C / {views[view]['vdd_v']:g} V, "
-                        f"a static current at the analog case's ff corner; the view is {abs(row['dT_K']):g} K cooler and "
-                        f"{abs(row['dV_V']):g} V lower than {point[1]:g} C / {point[2]:g} V, and leakage rises with both, "
-                        "so the placed leakage is a LOWER bound at the analog case (power_direction "
-                        f"{row['power_direction']!r} in pvt_deck_map.py); no interpolation is applied"),
-            "switching": (f"Liberty pin energies priced at the view's {views[view]['vdd_v']:g} V (not the case's "
-                          f"{point[2]:g} V) over the quiet-bus Ts = 20 us period ({switching_mod.DEFAULT_WINDOW_NS[0]}-"
-                          f"{switching_mod.DEFAULT_WINDOW_NS[1]} ns), time-averaged; the W1 analog window has the clock "
-                          "stopped, so only leakage is the consistent W1 digital load and the switching term is a "
-                          "labelled superposition bound, never an operating point"),
+        "correspondence": load_correspondence(point, row, switching_mod.DEFAULT_WINDOW_NS) | {
             "temperature_sensitivity": sensitivity(views, view, row["dT_K"])},
         "sources": {"def": {"path": str(DEF.relative_to(REPO)), "sha256": sha256_file(DEF)},
                     "routed_netlist": {"path": str(ROUTED_V.relative_to(REPO)), "sha256": sha256_file(ROUTED_V)},
@@ -469,7 +527,7 @@ def build(point: tuple[str, float, float], libs_ref: Path, gds: Path = GDS, raw_
                     "floorplan": {"path": str(FLOORPLAN.relative_to(REPO)), "sha256": sha256_file(FLOORPLAN)},
                     "gds": {"path": str(gds.relative_to(REPO)), "sha256": sha256_file(gds)}},
         "placement": {"recipe": f"floorplan.json: {comp['orientation']} at origin ({comp['origin_um']['x']:g}, "
-                                f"{comp['origin_um']['y']:g}) um: whole = (origin.x - x_local, origin.y + y_local)",
+                                f"{comp['origin_um']['y']:g}) um: whole = (origin.x {x_sign} x_local, origin.y + y_local)",
                       "def_units_per_um": def_doc["units_per_um"], "def_design": def_doc["design"],
                       "frame": "whole-block (trng_whole) coordinates in um", "verification": placement,
                       "bbox_whole_um": bbox},

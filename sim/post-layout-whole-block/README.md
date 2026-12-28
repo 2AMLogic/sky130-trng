@@ -259,8 +259,8 @@ attached current equals measured + estimated and the `vss` return their sum; the
 node injections match the snapped positions at every co-located node cluster on the full
 stack (548 of 572 `vdd` clusters on met1-met5, the rest one small-cell leakage each
 between two nodes 0.02 µm apart). EM is unchanged (`pass_partial`, 0 failures; the worst
-edges are in the analog macro's `vdd` path). The estimate is 5.6 % of the sampler's `vdd`
-current and moves the worst droop by 0.026 %: the digital half is not the grid's problem.
+edges are in the analog macro's `vdd` path). The leakage estimate is 5.92 % of the
+sampler's measured `vdd` current and moves the worst droop by 0.026 %.
 The W1 ground return is derived from all five analog supply currents and the
 placed digital estimate. In each rail summary, `attached_minus_expected_a` is
 the residual against that load model. `attached_minus_measured_a` compares
@@ -318,8 +318,10 @@ is checked against its spec, GDS and summary. It re-derives the digital loads
 (`digital-loads.py --require-gds-check`, needs `iverilog` and the klt environment's
 KLayout) and refuses a `digital-loads.json` that differs or disagrees with the
 leakage and switching estimates, the GDS or the DEF; each digital scenario's
-spec must carry exactly the analog instances plus that file's rows, and the
-solver must have attached all of them (no unsolved current).
+spec must carry exactly the analog instances plus that file's rows. `run-ir.py`
+checks the named DEF positions and composed macro bounds before writing a spec.
+The summary keeps solver convergence failures and their unsolved current. A
+whole-block droop delta requires comparable solutions for every loaded island.
 
 The full-period experiment uses the regenerated grid deck, with its four-word
 routed logic and analog sampler. Rings rise at 5 ns, reset releases at 300 ns,
