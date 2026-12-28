@@ -6,29 +6,32 @@
     "primitives.v": "7d4b1441d06b0f2b9662befa675a0484d77149e04eb42a5f1fa2d4cfded7b2ce",
     "sky130_fd_sc_hd.v": "4a183a476baef9abb68d82808d24d8f2907ed7b6cdebff8d03002f45b12e7833"
   },
-  "testbench_sha256": "3e794b56c9fff36766471c472b32a88d04cf27f14390a3d73a4102e3f137e714",
+  "testbench_sha256": "673b686d146c5f5526a04e9fb8c74abbbd8fc46f7316f718e522b9ab44ae0abd",
   "iverilog": "Icarus Verilog version 13.0 (stable) (v13_0)",
   "instance_count": 2321,
   "flop_count": 456,
-  "clock": "clk 1.8 V, first rising edge 320 ns, 9959.9 ns high, Ts = 20 us; one rising and one falling edge in the window",
+  "clock": "clk 1.8 V, first rising edge 320 ns, 9959.9 ns high, Ts = 20 us; 1 rising and 1 falling in the window",
   "window_ns": [
     320,
     20320
   ],
   "period_ns": 20000,
   "activity": {
-    "input_pin_toggles": 152,
-    "total_net_toggles": 152,
-    "nets_toggling": 76,
+    "clock_tree_net_toggles": 152,
+    "raw_valid_edges": {
+      "rise": 1
+    },
+    "total_net_toggles": 153,
+    "nets_toggling": 77,
     "raw_bit": 0,
     "bus": "quiet (re = we = 0, CTRL.EN stays 0 after reset)"
   },
   "method": {
-    "input_pin": "toggles x (internal_power at slew index 0.122 ns + pin capacitance x view voltage^2)",
-    "combinational_output": "toggles x min over related pins of output internal_power(slew index, summed receiver pin load)",
-    "flop_output": "clock/reset pin toggles of the instance x min over output arcs of internal_power(slew index, summed receiver pin load)",
+    "input_pin": "rise/fall internal_power per observed edge at nominal slew (~0.122 ns), plus C x V^2 per rising edge",
+    "combinational_output": "per output edge, minimum matching rise/fall arc at summed output load, using toggling related pins when available",
+    "flop_output": "same output-edge rule on Q, using Q receiver load; clock pin internal energy is counted separately",
     "units": "Liberty internal_power in pJ (1 V x 1 mA x 1 ns), pin capacitance in pF, power = energy / 20 us",
-    "slew_index_ns": 3
+    "slew_index": 3
   },
   "omitted": [
     "wire capacitance (no extraction in the routed netlist)",
@@ -42,13 +45,14 @@
       "liberty_sha256": "8e78e14442062dba34d414fca6490b2f6b96038d4510d1438ca44fee31487135",
       "temperature_c": 25.0,
       "vdd_v": 1.8,
-      "slew_index_ns": 3,
-      "energy_pj": 47.18006931428805,
-      "power_uw": 2.3590034657144026,
+      "slew_index": 3,
+      "energy_pj": 25.942880759447704,
+      "power_uw": 1.297144037972385,
       "by_kind_pj": {
-        "input": 26.017829099999837,
-        "output": 3.7366208714284,
-        "flop_output": 17.425619342859704
+        "pin_charging": 3.79842696,
+        "input": 18.45033379999992,
+        "output": 3.6941199994477842,
+        "flop_output": 0.0
       },
       "clock_toggles": {
         "clk": 2
@@ -59,13 +63,14 @@
       "liberty_sha256": "7c6b9fc62d7e83b8317cdca883d79107d8f2ff1061b04519fda7d3088560015b",
       "temperature_c": 100.0,
       "vdd_v": 1.8,
-      "slew_index_ns": 3,
-      "energy_pj": 48.42063900352588,
-      "power_uw": 2.421031950176294,
+      "slew_index": 3,
+      "energy_pj": 26.551632747375795,
+      "power_uw": 1.3275816373687899,
       "by_kind_pj": {
-        "input": 26.57161866000017,
-        "output": 3.89563476299432,
-        "flop_output": 17.953385580531236
+        "pin_charging": 3.9102134400000006,
+        "input": 18.78112789999996,
+        "output": 3.8602914073758363,
+        "flop_output": 0.0
       },
       "clock_toggles": {
         "clk": 2
@@ -76,13 +81,14 @@
       "liberty_sha256": "23cba893b985a950a7951e3f29ae66ae6a639aaef75c1478e2306fb68d4a7ee5",
       "temperature_c": -40.0,
       "vdd_v": 1.6,
-      "slew_index_ns": 3,
-      "energy_pj": 35.87107348430642,
-      "power_uw": 1.793553674215321,
+      "slew_index": 3,
+      "energy_pj": 19.584613646409082,
+      "power_uw": 0.9792306823204541,
       "by_kind_pj": {
-        "input": 19.355775119999855,
-        "output": 3.0031476316002985,
-        "flop_output": 13.512150732706331
+        "pin_charging": 2.68658432,
+        "input": 14.003825600000118,
+        "output": 2.8942037264089633,
+        "flop_output": 0.0
       },
       "clock_toggles": {
         "clk": 2
@@ -93,13 +99,14 @@
       "liberty_sha256": "f4f16d4f7040623afb60d0480a035e4128c5c1212361ae3bd13c3a52d9692a84",
       "temperature_c": -40.0,
       "vdd_v": 1.76,
-      "slew_index_ns": 3,
-      "energy_pj": 43.94510071923879,
-      "power_uw": 2.197255035961939,
+      "slew_index": 3,
+      "energy_pj": 24.484965941923544,
+      "power_uw": 1.2242482970961772,
       "by_kind_pj": {
-        "input": 24.223215059999976,
-        "output": 3.582526375521188,
-        "flop_output": 16.139359283717557
+        "pin_charging": 3.3542609407999984,
+        "input": 17.540896399999948,
+        "output": 3.5898086011235977,
+        "flop_output": 0.0
       },
       "clock_toggles": {
         "clk": 2
@@ -110,13 +117,14 @@
       "liberty_sha256": "dd777cb159bf2fc853773d74a3c3e8269b73869d25aae49d0f80f117df9631ee",
       "temperature_c": -40.0,
       "vdd_v": 1.65,
-      "slew_index_ns": 3,
-      "energy_pj": 38.47838049292116,
-      "power_uw": 1.9239190246460578,
+      "slew_index": 3,
+      "energy_pj": 21.283854721902927,
+      "power_uw": 1.0641927360951464,
       "by_kind_pj": {
-        "input": 21.48487123500005,
-        "output": 2.918694346062049,
-        "flop_output": 14.074814911858777
+        "pin_charging": 3.1031463375000006,
+        "input": 15.302956000000036,
+        "output": 2.877752384402892,
+        "flop_output": 0.0
       },
       "clock_toggles": {
         "clk": 2
@@ -127,13 +135,14 @@
       "liberty_sha256": "0f5b7ceef23114c3834870f86c2f90ea24d597622fcd5abd2916b1fb604e8a26",
       "temperature_c": -40.0,
       "vdd_v": 1.76,
-      "slew_index_ns": 3,
-      "energy_pj": 44.162869264887014,
-      "power_uw": 2.2081434632443506,
+      "slew_index": 3,
+      "energy_pj": 24.353169138005587,
+      "power_uw": 1.2176584569002793,
       "by_kind_pj": {
-        "input": 24.6604979711999,
-        "output": 3.3592906500874307,
-        "flop_output": 16.143080643599667
+        "pin_charging": 3.6438245887999994,
+        "input": 17.40120569999998,
+        "output": 3.3081388492056063,
+        "flop_output": 0.0
       },
       "clock_toggles": {
         "clk": 2
@@ -144,13 +153,14 @@
       "liberty_sha256": "fb61d91c55a7f85b1989e8149d040b13ba5e7f5478f5bf0c3c16c5da30720139",
       "temperature_c": -40.0,
       "vdd_v": 1.95,
-      "slew_index_ns": 3,
-      "energy_pj": 54.93770183583601,
-      "power_uw": 2.7468850917918,
+      "slew_index": 3,
+      "energy_pj": 30.402089072783397,
+      "power_uw": 1.52010445363917,
       "by_kind_pj": {
-        "input": 30.851347189999817,
-        "output": 4.202882019804379,
-        "flop_output": 19.883472626031814
+        "pin_charging": 4.6228095225,
+        "input": 21.64165320000012,
+        "output": 4.137626350283275,
+        "flop_output": 0.0
       },
       "clock_toggles": {
         "clk": 2
@@ -161,13 +171,14 @@
       "liberty_sha256": "15c9ccefec536ff35d694314af5812e7c03b4e5a356ec8ea28f2e40bbeec04e7",
       "temperature_c": 100.0,
       "vdd_v": 1.95,
-      "slew_index_ns": 3,
-      "energy_pj": 58.78857060396285,
-      "power_uw": 2.939428530198142,
+      "slew_index": 3,
+      "energy_pj": 32.532251273906894,
+      "power_uw": 1.6266125636953448,
       "by_kind_pj": {
-        "input": 32.39997214999971,
-        "output": 4.842359892276236,
-        "flop_output": 21.54623856168719
+        "pin_charging": 4.808755574999999,
+        "input": 22.819294600000074,
+        "output": 4.9042010989068245,
+        "flop_output": 0.0
       },
       "clock_toggles": {
         "clk": 2

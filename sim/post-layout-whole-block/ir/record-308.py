@@ -25,7 +25,6 @@ import datetime as dt
 import gzip
 import importlib.util
 import json
-import re
 import shutil
 import subprocess
 import sys
@@ -46,7 +45,7 @@ from evidence_record import RESERVED_RECORD_KEYS, mint_record
 from pvt_deck_map import deck_row, matrix_points
 from replay_equal import replay_equal
 
-SUPERSEDES = "20261228-002040-40de1917"
+SUPERSEDES = "20261228-041434-f961791d"
 SOURCE_RECORD = BLOCK / "records" / COUPLED_MATRIX_RECORD
 TARGET_UW = 500.0
 # Only scenarios consumed by this reduction can become record artifacts.
@@ -152,25 +151,19 @@ def verify_period_circuits(periods: list, source_record: dict, grid_dir: Path | 
         for point in periods:
             corner = corners[point["process"], point["temp_c"], point["vdd_v"]]
             name = corner["source"]
-            measured = (grid_dir / name / "netlist.cir").read_bytes()
-            # The generator includes the absolute PDK directory in one SPICE
-            # comment. Restore only that directory for comparison with #307.
-            # The filename and every circuit card remain covered by its hash.
-            directory = Path(corner["digital_deck"]["liberty_deck"]).parent.as_posix().encode()
-            archived = re.sub(rb"(?m)^(\* Liberty deck: )[^\r\n]*/",
-                              lambda match: match[1] + directory + b"/", measured, count=1)
-            if sha256_bytes(archived) != grid_hashes[name]:
+            grid = active.read_grid(grid_dir / name, matrix, point.get("active_deck_sha256"))
+            if grid.coupled_sha256 != grid_hashes[name]:
                 raise ValueError(f"{name}: grid differs from the coupled deck recorded by #307")
             if (point.get("source") != name
-                    or point.get("regenerated_grid_deck_sha256") != sha256_bytes(measured)
-                    or point.get("active_deck_sha256") != sha256_text(active.active_deck(measured))):
+                    or point.get("regenerated_grid_deck_sha256") != sha256_bytes(grid.source)
+                    or point.get("active_deck_sha256") != sha256_text(active.active_deck(grid.source))):
                 raise ValueError(f"{name}: full-period circuit differs from the expected coupled deck")
             evidence = point.get("run_evidence")
             if not isinstance(evidence, dict) or not point.get("attempt_id"):
                 raise ValueError(f"{name}: missing completed-run evidence")
-            request, deck = active.prepare(grid_dir / name, point.get("step_ps"), point["attempt_id"],
-                                           json.loads(evidence["request"]).get("backend", "local"))
-            observed = active.observation(grid_dir / name, request, deck, evidence, matrix)
+            request = active.period_request(grid, point.get("step_ps"), point["attempt_id"],
+                                            json.loads(evidence["request"]).get("backend", "local"))
+            observed = active.observation(grid, request, evidence, matrix)
             for field, value in observed.items():
                 if field == "phase_power_uw" and replay_equal(point.get(field), value):
                     continue
@@ -271,6 +264,11 @@ def short_git(*args: str) -> str:
     return subprocess.run(["git", "-C", str(REPO), *args], capture_output=True, text=True).stdout.strip()
 
 
+def period_method(point):
+    transient = point["transient"]
+    return f"{point['backend']} ({transient['kind']} {transient['args']})"
+
+
 def build(record_id: str | None = None, ts: str | None = None, ir_dir: Path = IR,
           grid_dir: Path | None = None) -> dict:
     R = _load("run-ir")
@@ -366,11 +364,13 @@ def build(record_id: str | None = None, ts: str | None = None, ir_dir: Path = IR
     for summary in summaries.values():
         summary["spec"]["path"] = str(bundle / summary["spec"]["path"])
     composition = json.loads((REPO / "layout/trng_whole/report.json").read_text())["inputs_sha256"]
+    run_methods = ", ".join(sorted({period_method(p) for p in periods}))
+    period_level = f"Ts = 20 us full-period analog currents using {run_methods}, " if periods else ""
     rec = {
         "record_id": rid, "slug": "post-layout-whole-block",
         "level": ("mixed-level (analog transistor / digital gate-level), connectivity-only extract (no R/C): W1/W2 "
-                  "currents reused from 20261201-034131-ca14b027, Ts = 20 us full-period analog currents from the batch "
-                  "fleet, klt power static IR / EM on the composed GDS (met1-met5, li1+mcon full stack for the census); "
+                  f"currents reused from 20261201-034131-ca14b027, {period_level}klt power static IR / EM on the "
+                  "composed GDS (met1-met5, li1+mcon full stack for the census); "
                   "digital leakage and switching are Liberty ESTIMATES (gate-level activity), not measured"),
         "claim": ("Measured reset-held W1 and directed-program W2 rail currents, scenario-based "
                   "static IR and EM coverage on the composed four-word layout. "
@@ -477,10 +477,9 @@ def build(record_id: str | None = None, ts: str | None = None, ir_dir: Path = IR
                          "target on its five measured analog rails alone is a measured failure; a pass needs "
                          "all twelve corners and measured digital leakage and switching.",
                 "digital_terms": digital_terms,
-                "digital_terms_note": "Liberty estimates at each mapped view's own (T, V); the analog runs are at "
-                                      "1.98 V. Activity: the same quiet-bus, reset-released, rings-on period, "
-                                      "clk 1.8 V with one rising and one falling edge in the window; only the "
-                                      "clock tree toggles (CTRL.EN stays 0). Not measured; not in any measured sum.",
+                "digital_terms_note": "Liberty estimates use each mapped view's own temperature and voltage. "
+                                      "The activity trace covers the quiet-bus clock period with CTRL.EN = 0. "
+                                      "Measured rail sums exclude both digital estimates.",
                 "uncovered_corners": sorted(f"{p}/{t:g}C/{v:g}V" for p, t, v in set(matrix_points()) - {
                     (q["process"], q["temp_c"], q["vdd_v"]) for q in periods}),
                 "missing_terms": ["measured digital leakage and switching power at 50 kHz (estimates only)"],
@@ -600,13 +599,14 @@ def render_md(rec: dict) -> str:
     fs = r["ir"]["full_stack_pads_only"]
     active = r["active_power"]
     period_rows, digital_rows = [], []
-    for point, digital in zip(active["points"], active.get("digital_terms", [])):
+    for point in active["points"]:
         power = point["phase_power_uw"]
         currents = point["delivered_cycle_a"]
         period_rows.append(f"| {point['process']} / {point['temp_c']:g} C / {point['vdd_v']:g} V | "
                            f"{power['high']:.2f} | {power['low']:.2f} | {power['cycle']:.2f} | "
                            f"{currents['vddr1']*1e6:.3f} / {currents['vddr2']*1e6:.3f} / {currents['vddr3']*1e6:.3f} / {currents['vddr4']*1e6:.3f} | "
-                           f"{currents['vdd']*1e6:.3f} | {point['return_cycle_a']*1e6:.3f} | {point['backend']} |")
+                           f"{currents['vdd']*1e6:.3f} | {point['return_cycle_a']*1e6:.3f} | {period_method(point)} |")
+    for digital in active.get("digital_terms", []):
         digital_rows.append(f"| {digital['point']} | {digital['view']} | {digital['temperature_c']:g} / {digital['vdd_v']:g} | "
                             f"{digital['leakage_uw']:.4f} | {digital['switching_uw']:.3f} | estimate, not measured |")
     switching_block = ""
@@ -631,9 +631,21 @@ It does not enter any measured sum, cannot meet the target and does not close O5
     if switching_block:
         switching_open = "Digital switching power is a labelled ESTIMATE (below), not a measurement; digital-loaded IR remains open under #308."
     uncovered = ", ".join(active.get("uncovered_corners", [])) or "none"
-    w1_check = "; ".join(f"{q['process']} / {q['temp_c']:g} C: {q['w1_power_uw']:.2f} vs {q['w1_power_uw_307']:.2f} uW "
-                         f"({(q['w1_power_uw'] / q['w1_power_uw_307'] - 1) * 100:+.2f} %)" for q in active["points"])
-    engines = sorted({(q["ngspice"], q["ngspice_binary_sha256"][:16], q["engine_binary_same_as_307"]) for q in active["points"]})
+    run_details = ""
+    if active["points"]:
+        w1_check = ", ".join(f"{q['process']} / {q['temp_c']:g} C: {q['w1_power_uw']:.2f} vs "
+                             f"{q['w1_power_uw_307']:.2f} µW ({(q['w1_power_uw']/q['w1_power_uw_307']-1)*100:+.2f} %)"
+                             for q in active["points"])
+        engines = sorted({(q["ngspice"], q["ngspice_binary_sha256"][:16], q["engine_binary_same_as_307"])
+                          for q in active["points"]})
+        engine_list = ", ".join(f"{v} binary {digest}… ({'same build as' if same else 'different build from'} #307)"
+                                for v, digest, same in engines)
+        run_details = f"""
+Each full-period run covers 320–20320 ns on its verified #307 circuit with rings enabled,
+reset released at 300 ns and the bus quiet. The clock is high for 49.8 % of the period.
+Each run uses the corresponding #307 model library and PDK. The 50–250 ns W1 check
+compares the run with #307 on the same circuit: {w1_check}. Engine: {engine_list}.
+"""
     return f"""# {rec['record_id']} — whole-block supply currents and static IR
 
 {rec['claim']} The JSON companion includes each input digest, the coupled grid deck at
@@ -648,17 +660,13 @@ and {bridge['dac_bridge_loaded_output_charge_c'] * 1e12:.1f} pC into the {bridge
 load. Digital leakage estimates below use the mapped Liberty view's
 own temperature and voltage. {switching_open}
 
-| Full-period corner | clock high (µW) | clock low (µW) | full cycle, five analog rails (µW) | vddr1 / vddr2 / vddr3 / vddr4 (µA) | sampler vdd (µA) | vss return (µA) | backend |
+| Full-period corner | clock high (µW) | clock low (µW) | full cycle, five analog rails (µW) | vddr1 / vddr2 / vddr3 / vddr4 (µA) | sampler vdd (µA) | vss return (µA) | backend (transient) |
 |---|---:|---:|---:|---|---:|---:|---|
 {chr(10).join(period_rows) or '| No complete full-period measurement | — | — | — | — | — | — | — |'}
 
-Full-period runs: the regenerated #307 coupled deck (hash-checked) at `tran {active['points'][0]['step_ps'] if active['points'] else '—'}p 20321n` on the
-batch fleet, rings on, reset released at 300 ns, the bus quiet, measured over 320–20320 ns
-(one 20 µs clock period, 49.8 % high). Each report's executed model library, PDK and runner
-identity were matched to its #307 worker run before grading. Uncovered corners: {uncovered}.
+{run_details}
+Uncovered corners: {uncovered}.
 A corner at or above 500 µW on the five analog rails alone is a measured failure.
-Each run also re-measures the W1 window (50–250 ns) of the same deck, models and stimulus
-that #307 reused: {w1_check or '—'}. {'' if not engines else 'Engine: ' + '; '.join(f"{v} binary {d}…, {'the same build as' if same else 'a different build from'} #307's worker" for v, d, same in engines) + '. The W1 agreement bounds what the engine change moved.'}
 
 {switching_block}
 

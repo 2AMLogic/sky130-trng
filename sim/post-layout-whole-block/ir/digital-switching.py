@@ -6,10 +6,9 @@ Gate-level activity from Icarus Verilog on ``layout/trng_digital/trng_digital.ro
 full-period stimulus of ``ir/active-period.py`` (clk 1.8 V from 320 ns, Ts = 20 us,
 rst_n released at 300 ns, the bus quiet, the sampler's ``raw_valid`` one clk edge
 after reset), counted over the analog measurement window 320-20320 ns and priced
-with the repo's pinned Liberty views: every input-pin toggle costs the receiver's
-``internal_power`` at the nominal slew index plus its pin capacitance at the view's
-voltage; every output toggle (every clock toggle for a flop's clock-related output
-arc) costs the driver's output ``internal_power`` at that slew and the summed pin load.
+with the repo's pinned Liberty views: each input edge incurs its receiver's internal energy at the
+nominal slew. A rising input also draws CV² from the supply. Each output edge
+incurs driver internal energy at that slew and the output net's summed pin load.
 
 Level: ESTIMATE (gate-level activity x Liberty pin energies). Not a measurement, not
 transistor level. Omitted: wire capacitance (connectivity-only extract), driver
@@ -23,7 +22,6 @@ from __future__ import annotations
 
 import argparse
 import collections
-import hashlib
 import json
 import re
 import subprocess
@@ -60,6 +58,7 @@ module tb;
     .bus_wdata(bus_wdata), .out_data(out_data));
   initial begin
     #300 rst_n = 1;
+    @(posedge clk);
     #0.3 raw_bit = RAW_BIT_VALUE;
     raw_valid = 1;
   end
@@ -135,7 +134,7 @@ def cell_energies(lib: dict, cell: str) -> dict | None:
     for pin in node["groups"].get("pin", []):
         name = pin["args"][0].strip()
         p = {"direction": pin["attrs"].get("direction"), "capacitance": float(pin["attrs"].get("capacitance", 0.0)),
-             "input": {"rise_power": 0.0, "fall_power": 0.0}, "outputs": []}
+             "input": {"rise_power": 0.0, "fall_power": 0.0}, "outputs": {"rise_power": [], "fall_power": []}}
         for ip in pin["groups"].get("internal_power", []):
             related = ip["attrs"].get("related_pin")
             for kind in ("rise_power", "fall_power"):
@@ -143,13 +142,13 @@ def cell_energies(lib: dict, cell: str) -> dict | None:
                     attrs = table["attrs"]
                     if "index_1" not in attrs or "values" not in attrs:
                         continue
-                    i1 = _floats(attrs["index_1"])
                     vals = _floats(attrs["values"])
                     if "index_2" in attrs:
                         i2 = _floats(attrs["index_2"])
                         n = len(i2)
-                        rows = [vals[k * n:(k + 1) * n] for k in range(len(i1))]
-                        p["outputs"].append({"related": related, "i1": i1, "i2": i2, "rows": rows})
+                        # index_1 selects a slew row, index_2 a load within that row.
+                        row = vals[SLEW_INDEX * n:(SLEW_INDEX + 1) * n]
+                        p["outputs"][kind].append({"related": related, "loads": i2, "energies": row})
                     elif p["direction"] == "input":
                         p["input"][kind] = vals[SLEW_INDEX]
         out["pins"][name] = p
@@ -184,8 +183,9 @@ def run_activity(netlist: Path, libs_ref: Path, raw_bit: int, window_ns):
 def read_vcd(text: str, window_ns):
     """Toggle counts of the DUT scope's nets inside [window_ns[0], window_ns[1])."""
     header, _, body = text.partition("$enddefinitions $end")
-    scale = {"1ps": 1e-3, "10ps": 1e-2, "100ps": 1e-1, "1ns": 1.0}[re.search(r"\$timescale\s+(\S+)\s+\$end", header)[1]]
-    window = [t / scale for t in window_ns]
+    timescale = re.search(r"\$timescale\s+(\S+)\s+\$end", header)[1]
+    ticks_per_ns = {"1ps": 1000, "10ps": 100, "100ps": 10, "1ns": 1}[timescale]
+    start, stop = (t * ticks_per_ns for t in window_ns)
     scope, ids = [], {}
     for line in header.splitlines():
         line = line.strip()
@@ -196,59 +196,43 @@ def read_vcd(text: str, window_ns):
         elif line.startswith("$var") and scope == ["tb", "dut"]:
             fields = line.split()
             ids[fields[3]] = (fields[4], int(fields[2]))
-    counts = collections.Counter()
-    state, time = {}, 0
+    counts = collections.defaultdict(collections.Counter)
+    state = {}
+    first_time = time = None
     for line in body.splitlines():
         line = line.strip()
         if not line:
             continue
-        if line[0] == "#":
+        if line.startswith("#"):
             time = int(line[1:])
+            if first_time is None:
+                first_time = time
             continue
-        inside = window[0] <= time < window[1]
         if line[0] in "bB":
             value, ident = line[1:].split()
-            if ident not in ids:
-                continue
-            value = value.rjust(ids[ident][1], value[0] if value[0] in "xz" else "0")
-            old = state.get(ident, "x" * ids[ident][1])
-            for bit in range(ids[ident][1]):
-                if inside and value[bit] != old[bit] and "x" not in (old[bit], value[bit]):
-                    counts[_bit_name(ids[ident], bit)] += 1
-            state[ident] = value
+            value = value.lower()
         elif line[0] in "01xz":
-            ident = line[1:]
-            if ident in ids:
-                if inside and line[0] != "x" and state.get(ident, "x") not in ("x", line[0]):
-                    counts[_bit_name(ids[ident], 0)] += 1
-                state[ident] = line[0]
+            value, ident = line[0], line[1:]
+        else:
+            continue
+        if ident not in ids:
+            continue
+        width = ids[ident][1]
+        value = value.rjust(width, value[0] if value[0] in "xz" else "0")
+        old = state.get(ident)
+        if old is not None and time is not None and start <= time < stop:
+            for bit, (before, after) in enumerate(zip(old, value)):
+                if before != after and before in "01" and after in "01":
+                    counts[_bit_name(ids[ident], bit)]["rise" if after == "1" else "fall"] += 1
+        state[ident] = value
+    if first_time is None or not first_time <= start < stop <= time:
+        raise ValueError(f"activity window {window_ns} ns is outside the simulated trace")
     return counts
 
 
 def _bit_name(var, bit):
     name, width = var
     return name if width == 1 else f"{name}[{width - 1 - bit}]"
-
-
-def _arc_energy(t: dict, load_pf: float) -> float:
-    return interpolate(t["i2"], [interpolate(t["i1"], row, t["i1"][SLEW_INDEX]) for row in t["rows"]], load_pf)
-
-
-def _output_energy(tables: list, load_pf: float) -> float:
-    """Mean rise/fall arc energy per related pin, then the smallest related pin.
-
-    A net rises as often as it falls. The pin that caused a combinational
-    output transition is not known from a toggle count, so the cheapest arc is
-    used: a lower bound on the driver's internal energy.
-    """
-    by_related = collections.defaultdict(list)
-    for t in tables:
-        by_related[t["related"]].append(_arc_energy(t, load_pf))
-    return min((sum(v) / len(v) for v in by_related.values()), default=0.0)
-
-
-def _input_energy(p: dict) -> float:
-    return (p["input"]["rise_power"] + p["input"]["fall_power"]) / 2
 
 
 def estimate(instances, aliases, activity, lib: dict, voltage: float):
@@ -274,46 +258,38 @@ def estimate(instances, aliases, activity, lib: dict, voltage: float):
             net = canonical(raw)
             direction = model["pins"].get(pin, {}).get("direction")
             if direction == "output":
-                nets[net]["driver"] = (cell, pin)
+                nets[net]["driver"] = (cell, pin, pins)
             elif direction == "input":
                 nets[net]["receivers"].append((cell, pin))
     load = {net: sum(cells[c]["pins"][p]["capacitance"] for c, p in v["receivers"]) for net, v in nets.items()}
-    total_pj, by_kind, toggles = 0.0, collections.Counter(), collections.Counter()
-    for raw, count in activity.items():
-        net = canonical(raw)
-        if net not in nets or not count:
+    edges_by_net = {canonical(raw): edges for raw, edges in activity.items()}
+    by_kind = dict.fromkeys(("pin_charging", "input", "output", "flop_output"), 0.0)
+    for net, edges in edges_by_net.items():
+        if net not in nets:
             continue
-        toggles[net] += count
+        rises, falls = edges.get("rise", 0), edges.get("fall", 0)
+        by_kind["pin_charging"] += rises * load[net] * voltage ** 2
         for cell, pin in nets[net]["receivers"]:
-            p = cells[cell]["pins"][pin]
-            e = p["capacitance"] * voltage ** 2 + _input_energy(p)
-            total_pj += count * e
-            by_kind["input"] += count * e
+            internal = cells[cell]["pins"][pin]["input"]
+            by_kind["input"] += rises * internal["rise_power"] + falls * internal["fall_power"]
         driver = nets[net]["driver"]
-        if driver and not cells[driver[0]]["sequential"]:
-            e = _output_energy(cells[driver[0]]["pins"][driver[1]]["outputs"], load[net])
-            total_pj += count * e
-            by_kind["output"] += count * e
-    # A flop's clock- or reset-related output arc is spent on that pin's toggles,
-    # whether or not Q moved: mean rise/fall arc energy per related pin.
-    for cell, _, pins in instances:
-        model = cells[cell]
-        if not model["sequential"]:
-            continue
-        for pin, p in model["pins"].items():
-            if p["direction"] != "output":
-                continue
-            by_related = collections.defaultdict(list)
-            for t in p["outputs"]:
-                by_related[t["related"]].append(t)
-            for related, tables in by_related.items():
-                net = canonical(pins[related])
-                count = toggles.get(net, 0)
-                e = sum(_arc_energy(t, load[net]) for t in tables) / len(tables)
-                total_pj += count * e
-                by_kind["flop_output"] += count * e
-    return {"energy_pj": total_pj, "power_uw": total_pj * 1e-12 / (PERIOD_NS * 1e-9) * 1e6,
-            "by_kind_pj": dict(by_kind), "clock_toggles": {n: c for n, c in toggles.items() if n == "clk"}}
+        if driver:
+            cell, pin, connections = driver
+            model = cells[cell]
+            tables = model["pins"][pin]["outputs"]
+            for edge, count in edges.items():
+                # The VCD counts do not associate an output edge with a
+                # specific input edge. Price the least costly eligible arc.
+                arcs = tables[edge + "_power"]
+                active_arcs = [arc for arc in arcs if canonical(connections[arc["related"]]) in edges_by_net]
+                # An input just before the window may still cause an output
+                # inside it. In that case all characterized arcs are candidates.
+                energies = (interpolate(arc["loads"], arc["energies"], load[net]) for arc in active_arcs or arcs)
+                kind = "flop_output" if model["sequential"] else "output"
+                by_kind[kind] += count * min(energies, default=0.0)
+    total_pj = sum(by_kind.values())
+    return {"energy_pj": total_pj, "power_uw": total_pj * 1000 / PERIOD_NS,
+            "by_kind_pj": by_kind, "clock_toggles": {"clk": sum(activity.get("clk", {}).values())}}
 
 
 def main(argv: list[str]) -> int:
@@ -327,21 +303,24 @@ def main(argv: list[str]) -> int:
         raise SystemExit("the window must span exactly one Ts = 20 us period")
     text = ROUTED_V.read_text()
     instances, aliases = parse_netlist(text)
-    activity = run_activity(ROUTED_V, a.libs_ref, a.raw_bit, tuple(a.window_ns))
+    try:
+        activity = run_activity(ROUTED_V, a.libs_ref, a.raw_bit, tuple(a.window_ns))
+    except ValueError as exc:
+        ap.error(str(exc))
+    clock_edges = activity.get("clk", {})
     iverilog = subprocess.run(["iverilog", "-V"], capture_output=True, text=True, check=True).stdout.splitlines()[0]
     verilog = a.libs_ref / "sky130_fd_sc_hd/verilog"
-    views, libs = {}, {}
+    views = {}
     for deck, pin in pvt.DECK_SHA256.items():
         path = a.libs_ref / pvt.LIB_SUBDIR / deck
         digest = sha256_file(path)
         if digest != pin:
             raise ValueError(f"{deck}: expected {pin}, found {digest}")
         view = path.stem.split("__")[1]
-        if view not in libs:
-            libs[view] = parse_liberty(path.read_text())
+        lib = parse_liberty(path.read_text())
         _, temp, voltage = pvt.deck_corner(deck)
         views[view] = {"liberty": deck, "liberty_sha256": digest, "temperature_c": temp, "vdd_v": voltage,
-                       "slew_index_ns": SLEW_INDEX} | estimate(instances, aliases, activity, libs[view], voltage)
+                       "slew_index": SLEW_INDEX} | estimate(instances, aliases, activity, lib, voltage)
     flops = sum(1 for c, _, _ in instances if c in ("sky130_fd_sc_hd__dfrtp_1", "sky130_fd_sc_hd__dfstp_1"))
     out = {
         "level": "ESTIMATE: gate-level activity (Icarus Verilog, routed netlist, connectivity-only) x Liberty pin "
@@ -350,17 +329,20 @@ def main(argv: list[str]) -> int:
         "cell_models_sha256": {n: sha256_file(verilog / n) for n in ("primitives.v", "sky130_fd_sc_hd.v")},
         "testbench_sha256": sha256_text(TESTBENCH.replace("RAW_BIT_VALUE", str(a.raw_bit))),
         "iverilog": iverilog, "instance_count": len(instances), "flop_count": flops,
-        "clock": "clk 1.8 V, first rising edge 320 ns, 9959.9 ns high, Ts = 20 us; one rising and one falling edge in the window",
+        "clock": ("clk 1.8 V, first rising edge 320 ns, 9959.9 ns high, Ts = 20 us; "
+                  f"{clock_edges.get('rise', 0)} rising and {clock_edges.get('fall', 0)} falling in the window"),
         "window_ns": list(a.window_ns), "period_ns": PERIOD_NS,
-        "activity": {"input_pin_toggles": int(sum(v for k, v in activity.items() if k in ("clk", "clknet_0_clk") or k.startswith("clknet_"))),
-                     "total_net_toggles": int(sum(activity.values())), "nets_toggling": len(activity),
+        "activity": {"clock_tree_net_toggles": sum(sum(edges.values()) for net, edges in activity.items()
+                                                     if net == "clk" or net.startswith("clknet_")),
+                     "raw_valid_edges": dict(activity.get("raw_valid", {})),
+                     "total_net_toggles": sum(sum(edges.values()) for edges in activity.values()), "nets_toggling": len(activity),
                      "raw_bit": a.raw_bit, "bus": "quiet (re = we = 0, CTRL.EN stays 0 after reset)"},
         "method": {
-            "input_pin": "toggles x (internal_power at slew index 0.122 ns + pin capacitance x view voltage^2)",
-            "combinational_output": "toggles x min over related pins of output internal_power(slew index, summed receiver pin load)",
-            "flop_output": "clock/reset pin toggles of the instance x min over output arcs of internal_power(slew index, summed receiver pin load)",
+            "input_pin": "rise/fall internal_power per observed edge at nominal slew (~0.122 ns), plus C x V^2 per rising edge",
+            "combinational_output": "per output edge, minimum matching rise/fall arc at summed output load, using toggling related pins when available",
+            "flop_output": "same output-edge rule on Q, using Q receiver load; clock pin internal energy is counted separately",
             "units": "Liberty internal_power in pJ (1 V x 1 mA x 1 ns), pin capacitance in pF, power = energy / 20 us",
-            "slew_index_ns": SLEW_INDEX},
+            "slew_index": SLEW_INDEX},
         "omitted": ["wire capacitance (no extraction in the routed netlist)",
                     "the analog run's own sampler-side drivers of raw_bit and raw_valid",
                     "slew and load dependence beyond the nominal index and the summed pin load",

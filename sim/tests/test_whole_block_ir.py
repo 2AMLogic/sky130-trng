@@ -365,7 +365,10 @@ def fleet_report(experiment, report, source):
     env["backend"] = {"resolved": "batch", "source": "flag", "requested": "batch"}
     env["engine_host"] = "worker"
     env["models_lib_sha256_scope"] = "client"
+    env["netlist_sha256_scope"] = "client-at-collection"
     env["remote"] = {"provider": "aws-batch-fleet", "job_id": "klt-sim-fleet", "state": "done", "exit_code": "0",
+                     "netlist_closure_verified_by": "worker",
+                     "runner_netlist_closure": [{"sha256": env["netlist_sha256"]}],
                      "runner_compatibility": "match", "models_lib_comparison": {"status": "match"},
                      "engine_build_comparison": {"status": "match", "digest": "mismatch"},
                      "runner_models_lib_sha256": remote["runner_models_lib_sha256"],
@@ -517,6 +520,30 @@ class PowerTerms(unittest.TestCase):
             self.assertAlmostEqual(valid["w1_power_uw"] / valid["w1_power_uw_307"], 1.0)
             (ir_dir / "active-period.json").write_text(json.dumps([valid]))
             producer.verify_period_circuits([valid], src, grid.parent)
+            # The client digest stays correct in every negative control.
+            # Check both the native reducer and a self-consistently rehashed replay.
+            for field, value in (
+                    ("netlist_closure_verified_by", None),
+                    ("netlist_closure_verified_by", "client"),
+                    ("runner_netlist_closure", None),
+                    ("runner_netlist_closure", []),
+                    ("runner_netlist_closure", [{"sha256": "5" * 64}]),
+                    ("runner_netlist_closure", [{"sha256": valid["active_deck_sha256"]}, {"sha256": "5" * 64}])):
+                with self.subTest(field=field, value=value):
+                    changed = json.loads(valid["run_evidence"]["report"])
+                    remote = changed["environment"]["remote"]
+                    if value is None:
+                        del remote[field]
+                    else:
+                        remote[field] = value
+                    body = json.dumps(changed, indent=2)
+                    report_path.write_text(body)
+                    with self.assertRaisesRegex(ValueError, "worker-verified netlist closure"):
+                        experiment.reduce_report(grid, output, request, deck)
+                    tampered = valid | {"run_evidence": valid["run_evidence"] | {"report": body},
+                                        "report_sha256": experiment.sha256_text(body)}
+                    with self.assertRaisesRegex(ValueError, "worker-verified netlist closure"):
+                        producer.verify_period_circuits([tampered], src, grid.parent)
             # The re-measured W1 window binds this run to #307's reused currents
             # whichever engine produced it; a drifted W1 is refused at both entry points.
             w1 = next(m for m in report["corners"][0]["measurements"] if m["name"] == "i_vdd_w1")
@@ -658,7 +685,7 @@ class PowerTerms(unittest.TestCase):
             # Stale reductions from before completion evidence was required
             # cannot be published, even with the correct grid and rail values.
             with self.assertRaisesRegex(ValueError, "completed-run evidence"):
-                producer.verify_period_circuits([point | identity(original)], src, grid)
+                producer.verify_period_circuits([{k: v for k, v in valid.items() if k != "run_evidence"}], src, grid)
             with self.assertRaisesRegex(ValueError, "delivered_cycle_a differs"):
                 producer.verify_period_circuits([valid | {"delivered_cycle_a": point["delivered_cycle_a"]}], src, grid)
             for wrong in ({"source": "grid-ss-125C-1.98V"}, {"process": "tt"},
@@ -675,9 +702,24 @@ class PowerTerms(unittest.TestCase):
             self.assertNotEqual(foreign, original)
             (foreign_grid / "netlist.cir").write_bytes(foreign)
             (foreign_grid / "plan.json").write_text(json.dumps(plan | {"netlist_sha256": C.sha256_bytes(foreign)}))
-            producer.verify_period_circuits([observe(foreign_grid)], src, foreign_grid.parent)
+            # Replay the original capture against the relocated installation,
+            # then check that a new run there submits the same measurement deck.
+            producer.verify_period_circuits([valid], src, foreign_grid.parent)
+            relocated = observe(foreign_grid)
+            self.assertEqual(relocated["regenerated_grid_deck_sha256"], valid["regenerated_grid_deck_sha256"])
+            self.assertEqual(relocated["active_deck_sha256"], valid["active_deck_sha256"])
+            producer.verify_period_circuits([relocated], src, grid)
+            # A pre-normalization capture can still use its original grid.
+            legacy_deck = experiment.active_deck(foreign)
+            request, deck = experiment.prepare(foreign_grid, 100, measured_deck_sha=experiment.sha256_text(legacy_deck))
+            self.assertEqual(deck, legacy_deck)
+            completed_run(experiment, output, request, deck)
+            legacy = experiment.reduce_report(foreign_grid, output, request, deck)
+            self.assertEqual(legacy["regenerated_grid_deck_sha256"], C.sha256_bytes(foreign))
+            producer.verify_period_circuits([legacy], src, foreign_grid.parent)
             (foreign_grid / "netlist.cir").write_bytes(resistor)
-            with self.assertRaisesRegex(ValueError, "grid differs"):
+            (foreign_grid / "plan.json").write_text(json.dumps(plan | {"netlist_sha256": C.sha256_bytes(resistor)}))
+            with self.assertRaisesRegex(ValueError, "grid differs from the coupled deck"):
                 producer.verify_period_circuits([unrelated], src, foreign_grid.parent)
 
     def test_interrupted_full_period_retry_refuses_the_short_pilot(self):
@@ -857,10 +899,52 @@ class DigitalSwitchingEstimate(unittest.TestCase):
                "$scope module inner $end\n$var wire 1 & hidden $end\n$upscope $end\n$upscope $end\n"
                "$enddefinitions $end\n#0\n0%\nb00 #\n0&\n#320000\n1%\nb10 #\n1&\n"
                "#10279900\n0%\nb11 #\n#20320000\n1%\nb00 #\n")
-        counts = experiment.read_vcd(vcd, (320, 20320))
-        self.assertEqual(counts, {"clk": 2, "bus_addr[0]": 1, "bus_addr[1]": 1})
+        edges = {"clk": {"rise": 1, "fall": 1}, "bus_addr[0]": {"rise": 1}, "bus_addr[1]": {"rise": 1}}
+        self.assertEqual(experiment.read_vcd(vcd, (320, 20320)), edges)
         self.assertEqual(experiment.read_vcd(vcd, (0, 320)), {})
-        self.assertEqual(experiment.read_vcd(vcd, (320, 10280)), {"clk": 2, "bus_addr[0]": 1, "bus_addr[1]": 1})
+        self.assertEqual(experiment.read_vcd(vcd, (320, 10280)), edges)
+        for window in ((-1, 19999), (321, 20321), (20322, 40322)):
+            with self.subTest(window=window), self.assertRaisesRegex(ValueError, "outside the simulated trace"):
+                experiment.read_vcd(vcd, window)
+
+    def test_clock_cycle_and_q_transition_charge_their_own_loads(self):
+        experiment = _load("digital-switching")
+        # First two load columns and four slew rows of the pinned tt_100C_1v80
+        # dfrtp_1 Q/CLK rise table. CLK and Q have deliberately different loads.
+        lib = experiment.parse_liberty("""
+            library(test) {
+                cell(flop) {
+                    ff(IQ, IQ_N) {}
+                    pin(CLK) { direction : input; capacitance : 0.25;
+                        internal_power() {
+                            rise_power(t) { index_1("0.01,0.02,0.05,0.12"); values("0,0,0,0.03"); }
+                            fall_power(t) { index_1("0.01,0.02,0.05,0.12"); values("0,0,0,0.02"); }
+                        }
+                    }
+                    pin(Q) { direction : output;
+                        internal_power() { related_pin : CLK;
+                            rise_power(t) {
+                                index_1("0.010000,0.023051,0.053133,0.122475");
+                                index_2("0.000500,0.001337404");
+                                values("0.0184887,0.0200070", "0.0185389,0.0200505",
+                                       "0.0186377,0.0201586", "0.0181722,0.0196628");
+                            }
+                        }
+                    }
+                }
+                cell(sink) { pin(A) { direction : input; capacitance : 0.000500; } }
+            }""")
+        instances = [("flop", "ff", {"CLK": "clk", "Q": "q"}), ("sink", "load", {"A": "q"})]
+        clock = {"clk": {"rise": 1, "fall": 1}}
+        stable = experiment.estimate(instances, {}, clock, lib, 2.0)
+        self.assertEqual(stable["by_kind_pj"]["flop_output"], 0)
+        self.assertAlmostEqual(stable["by_kind_pj"]["pin_charging"], 1.0)  # 0.25 pF × (2 V)²
+        self.assertAlmostEqual(stable["energy_pj"], 1.05)  # both CLK internal energies
+        toggled = experiment.estimate(instances, {}, clock | {"q": {"rise": 1}}, lib, 2.0)
+        self.assertAlmostEqual(toggled["by_kind_pj"]["flop_output"], 0.0181722)
+        self.assertAlmostEqual(toggled["by_kind_pj"]["pin_charging"], 1.002)
+        delayed = experiment.estimate(instances, {}, {"q": {"rise": 1}}, lib, 2.0)
+        self.assertAlmostEqual(delayed["by_kind_pj"]["flop_output"], 0.0181722)
 
     def test_committed_estimate_is_labelled_and_binds_its_inputs(self):
         out = json.loads((IR / "digital-switching.json").read_text())
@@ -868,6 +952,11 @@ class DigitalSwitchingEstimate(unittest.TestCase):
         self.assertEqual(out["netlist_sha256"], R.sha256_file(REPO / out["netlist"]))
         self.assertEqual(out["window_ns"], [320, 20320])
         self.assertEqual(out["period_ns"], 20000)
+        self.assertEqual(out["activity"]["raw_valid_edges"], {"rise": 1})
+        self.assertEqual(out["activity"]["total_net_toggles"], 153)
+        self.assertEqual(out["activity"]["nets_toggling"], 77)
+        self.assertEqual(out["testbench_sha256"], C.sha256_bytes(
+            _load("digital-switching").TESTBENCH.replace("RAW_BIT_VALUE", "0").encode()))
         self.assertEqual(out["views"]["ff_100C_1v95"]["clock_toggles"], {"clk": 2})
         pins = {Path(deck).stem.split("__")[1]: digest for deck, digest in PVT.DECK_SHA256.items()}
         for view, r in out["views"].items():
@@ -933,6 +1022,17 @@ class CommittedEvidence(unittest.TestCase):
         reduction["em"]["limits"] = None
         em["worst_edge"] = None
         self.assertIn("No edge had a checked current limit", producer.render_md(doc))
+
+    def test_each_full_period_row_names_its_own_backend_and_transient(self):
+        producer = _load("record-308")
+        record = json.loads((IR.parent / "records/20261228-041434-f961791d.json").read_text())
+        points = record["reduction"]["active_power"]["points"]
+        points[0].update(backend="local", step_ps=50, transient={"kind": "tran", "args": "50p 20321n"})
+        md = producer.render_md(record)
+        for point in points:
+            row = next(line for line in md.splitlines() if
+                       line.startswith(f"| {point['process']} / {point['temp_c']:g} C / {point['vdd_v']:g} V |"))
+            self.assertIn(f"{point['backend']} (tran {point['step_ps']}p 20321n)", row)
 
     def test_solver_specs_can_be_opened_at_their_recorded_paths(self):
         for s in IR.glob("summary.*.json"):
@@ -1007,6 +1107,11 @@ class CommittedEvidence(unittest.TestCase):
 
             self.assertEqual(producer.main(args), 0)
             rec = json.loads((out / f"{rid}.json").read_text())
+            md = (out / f"{rid}.md").read_text()
+            self.assertIn("No complete full-period measurement", md)
+            self.assertNotIn("Each full-period run", md)
+            self.assertNotIn("20321n", md)
+            self.assertNotIn("full-period analog currents", rec["level"])
             inventory = rec["artifact_sha256"]
             self.assertEqual(set(rec["artifacts"]), set(inventory))
             self.assertEqual({Path(k).name for k in inventory}, {p.name for p in producer.input_files(ir_dir)})
