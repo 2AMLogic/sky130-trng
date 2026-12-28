@@ -58,7 +58,8 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from _gds_geometry import flat_extract, net_labels, probe  # noqa: E402
 from _hashing import sha256_file, sha256_text  # noqa: E402
-from _klt_common import (BuildError, dumps, klt_env, klayout_db as _klayout,  # noqa: E402
+from area_record_lib import layout_netlist_matches  # noqa: E402
+from _klt_common import (pdk_find, BuildError, dumps, klt_env, klayout_db as _klayout,  # noqa: E402
                          klt_version, load_json, pdk_root as klt_pdk_root, rel,
                          run_klt, write_json)
 import drc_coverage_audit as A  # noqa: E402
@@ -85,8 +86,31 @@ NOT_SIGNOFF = V.NOT_SIGNOFF
 # --------------------------------------------------------------------------
 
 
+def use_spec_dir(spec_dir: Path) -> None:
+    """Point the module (and the library's committed path strings) at one
+    composition directory. ``--spec-dir`` calls it; default layout/trng_whole."""
+    global SPEC_DIR, VERIFY_DIR, CONTROLS_DIR
+    SPEC_DIR = spec_dir.resolve()
+    VERIFY_DIR = SPEC_DIR / "verify"
+    CONTROLS_DIR = VERIFY_DIR / "controls"
+    V.SPEC_REL = SPEC_DIR.relative_to(REPO_ROOT).as_posix()
+    V.VERIFY_REL = V.SPEC_REL + "/verify"
+
+
 def resolve_pdk_root(klt: str, env: dict[str, str]) -> str:
-    return klt_pdk_root("sky130A", env=env, klt=klt)
+    """The install root, absolute against the caller's directory. ``klt
+    extract`` runs in a scratch directory, where a relative root would name a
+    different install from the one the pins and the reference read."""
+    return str(Path(klt_pdk_root("sky130A", env=env, klt=klt)).resolve())
+
+
+def installed_open_pdks(klt: str, env: dict[str, str], pdk_root: str) -> str:
+    """The open_pdks commit of the install at *pdk_root*, as klt reports it."""
+    version = pdk_find("sky130A", env={**env, "PDK_ROOT": pdk_root}, klt=klt, warn=False).get("version")
+    match = re.search(r"\b[0-9a-f]{40}\b", str(version))
+    if not match:
+        raise BuildError(f"cannot read the installed open_pdks commit from klt pdk find: {version!r}")
+    return match.group(0)
 
 
 def tool_pins(klt: str, env: dict[str, str], pdk_root: str) -> dict:
@@ -98,6 +122,7 @@ def tool_pins(klt: str, env: dict[str, str], pdk_root: str) -> dict:
         "klt_pin_expected": pdk_json["klt_version_pin"],
         "klt_pin_source": pdk_json["ci_klt_install"],
         "open_pdks_commit_expected": pdk_json["open_pdks_commit"],
+        "open_pdks_commit_installed": installed_open_pdks(klt, env, pdk_root),
         "pdk_variant": pdk_json["variant"],
         "deck": pdk_json["klt_deck"],
         "std_cell_lef_sha256": sha256_file(lef),
@@ -134,9 +159,17 @@ class Inputs:
         if not dm:
             raise BuildError("trng_whole.ref.spice has no .subckt trng_digital")
         self.digital_ports = dm.group(1).split()
+        # the digital macro is the one the composition under verification
+        # placed: its directory is read from the composition's own floorplan
+        # (layout/trng_digital for layout/trng_whole, layout/trng_digital_depth2
+        # for layout/trng_whole_depth2, issue #703)
+        floorplan = load_json(SPEC_DIR / "floorplan.json")
+        digital = (SPEC_DIR / floorplan["macros"]["digital"]["gds"]).resolve().parent
+        self.spec_dir_rel = SPEC_DIR.resolve().relative_to(REPO_ROOT).as_posix()
+        self.digital_dir_rel = digital.relative_to(REPO_ROOT).as_posix()
         self.analog_ref = REPO_ROOT / "layout/sampler_core/sampler_core.ref.spice"
-        self.verilog = REPO_ROOT / "layout/trng_digital/trng_digital.routed.v"
-        self.deff = REPO_ROOT / "layout/trng_digital/trng_digital.def"
+        self.verilog = digital / "trng_digital.routed.v"
+        self.deff = digital / "trng_digital.def"
         self.hashes = {
             rel(p): sha256_file(p)
             for p in (
@@ -148,7 +181,7 @@ class Inputs:
                 self.verilog,
                 self.deff,
                 REPO_ROOT / "layout/sampler_core/sampler_core.gds",
-                REPO_ROOT / "layout/trng_digital/trng_digital.gds",
+                digital / "trng_digital.gds",
                 REPO_ROOT / "layout/pdk.json",
             )
         }
@@ -156,12 +189,14 @@ class Inputs:
         recorded = self.report172["inputs_sha256"]
         for path, digest in recorded.items():
             if path in self.hashes and "sha256:" + self.hashes[path] != digest:
-                raise BuildError(f"{path}: hash differs from layout/trng_whole/report.json")
+                raise BuildError(f"{path}: hash differs from {self.spec_dir_rel}/report.json")
         out = self.report172["outputs"]
         flat = json.dumps(out)
         for path in (self.gds, self.ref172, SPEC_DIR / "interface.json"):
             if self.hashes[rel(path)] not in flat:
-                raise BuildError(f"{path.name} hash is not the one recorded in layout/trng_whole/report.json")
+                raise BuildError(
+                    f"{path.name} hash is not the one recorded in {self.spec_dir_rel}/report.json"
+                )
 
     def port_class(self) -> dict[str, dict]:
         classes: dict[str, dict] = {}
@@ -203,7 +238,7 @@ def build_reference_text(inp: Inputs, pdk_root: str) -> tuple[str, dict]:
         "*   (every MOSFET kept; internal nets/instances carry an a_ path prefix).",
         "* Digital trng_digital: STANDARD-CELL LEVEL. Each placed sky130_fd_sc_hd cell is a",
         "*   pin-only black box (stub at the end of this file). Signal pins come from",
-        "*   layout/trng_digital/trng_digital.routed.v; VPWR/VPB -> vdd, VGND -> vss (the",
+        f"*   {inp.digital_dir_rel}/trng_digital.routed.v; VPWR/VPB -> vdd, VGND -> vss (the",
         "*   macro's documented supply aliases); cells the Verilog never instantiates (fill,",
         "*   tap) come from the routed DEF COMPONENTS and must be power-only. Internal nets",
         "*   carry a d_ prefix; unconnected output pins get unique NC_ nets.",
@@ -212,7 +247,7 @@ def build_reference_text(inp: Inputs, pdk_root: str) -> tuple[str, dict]:
         "*   lands on unrelated nets for a minority of instances), so substrate/VNB",
         "*   connectivity of the digital cells is NOT checked by this reference.",
         "* The digital module boundary (trng_digital) is flattened away: the extraction is flat.",
-        "* Port order/names: layout/trng_whole/trng_whole.ref.spice (.subckt trng_whole).",
+        f"* Port order/names: {inp.spec_dir_rel}/trng_whole.ref.spice (.subckt trng_whole).",
     ]
     return V.build_reference(
         analog_ref_text=inp.analog_ref.read_text(),
@@ -351,7 +386,7 @@ def build_baseline(args, workdir: Path) -> dict:
     errs = V.baseline_checks(inp, run, endpoint)
     if errs:
         raise BuildError("baseline verification failed:\n  " + "\n  ".join(errs))
-    cov = V.coverage_matrix(inp, run, endpoint, ref_facts, drc)
+    cov = V.coverage_matrix(inp, run, endpoint, ref_facts, drc, pins)
     if sha256_file(inp.gds) != gds_before:
         raise BuildError("trng_whole.gds changed during verification")
     return {
@@ -705,6 +740,31 @@ def run_control(spec: dict, b: dict, work: Path, args) -> dict:
     return result
 
 
+#: x of the disconnect control's cut, on raw_bit's horizontal met5 run between
+#: the digital pin edge (composed x = 199.6 in both committed floorplans) and
+#: the raw_bit tap lane (283.87). The run's row is read from the interface
+#: (it is the digital pin's y, 69.7 on the four-word block and 51.655 on the
+#: two-word one, issue #703), so one x serves both.
+_RAW_BIT_CUT_X_UM = 240.0
+
+
+def _raw_bit_cut_point(inp: Inputs) -> dict:
+    """The disconnect control's probe and cut centre, on raw_bit's run.
+
+    The row comes from the composition's own interface table, never from a
+    coordinate typed here: the four-word and two-word digital macros carry
+    ``raw_bit`` on different pin rows.
+    """
+    raw = next(n for n in inp.iface["whole_block_nets"] if n["whole_block_pin"] == "raw_bit")
+    pin, tap = raw["digital_port_composed_um"], raw["analog_port_composed_um"]
+    x = _RAW_BIT_CUT_X_UM
+    if not min(pin["x"], tap["x"]) + 5.0 < x < max(pin["x"], tap["x"]) - 5.0:
+        raise BuildError(
+            f"raw_bit run spans x {pin['x']}..{tap['x']}: the cut at x={x} is not inside it"
+        )
+    return {"probe_um": [x, pin["y"]], "cut_um": [x, pin["y"]]}
+
+
 def control_specs(inp: Inputs) -> list[dict]:
     return [
         {
@@ -743,8 +803,7 @@ def control_specs(inp: Inputs) -> list[dict]:
             "intent": "disconnected interface: a gap is cut in the met5 route that carries raw_bit from the analog "
             "sampler output to the digital input (copy of the composed GDS)",
             "nets": ["raw_bit"],
-            "probe_um": [240.0, 69.7],
-            "cut_um": [240.0, 69.7],
+            **_raw_bit_cut_point(inp),
             "half_um": 4.0,
             "evidence_nets": ["raw_bit"],
             "expect_categories": None,
@@ -792,7 +851,7 @@ def run_controls(args, b: dict) -> dict:
     return {
         "schema_version": 1,
         "issue": 173,
-        "not_signoff": NOT_SIGNOFF,
+        "not_signoff": V.not_signoff(b["pins"]),
         "golden_gds_sha256": gds_before,
         "golden_gds_unchanged": sha256_file(inp.gds) == gds_before,
         "reference_sha256": sha256_text(b["ref_text"]),
@@ -809,7 +868,7 @@ def publish_controls(summary: dict, pdk_root: str) -> None:
     md = [
         "# Fault controls (issue #173)",
         "",
-        NOT_SIGNOFF,
+        summary.get("not_signoff", NOT_SIGNOFF),
         "",
         "Each control is a disposable copy of the composed GDS (or of the LVS reference, where stated) run through the "
         "SAME extract -> pin canonicalisation -> mixed-level LVS pipeline as the baseline. The defect is proven present "
@@ -983,7 +1042,7 @@ def publish_estimates_controls(summary: dict) -> None:
 
 def check(args) -> int:
     if not VERIFY_DIR.joinpath("verify.json").is_file():
-        raise BuildError("no committed layout/trng_whole/verify/verify.json -- run `verify-whole.py run` first")
+        raise BuildError(f"no committed {rel(VERIFY_DIR)}/verify.json -- run `verify-whole.py run` first")
     committed = load_json(VERIFY_DIR / "verify.json")
     # each --*-only flag scopes the check to its own drift gate and skips the
     # others entirely (the audit refuses to run at all on a deck other than
@@ -1011,6 +1070,8 @@ def check(args) -> int:
         b = build_baseline(args, Path(tmp))
         fresh = V.verify_report(b)
         drifts = list(audit_drifts) + list(estimate_drifts)
+        if not layout_netlist_matches(VERIFY_DIR, committed):
+            drifts.append("trng_whole.layout.spice is not the netlist the recorded LVS run read")
         for key in ("inputs_sha256", "reference", "verdict"):
             if committed[key] != fresh[key]:
                 drifts.append(key)
@@ -1039,7 +1100,8 @@ def check(args) -> int:
         if committed["coverage"] != fresh["coverage"]:
             drifts.append("coverage")
         cov_committed = load_json(VERIFY_DIR / "coverage.json")
-        if cov_committed != b["coverage"]:
+        # not_signoff names the install that ran, which is provenance, not a result
+        if {**cov_committed, "not_signoff": None} != {**b["coverage"], "not_signoff": None}:
             drifts.append("coverage.json")
         if (VERIFY_DIR / "lvs.ref.spice").read_text() != b["ref_text"]:
             drifts.append("lvs.ref.spice")
@@ -1068,6 +1130,10 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("command", choices=["run", "controls", "check", "all", "audit", "audit-controls",
                                         "estimates", "estimates-controls"])
     ap.add_argument("--klt", default=shutil.which("klt") or "klt")
+    ap.add_argument("--spec-dir",
+                    help="composition directory to verify (default layout/trng_whole; the two-word "
+                         "block is layout/trng_whole_depth2, issue #703). Omitted, the module's "
+                         "SPEC_DIR / VERIFY_DIR / CONTROLS_DIR stand as they are.")
     ap.add_argument("--allow-tool-drift", action="store_true")
     ap.add_argument("--audit-only", action="store_true", help="check: only the DRC coverage audit drift (no DRC/extract/LVS re-run)")
     ap.add_argument("--estimates-only", action="store_true",
@@ -1079,13 +1145,18 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
     global REUSE
     REUSE = args.reuse_extract
+    # only an explicit --spec-dir re-points the module: omitted, callers that
+    # set SPEC_DIR / VERIFY_DIR themselves (the dispatcher tests) keep control
+    if args.spec_dir:
+        global SPEC_DIR, VERIFY_DIR, CONTROLS_DIR
+        use_spec_dir(REPO_ROOT / args.spec_dir)
     if args.reuse_extract and (not args.workdir or args.command != "run" or not args.no_publish):
         ap.error("--reuse-extract needs --workdir and only applies to `run --no-publish`")
     if args.only and args.command in ("controls", "all") and not args.no_publish:
         # a filtered run is a partial campaign: publishing it would replace the
         # canonical full fault-control evidence with a subset
         ap.error("--only runs a partial fault-control campaign and would overwrite the canonical full-campaign "
-                 "evidence in layout/trng_whole/verify/controls/; add --no-publish for debugging runs")
+                 f"evidence in {rel(CONTROLS_DIR)}/; add --no-publish for debugging runs")
     try:
         if args.command == "check":
             return check(args)

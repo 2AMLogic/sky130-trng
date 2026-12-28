@@ -70,6 +70,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
 import tempfile
@@ -79,12 +80,17 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _gds_geometry import (canonical_geometry_hash, flat_extract,  # noqa: E402
                            net_labels, probe)
 from _klt_common import (BuildError, klt_env, klayout_db as _klayout,  # noqa: E402
-                         load_json, run_klt, write_json)
+                         load_json, pdk_find, rel, run_klt, write_json)
 from compose_whole_lib import (  # noqa: E402
     STATUS_PENDING,
     Model,
     _LAYER_KEY,
     analog_macro_klt,
+    analog_macro_klt_builds,
+    klt_reconciliation,
+    pdk_tool_entries,
+    require_generator_pdk,
+    is_legacy_four_word,
     area_verdict,
     audit_interface,
     build_reference,
@@ -196,6 +202,53 @@ def audit_digital_geometry(model: Model) -> dict:
     if errors:
         raise BuildError("digital geometry audit failed:\n  " + "\n  ".join(errors))
     return {"def_pins_with_matching_gds_label": len(model.pins)}
+
+
+def audit_pnr_record(model: Model) -> dict:
+    """The digital macro on disk is the one its P&R record minted (issue #703).
+
+    ``macros.digital.pnr_record`` binds the composition to the record that
+    routes and verifies the macro. The record's ``geometry_sha256`` and
+    ``input_hashes`` must name every digital input this composition reads --
+    GDS, DEF, routed Verilog, abstract netlist, RTL and tool pins -- so a
+    recomposed block can never silently pair a record with a different macro
+    or RTL. Empty when the floorplan names no record (the four-word one
+    predates the binding).
+    """
+    if model.dig_record is None:
+        return {}
+    record = load_json(model.dig_record)
+    geometry = record.get("geometry_sha256") or {}
+    inputs = record.get("input_hashes") or {}
+    wanted = [
+        (model.path["dig_gds"], geometry.get("trng_digital.gds")),
+        (model.path["dig_def"], geometry.get("trng_digital.def")),
+        (model.path["dig_routed_v"], geometry.get("trng_digital.routed.v")),
+        (model.path["dig_abstract"], geometry.get("trng_digital.layout.abstract.spice")),
+        (model.path["dig_rtl"], inputs.get("rtl")),
+        (model.dig_tool_pins, inputs.get("tool_pins")),
+    ]
+    checked = {}
+    for path, minted in wanted:
+        on_disk = sha256_file(path)
+        if minted is None:
+            raise BuildError(f"{rel(model.dig_record)} does not name {path.name}")
+        if minted != on_disk:
+            raise BuildError(
+                f"{path.name} on disk ({on_disk}) is not the file "
+                f"{rel(model.dig_record)} minted ({minted})"
+            )
+        checked[rel(path)] = on_disk
+    return {
+        "pnr_record_binding": {
+            "record": rel(model.dig_record),
+            "record_id": record.get("record_id"),
+            "target": record.get("target"),
+            "fifo_depth_words": record.get("fifo_depth_words"),
+            "rtl_sha256": checked[rel(model.path["dig_rtl"])],
+            "inputs_sha256": checked,
+        }
+    }
 
 
 def audit_analog_ports(model: Model) -> dict:
@@ -331,6 +384,15 @@ def audit_composed_connectivity(model: Model, gds_path: Path) -> dict:
 # --------------------------------------------------------------------------
 
 
+def compose_env() -> dict[str, str]:
+    """:func:`klt_env` with ``PDK_ROOT`` made absolute against the caller's
+    directory. klt runs here from scratch and layout directories, so a relative
+    root would name a different install there than in the ``pdk find`` that
+    records it."""
+    root = os.environ.get("PDK_ROOT")
+    return klt_env(str(Path(root).resolve()) if root else None)
+
+
 def klt_version(env: dict[str, str]) -> dict:
     return run_klt(["version"], env=env)
 
@@ -345,12 +407,13 @@ def compose_whole(fp: dict, spec_dir: Path, out_dir: Path, *, runner=run_klt) ->
     """
     model = Model(fp, spec_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    env = klt_env()
+    env = compose_env()
     top = fp["top_cell"]
 
     interface = audit_interface(model)
     dig_audit = audit_digital_geometry(model)
     ana_audit = audit_analog_ports(model)
+    record_audit = audit_pnr_record(model)
 
     # boundary pad cell, drawn by klt (committed request + response)
     draw_params = pad_draw_params(model)
@@ -386,7 +449,7 @@ def compose_whole(fp: dict, spec_dir: Path, out_dir: Path, *, runner=run_klt) ->
 
     version = klt_version(env)
     pdk = load_json(REPO_ROOT / "layout/pdk.json")
-    digital_pins = load_json(REPO_ROOT / "digital/flow/place-and-route/tool-pins.json")
+    digital_pins = load_json(model.dig_tool_pins)
     db = _klayout()
     routing = [
         {
@@ -398,6 +461,28 @@ def compose_whole(fp: dict, spec_dir: Path, out_dir: Path, *, runner=run_klt) ->
         }
         for net in response["nets"]
     ]
+    tool = {
+        "klt": version["version"],
+        "klt_git_commit": version.get("git_commit"),
+        "klt_is_release": version.get("is_release"),
+        "klayout_via_klt": version.get("klayout_version"),
+        "python_klayout_db": getattr(db, "__version__", None) or __import__("klayout").__version__,
+        "open_pdks_commit": pdk["open_pdks_commit"],
+        "pdk_variant": pdk["variant"],
+        "macro_tool_pins": {
+            "trng_digital": {"klt": digital_pins["klt_version"], "openroad": digital_pins["openroad"],
+                             "klayout": digital_pins["klayout"],
+                             "source": rel(model.dig_tool_pins)},
+            "sampler_core": {"klt": analog_macro_klt(),
+                             "source": "layout/sampler_core/*.json provenance.klt_version"},
+        },
+        "reconciliation": klt_reconciliation(digital_pins["klt_version"], analog_macro_klt_builds()),
+    }
+    # issue #703: routing and composing open_pdks identities (#314).
+    tool.update(pdk_tool_entries(
+        is_legacy_four_word(model.spec_dir, model.dig), digital_pins.get("open_pdks"),
+        pdk["open_pdks_commit"], lambda: pdk_find("sky130A", env=env, warn=False)))
+    require_generator_pdk(tool, response)
     report = {
         "schema_version": 1,
         "top_cell": top,
@@ -409,26 +494,7 @@ def compose_whole(fp: dict, spec_dir: Path, out_dir: Path, *, runner=run_klt) ->
             "post-layout PVT characterization, supply coupling, IR, period scatter (#174)",
         ],
         "inputs_sha256": input_hashes(model),
-        "tool": {
-            "klt": version["version"],
-            "klt_git_commit": version.get("git_commit"),
-            "klt_is_release": version.get("is_release"),
-            "klayout_via_klt": version.get("klayout_version"),
-            "python_klayout_db": getattr(db, "__version__", None) or __import__("klayout").__version__,
-            "open_pdks_commit": pdk["open_pdks_commit"],
-            "pdk_variant": pdk["variant"],
-            "macro_tool_pins": {
-                "trng_digital": {"klt": digital_pins["klt_version"], "openroad": digital_pins["openroad"],
-                                 "klayout": digital_pins["klayout"],
-                                 "source": "digital/flow/place-and-route/tool-pins.json"},
-                "sampler_core": {"klt": analog_macro_klt(),
-                                 "source": "layout/sampler_core/*.json provenance.klt_version"},
-            },
-            "reconciliation": "the two macros were produced by different klt builds; this composition "
-                              "only places and wires their committed GDS and re-extracts metal "
-                              "connectivity, so it pins the composing klt rather than assuming the "
-                              "macro environments are identical.",
-        },
+        "tool": tool,
         "request_sha256": sha256_text(json.dumps(build_request(model, absolute_inputs=False), indent=2) + "\n"),
         "macros": {
             blk: {
@@ -453,6 +519,7 @@ def compose_whole(fp: dict, spec_dir: Path, out_dir: Path, *, runner=run_klt) ->
             "analog_ports": ana_audit,
             "composed_connectivity": connectivity,
             "reference_structure": reference,
+            **record_audit,
         },
         "outputs": {
             f"{top}.gds": {"sha256": sha256_file(gds_path),
@@ -529,7 +596,7 @@ def check_whole(fp: dict, spec_dir: Path) -> int:
 
 def informational_drc(fp: dict, spec_dir: Path) -> dict:
     """`klt drc` on the composed GDS, attributed by origin. NOT sign-off."""
-    env = klt_env()
+    env = compose_env()
     top = fp["top_cell"]
     response = run_klt(["drc", f"{top}.gds", "--deck", "sky130"], env=env, cwd=spec_dir)
     by_origin: dict[str, dict[str, int]] = {}

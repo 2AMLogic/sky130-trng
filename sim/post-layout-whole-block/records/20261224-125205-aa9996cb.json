@@ -1,0 +1,234 @@
+{
+  "slug": "post-layout-whole-block",
+  "level": "layout: drawn bounding box of the composed, routed two-word whole block (geometry only; no PVT dependence)",
+  "claim": "The two-word whole block (layout/trng_whole_depth2: sampler_core and the #702 two-word trng_digital, composed and routed) draws 0.10314 mm2 including routing and boundary pads, against the unchanged strict < 0.05 mm2 target: unmet.",
+  "issue": 703,
+  "parent": 610,
+  "area_mm2": 0.10314,
+  "area_um2": 103140.23,
+  "bbox_um": {
+    "x0": -13.265,
+    "y0": 0.0,
+    "x1": 331.035,
+    "y1": 299.565
+  },
+  "width_um": 344.3,
+  "height_um": 299.565,
+  "basis": "axis-aligned bounding box of all drawn (non-text) geometry of the composed top cell, routing and pads included, no keep-out/halo/seal ring, vs the README 'Area < 0.05 mm2' target (unchanged)",
+  "target": {
+    "value_mm2": 0.05,
+    "op": "lt",
+    "source": "README.md spec table, Area row (unchanged)",
+    "result": "Unmet",
+    "ratio_to_target": 2.063
+  },
+  "macros": {
+    "digital": {
+      "directory": "layout/trng_digital_depth2",
+      "cell": "trng_digital",
+      "orientation": "rotate_180",
+      "offset_um": {
+        "x": 200.0,
+        "y": 211.115
+      },
+      "bbox_um": {
+        "x0": -11.115000000000009,
+        "y0": 0.0,
+        "x1": 200.0,
+        "y1": 211.115
+      },
+      "bbox_mm2": 0.04457,
+      "pnr_record": "sim/digital-pnr/records/20261224-050637-ab12ca58.json",
+      "pnr_record_id": "20261224-050637-ab12ca58",
+      "rtl_sha256": "sha256:eb37fb2dd5540f28467812ebb089d9a5640ff6afe79c36b6269c4fd18d59a66e",
+      "geometry_sha256": {
+        "layout/trng_digital_depth2/trng_digital.gds": "sha256:2280d2111189174a648799d1a8e472ed10379489badeb6c04ef0ffba345a3118",
+        "layout/trng_digital_depth2/trng_digital.def": "sha256:a694df6e9b97a686844145e6554deb408465af0767074062057d0c337bdfb086",
+        "layout/trng_digital_depth2/trng_digital.routed.v": "sha256:14abf932edb61fe6db95d12e1deb06ecaa4324b7a2bc06859c3282558381dce7",
+        "layout/trng_digital_depth2/trng_digital.layout.abstract.spice": "sha256:b7a0118cec65b416751c88c07ca8711a45153f69876470c63ece9235a2b20c5f"
+      }
+    },
+    "analog": {
+      "directory": "layout/sampler_core",
+      "cell": "sampler_core",
+      "orientation": "mirror_x",
+      "offset_um": {
+        "x": 328.77,
+        "y": 234.705
+      },
+      "bbox_um": {
+        "x0": 0.0,
+        "y0": 231.12,
+        "x1": 331.03499999999997,
+        "y1": 289.425
+      },
+      "bbox_mm2": 0.019301,
+      "gds_sha256": "sha256:76d3f856930a1350efcd1357dc2d70191f6779f51f7a96121ec79aef676c347e"
+    }
+  },
+  "macro_bbox_sum_mm2": 0.063871,
+  "why_unmet": "trng_digital alone (0.04457 mm2) is under the target (0.05 mm2), but the two macro bboxes sum to 0.063871 mm2: no placement of these two unchanged macros can meet the target.",
+  "composition": {
+    "producer": "layout/bin/compose-whole.py layout/trng_whole_depth2/floorplan.json",
+    "top_cell": "trng_whole",
+    "nets": 18,
+    "legs": 22,
+    "digital_pins_promoted_label_only": 107,
+    "boundary_pads": 16,
+    "top_ports": 123,
+    "routing": {
+      "layer_role": "top_metal",
+      "layer": [
+        72,
+        20
+      ],
+      "width_um": 1.6
+    },
+    "route_length_um": {
+      "raw_bit": 270.03,
+      "raw_valid": 206.21,
+      "clk": 236.3,
+      "rst_n": 167.26,
+      "en1": 37.525,
+      "en2": 37.525,
+      "en3": 37.525,
+      "en4": 37.525,
+      "vddr1": 33.725,
+      "vddr2": 33.725,
+      "vddr3": 33.725,
+      "vddr4": 33.725,
+      "ring_bit1": 60.65,
+      "ring_bit2": 60.65,
+      "ring_bit3": 60.65,
+      "ring_bit4": 60.65,
+      "vdd": 278.57,
+      "vss": 105.19
+    },
+    "distinct_extracted_clusters": 18
+  },
+  "comparators": {
+    "prior_drawn_baseline": {
+      "block": "four-word layout/trng_whole (issue #172)",
+      "area_mm2": 0.126141,
+      "bbox_um": {
+        "x0": -47.2,
+        "y0": 0.0,
+        "x1": 331.035,
+        "y1": 333.5
+      },
+      "width_um": 378.235,
+      "height_um": 333.5,
+      "source": "layout/trng_whole/report.json (sha256:80820c23630182613129f35becab68d1a5bba8076cb55e2b63202c195da6e194)",
+      "two_word_change_pct": -18.2,
+      "note": "the four-word composition as regenerated on klt 0.8.0; the same recipe's vertical spacings, only the die-forced coordinates changed. Its README, the ROADMAP and the compaction records cite 0.126116 mm2, the area before that regeneration."
+    },
+    "strict_area_target": {
+      "value_mm2": 0.05,
+      "op": "lt",
+      "result": "Unmet"
+    },
+    "study_projection": {
+      "area_mm2": 0.06074,
+      "matching_configuration": false,
+      "note": "assumes the rep65 + F1 analog configuration (#609, #611), which this build does not use (it composes the committed sampler_core). Named by issue #703 as a comparator for that configuration only; it is not in this tree and is not compared here."
+    }
+  },
+  "verification": {
+    "evidence": "layout/trng_whole_depth2/verify/verify.json",
+    "verdict": "DRC clean (0 violations) and LVS match (0 errors) on the declared mixed-level coverage; named limitations in coverage.md; no foundry sign-off",
+    "drc": {
+      "status": "clean",
+      "violation_count": 0,
+      "deck": {
+        "name": "sky130",
+        "content_hash": "sha256:ba0f97887e3d231aec8b54f1f52f2941ded0228f0234b6759712bcaca0e942e6",
+        "released": true
+      },
+      "input_content_hash": "sha256:a6dc0f476a1f9e338a687865b1f78d42c3b94eba18cec37839feaf34500c4410"
+    },
+    "lvs": {
+      "status": "match",
+      "error_count": 0,
+      "counts": {
+        "nets": {
+          "layout": 1983,
+          "reference": 1983,
+          "matched": 2440
+        },
+        "devices": {
+          "layout": 264,
+          "reference": 264,
+          "matched": 264
+        },
+        "pins": {
+          "layout": 123,
+          "reference": 123,
+          "matched": 580
+        }
+      }
+    },
+    "coverage": {
+      "ports": 123,
+      "ports_clean": 123
+    },
+    "fault_controls": {
+      "run": 5,
+      "detected": 5,
+      "all_detected": true,
+      "baseline_rerun_after_controls": "match"
+    },
+    "not_signoff": "Whole-block project verification on klt's curated sky130 decks (klt 0.8.0) and open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7 (layout/pdk.json pins c6d73a35f524070e85faff4a6a9eef49553ebc2b). NOT foundry sign-off: no foundry DRC/LVS/antenna/density runset, no parasitic extraction, no electrical or entropy characterisation. Provisional until silicon."
+  },
+  "outputs_sha256": {
+    "layout/trng_whole_depth2/trng_whole.gds": "sha256:a6dc0f476a1f9e338a687865b1f78d42c3b94eba18cec37839feaf34500c4410",
+    "layout/trng_whole_depth2/trng_whole_pins.gds": "sha256:5197761736a3d7465853c8f4728932fcf5fdafb1a3bda0081fbd178a0686c55f",
+    "layout/trng_whole_depth2/trng_whole.ref.spice": "sha256:81a1fe91cb5e54eed172c332e7ed329f91efe211da4cb06ec52b50dc4e7e6a56",
+    "layout/trng_whole_depth2/interface.json": "sha256:8311fa45ecda64b4e90ce70f946815a30b81285bf6885c02f0581194432cfb5a",
+    "layout/trng_whole_depth2/interface.md": "sha256:d71648ebccd332b3cf4149004acf68f9ab1babd1d37d1830bb67020c8dc9ab72"
+  },
+  "canonical_geometry_sha256": "sha256:6c3e7364616ff7f5cecd5abaeb33e8da5f7b320110bb9ec7655f4934f66e02b8",
+  "inputs_sha256": {
+    "layout/trng_whole_depth2/floorplan.json": "sha256:3746b8f389d8d755ed8e5aa9fd10f5b9a456ff7cc081d5b55cf0f9494115c437",
+    "layout/trng_digital_depth2/trng_digital.gds": "sha256:2280d2111189174a648799d1a8e472ed10379489badeb6c04ef0ffba345a3118",
+    "layout/trng_digital_depth2/trng_digital.def": "sha256:a694df6e9b97a686844145e6554deb408465af0767074062057d0c337bdfb086",
+    "digital/rtl/trng_digital.v": "sha256:eb37fb2dd5540f28467812ebb089d9a5640ff6afe79c36b6269c4fd18d59a66e",
+    "layout/trng_digital_depth2/trng_digital.routed.v": "sha256:14abf932edb61fe6db95d12e1deb06ecaa4324b7a2bc06859c3282558381dce7",
+    "layout/trng_digital_depth2/trng_digital.layout.abstract.spice": "sha256:b7a0118cec65b416751c88c07ca8711a45153f69876470c63ece9235a2b20c5f",
+    "layout/sampler_core/sampler_core.gds": "sha256:76d3f856930a1350efcd1357dc2d70191f6779f51f7a96121ec79aef676c347e",
+    "layout/sampler_core/compose.response.json": "sha256:c7db16ab595a9733dcfd45e4475aeb78d7414d2bdc1ea6ca2a1f6cc100b65d73",
+    "layout/sampler_core/cell.json": "sha256:0e03f051830385203d047bc9ceed84f1e17ff32020335f62ac9ad8601fbc100a",
+    "design/trng_top.spice": "sha256:3d1ecc97b757f961c5f9fa7b63555132723bc87be373e9e5c3cbd1f18bde6a3b",
+    "design/xschem/trng_top.sch": "sha256:78aaa0bfeeed5299b564d823cdb7d3f21411f39805e48285dac9c01d294c568c",
+    "digital/flow/place-and-route/depth2/tool-pins.json": "sha256:417053879041b5952e618c852147e33f44e82ecdd2961c1222fa103c25c9c70a",
+    "layout/pdk.json": "sha256:a5642a9f50511690ffdcefd51f633d4f5dfc23d376613575dbee4356f82fdb18"
+  },
+  "tools": {
+    "composing_klt": "0.8.0",
+    "composing_klt_git_commit": "c572046be644e0407f693f2410f3abb799d68a3a",
+    "composing_klayout": "0.30.12",
+    "digital_macro_route": {
+      "klt": "0.8.0",
+      "openroad": "26Q3-1510-g6cb3f2b704",
+      "klayout": "0.30.14"
+    },
+    "open_pdks_pin": "c6d73a35f524070e85faff4a6a9eef49553ebc2b",
+    "verification_klt": "0.8.0",
+    "open_pdks_verification": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+    "open_pdks_macro_and_composition": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+    "open_pdks_reconciliation": "layout/pdk.json pins open_pdks_commit while the digital macro was routed, and this composition ran, on the install above. The re-pin is tracked in #314; this composition only places and wires the committed GDS, so the mismatch is recorded, not resolved."
+  },
+  "limits": [
+    "Drawn bounding box of the composed top cell, routing and pads included; no halo, keep-out or seal ring.",
+    "Curated-deck project verification only (klt 0.8.0): not foundry DRC/LVS; no antenna, density or latch-up.",
+    "Mixed-level LVS at a declared boundary: analog at transistor level, digital at standard-cell level; cell internals, substrate/VNB and device bodies are not compared (layout/trng_whole_depth2/verify/coverage.md).",
+    "The analog half is the committed, unfolded sampler_core; the rep65 + F1 configuration (#609, #611) is not measured here.",
+    "No post-layout PVT, power or IR characterization of this block exists; #174 / #307 / #308 ran on the four-word layout/trng_whole.",
+    "Provisional until silicon."
+  ],
+  "record_id": "20261224-125205-aa9996cb",
+  "author": "loom-builder@sky130-trng",
+  "timestamp_utc": "2026-12-24T12:52:05.184743+00:00",
+  "repo_sha": "aa9996cb",
+  "supersedes": "20261224-100326-8e3721e5",
+  "repo_dirty": false
+}

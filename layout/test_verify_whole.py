@@ -47,14 +47,21 @@ What these guard, because a verdict string alone is not evidence:
 from __future__ import annotations
 
 import ast
+import contextlib
 import gzip
 import importlib.util
+import io
 import json
 import math
+import os
 import re
+import stat
 import sys
+import tempfile
 from collections import Counter
 from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
 
 _HERE = Path(__file__).resolve().parent
 _REPO_ROOT = _HERE.parent
@@ -66,12 +73,49 @@ import drc_coverage_audit as A  # noqa: E402
 import physical_estimates as PE  # noqa: E402
 import physical_estimates_lib as PEL  # noqa: E402
 import _pex_rewrite as rw  # noqa: E402
+import area_record_lib  # noqa: E402
 import verify_whole_lib as V  # noqa: E402
 
-_checker = Checker()
+#: Every committed whole-block verification, checked against the same
+#: contract: the four-word block (issue #173) and the two-word one (issue
+#: #703, composed from the #702 macro). The committed-evidence groups run
+#: once per variant; the library-logic groups are variant-independent.
+VARIANTS = (("trng_whole", _HERE / "trng_whole"),
+            ("trng_whole_depth2", _HERE / "trng_whole_depth2"))
+
+
+class _VariantChecker(Checker):
+    """The shared harness with the composition's name prefixed to each label.
+
+    No harness logic lives here: every result still goes through
+    ``Checker.check`` / ``Checker.raises`` (issue #845's no-fork rule).
+    """
+
+    def check(self, label: str, condition: bool, detail: object = "") -> None:
+        super().check(f"[{_VARIANT}] {label}" if _VARIANT else label, condition, detail)
+
+
+_VARIANT: str | None = None
+VERIFY = VARIANTS[0][1] / "verify"
+GDS_REL = "layout/trng_whole/trng_whole.gds"
+
+_checker = _VariantChecker()
 _check = _checker.check
 _raises = _checker.raises
-VERIFY = _HERE / "trng_whole" / "verify"
+
+
+@contextlib.contextmanager
+def _use_variant(name: str, spec_dir: Path):
+    """Point VERIFY / GDS_REL at one composition's verification evidence."""
+    global _VARIANT, VERIFY, GDS_REL
+    saved = _VARIANT, VERIFY, GDS_REL
+    _VARIANT = name
+    VERIFY = spec_dir / "verify"
+    GDS_REL = f"layout/{spec_dir.name}/trng_whole.gds"
+    try:
+        yield
+    finally:
+        _VARIANT, VERIFY, GDS_REL = saved
 
 
 sha = sha256_file
@@ -256,7 +300,9 @@ _VERDICT_CLASSES = {
     "y": {"class": "analog_external", "direction": "output"},
     "z": {"class": "digital_external", "direction": "input"},
 }
-_DIGITAL_BBOX = {"macros": {"dig": {"bbox_um": {"x0": 0.0, "y0": 0.0, "x1": 100.0, "y1": 100.0}}}}
+_DIGITAL_BBOX = {"macros": {"dig": {"bbox_um": {"x0": 0.0, "y0": 0.0, "x1": 100.0, "y1": 100.0}}},
+                 # the composition report's area verdict (coverage limitation L12 reads it)
+                 "area": {"area_mm2": 0.01, "target_mm2": 0.05}}
 _CLEAN_DRC = {"coverage": {"rules_checked": [], "rules_skipped": [], "layers_checked": [],
                            "layers_in_stream_without_rules": []}}
 _CLEAN = ("extracted_pin_unique", "lvs_paired_by_name", "endpoint_multiset_equal")
@@ -648,7 +694,7 @@ def check_committed_evidence() -> None:
     _check("DRC is clean with zero violations", drc["status"] == "clean" and drc["violation_count"] == 0 and rep["drc"]["violation_count"] == 0)
     _check("the licon1.ongrid.1 rule that failed in #172 is enforced", "licon1.ongrid.1" in drc["coverage"]["rules_checked"])
     _check("DRC ran on the committed composed GDS",
-           drc["provenance"]["input"]["content_hash"].split(":")[-1] == rep["inputs_sha256"]["layout/trng_whole/trng_whole.gds"] or
+           drc["provenance"]["input"]["content_hash"].split(":")[-1] == rep["inputs_sha256"][GDS_REL] or
            drc["provenance"]["input"]["content_hash"] == rep["drc"]["input_content_hash"])
     _check("LVS is a match with zero error mismatches", lvs["status"] == "match" and lvs["error_count"] == 0 and rep["lvs"]["error_count"] == 0)
     _check("the LVS report pins the committed canonical netlist and reference",
@@ -683,14 +729,14 @@ def check_committed_verdict_reproduces() -> None:
         print("skip   committed verdict reproduction (layout/trng_whole/verify/verify.json absent)")
         return
     rep = json.loads((VERIFY / "verify.json").read_text())
-    inp = _load_verify_whole().Inputs()
+    inp = _load_verify_whole(VERIFY.parent).Inputs()
     ref_text = (VERIFY / "lvs.ref.spice").read_text()
     endpoint = V.endpoint_audit(inp, (VERIFY / "trng_whole.layout.spice").read_text(), ref_text)
     run = {"lvs": json.loads((VERIFY / "lvs.json").read_text()), "canon": rep["pin_canonicalisation"],
            "extract": json.loads(gzip.decompress((VERIFY / "extract.json.gz").read_bytes())),
            "raw_netlist_sha256": rep["extract"]["raw_netlist_sha256"]}
     drc = json.loads((VERIFY / "drc.json").read_text())
-    cov = V.coverage_matrix(inp, run, endpoint, rep["reference"]["facts"], drc)
+    cov = V.coverage_matrix(inp, run, endpoint, rep["reference"]["facts"], drc, rep["tool_pins"])
     committed = json.loads((VERIFY / "coverage.json").read_text())
     _check("committed coverage.json is what the library computes from the committed reports",
            cov == committed, [k for k in cov if cov[k] != committed.get(k)])
@@ -703,7 +749,7 @@ def check_committed_verdict_reproduces() -> None:
            fresh == rep, [k for k in fresh if fresh[k] != rep.get(k)])
     joined = {**run["canon"], "joined_pins": {"bus_wdata[0]|bus_wdata[1]": ["bus_wdata[0]", "bus_wdata[1]"]}}
     unpaired = _unpaired(run, "bus_wdata[2]")
-    dirty = V.coverage_matrix(inp, {**unpaired, "canon": joined}, endpoint, rep["reference"]["facts"], drc)
+    dirty = V.coverage_matrix(inp, {**unpaired, "canon": joined}, endpoint, rep["reference"]["facts"], drc, rep["tool_pins"])
     _check("a joined pair flips joined_with_other_port on both of its ports",
            [r["port"] for r in dirty["rows"] if r["joined_with_other_port"]] == ["bus_wdata[0]", "bus_wdata[1]"],
            [r["port"] for r in dirty["rows"] if r["joined_with_other_port"]])
@@ -723,7 +769,7 @@ def check_committed_controls() -> None:
         return
     c = json.loads(path.read_text())
     rep = json.loads((VERIFY / "verify.json").read_text())
-    _check("controls ran against the committed golden GDS", c["golden_gds_sha256"] == rep["inputs_sha256"]["layout/trng_whole/trng_whole.gds"])
+    _check("controls ran against the committed golden GDS", c["golden_gds_sha256"] == rep["inputs_sha256"][GDS_REL])
     _check("golden inputs were unchanged by the controls", c["golden_gds_unchanged"] is True and c["reference_sha256"] == rep["reference"]["sha256"])
     kinds = {r["kind"] for r in c["controls"]}
     _check("swapped signal, disconnected interface and supply short are all covered", {"swap_labels", "swap_reference", "disconnect", "supply_short"} <= kinds, kinds)
@@ -750,7 +796,7 @@ def check_committed_control_replays() -> None:
         print("skip   committed control replays (controls.json absent)")
         return
     c = json.loads(path.read_text())
-    inp = _load_verify_whole().Inputs()
+    inp = _load_verify_whole(VERIFY.parent).Inputs()
     ref_text = (VERIFY / "lvs.ref.spice").read_text()
     by = {r["id"]: r for r in c["controls"]}
     swap = by["swap-interface-reference"]
@@ -820,7 +866,7 @@ def check_committed_coverage_audit() -> None:
     _check("audit is labelled evidence, not sign-off", "not sign-off" in doc["not_signoff"] and "antenna" in doc["not_signoff"])
     _check("audit is pinned to drc.json's deck hash", doc["inputs"]["deck"]["content_hash"] == drc["provenance"]["deck"]["content_hash"])
     _check("audit describes the committed composed GDS",
-           doc["inputs"]["gds_sha256"] == rep["inputs_sha256"]["layout/trng_whole/trng_whole.gds"] and doc["inputs"]["drc_report_input_matches_gds"])
+           doc["inputs"]["gds_sha256"] == rep["inputs_sha256"][GDS_REL] and doc["inputs"]["drc_report_input_matches_gds"])
     want = {e["id"] for e in cov["inapplicable"]} | set(cov["rules_skipped"]) | {e["id"] if isinstance(e, dict) else e for e in cov["skipped"]}
     got = [r["rule"] for r in doc["rules"]]
     _check(f"every not-run rule is classified exactly once ({len(want)})", sorted(got) == sorted(want), sorted(want ^ set(got)))
@@ -1039,7 +1085,7 @@ def check_committed_physical_estimates() -> None:
            and "ARBITRARY" in doc["definitions"]["density"]["window_provenance"])
     _check("the window grid is validated by definition",
            "window_um <= 0" in doc["definitions"]["density"]["grid_validation"])
-    gds = _REPO_ROOT / "layout" / "trng_whole" / "trng_whole.gds"
+    gds = _REPO_ROOT / GDS_REL
     ext = VERIFY / "extract.json.gz"
     _check("committed hashes still describe the committed inputs",
            doc["inputs"]["gds_sha256"] == sha(gds) and doc["inputs"]["gate_source_sha256"] == sha(ext))
@@ -1160,10 +1206,14 @@ def check_physical_estimate_geometry() -> None:
 # --------------------------------------------------------------------------
 
 
-def _load_verify_whole():
+def _load_verify_whole(spec_dir: Path | None = None):
+    """The entry point as a fresh module, pointed at *spec_dir*'s composition
+    when one is given (its default is the four-word layout/trng_whole)."""
     spec = importlib.util.spec_from_file_location("verify_whole_entry", _HERE / "bin" / "verify-whole.py")
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
+    if spec_dir is not None:
+        mod.use_spec_dir(spec_dir)
     return mod
 
 
@@ -1257,6 +1307,90 @@ def check_dispatcher_publication() -> None:
     _check("dispatcher tests left the committed verify evidence untouched", snapshot(VERIFY) == repo_verify_before)
 
 
+def check_pdk_root_caller_scratch_split() -> None:
+    """A relative ``PDK_ROOT`` must name the caller's install to the PDK query,
+    the reference, the file hashes and the extraction, although ``klt extract``
+    runs in the scratch directory. klt is a stand-in resolving ``PDK_ROOT``
+    against its own directory; a second install sits where the relative root
+    would land from there. The netlist stages are stubbed."""
+    try:
+        vw = _load_verify_whole()
+    except Exception as exc:  # noqa: BLE001 -- optional deps of the entry point
+        print(f"skip   PDK root caller/scratch split (cannot import verify-whole.py: {exc})")
+        return
+
+    with tempfile.TemporaryDirectory(prefix="test-verify-whole-") as t:
+        tmp = Path(t).resolve()
+        caller, work = tmp / "caller", tmp / "work"
+        roots = {"a": caller / "pdks", "b": work / "trng_whole" / "verify" / "pdks"}
+        for mark, root in roots.items():
+            for rel_path in (vw.LEF_REL, vw.SPICE_REL):
+                (root / rel_path).parent.mkdir(parents=True, exist_ok=True)
+                (root / rel_path).write_text(f"install {mark}: {rel_path}\n")
+            (root / "version").write_text("open_pdks " + mark * 40)
+
+        klt = tmp / "klt"
+        klt.write_text(f"""#!{sys.executable}
+import json, os, sys
+from pathlib import Path
+cmd = sys.argv[1]
+out = {{}}
+if cmd == "version":
+    out = {{"version": "0.8.0"}}
+elif cmd == "pdk":
+    out = {{"version": (Path(os.environ["PDK_ROOT"]) / "version").read_text()}}
+elif cmd == "drc":
+    out = {{"status": "clean", "violation_count": 0, "coverage": {{"rules_checked": ["licon1.ongrid.1"]}}}}
+elif cmd == "extract":
+    lef = Path(json.loads(Path(sys.argv[2]).read_text())["abstract_cell_lef"])
+    Path("trng_whole.layout.raw.spice").write_text(".subckt trng_whole a\\n.ends\\n")
+    out = {{"status": "extracted", "lef_read": lef.read_text()}}
+print(json.dumps(out))
+""")
+        klt.chmod(klt.stat().st_mode | stat.S_IEXEC)
+
+        for name in ("gds", "analog_ref", "verilog", "deff"):
+            (tmp / name).write_text(name)
+        inp = SimpleNamespace(gds=tmp / "gds", analog_ref=tmp / "analog_ref", verilog=tmp / "verilog",
+                              deff=tmp / "deff", ports=["a"], digital_ports=["a"],
+                              spec_dir_rel="spec", digital_dir_rel="digital")
+        lib_read: list[str] = []
+        fake_vn = SimpleNamespace(parse_subckt_pin_orders=lambda text: lib_read.append(text),
+                                  parse_gate_level_verilog=None)
+        fake_package = SimpleNamespace(verilog_netlist=fake_vn)
+        vw.Inputs = lambda: inp
+        args = SimpleNamespace(klt=str(klt), allow_tool_drift=True)
+
+        saved_env, saved_cwd = dict(os.environ), os.getcwd()
+        try:
+            os.environ["PDK_ROOT"] = "pdks"
+            os.chdir(caller)
+            with mock.patch.dict(sys.modules, {"klayout_tools": fake_package,
+                                               "klayout_tools.verilog_netlist": fake_vn}), \
+                    mock.patch.multiple(vw.V, build_reference=lambda **kw: ("ref\n", {}),
+                                        endpoint_audit=lambda *a: {}, baseline_checks=lambda *a: [],
+                                        coverage_matrix=lambda *a: {}), \
+                    contextlib.redirect_stderr(io.StringIO()):
+                b = vw.build_baseline(args, work)
+        finally:
+            os.chdir(saved_cwd)
+            os.environ.clear()
+            os.environ.update(saved_env)
+
+        root, pins = roots["a"], b["pins"]
+        _check("a relative PDK_ROOT is resolved against the caller's directory",
+               b["pdk_root"] == b["env"]["PDK_ROOT"] == str(root), (b["pdk_root"], b["env"]["PDK_ROOT"]))
+        _check("...the PDK query reports the caller's install",
+               pins["open_pdks_commit_installed"] == "a" * 40, pins["open_pdks_commit_installed"])
+        _check("...the reference reads the caller's cell library",
+               lib_read == [(root / vw.SPICE_REL).read_text()], lib_read)
+        _check("...the recorded digests are the caller's files",
+               (pins["std_cell_lef_sha256"], pins["std_cell_spice_sha256"])
+               == (sha(root / vw.LEF_REL), sha(root / vw.SPICE_REL)), pins)
+        _check("...and extraction, run in the scratch directory, reads that LEF",
+               b["run"]["extract"]["lef_read"] == (root / vw.LEF_REL).read_text(), b["run"]["extract"])
+
+
 def check_split_label_review() -> None:
     """L15 (warning review) accounts for every warning, split labels included."""
     ext_path = VERIFY / "extract.json.gz"
@@ -1307,6 +1441,61 @@ def check_split_label_review() -> None:
         _check(f"{reason} blocks L15 review", V.warning_review({**ext, "nets": nets})["status"] == "UNREVIEWED")
 
 
+def check_layout_netlist_drift() -> None:
+    """``check`` names a committed layout netlist that is not the one the
+    recorded LVS run read. The klt stages are stubbed to reproduce the
+    committed evidence, so the netlist file is the only difference."""
+    import contextlib  # noqa: PLC0415
+    import io  # noqa: PLC0415
+    import shutil  # noqa: PLC0415
+    import tempfile  # noqa: PLC0415
+    import types  # noqa: PLC0415
+
+    vw = _load_verify_whole(VERIFY.parent)
+    committed = json.loads((VERIFY / "verify.json").read_text())
+    with tempfile.TemporaryDirectory(prefix="test-verify-whole-") as t:
+        tmp = Path(t)
+        for name in ("verify.json", "coverage.json", "lvs.ref.spice", "trng_whole.layout.spice"):
+            shutil.copyfile(VERIFY / name, tmp / name)
+        vw.VERIFY_DIR = tmp
+        vw.audit_check = lambda klt, env: []
+        vw.estimates_check = lambda: []
+        vw.build_baseline = lambda args, workdir: {
+            "coverage": json.loads((tmp / "coverage.json").read_text()),
+            "ref_text": (tmp / "lvs.ref.spice").read_text(),
+        }
+        real_report = vw.V.verify_report
+        vw.V.verify_report = lambda b: committed
+        args = types.SimpleNamespace(klt="klt", audit_only=False, estimates_only=False)
+
+        def run() -> tuple[int, str]:
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                rc = vw.check(args)
+            return rc, out.getvalue()
+
+        try:
+            clean = run()
+            with (tmp / "trng_whole.layout.spice").open("a") as netlist:
+                netlist.write("* swapped\n")
+            swapped = run()
+        finally:
+            vw.V.verify_report = real_report  # the library module is shared
+        rc, text = clean
+        _check("check accepts the committed layout netlist", rc == 0, text)
+        rc, text = swapped
+        _check("check reports a swapped layout netlist as drift",
+               rc == 1 and "trng_whole.layout.spice" in text, text)
+
+
+def check_area_record_control_ids() -> None:
+    """The area record requires exactly the controls this script defines."""
+    vw = _load_verify_whole(VERIFY.parent)
+    ids = [spec["id"] for spec in vw.control_specs(vw.Inputs())]
+    _check("area_record_lib.CONTROL_IDS matches verify-whole.py control_specs",
+           ids == list(area_record_lib.CONTROL_IDS), ids)
+
+
 def main() -> int:
     check_flatten()
     check_parse_subckts_folds_continuations()
@@ -1320,17 +1509,25 @@ def main() -> int:
     check_baseline_checks()
     check_fault_control_helpers()
     check_report_text_helpers()
-    check_committed_evidence()
-    check_committed_verdict_reproduces()
-    check_committed_controls()
-    check_committed_control_replays()
+    for variant, spec_dir in VARIANTS:
+        if not (spec_dir / "verify" / "verify.json").is_file():
+            _check(f"{variant}: committed verification present", False, spec_dir / "verify")
+            continue
+        with _use_variant(variant, spec_dir):
+            check_committed_evidence()
+            check_committed_verdict_reproduces()
+            check_committed_controls()
+            check_area_record_control_ids()
+            check_layout_netlist_drift()
+            check_committed_control_replays()
+            check_committed_coverage_audit()
+            check_committed_physical_estimates()
     check_coverage_audit_logic()
-    check_committed_coverage_audit()
     check_physical_estimates_library_seam()
     check_physical_estimate_logic()
-    check_committed_physical_estimates()
     check_physical_estimate_geometry()
     check_dispatcher_publication()
+    check_pdk_root_caller_scratch_split()
     check_split_label_review()
     return _checker.summary("layout/test_verify_whole.py")
 
