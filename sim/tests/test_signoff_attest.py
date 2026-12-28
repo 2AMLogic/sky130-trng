@@ -598,6 +598,7 @@ class WorkflowWiring(unittest.TestCase):
             'signoff/attest.py --render "$scratch"',
             'klt signoff --manifest "$scratch/signoff/block-manifest.json"',
             'signoff/attest.py --check-report "$scratch/signoff/t1-report.json"',
+            'echo "dir=$scratch/signoff" >> "$GITHUB_OUTPUT"',
             "uses: actions/upload-artifact",
         )
         offsets = [self.job.index(needle) for needle in steps]

@@ -445,9 +445,7 @@ jobs:
           fi
           echo "klt signoff rendered (exit $rc; 3 = tier null, gaps open)"
           python3 -I signoff/attest.py --check-report "$scratch/signoff/t1-report.json"
-          mkdir -p "$RUNNER_TEMP/t1-report"
-          cp -R "$scratch/signoff/." "$RUNNER_TEMP/t1-report/"
-          echo "dir=$RUNNER_TEMP/t1-report" >> "$GITHUB_OUTPUT"
+          echo "dir=$scratch/signoff" >> "$GITHUB_OUTPUT"
 
       # Readers that used to open the committed signoff/t1-report.json download
       # this instead: the report, the effective manifest and the item-9
