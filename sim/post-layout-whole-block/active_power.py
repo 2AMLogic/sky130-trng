@@ -4,6 +4,7 @@ import math
 from pvt_deck_map import matrix_points
 
 SUPPLIES = ("vdd", "vddr1", "vddr2", "vddr3", "vddr4")
+COUPLED_MATRIX_RECORD = "20261201-034131-ca14b027.json"
 
 
 def nonnegative(value):

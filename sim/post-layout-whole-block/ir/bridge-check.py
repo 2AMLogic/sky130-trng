@@ -12,15 +12,14 @@ deck's own model cards:
 * ``adc_bridge(in_low=0.99 in_high=0.99)`` at a 1.98 V DC input: the input
   current ``i(Vin)`` -- what the sampler's output drivers would supply;
 * ``dac_bridge(out_low=0 out_high=1.98 out_undef=0.99 t_rise=1e-10
-  t_fall=1e-10)`` driven by a 0/1 square wave into an open port: the charge
-  its digital driver draws (zero: a dac_bridge is an ideal source on the
-  analog side and has no supply terminal).
+  t_fall=1e-10)`` driven by a 0/1 square wave: charge delivered at its
+  analog output. A zero-volt series source measures the charge into the
+  open port and into a 1 kΩ resistor as a control.
 
-The event-driven ``d_genlut``/``d_dff`` primitives have no analog terminals at
-all. So ``i_vdd`` (W1 and W2) of the coupled deck is the SAMPLER's
-transistor-level current to within these two figures, and the W2 - W1 delta
-is the sampler's own dependence on the ring duty and the clock -- not a
-digital switching current.
+The DAC is an ideal source with no supply terminal. The event-driven
+``d_genlut``/``d_dff`` primitives have no analog terminals. The ADC input
+probe measures the bridge load on the sampler. These model connections
+attribute coupled-deck ``i_vdd`` in W1 and W2 to the sampler.
 
 Usage: bridge-check.py [--out bridge-check.json]   (needs ngspice on PATH)
 """
@@ -28,6 +27,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import re
 import subprocess
 import sys
@@ -47,19 +47,33 @@ quit
 .endc
 .end
 """
-DAC = """* dac_bridge driver charge into an open port (the deck's observed-output card, issue #308)
-Vdd d 0 PWL(0 0 100n 0 100.1n 1.98 200n 1.98 200.1n 0 300n 0)
+DAC = """* dac_bridge output charge (the deck's observed-output card, issue #308)
+Vin d 0 PWL(0 0 100n 0 100.1n 1.98 200n 1.98 200.1n 0 300n 0)
 A1 [d] [out] dac_b
 .model dac_b dac_bridge(out_low=0 out_high=1.98 out_undef=0.99 t_rise=1e-10 t_fall=1e-10)
+Vsense out port 0
+{load}
 .tran 10p 300n
 .control
 run
-meas tran q_driver INTEG i(Vdd) FROM=0 TO=300n
-print q_driver
+meas tran q_output INTEG i(Vsense) FROM=0 TO=300n
+print q_output
 quit
 .endc
 .end
 """
+DAC_LOAD_OHM = 1_000
+
+
+def check_output_probe(report: dict) -> None:
+    """Require a loaded measurement consistent with the DAC's output pulse."""
+    loaded = report.get("dac_bridge_loaded_output_charge_c")
+    if ("dac_bridge_open_output_charge_c" not in report or report.get("dac_bridge_load_ohm") != DAC_LOAD_OHM
+            or type(loaded) not in (int, float)):
+        raise ValueError("missing DAC output control; regenerate bridge-check.json with bridge-check.py")
+    # At 1.98 V, a 100 ns pulse into 1 kΩ delivers about 198 pC.
+    if not math.isclose(loaded, 1.98 / DAC_LOAD_OHM * 100e-9, rel_tol=0.01):
+        raise ValueError(f"DAC output probe failed its loaded control: {loaded} C")
 
 
 def run(deck: str, pattern: str) -> tuple[str, str]:
@@ -79,18 +93,24 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--out", type=Path, default=Path(__file__).resolve().parent / "bridge-check.json")
     a = ap.parse_args(argv)
     i_adc, banner = run(ADC, r"@vin\[i\]\s*=\s*([-+0-9.eE]+)")
-    q_dac, _ = run(DAC, r"q_driver\s*=\s*([-+0-9.eE]+)")
+    charge = r"q_output\s*=\s*([-+0-9.eE]+)"
+    q_open, _ = run(DAC.format(load=""), charge)
+    q_loaded, _ = run(DAC.format(load=f"Rload port 0 {DAC_LOAD_OHM}"), charge)
     res = {
         "adc_bridge_input_current_a": float(i_adc),
         "adc_bridge_card": "adc_bridge(in_low=0.99 in_high=0.99) at 1.98 V DC",
-        "dac_bridge_driver_charge_c": float(q_dac),
+        "dac_bridge_open_output_charge_c": float(q_open),
+        "dac_bridge_loaded_output_charge_c": float(q_loaded),
+        "dac_bridge_load_ohm": DAC_LOAD_OHM,
         "dac_bridge_card": "dac_bridge(out_low=0 out_high=1.98 out_undef=0.99 t_rise=1e-10 t_fall=1e-10), "
-                          "0/1 square wave over 300 ns into an open port",
+                          "0/1 square wave over 300 ns, charge through V(out,port)=0 V into the port",
         "engine": banner.replace("** ", "").strip(),
-        "conclusion": "the gate model has no supply terminal and its bridges draw no current from the "
-                      "sampler's supply nets: i_vdd (W1, W2) of record 20261201-034131-ca14b027 is the "
-                      "sampler's transistor-level current; no digital switching current is in it",
+        "conclusion": "the gate model has no supply terminal and the ADC inputs draw no current. "
+                      "The DAC delivers charge to a load from its ideal output. "
+                      "The coupled i_vdd (W1, W2) in 20261201-034131-ca14b027 is the sampler's "
+                      "transistor-level current.",
     }
+    check_output_probe(res)
     a.out.write_text(json.dumps(res, indent=2) + "\n")
     print(json.dumps(res, indent=2))
     return 0

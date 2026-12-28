@@ -331,10 +331,14 @@ def completed_run(experiment, output, request, deck):
     corner = {"status": "pass", "process": pvt["process"][0], "temperature_c": pvt["temperature_c"][0],
               "engine_exit_code": 0, "engine_killed_by_signal": None,
               "supply_v": {k: v[0] for k, v in pvt["supply_v"].items()}, "measurements": results}
-    env = {"netlist_sha256": experiment.sha256_text(deck), "models_lib_sha256": "library",
+    matrix = json.loads((experiment.BLOCK / "records" / experiment.COUPLED_MATRIX_RECORD).read_text())
+    source = next(s["remote"] for s in matrix["reduction"]["sources"] if s["dir"] == "grid-ff-125C-1.98V")
+    pdk = source["worker_environment"]["pdk"]
+    env = {"netlist_sha256": experiment.sha256_text(deck), "models_lib_sha256": source["runner_models_lib_sha256"],
+           "models_lib_sha256_scope": "local",
            "engine_build": {"binary_sha256": "engine"}, "engine_version": "47"}
     report = {"status": "pass", "environment": env, "corners": [corner],
-              "provenance": {"klt_version": "test", "pdk": {"version": "stamp"}}}
+              "provenance": {"klt_version": "test", "pdk": {"name": pdk["variant"], "version": pdk["stamp_text"]}}}
     report_path = output / "report.json"
     report_path.write_text(json.dumps(report))
     return corner_deck, report_path, report, log
@@ -365,7 +369,8 @@ class PowerTerms(unittest.TestCase):
     def test_active_period_uses_both_phases_and_rejects_a_different_deck(self):
         experiment = _load("active-period")
         with tempfile.TemporaryDirectory() as tmp:
-            grid = Path(tmp)
+            grid = Path(tmp) / "grid-ff-125C-1.98V"
+            grid.mkdir()
             source = [f"Ven{i} en{i} 0 PULSE(0 1.8 5n 100p 100p 1u 2u)" for i in range(1, 5)]
             source += ["Vrstn rst_n 0 PULSE(0 1.8 300n 100p 100p 10u 20u)",
                        "Vclk clk 0 PULSE(0 1.8 320n 100p 100p 49.8n 100n)", ".save clk"]
@@ -419,6 +424,40 @@ class PowerTerms(unittest.TestCase):
             netlist.write_text(deck)
             with self.assertRaisesRegex(ValueError, "hash|differs"):
                 experiment.prepare(grid, 100)
+
+    def test_external_model_change_is_refused_by_reducer_and_record_writer(self):
+        producer, experiment = _load("record-308"), _load("active-period")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            grid, src, matrix = pinned_test_grid(root, producer)
+            output, ir_dir, out = root / "period", root / "ir", root / "records"
+            shutil.copytree(IR, ir_dir)
+            request, deck = experiment.prepare(grid, 100)
+            _, report_path, report, _ = completed_run(experiment, output, request, deck)
+            valid = experiment.reduce_report(grid, output, request, deck)
+            producer.verify_period_circuits([valid], src, grid.parent)
+
+            # The circuit, request, corner and completed measurements all
+            # match. Only the external model library changed.
+            different_library = "5" * 64
+            report["environment"]["models_lib_sha256"] = different_library
+            report_path.write_text(json.dumps(report))
+            with self.assertRaisesRegex(ValueError, "executed model library differs from #307"):
+                experiment.reduce_report(grid, output, request, deck)
+            evidence = valid["run_evidence"] | {"report": json.dumps(report, indent=2)}
+            alternate = valid | {"run_evidence": evidence, "model_library_sha256": different_library,
+                                 "report_sha256": experiment.sha256_text(evidence["report"])}
+            (ir_dir / "active-period.json").write_text(json.dumps([alternate]))
+            with mock.patch.object(producer, "SOURCE_RECORD", matrix):
+                with self.assertRaisesRegex(ValueError, "executed model library differs from #307"):
+                    producer.main(["--ir-dir", str(ir_dir), "--out-dir", str(out), "--grid-dir", str(grid.parent)])
+            self.assertFalse(out.exists())
+
+            report["environment"]["models_lib_sha256"] = valid["model_library_sha256"]
+            report["provenance"]["pdk"]["version"] = "open_pdks different"
+            report_path.write_text(json.dumps(report))
+            with self.assertRaisesRegex(ValueError, "executed PDK differs from #307"):
+                experiment.reduce_report(grid, output, request, deck)
 
     def test_record_checks_the_coupled_circuit_for_the_observed_corner(self):
         producer = _load("record-308")
@@ -634,6 +673,32 @@ class PowerTerms(unittest.TestCase):
             self.assertAlmostEqual(row["return_minus_sum_w2_a"], 4.75e-6)
 
 
+class BridgeProbe(unittest.TestCase):
+    def test_output_probe_distinguishes_open_and_loaded_ports(self):
+        probe = _load("bridge-check")
+        reference = json.loads((IR / "bridge-check.json").read_text())
+        self.assertEqual(reference["dac_bridge_open_output_charge_c"], 0.0)
+        self.assertAlmostEqual(reference["dac_bridge_loaded_output_charge_c"] * 1e12, 198, delta=1)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp) / "bridge.json"
+            results = [("0", "** ngspice-47 done"), ("0", ""), ("1.97881e-10", "")]
+            with mock.patch.object(probe, "run", side_effect=results) as run, contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(probe.main(["--out", str(output)]), 0)
+            open_port, loaded_port = (call.args[0] for call in run.call_args_list[1:])
+            self.assertIn("A1 [d] [out] dac_b\n", open_port)
+            self.assertIn("Vsense out port 0\n", open_port)
+            self.assertIn("meas tran q_output INTEG i(Vsense) FROM=0 TO=300n\n", open_port)
+            self.assertEqual(loaded_port, open_port.replace("Vsense out port 0\n", "Vsense out port 0\nRload port 0 1000"))
+            self.assertEqual(json.loads(output.read_text()), reference)
+
+            output.unlink()
+            with mock.patch.object(probe, "run", return_value=("0", "")):
+                with self.assertRaisesRegex(ValueError, "loaded control"):
+                    probe.main(["--out", str(output)])
+            self.assertFalse(output.exists())
+
+
 class CommittedEvidence(unittest.TestCase):
     def test_publication_rejects_changed_censuses_and_private_responses(self):
         producer = _load("record-308")
@@ -641,6 +706,12 @@ class CommittedEvidence(unittest.TestCase):
             work, out = Path(tmp) / "ir", Path(tmp) / "record"
             shutil.copytree(IR, work)
             args = ["--ir-dir", str(work), "--out-dir", str(out)]
+            bridge = work / "bridge-check.json"
+            original_bridge = bridge.read_text()
+            bridge.write_text(json.dumps(json.loads(original_bridge) | {"dac_bridge_loaded_output_charge_c": 0}))
+            with self.assertRaisesRegex(ValueError, "loaded control"):
+                producer.main(args)
+            bridge.write_text(original_bridge)
             for name in ("summary.pads-only.measured.json", "summary.pads-only.full-stack.json"):
                 path = work / name
                 original = path.read_bytes()
@@ -660,6 +731,7 @@ class CommittedEvidence(unittest.TestCase):
         producer = _load("record-308")
         doc = json.loads((IR.parent / "records/20261227-222208-99931183.json").read_text())
         reduction = doc["reduction"]
+        reduction["sampler_vs_digital"]["bridge_check"] = json.loads((IR / "bridge-check.json").read_text())
         limits = reduction["em"]["limits"]
         del limits["limits"]["via"]
         limits["roles_without_limit"] = ["via"]

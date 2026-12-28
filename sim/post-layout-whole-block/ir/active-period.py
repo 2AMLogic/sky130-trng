@@ -18,7 +18,7 @@ BLOCK = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BLOCK))
 sys.path.insert(0, str(BLOCK.parents[1] / "layout/bin"))
 sys.path.insert(0, str(BLOCK.parents[0] / "bin"))
-from active_power import SUPPLIES, nonnegative
+from active_power import COUPLED_MATRIX_RECORD, SUPPLIES, nonnegative
 from evidence_paths import redact_sim_metadata
 from _hashing import sha256_bytes, sha256_file, sha256_text
 from replay_equal import replay_equal
@@ -146,10 +146,33 @@ def reduce_report(grid, output, request, deck):
     files = {"request": output / "request.json", "report": output / "report.json",
              "corner_deck": executed, "engine_log": executed.parent / "ngspice.log"}
     evidence = public_capture({key: path.read_text() for key, path in files.items()}, request)
-    return observation(grid, request, deck, evidence) | {"run_evidence": evidence}
+    matrix = json.loads((BLOCK / "records" / COUPLED_MATRIX_RECORD).read_text())["reduction"]
+    return observation(grid, request, deck, evidence, matrix) | {"run_evidence": evidence}
 
 
-def observation(grid, request, deck, evidence):
+def check_model_provenance(report, matrix, point, corner):
+    """Match the local run's model library and PDK to the #307 worker."""
+    reference = next((p for p in matrix["points"] if p["source"] == point), None)
+    if reference is None or corner != (reference["process"], reference["temperature_c"], reference["vdd_v"]):
+        raise ValueError(f"{point}: report corner is not the corresponding #307 point")
+    source = next(s for s in matrix["sources"] if s["dir"] == reference["source"])
+    remote = source["remote"]
+    env = report["environment"]
+    library = remote.get("runner_models_lib_sha256")
+    if env.get("models_lib_sha256_scope") != "local":
+        raise ValueError(f"{point}: report lacks an executed local model library digest")
+    if not library or env.get("models_lib_sha256") != library:
+        raise ValueError(f"{point}: executed model library differs from #307 (expected {library}, "
+                         f"reported {env.get('models_lib_sha256')})")
+    expected = remote["worker_environment"]["pdk"]
+    pdk = report["provenance"].get("pdk") or {}
+    if not expected.get("stamp_text") or (pdk.get("name"), pdk.get("version")) != (
+            expected["variant"], expected["stamp_text"]):
+        raise ValueError(f"{point}: executed PDK differs from #307 (expected {expected['variant']} "
+                         f"{expected.get('stamp_text')}, reported {pdk.get('name')} {pdk.get('version')})")
+
+
+def observation(grid, request, deck, evidence, matrix):
     """Reduce the public report, measurement cards and engine output lines."""
     report = json.loads(evidence["report"])
     corner, = report["corners"]
@@ -174,6 +197,7 @@ def observation(grid, request, deck, evidence):
             or corner["supply_v"] != voltages or len(set(voltages.values())) != 1):
         raise ValueError("report corner differs from grid point")
     volts = voltages["Vvdd"]
+    check_model_provenance(report, matrix, grid.name, (corner["process"], corner["temperature_c"], volts))
     values = {m["name"]: m["value"] for m in corner["measurements"] if m["status"] == "pass"}
     if (len(values) != len(corner["measurements"])
             or set(values) != {m["name"] for m in request["measurements"]}):

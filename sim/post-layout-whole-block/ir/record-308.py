@@ -40,14 +40,14 @@ BLOCK = REPO / "sim" / "post-layout-whole-block"
 IR = BLOCK / "ir"
 sys.path.insert(0, str(BLOCK))
 sys.path.insert(0, str(REPO / "sim/bin"))
-from active_power import grade
+from active_power import COUPLED_MATRIX_RECORD, grade
 from evidence_paths import redact_sim_metadata
 from evidence_record import RESERVED_RECORD_KEYS, mint_record
 from pvt_deck_map import deck_row
 from replay_equal import replay_equal
 
-SUPERSEDES = "20261227-222208-99931183"
-SOURCE_RECORD = BLOCK / "records" / "20261201-034131-ca14b027.json"
+SUPERSEDES = "20261227-234106-dbe00906"
+SOURCE_RECORD = BLOCK / "records" / COUPLED_MATRIX_RECORD
 TARGET_UW = 500.0
 # Only scenarios consumed by this reduction can become record artifacts.
 SCENARIOS = {
@@ -169,7 +169,7 @@ def verify_period_circuits(periods: list, source_record: dict, grid_dir: Path | 
             if not isinstance(evidence, dict) or not point.get("attempt_id"):
                 raise ValueError(f"{name}: missing completed-run evidence")
             request, deck = active.prepare(grid_dir / name, point.get("step_ps"), point["attempt_id"])
-            observed = active.observation(grid_dir / name, request, deck, evidence)
+            observed = active.observation(grid_dir / name, request, deck, evidence, matrix)
             for field, value in observed.items():
                 if field == "phase_power_uw" and replay_equal(point.get(field), value):
                     continue
@@ -279,17 +279,18 @@ def build(record_id: str | None = None, ts: str | None = None, ir_dir: Path = IR
     periods = json.loads(period_file.read_text()) if period_file.exists() else []
     if not isinstance(periods, list):
         raise ValueError("expected a list of full-period power measurements")
+    verify_period_circuits(periods, src, grid_dir)
     verdict, detail, covered = grade(periods, TARGET_UW)
     if len(covered) != len(periods):
         raise ValueError("invalid full-period power measurement")
 
-    verify_period_circuits(periods, src, grid_dir)
     # The public measurement evidence is preserved in the active-period.json input.
     for point in periods:
         point.pop("run_evidence")
 
     check_current_matrix(R, table, src)
     bridge = json.loads((ir_dir / "bridge-check.json").read_text())
+    _load("bridge-check").check_output_probe(bridge)
     contacts = contact_file(ir_dir)
     islands = json.loads(contacts.read_text())
     if any("mcon_centers_um" not in tie for tie in islands["islands"]):
@@ -519,6 +520,7 @@ def most_utilized_via(em: dict) -> str:
 
 def render_md(rec: dict) -> str:
     r = rec["reduction"]
+    bridge = r["sampler_vs_digital"]["bridge_check"]
     d = r["ir"]["measured_loads_met1_5"]
     p = r["ir"]["measured_loads_port_placement"]
     rows = []
@@ -575,8 +577,10 @@ are stored beside this record. Supersedes `{rec['supersedes']}` for #308.
 
 **Active power at Ts = 20 µs: {active['verdict']}.** {active['detail'].capitalize()}.
 The coupled deck measures the rings and sampler at transistor level. Its digital gate
-model has no supply pin. The ADC input current and DAC driver charge in the bridge
-check were both zero. Digital leakage estimates below use the mapped Liberty view's
+model has no supply pin. The ADC input probe measured {bridge['adc_bridge_input_current_a']:g} A.
+The DAC output probe measured {bridge['dac_bridge_open_output_charge_c'] * 1e12:g} pC into the open port
+and {bridge['dac_bridge_loaded_output_charge_c'] * 1e12:.1f} pC into the {bridge['dac_bridge_load_ohm']:g} Ω control
+load. Digital leakage estimates below use the mapped Liberty view's
 own temperature and voltage. Digital switching and digital-loaded IR remain open under #308.
 
 | Full-period corner | clock high (µW) | clock low (µW) | full cycle, five analog rails (µW) |

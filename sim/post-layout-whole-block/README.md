@@ -120,9 +120,10 @@ the worst-current point **ff / +125 C / 1.98 V, W1** (rings enabled, clk
 stopped): four ring loads at their rail island centroids (98.44 uA), the
 sampler's `vdd` current (237.94 uA) over 16 equal taps on the padded `vdd`
 island inside the analog macro, every instance returning to `vss`; pads at
-1.98 V; **no digital load** (none exists: the gate model has no supply
-terminal -- `ir/bridge-check.py`: adc_bridge input current 0 A, dac_bridge
-driver charge 0 C on the deck's own cards). EM limits per role from the
+1.98 V. The gate model has no supply terminal, so the solve carries no
+digital load. On the deck's own cards, `ir/bridge-check.py` measured 0 A at
+the ADC input, 0 pC at the open DAC output and 197.9 pC at the DAC output
+with a 1 kΩ load. EM limits per role come from the
 installed sky130A `sky130_fd_sc_hd__nom.tlef` (`DCCURRENTDENSITY AVERAGE`,
 sha256 `5de46c6f...`, **Iavg_max at Tj = 90 C**; installed SOURCES stamp
 `f6eeac7d`, repository layout and sim pins `c6d73a35`), converted x 1e-3 to A/um
@@ -247,7 +248,9 @@ public request and report, the executed measurement and transient cards, and
 the corresponding lines from the engine log. It removes client paths and
 private runner identifiers before hashing the public evidence. The record
 producer replays that evidence from `active-period.json` and rejects supplied
-digital terms. The coupled supply sum can establish a failure on its own.
+digital terms. Both reduction and replay require the local report's model
+library digest and PDK variant and version to match the selected #307
+worker run. The coupled supply sum can establish a failure on its own.
 The following commands add the three 1.98 V runs to the same fresh output.
 
 ```bash
