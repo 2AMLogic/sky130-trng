@@ -27,12 +27,14 @@ from __future__ import annotations
 
 import argparse
 import json
-import math
 import re
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "bin"))
+from replay_equal import replay_equal
 
 ADC = """* adc_bridge input current at 1.98 V (the coupled deck's comparator-mode card, issue #308)
 Vin in 0 dc 1.98
@@ -72,7 +74,7 @@ def check_output_probe(report: dict) -> None:
             or type(loaded) not in (int, float)):
         raise ValueError("missing DAC output control; regenerate bridge-check.json with bridge-check.py")
     # At 1.98 V, a 100 ns pulse into 1 kΩ delivers about 198 pC.
-    if not math.isclose(loaded, 1.98 / DAC_LOAD_OHM * 100e-9, rel_tol=0.01):
+    if not replay_equal(loaded, 1.98 / DAC_LOAD_OHM * 100e-9, rel=0.01):
         raise ValueError(f"DAC output probe failed its loaded control: {loaded} C")
 
 
