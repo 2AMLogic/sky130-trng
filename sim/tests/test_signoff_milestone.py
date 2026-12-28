@@ -914,9 +914,6 @@ class WorkflowWiring(unittest.TestCase):
         self.assertIn("if-no-files-found: error", self.job)
         self.assertIn("sim/tests/test_signoff_milestone.py", self.job)
 
-    def test_negative_control_a_permitted_job_would_be_caught(self):
-        self.assertNotIn("if: github.event_name == 'workflow_dispatch'", "    runs-on: ubuntu-latest\n")
-
 
 if __name__ == "__main__":
     unittest.main()
