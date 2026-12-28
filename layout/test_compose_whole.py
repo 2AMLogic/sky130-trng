@@ -530,12 +530,26 @@ def check_committed_evidence() -> None:
         _check("the composition is bound to the P&R record that minted its digital macro",
                binding["record_id"] == "20261224-050637-ab12ca58" and binding["target"] == "depth2"
                and binding["fifo_depth_words"] == 2
-               and binding["rtl_sha256"] == report["inputs_sha256"]["digital/rtl/trng_digital.v"]
                and set(binding["inputs_sha256"]) == {
                    path for path in report["inputs_sha256"]
                    if "trng_digital_depth2" in path or path.endswith("trng_digital.v")
                    or "depth2/tool-pins.json" in path},
                binding)
+        model = _model()
+        rtl = model.path["dig_rtl"].resolve()
+        routed_digest = load_json(model.dig_record)["input_hashes"]["rtl"]
+        _check("the #702 replay reads the routed RTL independently of the live source",
+               rtl != _REPO_ROOT / "digital/rtl/trng_digital.v"
+               and report["inputs_sha256"].get(cw.rel(rtl)) == binding["rtl_sha256"] == routed_digest,
+               rtl)
+        with tempfile.TemporaryDirectory() as tmp:
+            edited = Path(tmp) / "trng_digital.v"
+            edited.write_bytes(rtl.read_bytes() + b"\n// Same ports, different RTL digest.\n")
+            fp = copy.deepcopy(FP)
+            fp["macros"]["digital"]["rtl"] = str(edited)
+            entry = _load_entry_point()
+            _raises("the #702 replay rejects an edited RTL snapshot with identical ports",
+                    lambda: entry.audit_pnr_record(cw.Model(fp, SPEC_DIR)), "trng_digital.v on disk")
         tool = report["tool"]
         _check("both open_pdks identities are recorded, naming the composing install",
                "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7" in tool["macro_open_pdks"]["trng_digital"]

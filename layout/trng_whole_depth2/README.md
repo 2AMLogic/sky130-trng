@@ -47,9 +47,15 @@ statement, as in the four-word directory.
 | `ana` | `layout/sampler_core/sampler_core.gds`, sha256 `76d3f856930a1350efcd1357dc2d70191f6779f51f7a96121ec79aef676c347e` (unchanged since the four-word composition) | `mirror_x` | (328.77, 234.705) | 0.0..331.035, 231.12..289.425 |
 | `pads` | `trng_whole_pins` (`klt draw`) | none | (0, 0) | 4.07..324.53, 296.565..299.565 |
 
-The digital macro's revision is not a label: `compose-whole.py` refuses to
-compose unless the six digital inputs on disk are the ones the #702 record
-names (`macros.digital.pnr_record` in `floorplan.json`).
+The floorplan uses [the RTL snapshot](inputs/trng_digital.v) from
+`ab12ca5863324231692bb94f59ee125fcd9c02be:digital/rtl/trng_digital.v`,
+the source revision recorded by #702. The area measurement describes that
+routed revision. Later edits to the live RTL apply to future routes.
+`compose-whole.py` checks the snapshot and the other five digital inputs
+against the digests in `macros.digital.pnr_record` before publishing.
+The original measurement records the live source path and floorplan digest
+at measurement time. The replay report records the snapshot path and the
+digest of the floorplan that selects it.
 
 ### What the new die forced
 
@@ -159,7 +165,7 @@ artifact. Both `--check`s are on the nightly (`.github/workflows/pdk-nightly.yml
 
 | Artifact | sha256 |
 |---|---|
-| `floorplan.json` | `3746b8f389d8d755ed8e5aa9fd10f5b9a456ff7cc081d5b55cf0f9494115c437` |
+| `floorplan.json` | `7a683eab950ee5b71727b2fc08b98bd7c844204d50c73f630a35641e04f71b03` |
 | `trng_whole.gds` | see `report.json` `outputs`; canonical geometry 180873 merged polygons, 44115 labels, 39 layers, `6c3e7364616ff7f5cecd5abaeb33e8da5f7b320110bb9ec7655f4934f66e02b8` |
 | `trng_whole.ref.spice` | `report.json` `outputs` |
 | digital inputs | `report.json` `inputs_sha256`, equal to the #702 record's `geometry_sha256` / `input_hashes` |

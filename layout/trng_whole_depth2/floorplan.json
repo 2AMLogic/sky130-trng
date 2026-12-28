@@ -123,7 +123,7 @@
       "cell_name": "trng_digital",
       "gds": "../trng_digital_depth2/trng_digital.gds",
       "def": "../trng_digital_depth2/trng_digital.def",
-      "rtl": "../../digital/rtl/trng_digital.v",
+      "rtl": "inputs/trng_digital.v",
       "routed_verilog": "../trng_digital_depth2/trng_digital.routed.v",
       "abstract_spice": "../trng_digital_depth2/trng_digital.layout.abstract.spice",
       "tool_pins": "../../digital/flow/place-and-route/depth2/tool-pins.json",

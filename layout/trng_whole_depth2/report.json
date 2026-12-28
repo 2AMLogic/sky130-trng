@@ -9,10 +9,10 @@
     "post-layout PVT characterization, supply coupling, IR, period scatter (#174)"
   ],
   "inputs_sha256": {
-    "layout/trng_whole_depth2/floorplan.json": "sha256:3746b8f389d8d755ed8e5aa9fd10f5b9a456ff7cc081d5b55cf0f9494115c437",
+    "layout/trng_whole_depth2/floorplan.json": "sha256:7a683eab950ee5b71727b2fc08b98bd7c844204d50c73f630a35641e04f71b03",
     "layout/trng_digital_depth2/trng_digital.gds": "sha256:2280d2111189174a648799d1a8e472ed10379489badeb6c04ef0ffba345a3118",
     "layout/trng_digital_depth2/trng_digital.def": "sha256:a694df6e9b97a686844145e6554deb408465af0767074062057d0c337bdfb086",
-    "digital/rtl/trng_digital.v": "sha256:eb37fb2dd5540f28467812ebb089d9a5640ff6afe79c36b6269c4fd18d59a66e",
+    "layout/trng_whole_depth2/inputs/trng_digital.v": "sha256:eb37fb2dd5540f28467812ebb089d9a5640ff6afe79c36b6269c4fd18d59a66e",
     "layout/trng_digital_depth2/trng_digital.routed.v": "sha256:14abf932edb61fe6db95d12e1deb06ecaa4324b7a2bc06859c3282558381dce7",
     "layout/trng_digital_depth2/trng_digital.layout.abstract.spice": "sha256:b7a0118cec65b416751c88c07ca8711a45153f69876470c63ece9235a2b20c5f",
     "layout/sampler_core/sampler_core.gds": "sha256:76d3f856930a1350efcd1357dc2d70191f6779f51f7a96121ec79aef676c347e",
@@ -298,7 +298,7 @@
         "layout/trng_digital_depth2/trng_digital.def": "sha256:a694df6e9b97a686844145e6554deb408465af0767074062057d0c337bdfb086",
         "layout/trng_digital_depth2/trng_digital.routed.v": "sha256:14abf932edb61fe6db95d12e1deb06ecaa4324b7a2bc06859c3282558381dce7",
         "layout/trng_digital_depth2/trng_digital.layout.abstract.spice": "sha256:b7a0118cec65b416751c88c07ca8711a45153f69876470c63ece9235a2b20c5f",
-        "digital/rtl/trng_digital.v": "sha256:eb37fb2dd5540f28467812ebb089d9a5640ff6afe79c36b6269c4fd18d59a66e",
+        "layout/trng_whole_depth2/inputs/trng_digital.v": "sha256:eb37fb2dd5540f28467812ebb089d9a5640ff6afe79c36b6269c4fd18d59a66e",
         "digital/flow/place-and-route/depth2/tool-pins.json": "sha256:417053879041b5952e618c852147e33f44e82ecdd2961c1222fa103c25c9c70a"
       }
     }
