@@ -45,18 +45,29 @@ from evidence_record import RESERVED_RECORD_KEYS, mint_record
 from pvt_deck_map import deck_row, matrix_points
 from replay_equal import replay_equal
 
-SUPERSEDES = "20261228-041434-f961791d"
+SUPERSEDES = "20261228-050024-2017a231"
 SOURCE_RECORD = BLOCK / "records" / COUPLED_MATRIX_RECORD
 TARGET_UW = 500.0
 # Only scenarios consumed by this reduction can become record artifacts.
+# ``digital`` names the per-instance ESTIMATE digital load placed beside the
+# analog ones (None = no digital load); ``optional`` scenarios may be absent.
 SCENARIOS = {
-    "measured-loads": ("met1-5", "w1", "distributed"),
-    "measured-loads.port": ("met1-5", "w1", "port"),
-    "measured-loads.w2": ("met1-5", "w2", "distributed"),
-    "measured-loads.full-stack": ("full", "w1", "distributed"),
-    "pads-only.measured": ("met1-5", None, None),
-    "pads-only.full-stack": ("full", None, None),
+    "measured-loads": {"stack": "met1-5", "window": "w1", "placement": "distributed", "digital": None},
+    "measured-loads.port": {"stack": "met1-5", "window": "w1", "placement": "port", "digital": None},
+    "measured-loads.w2": {"stack": "met1-5", "window": "w2", "placement": "distributed", "digital": None},
+    "measured-loads.digital-leakage": {"stack": "met1-5", "window": "w1", "placement": "distributed", "digital": "leakage"},
+    "measured-loads.digital-leakage-switching": {"stack": "met1-5", "window": "w1", "placement": "distributed",
+                                                  "digital": "leakage+switching"},
+    "pads-only.measured": {"stack": "met1-5", "window": None, "placement": None, "digital": None},
+    "pads-only.full-stack": {"stack": "full", "window": None, "placement": None, "digital": None},
+    "measured-loads.full-stack": {"stack": "full", "window": "w1", "placement": "distributed", "digital": None,
+                                  "optional": True},
+    "measured-loads.digital-leakage.full-stack": {"stack": "full", "window": "w1", "placement": "distributed",
+                                                  "digital": "leakage", "optional": True},
+    "measured-loads.digital-leakage-switching.full-stack": {"stack": "full", "window": "w1", "placement": "distributed",
+                                                            "digital": "leakage+switching", "optional": True},
 }
+DIGITAL_FILE = "digital-loads.json"
 
 
 def _load(name: str):
@@ -67,7 +78,7 @@ def _load(name: str):
 
 
 def check_scenario(R, table: dict, summary: dict, ir_dir: Path, case: str, stack: str,
-                   window: str | None = None, placement: str | None = None) -> None:
+                   window: str | None = None, placement: str | None = None, digital: str | None = None) -> None:
     """Refuse a solver result that is not the scenario its record field names.
 
     Hash checks alone accept one genuine summary copied over another. Pads-only
@@ -101,15 +112,33 @@ def check_scenario(R, table: dict, summary: dict, ir_dir: Path, case: str, stack
         require(set(missing) == set(limits["roles_without_limit"]), "unchecked EM roles")
     loads = summary["loads"]
     require(loads["sampler_placement"] == placement, "sampler placement")
-    require(spec["current_model"]["instances"] == loads["instances"], "spec load instances")
     taps = ["port"] if placement == "port" else [f"{j:02d}" for j in range(16)]
     sampler = [f"sampler_{window}_{t}" for t in taps]
-    require([i["name"] for i in loads["instances"]]
-            == [f"ring{k}_{window}" for k in (1, 2, 3, 4)] + sampler, "load instance names")
     cur = R.validate_load_row(row)
     want = [cur[f"vddr{k}_{window}_a"] for k in (1, 2, 3, 4)]
     want += [cur[f"vdd_{window}_a"] / len(sampler)] * len(sampler)
-    require(replay_equal([i["current_a"] for i in loads["instances"]], want), "load currents")
+    analog = [f"ring{k}_{window}" for k in (1, 2, 3, 4)] + sampler
+    model = spec["current_model"]["instances"]
+    if digital is None:
+        require(model == loads["instances"], "spec load instances")
+        require([i["name"] for i in loads["instances"]] == analog, "load instance names")
+        require(loads["digital"]["modelled"] is False, "no digital load")
+        require(replay_equal([i["current_a"] for i in loads["instances"]], want), "load currents")
+        return
+    rows, doc = digital_rows(ir_dir, R, digital, row["point"])
+    placed = model[len(analog):]
+    require(model[:len(analog)] == loads["instances"], "spec load instances")
+    require(len(model) == len(analog) + loads["digital"]["instance_count"], "digital instance count")
+    require([i["name"] for i in model] == analog + [r["name"] for r in rows], "load instance names")
+    require(loads["digital"]["modelled"] is True and loads["digital"]["mode"] == digital, "digital load mode")
+    require(loads["digital"]["source"]["sha256"] == sha256_file(ir_dir / DIGITAL_FILE), "digital loads source hash")
+    require(loads["digital"]["measured"] is False and loads["digital"]["enters_measured_sum"] is False, "digital level")
+    require(replay_equal([i["current_a"] for i in model[:len(analog)]], want), "analog load currents")
+    require(replay_equal([i["current_a"] for i in placed], [r["current_a"] for r in rows]), "digital load currents")
+    require([{"name": i["name"], "x_um": i["x_um"], "y_um": i["y_um"], "current_a": i["current_a"],
+              "supply_net": i["supply_net"], "ground_net": i["ground_net"]} for i in placed] == rows, "digital rows")
+    require(loads["digital"]["current_a"] == sum(r["current_a"] for r in rows), "digital total")
+    require(loads["digital"]["level"] == doc["level"], "digital level text")
 
 
 def contact_file(ir_dir: Path) -> Path:
@@ -117,16 +146,25 @@ def contact_file(ir_dir: Path) -> Path:
     return path if path.exists() else ir_dir / "island-classification.json"
 
 
+def digital_rows(ir_dir: Path, R, mode: str, point: str) -> tuple[list[dict], dict]:
+    """The per-instance digital rows of the committed ``digital-loads.json``
+    for ``mode`` at ``point`` (the producer's own validation), with the file."""
+    doc = json.loads((ir_dir / DIGITAL_FILE).read_text())
+    return R.digital_load_rows(doc, mode, point), doc
+
+
 def input_files(ir_dir: Path):
     yield contact_file(ir_dir)
-    for name in ("measured-currents.json", "bridge-check.json"):
+    for name in ("measured-currents.json", "bridge-check.json", DIGITAL_FILE):
+        if name == DIGITAL_FILE and not (ir_dir / name).exists():
+            continue
         yield ir_dir / name
     period = ir_dir / "active-period.json"
     if period.exists():
         yield period
-    for case in SCENARIOS:
+    for case, scenario in SCENARIOS.items():
         summary = ir_dir / f"summary.{case}.json"
-        if case == "measured-loads.full-stack" and not summary.exists():
+        if scenario.get("optional") and not summary.exists():
             continue
         yield summary
         yield ir_dir / f"spec.{case}.json"
@@ -220,13 +258,14 @@ def check_current_matrix(R, table: dict, source: dict) -> None:
 
 def read_scenarios(R, table: dict, ir_dir: Path, digests: dict, gds_sha: str) -> dict:
     summaries = {}
-    for case, (stack, window, placement) in SCENARIOS.items():
+    for case, scenario in SCENARIOS.items():
         path = ir_dir / f"summary.{case}.json"
-        if case == "measured-loads.full-stack" and not path.exists():
+        if scenario.get("optional") and not path.exists():
             continue
         summary = json.loads(path.read_text())
-        check_scenario(R, table, summary, ir_dir, case, stack, window, placement)
-        if window and summary["measured_table"]["sha256"] != digests["measured-currents.json"]:
+        check_scenario(R, table, summary, ir_dir, case, scenario["stack"], scenario["window"], scenario["placement"],
+                       scenario["digital"])
+        if scenario["window"] and summary["measured_table"]["sha256"] != digests["measured-currents.json"]:
             raise ValueError(f"{case}: solver used a different current table")
         spec_sha = digests[summary["spec"]["path"]]
         if spec_sha != summary["spec"]["sha256"]:
@@ -304,6 +343,7 @@ def build(record_id: str | None = None, ts: str | None = None, ir_dir: Path = IR
     full_pads = summaries["pads-only.full-stack"]
     _load("island-classify").verify_saved(islands, pads, full_pads, digests)
     full_loads = summaries.get("measured-loads.full-stack")
+    full_digital = {mode: summaries.get(f"measured-loads.digital-{mode}.full-stack") for mode in ("leakage", "leakage-switching")}
     limits = dist["em_limits"]
 
     leak = json.loads(subprocess.run([sys.executable, str(IR / "digital-leakage.py")], capture_output=True, text=True, check=True).stdout)
@@ -312,6 +352,45 @@ def build(record_id: str | None = None, ts: str | None = None, ir_dir: Path = IR
         raise ValueError("digital leakage and switching estimates read different routed netlists")
     with gzip.open(BLOCK / "trng_whole.sim.spice.gz", "rb") as f:
         flat_sha = sha256_bytes(f.read())
+
+    # The per-instance digital loads are re-derived at mint time and must equal
+    # the file every digital scenario placed; their per-view totals must equal
+    # the two estimates above (leakage summed per cell, switching priced per net).
+    digital_doc = json.loads((ir_dir / DIGITAL_FILE).read_text())
+    rebuilt = subprocess.run([sys.executable, str(IR / "digital-loads.py"), "--require-gds-check"],
+                             capture_output=True, text=True, check=True).stdout
+    if not replay_equal(json.loads(rebuilt), digital_doc):
+        raise ValueError("digital-loads.json differs from a fresh digital-loads.py run; regenerate it")
+    worst = R.select_point(table, None, "w1")
+    if digital_doc["point"] != worst["point"]:
+        raise ValueError("digital loads were not derived for the worst-current point")
+    view = digital_doc["view"]["liberty_corner"]
+    lib = leak["views"][view]
+    views_agree = all(replay_equal({k: digital_doc["leakage"]["views"][v][k] for k in ("liberty_sha256", "leakage_nw",
+                                                                                        "temperature_c", "vdd_v")},
+                                   {k: leak["views"][v][k] for k in ("liberty_sha256", "leakage_nw", "temperature_c", "vdd_v")})
+                      for v in leak["views"]) and set(digital_doc["leakage"]["views"]) == set(leak["views"])
+    if (not views_agree
+            or not replay_equal(digital_doc["totals_a"]["leakage"], lib["leakage_nw"] * 1e-9 / lib["vdd_v"])
+            or not replay_equal(digital_doc["switching"]["selected_view"]["power_uw"], switching["views"][view]["power_uw"])
+            or digital_doc["switching"]["testbench_sha256"] != switching["testbench_sha256"]
+            or digital_doc["sources"]["routed_netlist"]["sha256"] != leak["netlist_sha256"]
+            or digital_doc["placement"]["verification"]["gds"]["status"] != "verified"
+            or digital_doc["sources"]["gds"]["sha256"] != gds_sha
+            or any(digital_doc["sources"][k]["sha256"] != sha256_file(REPO / digital_doc["sources"][k]["path"])
+                   for k in ("def", "interface", "floorplan"))):
+        raise ValueError("digital-loads.json does not agree with the leakage and switching estimates, the GDS or its sources")
+    for s in summaries.values():
+        if s.get("loads", {}).get("digital", {}).get("modelled"):
+            d = s["loads"]["digital"]
+            if (d["source"]["sha256"] != digests[DIGITAL_FILE] or d["level"] != digital_doc["level"]
+                    or s.get("unsolved_current_a") not in (0, 0.0, None)
+                    or d["view"] != digital_doc["view"] or d["instances"] != digital_doc["instances"]
+                    or d["supply_mapping"] != digital_doc["supply_mapping"]
+                    or d["placement"]["verification"] != digital_doc["placement"]["verification"]):
+                raise ValueError(f"{s['case']}: digital loads differ from digital-loads.json or landed on a pad-less island")
+    digital = summaries.get("measured-loads.digital-leakage")
+    digital_sw = summaries.get("measured-loads.digital-leakage-switching")
 
     def nets(s):
         return [{k: v for k, v in n.items() if k != "islands"} | {
@@ -370,10 +449,12 @@ def build(record_id: str | None = None, ts: str | None = None, ir_dir: Path = IR
         "record_id": rid, "slug": "post-layout-whole-block",
         "level": ("mixed-level (analog transistor / digital gate-level), connectivity-only extract (no R/C): W1/W2 "
                   f"currents reused from 20261201-034131-ca14b027, {period_level}klt power static IR / EM on the "
-                  "composed GDS (met1-met5, li1+mcon full stack for the census); "
-                  "digital leakage and switching are Liberty ESTIMATES (gate-level activity), not measured"),
+                  "composed GDS (met1-met5 and, since this record, the li1+mcon full stack); "
+                  "the digital loads placed in static IR are Liberty ESTIMATES at the mapped view (gate-level "
+                  "activity x DEF placement), not measured"),
         "claim": ("Measured reset-held W1 and directed-program W2 rail currents, scenario-based "
-                  "static IR and EM coverage on the composed four-word layout. "
+                  "static IR and EM coverage on the composed four-word layout, with and without estimated "
+                  "per-instance digital loads on both stacks. "
                   f"Whole-block active power at Ts = 20 us: {verdict}."),
         "seeds": {},
         "supersedes": SUPERSEDES,
@@ -382,9 +463,9 @@ def build(record_id: str | None = None, ts: str | None = None, ir_dir: Path = IR
         "timestamp_utc": now.isoformat(),
         "repo_sha": short_git("rev-parse", "--short=8", "HEAD"),
         "tools": {"klt": dist["klt_version"], "klayout": dist["klayout_version"], "ngspice_local": bridge["engine"],
-                  "python": sys.version.split()[0],
+                  "iverilog": digital_doc["switching"]["iverilog"], "python": sys.version.split()[0],
                   "scripts": ["ir/collect-currents.py", "ir/run-ir.py", "ir/bridge-check.py", "ir/digital-leakage.py",
-                              "ir/digital-switching.py", "ir/island-classify.py", "ir/record-308.py",
+                              "ir/digital-switching.py", "ir/digital-loads.py", "ir/island-classify.py", "ir/record-308.py",
                               "ir/active-period.py"]},
         "artifact_path_base": "record directory",
         "artifacts": list(artifact_sha256),
@@ -409,6 +490,14 @@ def build(record_id: str | None = None, ts: str | None = None, ir_dir: Path = IR
                 "summary_pads_only_measured_sha256": digests["summary.pads-only.measured.json"],
                 "summary_pads_only_full_stack_sha256": digests["summary.pads-only.full-stack.json"],
                 "summary_measured_loads_full_stack_sha256": digests.get("summary.measured-loads.full-stack.json"),
+                "digital_loads_json_sha256": digests[DIGITAL_FILE],
+                "trng_digital_def_sha256": digital_doc["sources"]["def"]["sha256"],
+                "floorplan_json_sha256": digital_doc["sources"]["floorplan"]["sha256"],
+                "summary_digital_leakage_sha256": digests.get("summary.measured-loads.digital-leakage.json"),
+                "summary_digital_leakage_switching_sha256": digests.get("summary.measured-loads.digital-leakage-switching.json"),
+                "summary_digital_leakage_full_stack_sha256": digests.get("summary.measured-loads.digital-leakage.full-stack.json"),
+                "summary_digital_leakage_switching_full_stack_sha256": digests.get(
+                    "summary.measured-loads.digital-leakage-switching.full-stack.json"),
                 "island_classification_sha256": digests[contacts.name],
                 "bridge_check_sha256": digests["bridge-check.json"],
                 "spec_measured_loads_sha256": dist["spec"]["sha256"],
@@ -504,25 +593,80 @@ def build(record_id: str | None = None, ts: str | None = None, ir_dir: Path = IR
                                           "island_count": full_pads["island_count"], "islands": full_pads["islands"],
                                           "max_decomposition_cells": full_pads["max_decomposition_cells"], "klt_version": full_pads["klt_version"]}
                                          ),
-                "full_stack_measured_loads": ({"spec": full_loads["spec"], "worst_case_droop_mv": full_loads["worst_case_droop_mv"],
-                                               "nets": nets(full_loads), "em": em(full_loads), "reconciliation": full_loads["reconciliation"]}
-                                              if full_loads else "not completed within the #308 budget: two attempts of the "
-                                                                 "390k-node Jacobi-CG solve ran 23 and 32 min of CPU without finishing on the "
-                                                                 "shared host and were stopped; reproduce with run-ir.py --stack full"),
+                "full_stack_measured_loads": (scenario(full_loads) if full_loads else
+                                              "not run: reproduce with run-ir.py --stack full"),
+                "digital_loads": {
+                    "level": digital_doc["level"], "measured": False, "enters_measured_sum": False,
+                    "source": {"path": "sim/post-layout-whole-block/ir/digital-loads.json", "sha256": digests[DIGITAL_FILE]},
+                    "point": digital_doc["point"], "analog_case": {"point": dist["load_case"]["point"], "window": "w1",
+                                                                    "process": dist["load_case"]["process"],
+                                                                    "temperature_c": dist["load_case"]["temperature_c"],
+                                                                    "supply_v": dist["load_case"]["supply_v"]},
+                    "sources": digital_doc["sources"], "view": digital_doc["view"],
+                    "leakage": {"method": digital_doc["leakage"]["method"], "unit": "A per instance",
+                                "window": "static (state-independent); the only digital term in the clock-stopped W1 window",
+                                "activity": "none (static cell_leakage_power)", "pvt_voltage": "the view's own (T, V), see view",
+                                "views": digital_doc["leakage"]["views"], "total_a": digital_doc["totals_a"]["leakage"],
+                                "instance_range_a": digital_doc["leakage"]["instance_range_a"]},
+                    "switching": {"method": digital_doc["switching"]["method"], "unit": "A per instance, time-averaged",
+                                  "window_ns": digital_doc["switching"]["window_ns"], "period_ns": digital_doc["switching"]["period_ns"],
+                                  "activity": digital_doc["switching"]["activity"], "attribution": digital_doc["switching"]["attribution"],
+                                  "pvt_voltage": "the view's own (T, V), see view; energies priced at the view's Vdd",
+                                  "slew_index": digital_doc["switching"]["slew_index"],
+                                  "testbench_sha256": digital_doc["switching"]["testbench_sha256"],
+                                  "cell_models_sha256": digital_doc["switching"]["cell_models_sha256"],
+                                  "iverilog": digital_doc["switching"]["iverilog"],
+                                  "selected_view": digital_doc["switching"]["selected_view"],
+                                  "total_a": digital_doc["totals_a"]["switching"], "omitted": digital_doc["switching"]["omitted"]},
+                    "correspondence_to_analog_case": digital_doc["correspondence"],
+                    "placement": digital_doc["placement"], "supply_mapping": digital_doc["supply_mapping"],
+                    "instances": digital_doc["instances"],
+                    "totals_a": digital_doc["totals_a"],
+                    "deficiencies": [
+                        "Liberty cell_leakage_power is state-independent and characterised at the view's (T, V), not the "
+                        "analog case's: at ff/125C/1.98V the view is 25 K cooler and 0.03 V lower, so the placed leakage is "
+                        "a lower bound (the deck-pair extrapolation is direction evidence only)",
+                        "switching is a time average over one quiet-bus period with no wire capacitance, one slew index "
+                        "and the sampler-side drivers omitted; peak instantaneous current at a clock edge is not bounded",
+                        "the W1 analog window has the clock stopped: the leakage+switching scenario superposes the "
+                        "period's average digital switching on W1 analog currents and is a bound, not an operating point",
+                        "klt power snaps each instance to the nearest extracted node (row rails are one resistor with two "
+                        "end nodes); the snap resolution and the per-node injection check are recorded per scenario"]},
+                "digital_loaded_met1_5_leakage": scenario(digital) if digital else "not run",
+                "digital_loaded_met1_5_leakage_switching": scenario(digital_sw) if digital_sw else "not run",
+                "digital_loaded_full_stack_leakage": scenario(full_digital["leakage"]) if full_digital["leakage"] else "not run",
+                "digital_loaded_full_stack_leakage_switching": (scenario(full_digital["leakage-switching"])
+                                                                if full_digital["leakage-switching"] else "not run"),
+                "digital_comparison": {
+                    "baseline": "the same analog loads, stack, pads and sampler placement without a digital load",
+                    "met1_5": compare(dist, digital, digital_sw),
+                    "full_stack": compare(full_loads, full_digital["leakage"], full_digital["leakage-switching"])},
                 "digital_pin_mapping": "the digital macro's VPWR / VGND are labels on the SAME conductors the pads name vdd / vss "
                                        "(interface.json supply_aliases; klt power matches by any label carried, so the archived "
-                                       "runs reported the identical island under both names); loads for a digital current go on "
-                                       "vdd / vss at the macro's instance locations -- none placed, no measured current exists",
+                                       "runs reported the identical island under both names); digital-loads.py maps them to "
+                                       "vdd / vss once and run-ir.py refuses a row still naming VPWR / VGND; the estimated "
+                                       "digital loads are placed on vdd / vss at every routed instance's DEF position in "
+                                       "whole-block coordinates -- no measured digital current exists",
                 "independent_check": "per net: KCL at every non-pad node (|sum| <= 1e-12 A) and the sum of I*R along the "
-                                     "pad-to-worst-node path against the solved node voltages (|diff| < 1e-9 V)",
+                                     "pad-to-worst-node path against the solved node voltages (|diff| < 1e-9 V); per digital "
+                                     "scenario: the solver's node injections against the snapped positions per co-located "
+                                     "node cluster, the attached current per rail against measured + estimated, and the "
+                                     "ground return against their sum (exact to the solver's reported precision)",
             },
             "island_classification": islands,
             "em": {"limits": limits, "verdict_met1_5": dist["em_verdict"]["status"],
-                   "verdict_port": port["em_verdict"]["status"], "verdict_full_stack": full_loads["em_verdict"]["status"] if full_loads else None,
+                   "verdict_port": port["em_verdict"]["status"],
+                   "verdict_full_stack": full_loads["em_verdict"]["status"] if full_loads else None,
+                   "verdict_digital_met1_5": digital["em_verdict"]["status"] if digital else None,
+                   "verdict_digital_full_stack": full_digital["leakage"]["em_verdict"]["status"] if full_digital["leakage"] else None,
                    "applicability": limits["applicability"] if limits else "No EM limits were applied.",
-                   "worst_edges": {"distributed": dist["em_utilization"], "port": port["em_utilization"]},
+                   "worst_edges": {"distributed": dist["em_utilization"], "port": port["em_utilization"],
+                                   "digital_leakage": digital["em_utilization"] if digital else None,
+                                   "full_stack": full_loads["em_utilization"] if full_loads else None},
                    "caveats": ["one merged via polygon = one via's limit (klt power's per-shape model): a via array is "
-                               "judged pessimistically"]},
+                               "judged pessimistically",
+                               "li1 and mcon carry no DCCURRENTDENSITY in the installed tech LEF: every li1/mcon edge of the "
+                               "full stack is unchecked"]},
             "obligations": [
                 {"id": "O5a", "status": "MET", "reason": "ring currents transistor-level at 12 points (unchanged)"},
                 {"id": "O5d", "status": "UNMET", "reason": "sampler's own vdd current is transistor-level (bridge check) and "
@@ -530,15 +674,94 @@ def build(record_id: str | None = None, ts: str | None = None, ir_dir: Path = IR
                                                             f"({switching['views']['ff_100C_1v95']['power_uw']:.2f} uW at "
                                                             "ff_100C_1v95), but no digital current is measured; the sampler's own "
                                                             "vss return is derived, not measured"},
-                {"id": "O7", "status": "UNMET", "reason": "static IR with the measured ring + sampler loads is solved (28.0 mV worst, "
-                                                           "met1-met5, partial) but with no digital load; the only digital "
-                                                           "currents are estimates"},
+                {"id": "O7", "status": "UNMET", "reason": o7_reason(dist, digital, full_loads, full_digital["leakage"])},
                 {"id": "O8", "status": "UNMET", "reason": "entropy statistics at the ratified Ts: unchanged"},
             ],
             "ac3_claimable": False,
         },
     }
     return rec
+
+
+def o7_reason(dist: dict, digital: dict | None, full_loads: dict | None, full_digital: dict | None) -> str:
+    """O7's standing: a digital load is placed, but it is an estimate."""
+    text = (f"static IR with the measured ring + sampler loads is solved ({dist['worst_case_droop_mv']:.1f} mV worst, "
+            "met1-met5, partial)")
+    if digital:
+        d = digital["loads"]["digital"]
+        text += (f" and with ESTIMATED per-instance digital loads ({d['current_a']*1e6:.2f} uA Liberty leakage at "
+                 f"{d['view']['liberty_corner']}: {digital['worst_case_droop_mv']:.4f} mV worst, "
+                 f"{digital['worst_case_droop_mv'] - dist['worst_case_droop_mv']:+.4f} mV against the baseline)")
+    if full_loads and full_digital:
+        text += (f"; the full stack (li1 + mcon) solves both: {full_loads['worst_case_droop_mv']:.4f} mV without and "
+                 f"{full_digital['worst_case_droop_mv']:.4f} mV with the digital leakage")
+    return text + "; the obligation asks for a digital load and the only digital currents are estimates, so it stays UNMET"
+
+
+def scenario(s: dict) -> dict:
+    """One loaded ``klt power`` scenario as the record cites it."""
+    out = {"case": s["case"], "spec": s["spec"], "stack_scope": s["stack_scope"], "partial": s["partial"],
+           "scope_limit": s["scope_limit"],
+           "klt_version": s["klt_version"], "klt_status": s["klt_status"], "max_ir_iterations": s.get("max_ir_iterations"),
+           "max_decomposition_cells": s.get("max_decomposition_cells"),
+           "node_count": s["node_count"], "edge_count": s["edge_count"], "island_count": s["island_count"],
+           "worst_case_droop_mv": s["worst_case_droop_mv"], "nets": [
+               {k: v for k, v in n.items() if k != "islands"} | {
+                   "islands": [{kk: i.get(kk) for kk in ("island_id", "solved", "unsolved_reason", "current_a", "pad_current_a",
+                                                         "worst_case_droop_mv", "worst_case_node_id", "iterations", "residual")}
+                                for i in n["islands"]]}
+               for n in s["ir_drop_nets"]],
+           "em": {"status": s["em_verdict"]["status"], "checked_edge_count": s["em_verdict"]["checked_edge_count"],
+                  "unchecked_edge_count": s["em_verdict"]["unchecked_edge_count"], "fail_count": s["em_verdict"]["fail_count"],
+                  "unchecked_reasons": s["em_verdict"].get("unchecked_reasons"),
+                  "worst_edge": s["em_verdict"]["worst_case"], "utilization_by_net": s["em_utilization"]},
+           "reconciliation": s["reconciliation"], "independent_checks": s["independent_checks"],
+           "injection_check": s.get("injection_check"), "unsolved_current_a": s.get("unsolved_current_a"),
+           "unsolved": s["warnings_unsolved"]}
+    out["digital"] = {k: v for k, v in s["loads"]["digital"].items() if k != "rows"}
+    out["analog_loads"] = {k: v for k, v in s["loads"].items() if k not in ("instances", "digital")} | {
+        "instances": s["loads"]["instances"][:s["loads"]["analog_instance_count"]]}
+    return out
+
+
+def compare(base: dict | None, *loaded: dict) -> dict:
+    """Per rail: droop, solved islands, EM and coverage of each digital-loaded
+    scenario against the same case without a digital load."""
+    if base is None:
+        return {"baseline": "not run"}
+    out = {"baseline": {"case": base["case"], "worst_case_droop_mv": base["worst_case_droop_mv"]}, "scenarios": {}}
+    b = {n["net"]: n for n in base["ir_drop_nets"]}
+    for s in loaded:
+        if s is None:
+            continue
+        rows = {}
+        for n in s["ir_drop_nets"]:
+            bn = b[n["net"]]
+            rows[n["net"]] = {"droop_mv": n["worst_case_droop_mv"], "baseline_droop_mv": bn["worst_case_droop_mv"],
+                              "delta_mv": n["worst_case_droop_mv"] - bn["worst_case_droop_mv"],
+                              "attached_a": n["current_a"], "baseline_attached_a": bn["current_a"],
+                              "delta_attached_a": n["current_a"] - bn["current_a"],
+                              "worst_node": n["worst_case_node"]["node_id"] if n.get("worst_case_node") else None,
+                              "baseline_worst_node": bn["worst_case_node"]["node_id"] if bn.get("worst_case_node") else None,
+                              "solved_islands": n["solved_island_count"], "unsolved_islands": n["unsolved_island_count"],
+                              "baseline_unsolved_islands": bn["unsolved_island_count"]}
+        ev, bev = s["em_verdict"], base["em_verdict"]
+        util = {net: {"metal": (s["em_utilization"][net]["metal"] or {}).get("utilization"),
+                      "via": (s["em_utilization"][net]["via"] or {}).get("utilization")} for net in s["em_utilization"]}
+        out["scenarios"][s["case"]] = {
+            "worst_case_droop_mv": s["worst_case_droop_mv"],
+            "delta_worst_mv": s["worst_case_droop_mv"] - base["worst_case_droop_mv"],
+            "digital_current_a": s["loads"]["digital"]["current_a"],
+            "digital_fraction_of_vdd": s["loads"]["digital"]["fraction_of_vdd_attached"],
+            "per_rail": rows,
+            "em": {"status": ev["status"], "baseline_status": bev["status"], "fail_count": ev["fail_count"],
+                   "checked_edge_count": ev["checked_edge_count"], "unchecked_edge_count": ev["unchecked_edge_count"],
+                   "unchecked_reasons": ev["unchecked_reasons"], "worst_edge": ev["worst_case"],
+                   "utilization_by_net": util},
+            "snap_resolution": s["loads"]["digital"]["snap_resolution"],
+            "injection_check": s.get("injection_check"), "unsolved_current_a": s.get("unsolved_current_a"),
+            "independent_checks": s["independent_checks"]}
+    return out
 
 
 def most_utilized_via(em: dict) -> str:
@@ -593,6 +816,8 @@ def render_md(rec: dict) -> str:
     emrows = "\n".join(f"| {net} | " + " | ".join(
         (f"{u['utilization']*100:.1f} % ({u['layer']}, {u['current_a']*1e6:.1f} uA / {u['current_limit_a']*1e6:.0f} uA)" if u else "unchecked")
         for u in (util[net]["metal"], util[net]["via"])) + " |" for net in util)
+    digital_block = render_digital(rec)
+    full_stack_sentence, full_stack_block = render_full_stack(rec)
     isl = "\n".join(f"| {i['island_id']} | {i['bbox_um']} | {i['mcon_count']} / {i['via_m1m2_count']} | "
                     f"{', '.join(i['met1_labels'])} | {', '.join(i['li1_labels'])} | {i['merged_into_padded_vdd_in_full_stack']} | **{i['classification']}** |"
                     for i in r["island_classification"]["islands"])
@@ -629,7 +854,8 @@ It does not enter any measured sum, cannot meet the target and does not close O5
     else:
         switching_open = "Digital switching and digital-loaded IR remain open under #308."
     if switching_block:
-        switching_open = "Digital switching power is a labelled ESTIMATE (below), not a measurement; digital-loaded IR remains open under #308."
+        switching_open = ("Digital switching power is a labelled ESTIMATE (below), not a measurement; the digital-loaded "
+                          "static IR below places ESTIMATED per-instance digital currents, never a measured sum.")
     uncovered = ", ".join(active.get("uncovered_corners", [])) or "none"
     run_details = ""
     if active["points"]:
@@ -683,7 +909,8 @@ five delivered currents times the point's supply. The VSS return is measured sep
 no via cut counting, no device bodies, static loads). Load case: the worst-current point
 **{r['ir']['load_case']['point']}**, W1 -- four ring loads at their rail islands' node centroids
 ({r['ir']['measured_loads_met1_5']['loads']['ring_total_a']*1e6:.3f} uA), the sampler's {r['ir']['measured_loads_met1_5']['loads']['sampler_vdd_a']*1e6:.3f} uA over 16 equal taps on the padded `vdd`
-island inside the analog macro, every instance returning to `vss`; **no digital load**. Per rail the
+island inside the analog macro, every instance returning to `vss`; **no digital load** (the digital-loaded
+scenarios follow below). Per rail the
 attached current equals the measured one exactly; the `vss` return attached is
 {d['reconciliation']['vss']['attached_a']*1e6:.4f} uA.
 
@@ -707,7 +934,7 @@ separately: worst droop {r['ir']['measured_loads_w2_program']['worst_case_droop_
 The full-stack pads-only census has {fs['island_count']} islands and {fs['node_count']} nodes.
 The contact counts are distinct GDS cuts touching both the island conductor and li1 or met2.
 The JSON gives their center coordinates and the labels on the connected conductors.
-A full-stack solution with the measured loads remains open.
+{full_stack_sentence}
 
 | island | bbox (um) | mcon / via | met1 labels | li1 labels | merged in full stack | classification |
 |---|---|---|---|---|---|---|
@@ -723,6 +950,9 @@ Distributed W1 at {r['ir']['load_case']['point']} (met1-met5): **{em['status']}*
 |---|---|---|
 {emrows}
 
+{digital_block}
+
+{full_stack_block}
 ## Reproduce
 
 Follow the [measured-load reproduction commands](../README.md#reproduce-measured-loads)
@@ -733,6 +963,157 @@ to restore and unpack the source reports, regenerate the current table and run e
 | id | obligation | status | reason |
 |---|---|---|---|
 {chr(10).join(f"| {o['id']} | {o['obligation'] if 'obligation' in o else ''} | {o['status']} | {o['reason']} |" for o in r['obligations'])}
+"""
+
+
+def _fmt_mv(v) -> str:
+    return "-" if v is None else f"{v:.4f}"
+
+
+def render_digital(rec: dict) -> str:
+    """The digital-load section: sources and levels (AC1), placement and balance
+    (AC2), comparison against the no-digital baseline (AC3)."""
+    r = rec["reduction"]
+    d = r["ir"].get("digital_loads")
+    if not isinstance(d, dict):
+        return "**Digital-loaded static IR: not run.**"
+    s = d["switching"]
+    v = d["view"]
+    inst = d["instances"]
+    corr = d["correspondence_to_analog_case"]
+    sens = corr.get("temperature_sensitivity")
+    sens_text = ""
+    if sens:
+        sens_text = (f" The ff temperature pair at 1.95 V multiplies cell_leakage_power by {sens['factor_per_k']:.4f} per K "
+                     f"({sens['ratio']:.0f}x over {sens['span_k']:g} K); extended over the {abs(v['dT_K']):g} K gap that is "
+                     f"x{sens['extrapolated_factor_over_dT']:.2f} ({sens['extrapolated_current_a']*1e6:.1f} uA) -- direction "
+                     "evidence for a lower bound, not a corrected value.")
+    pl = d["placement"]["verification"]
+    g = pl["gds"]
+    rows = "\n".join(f"| {p['pin']} | {p['local_source']} | {p['local_um']} | {p['composed_um']} | {p['interface_um']} | "
+                     f"{p['difference_um']:g} |" for p in pl["ports"])
+    omitted = ", ".join(f"{k.split('__')[1]} x{n}" for k, n in inst["omitted_physical_cells"].items())
+    gds_text = (f": `{g['instance_cell']}` at {g['instance_disp_um']}, mirror {g['mirror']}, rot {g['rot']}, max difference "
+                f"{g['max_difference_um']:g} um" if g["status"] == "verified" else f" ({g['status']})")
+    sc = r["ir"]["digital_comparison"]
+    cmp_rows, checks = [], []
+    for stack, key in (("met1-met5", "met1_5"), ("li1 + mcon full stack", "full_stack")):
+        c = sc.get(key) or {}
+        if c.get("baseline") == "not run":
+            continue
+        for case, q in c["scenarios"].items():
+            nets = q["per_rail"]
+            cmp_rows.append(f"| {stack} | `{case}` | {q['digital_current_a']*1e6:.4f} | {q['digital_fraction_of_vdd']:.2%} | "
+                            + " | ".join(_fmt_mv(nets[n]["delta_mv"]) for n in ("vdd", "vss")) + " | "
+                            f"{c['baseline']['worst_case_droop_mv']:.4f} | {q['worst_case_droop_mv']:.4f} | "
+                            f"{q['delta_worst_mv']:+.4f} | {q['em']['status']} / {q['em']['fail_count']} | "
+                            f"{q['em']['unchecked_edge_count']} | {q['unsolved_current_a']*1e6:g} |")
+            inj = (q.get("injection_check") or {}).get("nets", {})
+            checks.append(f"`{case}` ({stack}): " + "; ".join(
+                f"{net} {inj[net]['clusters_matching']} of {inj[net]['clusters']} node clusters match, max "
+                f"{inj[net]['max_cluster_difference_a']*1e9:.2f} nA, L1 {inj[net]['l1_fraction_of_instance_current']:.3%}"
+                for net in ("vdd", "vss") if net in inj))
+    snap = ""
+    if isinstance(r["ir"].get("digital_loaded_met1_5_leakage"), dict):
+        sr = r["ir"]["digital_loaded_met1_5_leakage"]["digital"]["snap_resolution"]
+        snap = (f" Snap resolution on met1-met5: vdd median {sr['vdd']['median_um']:.2f} um, max {sr['vdd']['max_um']:.2f} um "
+                f"({sr['vdd']['distinct_nodes']} distinct nodes for {sr['vdd']['instances']} instances); vss median "
+                f"{sr['vss']['median_um']:.2f} um, max {sr['vss']['max_um']:.2f} um ({sr['vss']['distinct_nodes']} nodes).")
+    sv = s["selected_view"]
+    return f"""
+**Digital loads for static IR: ESTIMATE, placed per instance ({d['level']}).** Analog case {d['analog_case']['point']}
+(W1, {d['analog_case']['supply_v']:g} V, {d['analog_case']['temperature_c']:g} C); digital view `{v['liberty_corner']}`
+(sha256 `{v['liberty_sha256'][:16]}`, {v['temperature_c']:g} C / {v['vdd_v']:g} V; dT {v['dT_K']:+g} K, dV {v['dV_V']:+g} V,
+power direction {v['power_direction']}). Sources: DEF `{d['sources']['def']['path']}` sha256 `{d['sources']['def']['sha256'][:16]}`,
+routed netlist sha256 `{d['sources']['routed_netlist']['sha256'][:16]}`, interface sha256
+`{d['sources']['interface']['sha256'][:16]}`, floorplan sha256 `{d['sources']['floorplan']['sha256'][:16]}`, GDS sha256
+`{d['sources']['gds']['sha256'][:16]}`.
+
+* **Leakage** ({d['leakage']['method']}; {d['leakage']['window']}). Total
+  {d['leakage']['total_a']*1e6:.4f} uA over {inst['matched']} instances (range {d['leakage']['instance_range_a'][0]*1e9:.3f} to
+  {d['leakage']['instance_range_a'][1]*1e9:.3f} nA); every mapped view's total is in the JSON.
+* **Switching** ({s['method']}; {s['unit']}). Window {s['window_ns'][0]}-{s['window_ns'][1]} ns of one Ts = 20 us period,
+  {s['activity']['total_net_toggles']} toggles on {s['activity']['nets_toggling']} nets ({s['activity']['clock_tree_net_toggles']} on the
+  clock tree; bus {s['activity']['bus']}); {s['attribution']}. Placed total {s['total_a']*1e6:.4f} uA over
+  {sv['attributed_instance_count']} instances; {sv['unattributed_external_driver_a']*1e9:.3f} nA of pin charging on nets no routed
+  instance drives (external) and {sv['held_at_zero_total_a']*1e9:.3f} nA on {len(sv['held_at_zero_instances'])} instances priced
+  below zero are not placed. Icarus Verilog `{s['iverilog']}`, testbench sha256 `{s['testbench_sha256'][:16]}`.
+  Omitted: {'; '.join(s['omitted'])}.
+* **Correspondence to the analog case.** {corr['leakage']}.{sens_text} {corr['switching'].strip()}.
+* **Placement and supply mapping.** {d['placement']['recipe']}; DEF `{d['placement']['def_design']}` at
+  {d['placement']['def_units_per_um']} units/um; {d['placement']['frame']}; macro bbox x {d['placement']['bbox_whole_um']['x0']:g} to
+  {d['placement']['bbox_whole_um']['x1']:g}, y {d['placement']['bbox_whole_um']['y0']:g} to {d['placement']['bbox_whole_um']['y1']:g} um.
+  Instances: {inst['routed_netlist_instances']} in the routed netlist, {inst['def_components']} DEF components, **{inst['matched']} matched**
+  by name with {len(inst['type_mismatch'])} type mismatches, {len(inst['unmatched_netlist'])} unmatched,
+  {len(inst['placed_logic_not_in_netlist'])} placed but not in the netlist; omitted physical cells: {omitted}. Transform verified
+  against interface.json's audited digital ports (max difference {pl['max_interface_difference_um']:g} um) and the GDS instance
+  transform{gds_text}. {d['supply_mapping']['VPWR']} / {d['supply_mapping']['VGND']} from {d['supply_mapping']['source']},
+  {d['supply_mapping']['applied']}.
+
+| pin | local source | local (um) | composed (um) | interface.json (um) | difference (um) |
+|---|---|---|---|---|---:|
+{rows}
+
+**Digital-loaded static IR** (`klt power` {rec['tools']['klt']}; {sc['baseline']}). Droop deltas are against that baseline; the
+attached current per rail equals measured + estimated and the `vss` return their sum, exactly to the solver's reported precision
+(reconciliation in the JSON).{snap}
+{"; ".join(checks)}.
+
+| stack | scenario | digital (uA) | of vdd | vdd droop delta (mV) | vss droop delta (mV) | baseline worst (mV) | worst (mV) | delta (mV) | EM status / fails | EM unchecked | unsolved current (uA) |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---|---:|---:|
+{chr(10).join(cmp_rows) or "| — | not run | — | — | — | — | — | — | — | — | — | — |"}
+
+The digital current never enters a measured sum; the per-instance figure is a Liberty estimate at the mapped view, so
+O7 stays UNMET and #18 AC3 stays open. Deficiencies: {'; '.join(d['deficiencies'])}.
+"""
+
+
+def render_full_stack(rec: dict) -> tuple[str, str]:
+    """The li1 + mcon full-stack sentence and its result block."""
+    r = rec["reduction"]
+    fs = r["ir"].get("full_stack_measured_loads")
+    if not isinstance(fs, dict):
+        return ("A full-stack solution with the measured loads did not complete; met1-met5 results are labelled partial.",
+                "**Full stack (li1 + mcon) with loads: not solved.** Met1-met5 results above are **partial**: they omit "
+                "the li1 rails and mcon cuts through which every standard cell and the sampler ties are supplied.")
+    loaded = [fs] + [s for s in (r["ir"].get(k) for k in ("digital_loaded_full_stack_leakage",
+                                                         "digital_loaded_full_stack_leakage_switching")) if isinstance(s, dict)]
+    c = (r["ir"]["digital_comparison"].get("full_stack") or {}).get("scenarios", {})
+    rows = []
+    for q in loaded:
+        d = q["digital"] if q["digital"].get("modelled") else None
+        for n in q["nets"]:
+            w = n.get("worst_case_node")
+            node = f"{w['node_id']} {w['layer']} ({w['x_um']:.2f}, {w['y_um']:.2f})" if w else "-"
+            delta = ""
+            if d:
+                dn = c.get(q["case"], {}).get("per_rail", {}).get(n["net"])
+                delta = f"{dn['delta_mv']:+.4f}" if dn else "-"
+            rows.append(f"| `{q['case']}` | {n['net']} | {n['current_a']*1e6:.4f} | {n['solved_island_count']} / "
+                        f"{n['unsolved_island_count']} | {(n['worst_case_droop_mv'] or 0):.4f} | {node} | "
+                        f"{sum(i.get('iterations') or 0 for i in n['islands'])} | "
+                        f"{max((i.get('residual') or 0) for i in n['islands']):.1e} | "
+                        f"{('%.4f uA estimate' % (d['current_a']*1e6)) if d else 'none'} | {delta} |")
+    em = fs["em"]
+    skipped = ", ".join(f"{reason.replace('_', ' ')}: {count}" for reason, count in sorted((em["unchecked_reasons"] or {}).items())) or "none"
+    sentence = (f"A full-stack solution with the measured loads now completes on `klt power` {rec['tools']['klt']} "
+                f"({fs['node_count']} nodes, {fs['edge_count']} edges, {fs['island_count']} islands, all solved): worst droop "
+                f"{fs['worst_case_droop_mv']:.4f} mV, below.")
+    return sentence, f"""
+**Full stack (li1 + mcon) with loads** (`klt power` {rec['tools']['klt']}, {fs['max_decomposition_cells']} decomposition cells,
+iteration cap {fs['max_ir_iterations']}; **partial**: no via cut counting, no device bodies, static loads). The response is
+not retained (about 0.5 GB plain); the summary carries the KCL and path checks. The sampler taps are re-spread over the padded
+island's full-stack nodes, so this is a third assumed allocation of the same measured load. li1 and mcon carry no
+DCCURRENTDENSITY in the installed LEF, so every li1/mcon edge is unchecked; the solver is the build's SSOR with series/leaf
+reduction (klayout-tools#11561 closed: iteration cap and progress output), which converged in about 20 s per island where the
+earlier Jacobi-CG attempts ran 23 and 32 min of CPU without finishing.
+
+| scenario | net | attached (uA) | islands solved / unsolved | worst droop (mV) | worst node | iterations | residual | digital load | delta vs no digital (mV) |
+|---|---|---:|---|---:|---|---:|---:|---|---:|
+{chr(10).join(rows)}
+
+EM on the full stack without a digital load: **{em['status']}**, {em['checked_edge_count']} edges checked, {em['fail_count']} failed,
+{em['unchecked_edge_count']} unchecked ({skipped}).
 """
 
 

@@ -968,6 +968,382 @@ class DigitalSwitchingEstimate(unittest.TestCase):
         self.assertEqual(record["active_power"]["verdict"], "not measured")
 
 
+DEF_TEXT = """VERSION 5.8 ;
+DESIGN trng_digital ;
+UNITS DISTANCE MICRONS 1000 ;
+DIEAREA ( 0 0 ) ( 245050 245050 ) ;
+COMPONENTS 4 ;
+    - ANTENNA_1 sky130_fd_sc_hd__diode_2 + PLACED ( 104880 125120 ) N ;
+    - FILLER_0_0 sky130_fd_sc_hd__fill_2 + SOURCE DIST + PLACED ( 5060 5440 ) N ;
+    - TAP_TAPCELL_ROW_0_0 sky130_fd_sc_hd__tapvpwrvgnd_1 + SOURCE DIST + FIXED ( 18860 5440 ) N ;
+    - clkbuf_0__f_clk sky130_fd_sc_hd__buf_4 + SOURCE TIMING + PLACED ( 47380 38080 ) FS ;
+END COMPONENTS
+PINS 3 ;
+    - clk + NET clk + DIRECTION INPUT + USE CLOCK
+      + PORT
+        + LAYER met3 ( -400 -150 ) ( 400 150 )
+        + PLACED ( 400 122740 ) N ;
+    - rst_n + NET rst_n + DIRECTION INPUT + USE SIGNAL
+      + PORT
+        + LAYER met3 ( -400 -150 ) ( 400 150 )
+        + PLACED ( 400 155380 ) N ;
+    - VGND + NET VGND + SPECIAL + DIRECTION INOUT + USE GROUND
+      + PORT
+        + LAYER met5 ( -117300 -800 ) ( 117300 800 )
+        + FIXED ( 122360 223040 ) N ;
+END PINS
+"""
+
+FLOORPLAN = {"macros": {"digital": {"cell_name": "trng_digital", "orientation": "mirror_x",
+                                    "origin_um": {"x": 200.0, "y": 0.0}, "def": "../trng_digital/trng_digital.def",
+                                    "gds": "../trng_digital/trng_digital.gds"}},
+            "digital_supply_ports": {"VPWR": {"x_um": 237.5, "y_um": 223.04}, "VGND": {"x_um": 15.23, "y_um": 236.64}}}
+IFACE_MIN = {"whole_block_nets": [
+    {"whole_block_pin": "clk", "digital_pin": "clk", "digital_port_composed_um": {"x": 199.6, "y": 122.74}},
+    {"whole_block_pin": "rst_n", "digital_pin": "rst_n", "digital_port_composed_um": {"x": 199.6, "y": 155.38}},
+    {"whole_block_pin": "vdd", "digital_pin": "VPWR", "digital_port_composed_um": {"x": -37.5, "y": 223.04}},
+    {"whole_block_pin": "vss", "digital_pin": "VGND", "digital_port_composed_um": {"x": 184.77, "y": 236.64}}],
+    "supply_aliases": {"VPWR": "vdd", "VGND": "vss"}}
+
+
+def _digital_doc(rows, point="ff/125C/1.98V"):
+    bbox = {"x0": -45.05, "x1": 200.0, "y0": 0.0, "y1": 245.05}
+    return {"point": point, "level": "ESTIMATE: test", "placement": {"bbox_whole_um": bbox},
+            "loads": [{"supply_net": "vdd", "ground_net": "vss"} | r for r in rows]}
+
+
+class DigitalLoads(unittest.TestCase):
+    """``digital-loads.py``: every routed instance placed by name from the DEF
+    in whole-block coordinates, the VPWR / VGND mapping applied once, and the
+    per-instance currents refused rather than clamped."""
+
+    def test_def_components_and_pins_parse_and_unplaced_is_refused(self):
+        dl = _load("digital-loads")
+        doc = dl.parse_def(DEF_TEXT)
+        self.assertEqual((doc["design"], doc["units_per_um"], doc["declared_components"]), ("trng_digital", 1000, 4))
+        self.assertEqual(doc["components"]["clkbuf_0__f_clk"], {"cell": "sky130_fd_sc_hd__buf_4", "x_um": 47.38, "y_um": 38.08,
+                                                               "orientation": "FS", "status": "PLACED"})
+        self.assertEqual(doc["components"]["TAP_TAPCELL_ROW_0_0"]["status"], "FIXED")
+        self.assertEqual(doc["die_um"], [245.05, 245.05])
+        pins = dl.parse_def_pins(DEF_TEXT)
+        self.assertEqual(pins["clk"], {"x_um": 0.4, "y_um": 122.74, "use": "CLOCK"})
+        self.assertEqual(pins["VGND"], {"x_um": 122.36, "y_um": 223.04, "use": "GROUND"})
+        unplaced = DEF_TEXT.replace("+ PLACED ( 47380 38080 ) FS", "+ UNPLACED")
+        with self.assertRaisesRegex(ValueError, "without a placement"):
+            dl.parse_def(unplaced)
+        with self.assertRaisesRegex(ValueError, "declares 4 components, parsed 3"):
+            dl.parse_def(DEF_TEXT.replace("    - ANTENNA_1 sky130_fd_sc_hd__diode_2 + PLACED ( 104880 125120 ) N ;\n", ""))
+        with self.assertRaisesRegex(ValueError, "PINS declares 4 pins, parsed 3"):
+            dl.parse_def_pins(DEF_TEXT.replace("    - clk + NET clk", "    - clk + NET clk").replace("PINS 3 ;", "PINS 4 ;"))
+
+    def test_composition_reproduces_the_audited_ports_and_refuses_a_wrong_recipe(self):
+        dl = _load("digital-loads")
+        comp = dl.composition(FLOORPLAN)
+        self.assertEqual(dl.to_whole(0.4, 122.74, comp), (199.6, 122.74))
+        self.assertEqual(dl.to_whole(237.5, 223.04, comp), (-37.5, 223.04))
+        pins = dl.parse_def_pins(DEF_TEXT)
+        iface = json.loads((REPO / "layout/trng_whole/interface.json").read_text())
+        with mock.patch.object(dl, "klt_python", return_value=None):
+            verified = dl.verify_placement(comp, pins, iface, FLOORPLAN, REPO / "layout/trng_whole/trng_whole.gds")
+        self.assertEqual(verified["max_interface_difference_um"], 0.0)
+        self.assertEqual(verified["gds"]["status"], "skipped")
+        wrong = json.loads(json.dumps(FLOORPLAN))
+        wrong["macros"]["digital"]["orientation"] = "none"
+        with self.subTest("no mirror"), self.assertRaisesRegex(ValueError, "misses interface.json"):
+            dl.verify_placement(dl.composition(wrong), pins, iface, wrong, REPO / "x.gds")
+        wrong["macros"]["digital"]["origin_um"]["x"] = 201.0
+        with self.subTest("shifted origin"), self.assertRaisesRegex(ValueError, "misses interface.json"):
+            dl.verify_placement(dl.composition(wrong), pins, iface, wrong, REPO / "x.gds")
+        wrong["macros"]["digital"]["orientation"] = "mirror_y"
+        with self.subTest("unknown orientation"), self.assertRaisesRegex(ValueError, "unsupported"):
+            dl.composition(wrong)
+        # The GDS probe composes the same points through KLayout and must agree.
+        calls = []
+
+        def fake_probe(gds, macro, points):
+            calls.append((gds, macro, points))
+            return {"top": "trng_whole", "cell": "dig__trng_digital", "disp_um": [200.0, 0.0], "mirror": True, "rot": 2,
+                    "dbu_um": 0.001, "points": [[200.0 - x, y] for x, y in points]}
+
+        with mock.patch.object(dl, "gds_transform", side_effect=fake_probe):
+            verified = dl.verify_placement(comp, pins, iface, FLOORPLAN, REPO / "layout/trng_whole/trng_whole.gds")
+        self.assertEqual(verified["gds"]["status"], "verified")
+        self.assertEqual(verified["gds"]["max_difference_um"], 0.0)
+        self.assertEqual(len(calls[0][2]), 5)
+        with mock.patch.object(dl, "gds_transform", return_value={"top": "t", "cell": "c", "disp_um": [0, 0], "mirror": False,
+                                                                  "rot": 0, "dbu_um": 0.001, "points": [[0.0, 0.0]] * 5}):
+            with self.assertRaisesRegex(ValueError, "differs from the GDS instance transform"):
+                dl.verify_placement(comp, pins, iface, FLOORPLAN, REPO / "layout/trng_whole/trng_whole.gds")
+
+    def test_instances_match_by_name_and_any_disagreement_is_refused(self):
+        dl = _load("digital-loads")
+        doc = dl.parse_def(DEF_TEXT)
+        logic = [("sky130_fd_sc_hd__diode_2", "ANTENNA_1", {}), ("sky130_fd_sc_hd__buf_4", "clkbuf_0__f_clk", {})]
+        matched, report = dl.match_instances(doc["components"], logic)
+        self.assertEqual(set(matched), {"ANTENNA_1", "clkbuf_0__f_clk"})
+        self.assertEqual(report["matched"], 2)
+        self.assertEqual(report["omitted_physical_cells"], {"sky130_fd_sc_hd__fill_2": 1, "sky130_fd_sc_hd__tapvpwrvgnd_1": 1})
+        self.assertEqual((report["unmatched_netlist"], report["placed_logic_not_in_netlist"], report["type_mismatch"]), ([], [], []))
+        for bad, message in ((logic + [("sky130_fd_sc_hd__inv_1", "ghost", {})], "unmatched_netlist': ['ghost']"),
+                             ([("sky130_fd_sc_hd__inv_1", "ANTENNA_1", {}), logic[1]], "'ANTENNA_1'"),
+                             ([logic[0]], "'clkbuf_0__f_clk'")):
+            with self.subTest(message=message), self.assertRaisesRegex(ValueError, "disagree"):
+                dl.match_instances(doc["components"], bad)
+
+    def test_supply_mapping_is_applied_once_and_rows_are_refused_not_clamped(self):
+        dl = _load("digital-loads")
+        mapping = dl.supply_mapping(IFACE_MIN)
+        self.assertEqual((mapping["VPWR"], mapping["VGND"]), ("vdd", "vss"))
+        other = IFACE_MIN | {"supply_aliases": {"VPWR": "VPWR", "VGND": "vss"}}
+        with self.assertRaisesRegex(ValueError, "do not map VPWR/VGND"):
+            dl.supply_mapping(other)
+        rows = [{"name": "u1", "x_um": 100.0, "y_um": 10.0, "leakage_a": 1e-9, "switching_a": 2e-9},
+                {"name": "u2", "x_um": -40.0, "y_um": 240.0, "leakage_a": 3e-9, "switching_a": 0.0}]
+        doc = _digital_doc(rows)
+        leakage = dl.load_rows(doc, "leakage")
+        self.assertEqual([r["current_a"] for r in leakage], [1e-9, 3e-9])
+        self.assertEqual([r["current_a"] for r in dl.load_rows(doc, "leakage+switching")][1:], [3e-9])
+        self.assertAlmostEqual(dl.load_rows(doc, "leakage+switching")[0]["current_a"], 3e-9)
+        self.assertAlmostEqual(dl.digital_total(doc, "leakage+switching"), 6e-9)
+        for mode in ("switching", None, "Leakage"):
+            with self.subTest(mode=mode), self.assertRaisesRegex(ValueError, "unknown digital load mode"):
+                dl.load_rows(doc, mode, {})
+        bad_cases = [
+            (_digital_doc([{"name": "u1", "x_um": 100.0, "y_um": 10.0, "leakage_a": -1e-9, "switching_a": 0.0}]), "non-negative"),
+            (_digital_doc([rows[0] | {"switching_a": float("nan")}]), "non-negative"),
+            (_digital_doc([rows[0] | {"switching_a": True}]), "non-negative"),
+            (_digital_doc([rows[0] | {"x_um": float("inf")}]), "finite coordinate"),
+            (_digital_doc([rows[0] | {"supply_net": "VPWR", "ground_net": "vss"}]), "not mapped to vdd/vss"),
+            (_digital_doc([rows[0] | {"ground_net": "VGND"}]), "not mapped to vdd/vss"),
+            (_digital_doc([rows[0] | {"x_um": 300.0, "y_um": 10.0}]), "outside the digital macro"),
+            (_digital_doc([]), "no digital load rows"),
+        ]
+        for bad, message in bad_cases:
+            with self.subTest(message=message), self.assertRaisesRegex(ValueError, message):
+                dl.load_rows(bad, "leakage+switching", bad["placement"]["bbox_whole_um"])
+
+    def test_per_instance_switching_prices_every_picojoule_once(self):
+        experiment = _load("digital-switching")
+        lib = experiment.parse_liberty("""
+            library(test) {
+                cell(flop) {
+                    ff(IQ, IQ_N) {}
+                    pin(CLK) { direction : input; capacitance : 0.25;
+                        internal_power() {
+                            rise_power(t) { index_1("0.01,0.02,0.05,0.12"); values("0,0,0,0.03"); }
+                            fall_power(t) { index_1("0.01,0.02,0.05,0.12"); values("0,0,0,0.02"); }
+                        }
+                    }
+                    pin(Q) { direction : output;
+                        internal_power() { related_pin : CLK;
+                            rise_power(t) {
+                                index_1("0.010000,0.023051,0.053133,0.122475");
+                                index_2("0.000500,0.001337404");
+                                values("0.0184887,0.0200070", "0.0185389,0.0200505",
+                                       "0.0186377,0.0201586", "0.0181722,0.0196628");
+                            }
+                        }
+                    }
+                }
+                cell(sink) { pin(A) { direction : input; capacitance : 0.000500;
+                    internal_power() { rise_power(t) { index_1("0.01,0.02,0.05,0.12"); values("0,0,0,0.01"); } } } }
+            }""")
+        instances = [("flop", "ff", {"CLK": "clk", "Q": "q"}), ("sink", "load", {"A": "q"})]
+        activity = {"clk": {"rise": 1, "fall": 1}, "q": {"rise": 1}}
+        total = experiment.estimate(instances, {}, activity, lib, 2.0)
+        attributed = experiment.estimate(instances, {}, activity, lib, 2.0, per_instance=True)
+        self.assertEqual({k: attributed[k] for k in total}, total)
+        by_instance = attributed["by_instance_pj"]
+        # clk has no routed driver: its pin charging is external, its input energy is the flop's.
+        self.assertAlmostEqual(attributed["external_driver_pj"]["pin_charging"], 1.0)
+        self.assertAlmostEqual(by_instance["ff"]["input"], 0.05)
+        self.assertAlmostEqual(by_instance["ff"]["pin_charging"], 0.002)
+        self.assertAlmostEqual(by_instance["ff"]["flop_output"], 0.0181722)
+        self.assertAlmostEqual(by_instance["load"]["input"], 0.01)
+        for kind in experiment.KINDS:
+            self.assertAlmostEqual(sum(k[kind] for k in by_instance.values()) + attributed["external_driver_pj"][kind],
+                                   total["by_kind_pj"][kind])
+        self.assertEqual(set(by_instance), {"ff", "load"})
+
+    def test_committed_loads_bind_to_the_estimates_and_the_placement(self):
+        dl = _load("digital-loads")
+        doc = json.loads((IR / "digital-loads.json").read_text())
+        self.assertTrue(doc["level"].startswith("ESTIMATE"))
+        self.assertEqual(doc["point"], "ff/125C/1.98V")
+        self.assertEqual(doc["view"]["liberty_corner"], "ff_100C_1v95")
+        self.assertEqual((doc["view"]["dT_K"], doc["view"]["dV_V"]), (-25.0, -0.03))
+        inst = doc["instances"]
+        self.assertEqual((inst["routed_netlist_instances"], inst["def_components"], inst["matched"]), (2321, 8605, 2321))
+        self.assertEqual(sum(inst["omitted_physical_cells"].values()), 6284)
+        self.assertEqual((inst["type_mismatch"], inst["unmatched_netlist"], inst["placed_logic_not_in_netlist"]), ([], [], []))
+        for name in ("def", "routed_netlist", "interface", "floorplan", "gds"):
+            self.assertEqual(doc["sources"][name]["sha256"], R.sha256_file(REPO / doc["sources"][name]["path"]), name)
+        self.assertEqual(doc["sources"]["routed_netlist"]["sha256"], R.sha256_file(REPO / "layout/trng_digital/trng_digital.routed.v"))
+        ver = doc["placement"]["verification"]
+        self.assertEqual(ver["gds"]["status"], "verified")
+        self.assertEqual(ver["max_interface_difference_um"], 0.0)
+        self.assertEqual(ver["gds"]["max_difference_um"], 0.0)
+        self.assertEqual({p["pin"] for p in ver["ports"]}, {"clk", "rst_n", "VPWR", "VGND"})
+        self.assertEqual(doc["supply_mapping"]["VPWR"], "vdd")
+        self.assertEqual(doc["supply_mapping"]["VGND"], "vss")
+        # Every routed instance once, at its mirrored DEF position, inside the macro.
+        names = [r["name"] for r in doc["loads"]]
+        self.assertEqual(len(set(names)), 2321)
+        routed = _load("digital-switching").parse_netlist((REPO / "layout/trng_digital/trng_digital.routed.v").read_text())[0]
+        self.assertEqual(sorted(names), sorted(n for _, n, _ in routed))
+        bbox = doc["placement"]["bbox_whole_um"]
+        for r in doc["loads"]:
+            self.assertAlmostEqual(r["x_um"], round(200.0 - r["x_local_um"], 3))
+            self.assertEqual(r["y_um"], r["y_local_um"])
+            self.assertTrue(bbox["x0"] <= r["x_um"] <= bbox["x1"] and bbox["y0"] <= r["y_um"] <= bbox["y1"], r["name"])
+            self.assertEqual((r["supply_net"], r["ground_net"]), ("vdd", "vss"))
+            self.assertGreaterEqual(r["switching_a"], 0.0)
+        # The placed totals are the two committed estimates at the mapped view.
+        record = json.loads((IR.parent / "records/20261228-050024-2017a231.json").read_text())["reduction"]
+        lib = record["sampler_vs_digital"]["digital_leakage_liberty"]["views"]["ff_100C_1v95"]
+        switching = record["sampler_vs_digital"]["digital_switching_power"]["estimate"]
+        self.assertAlmostEqual(doc["totals_a"]["leakage"], lib["leakage_nw"] * 1e-9 / lib["vdd_v"])
+        self.assertAlmostEqual(doc["leakage"]["views"]["ff_100C_1v95"]["leakage_nw"], lib["leakage_nw"])
+        self.assertEqual(sum(r["leakage_a"] for r in doc["loads"]), doc["totals_a"]["leakage"])
+        self.assertEqual(sum(r["switching_a"] for r in doc["loads"]), doc["totals_a"]["switching"])
+        sv = doc["switching"]["selected_view"]
+        self.assertAlmostEqual(sv["power_uw"], switching["views"]["ff_100C_1v95"]["power_uw"])
+        self.assertAlmostEqual(sv["power_uw"] * 1e-6 / lib["vdd_v"], doc["totals_a"]["switching"]
+                               + sv["unattributed_external_driver_a"] - sv["held_at_zero_total_a"])
+        self.assertEqual(doc["switching"]["testbench_sha256"], switching["testbench_sha256"])
+        self.assertEqual(doc["switching"]["activity"], switching["activity"])
+        self.assertLess(doc["totals_a"]["leakage"], 2e-5)
+        self.assertLess(doc["totals_a"]["switching"], 1e-6)
+        rows = dl.load_rows(doc, "leakage")
+        self.assertEqual(len(rows), 2321)
+        self.assertEqual(R.DIGITAL.digital_total(doc, "leakage"), doc["totals_a"]["leakage"])
+        with self.assertRaisesRegex(ValueError, "derived for 'ff/125C/1.98V'"):
+            R.digital_load_rows(doc, "leakage", "ff/-40C/1.98V")
+
+
+class DigitalLoadedScenario(unittest.TestCase):
+    """``run-ir.py --digital-loads``: the rows reach the solver's current model
+    beside the analog loads, the reconciliation carries the estimate apart from
+    the measurement, and a placement or mapping error is refused."""
+
+    def _solver(self, responses):
+        def solve(spec_path, gds=None):
+            raw = json.loads(gzip.decompress(responses[spec_path.name.removeprefix("spec.").removesuffix(".json")].read_bytes()))
+            raw["provenance"]["spec"]["content_hash"] = R.sha256_file(spec_path, prefix=True)
+            return raw
+        return solve
+
+    def test_rows_reach_the_spec_and_the_reconciliation_separates_the_estimate(self):
+        doc = json.loads((IR / "digital-loads.json").read_text())
+        responses = {"pads-only.measured": IR / "response.pads-only.measured.json.gz",
+                     "measured-loads.digital-leakage": IR / "response.measured-loads.digital-leakage.json.gz"}
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(R, "klt_power", side_effect=self._solver(responses)):
+            out = Path(tmp)
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(R.main([str(out), "--no-em", "--no-response", "--digital-loads", str(IR / "digital-loads.json")]), 0)
+            spec = json.loads((out / "spec.measured-loads.digital-leakage.json").read_text())
+            summary = json.loads((out / "summary.measured-loads.digital-leakage.json").read_text())
+            self.assertEqual(spec["max_ir_iterations"], 4000)
+            inst = spec["current_model"]["instances"]
+            self.assertEqual(len(inst), 20 + 2321)
+            self.assertEqual([i["name"] for i in inst[20:]], [r["name"] for r in doc["loads"]])
+            self.assertTrue(all(i["supply_net"] == "vdd" and i["ground_net"] == "vss" for i in inst[20:]))
+            digital = summary["loads"]["digital"]
+            self.assertTrue(digital["modelled"])
+            self.assertFalse(digital["measured"])
+            self.assertEqual(digital["mode"], "leakage")
+            self.assertEqual(digital["instance_count"], 2321)
+            self.assertEqual(digital["source"]["sha256"], R.sha256_file(IR / "digital-loads.json"))
+            self.assertEqual(digital["source"]["path"], "sim/post-layout-whole-block/ir/digital-loads.json")
+            self.assertAlmostEqual(digital["current_a"], doc["totals_a"]["leakage"])
+            self.assertEqual(digital["switching_a"], 0.0)
+            self.assertEqual(summary["reconciliation"]["rails"]["vdd"]["digital_estimate_a"], digital["current_a"])
+            self.assertAlmostEqual(summary["reconciliation"]["rails"]["vdd"]["attached_minus_measured_a"], 0.0, delta=1e-12)
+            self.assertAlmostEqual(summary["reconciliation"]["vss"]["attached_a"], summary["reconciliation"]["vss"]["expected_return_a"], delta=1e-12)
+            self.assertEqual(summary["unsolved_current_a"], 0.0)
+            self.assertEqual(summary["load_case"]["status"], "measured analog loads + ESTIMATED digital loads")
+            self.assertEqual(digital["snap_resolution"]["vdd"]["instances"], 2321)
+            self.assertLess(digital["snap_resolution"]["vss"]["max_um"], 25.0)
+            inj = summary["injection_check"]["nets"]["vss"]
+            self.assertLess(inj["l1_fraction_of_instance_current"], 0.01)
+            self.assertAlmostEqual(inj["instance_current_a"], inj["solver_injection_a"])
+            for net in ("vdd", "vss"):
+                self.assertLess(summary["independent_checks"][net]["kcl_max_residual_a"], 1e-9)
+                self.assertLess(abs(summary["independent_checks"][net]["path"]["difference_v"]), 1e-6)
+            self.assertIn(summary["em_verdict"]["status"], ("pass_partial", "not_checked"))
+            self.assertIn("ESTIMATE", digital["level"])
+            # The committed run of this scenario is the same solve.
+            committed = json.loads((IR / "summary.measured-loads.digital-leakage.json").read_text())
+            for key in ("worst_case_droop_mv", "node_count", "edge_count", "island_count"):
+                self.assertEqual(summary[key], committed[key], key)
+            self.assertEqual(summary["loads"]["digital"]["snap_resolution"], committed["loads"]["digital"]["snap_resolution"])
+
+    def test_mapping_placement_and_point_errors_are_refused(self):
+        base = json.loads((IR / "digital-loads.json").read_text())
+        responses = {"pads-only.measured": IR / "response.pads-only.measured.json.gz",
+                     "measured-loads.digital-leakage": IR / "response.measured-loads.digital-leakage.json.gz",
+                     "measured-loads.digital-leakage-switching": IR / "response.measured-loads.digital-leakage-switching.json.gz"}
+        rows = base["loads"]
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(R, "klt_power", side_effect=self._solver(responses)):
+            out = Path(tmp)
+            bad = json.loads(json.dumps(base))
+            bad["loads"][0]["supply_net"] = "VPWR"
+            path = out / "vpwr.json"
+            path.write_text(json.dumps(bad))
+            with contextlib.redirect_stdout(io.StringIO()), self.assertRaisesRegex(ValueError, "not mapped to vdd/vss"):
+                R.main([str(out / "a"), "--no-em", "--no-response", "--digital-loads", str(path)])
+            wrong_point = out / "point.json"
+            wrong_point.write_text(json.dumps(base | {"point": "ff/-40C/1.98V"}))
+            with contextlib.redirect_stdout(io.StringIO()), self.assertRaisesRegex(ValueError, "derived for"):
+                R.main([str(out / "b"), "--no-em", "--no-response", "--digital-loads", str(wrong_point)])
+            # A transform error (the mirror dropped) places every instance on
+            # the wrong side of the macro; the solver's own injections expose it.
+            moved = json.loads(json.dumps(base))
+            for r in moved["loads"]:
+                r["x_um"] = r["x_local_um"]
+            moved["placement"]["bbox_whole_um"]["x1"] = 245.05
+            path = out / "moved.json"
+            path.write_text(json.dumps(moved))
+            with contextlib.redirect_stdout(io.StringIO()), self.assertRaisesRegex(SystemExit, "did not land where the positions snap|um from its nearest"):
+                R.main([str(out / "c"), "--no-em", "--no-response", "--digital-loads", str(path)])
+            moved["loads"][5]["x_um"] = 300.0
+            path.write_text(json.dumps(moved))
+            with contextlib.redirect_stdout(io.StringIO()), self.assertRaisesRegex(ValueError, "outside the digital macro"):
+                R.main([str(out / "c2"), "--no-em", "--no-response", "--digital-loads", str(path)])
+            # The switching scenario on its own solver output reconciles; on the
+            # leakage-only output the missing switching current is visible in the
+            # reconciliation, not hidden.
+            for tag, maps in (("d", responses), ("d2", responses | {"measured-loads.digital-leakage-switching":
+                                                                     responses["measured-loads.digital-leakage"]})):
+                with mock.patch.object(R, "klt_power", side_effect=self._solver(maps)), contextlib.redirect_stdout(io.StringIO()):
+                    self.assertEqual(R.main([str(out / tag), "--no-em", "--no-response", "--digital-loads",
+                                             str(IR / "digital-loads.json"), "--digital-mode", "leakage+switching"]), 0)
+            summary = json.loads((out / "d/summary.measured-loads.digital-leakage-switching.json").read_text())
+            self.assertEqual(summary["loads"]["digital"]["mode"], "leakage+switching")
+            self.assertAlmostEqual(summary["loads"]["digital"]["switching_a"], base["totals_a"]["switching"])
+            self.assertAlmostEqual(summary["reconciliation"]["rails"]["vdd"]["attached_minus_measured_a"], 0.0, delta=1e-12)
+            short = json.loads((out / "d2/summary.measured-loads.digital-leakage-switching.json").read_text())
+            self.assertAlmostEqual(short["reconciliation"]["rails"]["vdd"]["attached_minus_measured_a"],
+                                   -base["totals_a"]["switching"], delta=1e-9)
+            with contextlib.redirect_stdout(io.StringIO()), self.assertRaisesRegex(SystemExit, "W1 distributed case only"):
+                R.main([str(out / "e"), "--no-em", "--no-response", "--digital-loads", str(IR / "digital-loads.json"),
+                        "--sampler-placement", "port"])
+
+    def test_nearest_node_grid_matches_a_brute_force_search(self):
+        import random
+        rng = random.Random(308)
+        pts = [(rng.uniform(-45, 200), rng.uniform(0, 245), "vdd#0", f"n{k}") for k in range(400)]
+        pts += [(99.0, 100.0, "vdd#1", "t0"), (101.0, 100.0, "vdd#0", "t1")]
+        grid = R._Grid(pts)
+        for _ in range(300):
+            x, y = rng.uniform(-60, 215), rng.uniform(-10, 255)
+            d, j = grid.nearest(x, y)
+            bd, bj = min((math.hypot(x - p[0], y - p[1]), k) for k, p in enumerate(pts))
+            self.assertEqual((d, j), (bd, bj))
+        self.assertEqual(grid.nearest(100.0, 100.0), (1.0, 400))  # an exact tie: first in extraction order
+        self.assertEqual(grid.nearest(100.6, 100.0), (0.4000000000000057, 401))
+
+
 class CommittedEvidence(unittest.TestCase):
     def test_publication_rejects_changed_censuses_and_private_responses(self):
         producer = _load("record-308")
@@ -1063,11 +1439,15 @@ class CommittedEvidence(unittest.TestCase):
         run = subprocess.run
         switching = json.loads((IR / "digital-switching.json").read_text())
 
+        loads = json.loads((IR / "digital-loads.json").read_text())
+
         def with_leakage(args, **kwargs):
             if args[:2] == [sys.executable, str(IR / "digital-leakage.py")]:
                 return subprocess.CompletedProcess(args, 0, stdout=json.dumps(leakage))
             if args[:2] == [sys.executable, str(IR / "digital-switching.py")]:
                 return subprocess.CompletedProcess(args, 0, stdout=json.dumps(switching))
+            if args[:2] == [sys.executable, str(IR / "digital-loads.py")]:
+                return subprocess.CompletedProcess(args, 0, stdout=json.dumps(loads))
             return run(args, **kwargs)
 
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(subprocess, "run", side_effect=with_leakage):
@@ -1077,6 +1457,9 @@ class CommittedEvidence(unittest.TestCase):
             # only in this run, alongside an unrelated file that must be ignored.
             response = ir_dir / "response.measured-loads.json.gz"
             response.write_bytes(gzip.compress(gzip.decompress(response.read_bytes()), mtime=1))
+            summary_path = ir_dir / "summary.measured-loads.json"
+            summary_path.write_text(json.dumps(json.loads(summary_path.read_text())
+                                               | {"response_sha256": R.sha256_file(response)}))
             (ir_dir / "active-period.json").write_text("[]")
             (ir_dir / "unrelated.json").write_text("{}")
             rid = "fresh-inputs"
@@ -1197,19 +1580,73 @@ class CommittedEvidence(unittest.TestCase):
     def test_committed_solver_results_match_their_scenarios(self):
         producer = _load("record-308")
         table = json.loads((IR / "measured-currents.json").read_text())
-        for case, stack, window, placement in (
-                ("measured-loads", "met1-5", "w1", "distributed"),
-                ("measured-loads.port", "met1-5", "w1", "port"),
-                ("measured-loads.w2", "met1-5", "w2", "distributed"),
-                ("pads-only.measured", "met1-5", None, None),
-                ("pads-only.full-stack", "full", None, None)):
+        for case, scenario in producer.SCENARIOS.items():
+            path = IR / f"summary.{case}.json"
+            if scenario.get("optional") and not path.exists():
+                continue
             with self.subTest(case=case):
-                summary = json.loads((IR / f"summary.{case}.json").read_text())
-                producer.check_scenario(R, table, summary, IR, case, stack, window, placement)
-                if window:
+                summary = json.loads(path.read_text())
+                producer.check_scenario(R, table, summary, IR, case, scenario["stack"], scenario["window"],
+                                        scenario["placement"], scenario["digital"])
+                self.assertEqual((summary["case"], summary["stack_scope"]), (case, scenario["stack"]))
+                if scenario["window"]:
                     summary["loads"]["instances"][-1]["current_a"] *= 1.01
                     with self.assertRaisesRegex(ValueError, "expected the"):
-                        producer.check_scenario(R, table, summary, IR, case, stack, window, placement)
+                        producer.check_scenario(R, table, summary, IR, case, scenario["stack"], scenario["window"],
+                                                scenario["placement"], scenario["digital"])
+        self.assertEqual({c for c, s in producer.SCENARIOS.items() if s["digital"]}, {
+            "measured-loads.digital-leakage", "measured-loads.digital-leakage-switching",
+            "measured-loads.digital-leakage.full-stack", "measured-loads.digital-leakage-switching.full-stack"})
+
+    def test_digital_scenarios_are_checked_against_the_load_file(self):
+        producer = _load("record-308")
+        table = json.loads((IR / "measured-currents.json").read_text())
+        case = "measured-loads.digital-leakage"
+        check = lambda ir: producer.check_scenario(  # noqa: E731
+            R, table, json.loads((ir / f"summary.{case}.json").read_text()), ir, case, "met1-5", "w1", "distributed", "leakage")
+        with tempfile.TemporaryDirectory() as tmp:
+            ir = Path(tmp)
+            shutil.copytree(IR, ir, dirs_exist_ok=True)
+            check(ir)
+            for target, mutate, message in (
+                    ("spec", lambda d: d["current_model"]["instances"][-1].update(current_a=0.0), "digital load currents"),
+                    ("spec", lambda d: d["current_model"]["instances"][-1].update(supply_net="VPWR"), "digital rows"),
+                    ("spec", lambda d: d["current_model"]["instances"][-1].update(x_um=0.0), "digital rows"),
+                    ("spec", lambda d: d["current_model"]["instances"].pop(), "digital instance count"),
+                    ("spec", lambda d: d["current_model"]["instances"].pop(0), "digital instance count"),
+                    ("summary", lambda d: d["loads"]["digital"].update(mode="leakage+switching"), "digital load mode"),
+                    ("summary", lambda d: d["loads"]["digital"].update(measured=True), "digital level"),
+                    ("summary", lambda d: d["loads"]["digital"]["source"].update(sha256="0" * 64), "source hash"),
+                    ("summary", lambda d: d["loads"]["digital"].update(current_a=1.0), "digital total"),
+                    ("summary", lambda d: d["loads"]["instances"].pop(), "spec load instances"),
+                    ("summary", lambda d: d["loads"]["instances"][-1].update(current_a=0.0), "spec load instances")):
+                paths = {"spec": ir / f"spec.{case}.json", "summary": ir / f"summary.{case}.json"}
+                original = {k: v.read_bytes() for k, v in paths.items()}
+                doc = json.loads(original[target])
+                mutate(doc)
+                paths[target].write_text(json.dumps(doc))
+                with self.subTest(message=message), self.assertRaisesRegex(ValueError, "expected the"):
+                    check(ir)
+                for k, v in paths.items():
+                    v.write_bytes(original[k])
+            # The load file itself: a tampered row is refused before any scenario is.
+            (ir / producer.DIGITAL_FILE).write_text(json.dumps(json.loads((ir / producer.DIGITAL_FILE).read_text())
+                                                               | {"point": "ff/-40C/1.98V"}))
+            with self.assertRaisesRegex(ValueError, "derived for"):
+                check(ir)
+        # A genuine summary under the wrong scenario name, and the no-digital
+        # baseline offered as a digital scenario, are both refused.
+        good = json.loads((IR / f"summary.{case}.json").read_text())
+        with self.assertRaisesRegex(ValueError, "case differs"):
+            producer.check_scenario(R, table, json.loads((IR / "summary.measured-loads.json").read_text()), IR, case,
+                                     "met1-5", "w1", "distributed", "leakage")
+        with self.assertRaisesRegex(ValueError, "case differs"):
+            producer.check_scenario(R, table, good, IR, "measured-loads", "met1-5", "w1", "distributed", None)
+        with self.assertRaisesRegex(ValueError, "digital load mode"):
+            producer.check_scenario(R, table, good, IR, case, "met1-5", "w1", "distributed", "leakage+switching")
+        # The summary lists the analog instances only; the spec carries every row.
+        self.assertEqual(len(good["loads"]["instances"]), good["loads"]["analog_instance_count"])
+        self.assertEqual(len(json.loads((IR / f"spec.{case}.json").read_text())["current_model"]["instances"]), 2341)
 
     def test_full_stack_connectivity_requires_pad_on_the_enclosing_solved_island(self):
         classifier = _load("island-classify")

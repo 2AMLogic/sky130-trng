@@ -40,6 +40,10 @@ DEFAULT_LIBS = Path.home() / ".ciel/sky130A/libs.ref"
 PERIOD_NS = 20000
 DEFAULT_WINDOW_NS = (320, 20320)
 SLEW_INDEX = 3  # 0.122 ns: the fourth of the seven input-slew indices
+OMITTED = ["wire capacitance (no extraction in the routed netlist)",
+           "the analog run's own sampler-side drivers of raw_bit and raw_valid",
+           "slew and load dependence beyond the nominal index and the summed pin load",
+           "any state the quiet bus never reaches (no read, no write, CTRL.EN = 0)"]
 
 TESTBENCH = """`timescale 1ns / 1ps
 // ir/active-period.py's stimulus on the routed digital half: clk 1.8 V PULSE from
@@ -235,8 +239,18 @@ def _bit_name(var, bit):
     return name if width == 1 else f"{name}[{width - 1 - bit}]"
 
 
-def estimate(instances, aliases, activity, lib: dict, voltage: float):
-    """Price every toggle of the window with the Liberty pin energies of one view."""
+KINDS = ("pin_charging", "input", "output", "flop_output")
+
+
+def estimate(instances, aliases, activity, lib: dict, voltage: float, per_instance: bool = False):
+    """Price every toggle of the window with the Liberty pin energies of one view.
+
+    With ``per_instance`` the same pricing is also attributed to the instance
+    that draws it (#308): a net's pin charging and output-arc energy to its
+    driver, each receiver's input energy to that receiver. A net no routed
+    instance drives (``clk``, ``raw_bit``, ``raw_valid``: the analog side or the
+    bench) has its pin charging reported under ``external_driver_pj`` instead,
+    so nothing is placed for a driver the digital half does not contain."""
     def canonical(net):
         seen = set()
         while net in aliases and net not in seen:
@@ -252,29 +266,36 @@ def estimate(instances, aliases, activity, lib: dict, voltage: float):
     if missing:
         raise SystemExit(f"no Liberty cell for {missing}")
     nets = collections.defaultdict(lambda: {"driver": None, "receivers": []})
-    for cell, _, pins in instances:
+    for cell, name, pins in instances:
         model = cells[cell]
         for pin, raw in pins.items():
             net = canonical(raw)
             direction = model["pins"].get(pin, {}).get("direction")
             if direction == "output":
-                nets[net]["driver"] = (cell, pin, pins)
+                nets[net]["driver"] = (cell, pin, pins, name)
             elif direction == "input":
-                nets[net]["receivers"].append((cell, pin))
-    load = {net: sum(cells[c]["pins"][p]["capacitance"] for c, p in v["receivers"]) for net, v in nets.items()}
+                nets[net]["receivers"].append((cell, pin, name))
+    load = {net: sum(cells[c]["pins"][p]["capacitance"] for c, p, _ in v["receivers"]) for net, v in nets.items()}
     edges_by_net = {canonical(raw): edges for raw, edges in activity.items()}
-    by_kind = dict.fromkeys(("pin_charging", "input", "output", "flop_output"), 0.0)
+    by_kind = dict.fromkeys(KINDS, 0.0)
+    by_instance = collections.defaultdict(lambda: dict.fromkeys(KINDS, 0.0))
+    external = dict.fromkeys(KINDS, 0.0)
     for net, edges in edges_by_net.items():
         if net not in nets:
             continue
         rises, falls = edges.get("rise", 0), edges.get("fall", 0)
-        by_kind["pin_charging"] += rises * load[net] * voltage ** 2
-        for cell, pin in nets[net]["receivers"]:
-            internal = cells[cell]["pins"][pin]["input"]
-            by_kind["input"] += rises * internal["rise_power"] + falls * internal["fall_power"]
+        charging = rises * load[net] * voltage ** 2
+        by_kind["pin_charging"] += charging
         driver = nets[net]["driver"]
+        drawn = by_instance[driver[3]] if driver else external
+        drawn["pin_charging"] += charging
+        for cell, pin, name in nets[net]["receivers"]:
+            internal = cells[cell]["pins"][pin]["input"]
+            energy = rises * internal["rise_power"] + falls * internal["fall_power"]
+            by_kind["input"] += energy
+            by_instance[name]["input"] += energy
         if driver:
-            cell, pin, connections = driver
+            cell, pin, connections, name = driver
             model = cells[cell]
             tables = model["pins"][pin]["outputs"]
             for edge, count in edges.items():
@@ -286,10 +307,19 @@ def estimate(instances, aliases, activity, lib: dict, voltage: float):
                 # inside it. In that case all characterized arcs are candidates.
                 energies = (interpolate(arc["loads"], arc["energies"], load[net]) for arc in active_arcs or arcs)
                 kind = "flop_output" if model["sequential"] else "output"
-                by_kind[kind] += count * min(energies, default=0.0)
+                energy = count * min(energies, default=0.0)
+                by_kind[kind] += energy
+                by_instance[name][kind] += energy
     total_pj = sum(by_kind.values())
-    return {"energy_pj": total_pj, "power_uw": total_pj * 1000 / PERIOD_NS,
-            "by_kind_pj": by_kind, "clock_toggles": {"clk": sum(activity.get("clk", {}).values())}}
+    out = {"energy_pj": total_pj, "power_uw": total_pj * 1000 / PERIOD_NS,
+           "by_kind_pj": by_kind, "clock_toggles": {"clk": sum(activity.get("clk", {}).values())}}
+    if per_instance:
+        out["by_instance_pj"] = {name: dict(kinds) for name, kinds in sorted(by_instance.items())}
+        out["external_driver_pj"] = external
+        out["attribution"] = ("pin charging and output-arc energy to the driving instance, input internal "
+                              "energy to each receiving instance; pin charging of a net no routed instance "
+                              "drives is not attributed")
+    return out
 
 
 def main(argv: list[str]) -> int:
@@ -343,10 +373,7 @@ def main(argv: list[str]) -> int:
             "flop_output": "same output-edge rule on Q, using Q receiver load; clock pin internal energy is counted separately",
             "units": "Liberty internal_power in pJ (1 V x 1 mA x 1 ns), pin capacitance in pF, power = energy / 20 us",
             "slew_index": SLEW_INDEX},
-        "omitted": ["wire capacitance (no extraction in the routed netlist)",
-                    "the analog run's own sampler-side drivers of raw_bit and raw_valid",
-                    "slew and load dependence beyond the nominal index and the summed pin load",
-                    "any state the quiet bus never reaches (no read, no write, CTRL.EN = 0)"],
+        "omitted": OMITTED,
         "views": views,
     }
     if a.format == "json":

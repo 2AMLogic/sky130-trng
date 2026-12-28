@@ -19,8 +19,16 @@ Runs ``klt power`` over the committed composed ``layout/trng_whole/trng_whole.gd
   rail at that rail island's node centroid, the sampler's ``vdd`` current
   spread over the ``vdd`` nodes inside the analog macro's bounding box (or
   concentrated at the macro's ``vdd`` port with ``--sampler-placement port``).
-  No digital load is placed: the coupled deck's gate model draws no supply
-  current, so no transistor-level digital current exists to place (#308).
+  With ``--digital-loads`` the per-instance ESTIMATE currents of
+  ``digital-loads.py`` (``ir/digital-loads.json``) are placed beside them, at
+  every routed instance's DEF position in whole-block coordinates on
+  ``vdd`` / ``vss`` (the macro's VPWR / VGND, mapped once by that producer; a
+  row still naming VPWR or VGND is refused). ``--digital-mode leakage`` is the
+  consistent W1 digital load (the clock is stopped in W1);
+  ``leakage+switching`` adds the quiet-bus period's time-averaged switching as
+  a labelled superposition bound. The digital current is never a measurement
+  and never enters a measured sum. Without the flag no digital load is placed
+  (#308: no transistor-level digital current exists).
 
 Two stack scopes: ``met1-5`` (the historical model: li1/mcon omitted, so
 cell-internal straps are not in the network and the sampler's met1 tie
@@ -28,11 +36,16 @@ pieces come back as pad-less islands) and ``full`` (li1 + mcon declared with
 ``--max-decomposition-cells`` raised; since klayout-tools#3124 closed the
 build decomposes the whole-block li1 polygons). Both are labelled partial:
 neither is a foundry sign-off stack (no via cut counting, no device bodies).
+``--max-ir-iterations`` bounds the solve per island (klayout-tools#11561): an
+island that runs out is reported ``not_converged`` instead of running until
+it is killed; the bound is in iterations so the outcome does not depend on
+the host.
 
 Usage: run-ir.py OUTDIR [--point PROC:T_C:V] [--window w1|w2]
-                      [--sampler-placement distributed|port]
-                      [--stack met1-5|full|both] [--max-decomposition-cells N]
-                      [--lef PATH] [--no-em]
+                       [--sampler-placement distributed|port]
+                       [--digital-loads FILE [--digital-mode leakage|leakage+switching]]
+                       [--stack met1-5|full|both] [--max-decomposition-cells N]
+                       [--max-ir-iterations N] [--lef PATH] [--no-em]
 Writes OUTDIR/spec.<case>.json, OUTDIR/response.<case>.json.gz and
 OUTDIR/summary.<case>.json for case in pads-only, measured-loads.
 """
@@ -41,6 +54,7 @@ from __future__ import annotations
 import argparse
 import glob
 import gzip
+import importlib.util
 import json
 import math
 import re
@@ -55,6 +69,15 @@ sys.path.insert(0, str(REPO / "sim/bin"))
 from _hashing import sha256_bytes, sha256_file  # noqa: E402
 from evidence_paths import redact_sim_metadata  # noqa: E402
 
+
+def _sibling(name: str):
+    spec = importlib.util.spec_from_file_location(name, Path(__file__).with_name(f"{name}.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+DIGITAL = _sibling("digital-loads")
 GDS = REPO / "layout" / "trng_whole" / "trng_whole.gds"
 IFACE = REPO / "layout" / "trng_whole" / "interface.json"
 MEASURED = Path(__file__).resolve().parent / "measured-currents.json"
@@ -85,6 +108,7 @@ VIAS_MET = [
 ]
 VIA_MCON = {"name": "mcon", "layer": "67/44", "between": ["li1", "met1"], "resistance_ohm": 9.3}
 TECH_SOURCE = "sky130A magic tech file, extract section (sheet resistance ohm/sq; via ohm per cut)"
+DIGITAL_MODES = ("leakage", "leakage+switching")
 
 
 # --------------------------------------------------------------------------- loads
@@ -131,6 +155,21 @@ def select_point(table: dict, point: str | None, window: str) -> dict:
         raise ValueError(f"point {point!r} not in the measured table")
     return max(table["points"], key=lambda row: sum(
         _finite(row["currents"].get(f"{rail}_{window}_a"), f"{rail}_{window}_a") for rail in SUPPLIES))
+
+
+def digital_load_rows(doc: dict, mode: str, point: str) -> list[dict]:
+    """The ``current_model`` rows of ``digital-loads.py``'s file for ``mode``.
+
+    The file is derived for one analog point's Liberty view, so it is refused
+    for another point; every row is validated by the producer's own contract
+    (finite position inside the digital macro's composed bbox, finite
+    non-negative current, ``vdd`` / ``vss`` after the one VPWR / VGND mapping;
+    a row still naming VPWR or VGND is a mapping error and is refused)."""
+    if mode not in DIGITAL_MODES:
+        raise ValueError(f"digital mode {mode!r} is not one of {DIGITAL_MODES}")
+    if doc.get("point") != point:
+        raise ValueError(f"digital loads were derived for {doc.get('point')!r}, not the load case {point!r}")
+    return DIGITAL.load_rows(doc, mode, doc.get("placement", {}).get("bbox_whole_um"))
 
 
 # ------------------------------------------------------------------------ EM limits
@@ -223,7 +262,8 @@ def apply_em(stack: list[dict], vias: list[dict], limits: dict, lef_sha256: str)
 
 
 # ------------------------------------------------------------------------- geometry
-def base_spec(stackup: list[dict], vias: list[dict], supply_v: float, max_cells: int | None) -> dict:
+def base_spec(stackup: list[dict], vias: list[dict], supply_v: float, max_cells: int | None,
+              max_ir_iterations: int | None = None) -> dict:
     iface = json.loads(IFACE.read_text())
     pads_by = {n["whole_block_pin"]: n["boundary_pad"] for n in iface["whole_block_nets"]
                if n.get("boundary_pad")}
@@ -235,6 +275,8 @@ def base_spec(stackup: list[dict], vias: list[dict], supply_v: float, max_cells:
     s = {"power_nets": list(NETS), "stackup": stackup, "vias": vias, "pads": pads}
     if max_cells is not None:
         s["max_decomposition_cells"] = max_cells
+    if max_ir_iterations is not None:
+        s["max_ir_iterations"] = max_ir_iterations
     return s
 
 
@@ -294,6 +336,136 @@ def build_loads(spec: dict, resp: dict, cur: dict, window: str, placement: str,
     return model, inst
 
 
+class _Grid:
+    """Cell index over ``(x, y)`` points for nearest-node queries: the exact
+    nearest point and its first index on a tie (the solver's extraction
+    order), found by expanding square rings until the ring radius bounds the
+    best distance found."""
+
+    def __init__(self, pts: list[tuple], cell: float = 5.0):
+        self.cell, self.pts = cell, pts
+        self.bucket = {}
+        for j, p in enumerate(pts):
+            self.bucket.setdefault((int(p[0] // cell), int(p[1] // cell)), []).append((j, p))
+
+    def nearest(self, x: float, y: float) -> tuple[float, int]:
+        cx, cy = int(x // self.cell), int(y // self.cell)
+        best, ring = None, 0
+        while True:
+            for dx in range(-ring, ring + 1):
+                for dy in ({-ring, ring} if abs(dx) != ring else range(-ring, ring + 1)):
+                    for j, p in self.bucket.get((cx + dx, cy + dy), ()):
+                        d = math.hypot(x - p[0], y - p[1])
+                        if best is None or (d, j) < best:
+                            best = (d, j)
+            if best is not None and best[0] <= ring * self.cell:
+                return best
+            ring += 1
+            if ring > 1000:
+                raise ValueError("no extracted node near the instance")
+
+
+def snap_resolution(resp: dict, rows: list[dict]) -> dict:
+    """How far each placed instance is from the nearest extracted node of its
+    supply and return nets -- the coarseness ``klt power``'s snap-to-nearest
+    model adds to the DEF positions (a row rail is one resistor with two end
+    nodes, so a cell mid-row attaches to an end). Read off the solver's own
+    ``networks[]``; a digital instance far from any node would mean the
+    placement or the transform is wrong."""
+    nodes = _net_nodes(resp)
+    out = {}
+    for net in ("vdd", "vss"):
+        pts = nodes.get(net, [])
+        grid = _Grid(pts)
+        dists, shared = [], Counter()
+        for r in rows:
+            if (net == "vdd" and r["supply_net"] != "vdd") or (net == "vss" and r["ground_net"] != "vss"):
+                continue
+            d, j = grid.nearest(r["x_um"], r["y_um"])
+            x, y, isl, _ = pts[j]
+            dists.append(d)
+            shared[(isl, x, y)] += 1
+        dists.sort()
+        busiest = shared.most_common(1)[0] if shared else None
+        out[net] = {"instances": len(dists), "max_um": round(dists[-1], 3), "median_um": round(dists[len(dists) // 2], 3),
+                    "over_5um": sum(d > 5.0 for d in dists), "over_20um": sum(d > 20.0 for d in dists),
+                    "distinct_nodes": len(shared),
+                    "busiest_node": {"island_id": busiest[0][0], "x_um": busiest[0][1], "y_um": busiest[0][2],
+                                     "instances": busiest[1]} if busiest else None,
+                    "islands": dict(Counter(k[0] for k in shared))}
+    return out
+
+
+def _net_nodes(resp: dict) -> dict:
+    """Per net, its extracted nodes in ``networks[]`` order: (x, y, island_id, id)."""
+    nodes = {}
+    for n in resp["networks"]:
+        for isl in n["islands"]:
+            for v in isl["nodes"]:
+                nodes.setdefault(n["net"], []).append((v["x_um"], v["y_um"], isl["island_id"], v["id"]))
+    return nodes
+
+
+def injection_check(resp: dict, instances: list[dict]) -> dict:
+    """Where the placed current landed against where each position snaps to.
+
+    Re-derives the solver's snap (nearest node per net, first in extraction
+    order on a tie) for every instance of the current model and compares the
+    sum per CO-LOCATED node cluster (nodes of one island within 0.1 um of each
+    other: a met2 landing pad and the met3 node its via reaches) with the
+    solved ``injected_current_a``. Per node the solver's exact integer geometry
+    can pick either of two nodes 0.02 um apart; per cluster the two must agree.
+    A digital instance that landed on a pad-less island shows up as
+    ``unsolved_current_a``; one far from any node as a large snap distance."""
+    nodes = _net_nodes(resp)
+    solved = {}
+    for n in resp["ir_drop_map"]["nets"]:
+        for isl in n["islands"]:
+            if isl["solved"]:
+                solved[(n["net"], isl["island_id"])] = {v["id"]: v["injected_current_a"] for v in isl["nodes"]}
+    out = {"unsolved_current_a": resp["ir_drop_map"]["unsolved_current_a"], "nets": {}}
+    for net in sorted({i["supply_net"] for i in instances} | {i["ground_net"] for i in instances}):
+        pts = nodes.get(net, [])
+        grid = _Grid(pts)
+        sign = -1.0 if any(i["supply_net"] == net for i in instances) else 1.0
+        expected, got = {}, {}
+        for i in instances:
+            if net not in (i["supply_net"], i["ground_net"]):
+                continue
+            _, j = grid.nearest(i["x_um"], i["y_um"])
+            expected[(pts[j][2], pts[j][3])] = expected.get((pts[j][2], pts[j][3]), 0.0) + i["current_a"]
+        for (n, isl), inj in solved.items():
+            if n == net:
+                got.update({(isl, k): sign * v for k, v in inj.items() if v})
+        # cluster co-located nodes of one island (nodes within 0.1 um: a met2
+        # landing pad and the met3 node its via reaches); indexed by 0.1 um cell
+        cluster, clusters = {}, {}
+        for p in pts:
+            cell = (int(p[0] / 0.1), int(p[1] / 0.1))
+            near = clusters.setdefault(p[2], {})
+            hit = next((c for dx in (-1, 0, 1) for dy in (-1, 0, 1)
+                        for c in near.get((cell[0] + dx, cell[1] + dy), ()) if math.hypot(c[0] - p[0], c[1] - p[1]) <= 0.1), None)
+            if hit is None:
+                hit = (p[0], p[1])
+                near.setdefault(cell, []).append(hit)
+            cluster[(p[2], p[3])] = (p[2], hit[0], hit[1])
+        exp_c, got_c = {}, {}
+        for (isl, nid), v in expected.items():
+            exp_c[cluster[(isl, nid)]] = exp_c.get(cluster[(isl, nid)], 0.0) + v
+        for (isl, nid), v in got.items():
+            got_c[cluster[(isl, nid)]] = got_c.get(cluster[(isl, nid)], 0.0) + v
+        keys = set(exp_c) | set(got_c)
+        diffs = {k: abs(exp_c.get(k, 0.0) - got_c.get(k, 0.0)) for k in keys}
+        total = sum(exp_c.values())
+        l1 = sum(diffs.values())
+        worst = max(diffs, key=diffs.get) if diffs else None
+        out["nets"][net] = {"instance_current_a": total, "solver_injection_a": sum(got_c.values()),
+                            "clusters": len(keys), "clusters_matching": sum(d <= 1e-9 for d in diffs.values()),
+                            "max_cluster_difference_a": diffs[worst] if worst else 0.0,
+                            "l1_difference_a": l1, "l1_fraction_of_instance_current": l1 / total if total else 0.0}
+    return out
+
+
 # ------------------------------------------------------------------------------ klt
 def klt_power(spec_path: Path, gds: Path = GDS) -> dict:
     out = subprocess.run(["klt", "power", str(gds), str(spec_path), "--top", "trng_whole",
@@ -305,23 +477,28 @@ def klt_power(spec_path: Path, gds: Path = GDS) -> dict:
     return json.loads(out.stdout)
 
 
-def reconcile(resp: dict, cur: dict, window: str) -> dict:
-    """Per-rail: the current the solver attached vs. the measured one; the
-    ground return attached to ``vss`` vs. the measured ``i(Vvss)``."""
+def reconcile(resp: dict, cur: dict, window: str, digital_a: float = 0.0) -> dict:
+    """Per-rail: the current the solver attached vs. the measured one (plus
+    the ESTIMATED digital current on ``vdd``, kept separate); the ground
+    return attached to ``vss`` vs. the measured ``i(Vvss)``."""
     nets = {n["net"]: n for n in resp["ir_drop_map"]["nets"]}
     out = {"rails": {}, "vss": {}}
     for r in NETS:
         attached = nets[r]["current_a"]
         measured = cur[f"vss_w2_return_a"] if r == "vss" and window == "w2" else cur[f"{r}_{window}_a"] if r != "vss" else None
-        out["rails"][r] = {"attached_a": attached, "measured_a": measured,
-                           "attached_minus_measured_a": None if measured is None else attached - measured}
+        digital = digital_a if r in ("vdd", "vss") else 0.0
+        out["rails"][r] = {"attached_a": attached, "measured_a": measured, "digital_estimate_a": digital,
+                           "expected_a": (measured if measured is not None else 0.0) + digital,
+                           "attached_minus_measured_a": None if measured is None else attached - measured - digital}
     ring_sum = sum(cur[f"vddr{k}_{window}_a"] for k in (1, 2, 3, 4))
     ring_sum_w2 = sum(cur[f"vddr{k}_w2_a"] for k in (1, 2, 3, 4))
     out["vss"] = {"attached_a": nets["vss"]["current_a"],
-                  "expected_return_a": cur[f"vdd_{window}_a"] + ring_sum,
+                  "expected_return_a": cur[f"vdd_{window}_a"] + ring_sum + digital_a,
                   "measured_return_w2_a": cur["vss_w2_return_a"],
                   "measured_minus_rail_sum_w2_a": cur["vss_w2_return_a"] - (cur["vdd_w2_a"] + ring_sum_w2),
-                  "note": "attached/expected use the load window; the measured return exists for W2 only"}
+                  "digital_estimate_a": digital_a,
+                  "note": "attached/expected use the load window; the measured return exists for W2 only; "
+                          "the digital estimate enters vdd and the vss return only"}
     return out
 
 
@@ -502,8 +679,16 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--window", choices=("w1", "w2"), default="w1",
                     help="w1 = rings enabled, reset held, clock stopped; w2 = the 100 ns program")
     ap.add_argument("--sampler-placement", choices=("distributed", "port"), default="distributed")
+    ap.add_argument("--digital-loads", type=Path,
+                    help="digital-loads.py output (per-instance ESTIMATE currents at DEF positions)")
+    ap.add_argument("--digital-mode", choices=DIGITAL_MODES, default="leakage",
+                    help="leakage = the W1-consistent static digital load; leakage+switching adds the period's "
+                         "time-averaged switching as a labelled superposition bound")
     ap.add_argument("--stack", choices=("met1-5", "full", "both"), default="met1-5")
     ap.add_argument("--max-decomposition-cells", type=int, default=200000)
+    ap.add_argument("--max-ir-iterations", type=int, default=4000,
+                    help="IR solve iteration cap per island (spec max_ir_iterations; an island that runs out is "
+                         "reported not_converged)")
     ap.add_argument("--lef", help="sky130_fd_sc_hd__nom.tlef to read DCCURRENTDENSITY from")
     ap.add_argument("--no-em", action="store_true", help="declare no EM limits (verdict stays not_checked)")
     ap.add_argument("--measured", type=Path, default=MEASURED)
@@ -521,6 +706,14 @@ def main(argv: list[str]) -> int:
     row = select_point(table, a.point, a.window)
     cur = validate_load_row(row)
     supply_v = _finite(row.get("vdd_v"), "vdd_v")
+    digital = None
+    if a.digital_loads is not None:
+        digital_bytes = a.digital_loads.read_bytes()
+        digital_doc = json.loads(digital_bytes)
+        digital_rows = digital_load_rows(digital_doc, a.digital_mode, row["point"])
+        digital = {"rows": digital_rows, "sha256": sha256_bytes(digital_bytes), "doc": digital_doc}
+    if a.max_ir_iterations < 1:
+        ap.error("--max-ir-iterations must be positive")
     lef = None if a.no_em else resolve_lef(a.lef)
     limits = {} if lef is None else parse_em_limits(lef)
     stacks = {}
@@ -532,14 +725,19 @@ def main(argv: list[str]) -> int:
     for name, (stack, vias) in stacks.items():
         max_cells = a.max_decomposition_cells if name == "full" else None
         lef_sha = None if lef is None else sha256_file(lef)
-        s0 = base_spec([dict(x) for x in stack], [dict(x) for x in vias], supply_v, max_cells)
+        s0 = base_spec([dict(x) for x in stack], [dict(x) for x in vias], supply_v, max_cells, a.max_ir_iterations)
         unchecked = apply_em(s0["stackup"], s0["vias"], limits, lef_sha) if lef is not None \
             else [r["name"] for r in (*stack, *vias)]
         suffix = "" if name == "met1-5" else ".full-stack"
         pads_case = "pads-only" + (suffix or ".measured")
         placement = ".port" if a.sampler_placement == "port" else ""
         window = ".w2" if a.window == "w2" else ""
-        loads_case = f"measured-loads{placement}{window}{suffix}"
+        digital_suffix = ""
+        if digital is not None:
+            if a.window != "w1" or a.sampler_placement != "distributed":
+                raise SystemExit("digital loads are placed on the W1 distributed case only")
+            digital_suffix = ".digital-leakage" + ("-switching" if a.digital_mode == "leakage+switching" else "")
+        loads_case = f"measured-loads{placement}{window}{digital_suffix}{suffix}"
         # 1. pads only: degenerate check (every strapped island at its pad voltage, zero droop)
         r0, f0, pads_response_sha = run_case(outdir, pads_case, s0, keep_response=not a.no_response)
         base = {"load_case": {"point": row["point"], "source": row["source"], "window": a.window,
@@ -547,7 +745,8 @@ def main(argv: list[str]) -> int:
                 "stack_scope": name, "partial": True,
                 "scope_limit": ("li1/mcon omitted: cell-internal straps not in the network; met1-met5 grid only"
                                 if name == "met1-5" else
-                                "li1/mcon declared; no via cut counting, no device bodies, no R/C of the transistors")}
+                                "li1/mcon declared; no via cut counting, no device bodies, no R/C of the transistors"),
+                "max_ir_iterations": a.max_ir_iterations}
         summaries[pads_case] = summarize(pads_case, r0, f0, pads_response_sha, base)
         (outdir / f"summary.{pads_case}.json").write_text(json.dumps(summaries[pads_case], indent=2) + "\n")
         print(json.dumps({"case": pads_case, "islands": r0["island_count"],
@@ -555,12 +754,20 @@ def main(argv: list[str]) -> int:
                           "nodes": r0["node_count"]}), flush=True)
         if a.pads_only:
             continue
-        # 2. measured loads
+        # 2. measured loads (+ optional estimated digital loads)
         model, inst = build_loads(s0, r0, cur, a.window, a.sampler_placement)
+        if digital is not None:
+            names = {i["name"] for i in inst}
+            clash = sorted(names & {r["name"] for r in digital["rows"]})
+            if clash:
+                raise SystemExit(f"digital load names collide with the analog instances: {clash[:5]}")
+            inst = inst + digital["rows"]
+            model = {"supply_net": "vdd", "ground_net": "vss", "instances": inst}
         s1 = json.loads(json.dumps(s0))
         s1["current_model"] = model
         r1, f1, loads_response_sha = run_case(outdir, loads_case, s1, keep_response=not a.no_response)
-        rec = reconcile(r1, cur, a.window)
+        digital_a = sum(r["current_a"] for r in digital["rows"]) if digital is not None else 0.0
+        rec = reconcile(r1, cur, a.window, digital_a)
         isl = dict((f"{n}:{i['island_id']}", i) for n, i in solved_islands(r1))
         nets = {n["net"]: n for n in r1["networks"]}
         checks = {}
@@ -573,22 +780,67 @@ def main(argv: list[str]) -> int:
                            "path": path_ir_check(ni, si, pad["node_id"], si["worst_case_node_id"]),
                            "pad_current_a": si.get("pad_current_a"), "residual": si.get("residual"),
                            "iterations": si.get("iterations")}
+        if digital is None:
+            digital_block = {"modelled": False, "current_a": None,
+                             "reason": "no transistor-level digital current exists: the coupled deck's gate model "
+                                       "has no supply connection (adc_bridge input current 0 A, dac_bridge driver "
+                                       "charge 0 C); the W2 - W1 delta is the sampler's own duty/clock dependence"}
+        else:
+            doc, mode = digital["doc"], a.digital_mode
+            snap = snap_resolution(r1, digital["rows"])
+            far = max(snap[net]["max_um"] for net in ("vdd", "vss"))
+            if far > 25.0:
+                raise SystemExit(f"digital instance {far:.1f} um from its nearest supply/return node: the DEF -> "
+                                 "whole-block placement or the VPWR/VGND mapping is wrong")
+            if r1["ir_drop_map"]["unsolved_current_a"] not in (0, 0.0, None):
+                raise SystemExit(f"{r1['ir_drop_map']['unsolved_current_a']} A of digital current landed on a pad-less "
+                                 "island: the placement is wrong")
+            injection = injection_check(r1, inst)
+            stray = max(injection["nets"][net]["l1_fraction_of_instance_current"] for net in ("vdd", "vss"))
+            if stray > 0.01:
+                raise SystemExit(f"{stray:.1%} of the placed current did not land where the positions snap to: the "
+                                 "placement is wrong")
+            digital_block = {
+                "modelled": True, "mode": mode, "measured": False, "enters_measured_sum": False,
+                "level": doc["level"], "source": {"path": str(a.digital_loads.resolve().relative_to(REPO))
+                                                   if a.digital_loads.resolve().is_relative_to(REPO) else a.digital_loads.name,
+                                                   "sha256": digital["sha256"]},
+                "point": doc["point"], "view": doc["view"], "correspondence": doc["correspondence"],
+                "supply_mapping": doc["supply_mapping"], "placement": doc["placement"],
+                "instances": doc["instances"], "instance_count": len(digital["rows"]),
+                "current_a": digital_a, "leakage_a": doc["totals_a"]["leakage"],
+                "switching_a": doc["totals_a"]["switching"] if mode == "leakage+switching" else 0.0,
+                "switching_window": doc["switching"]["window_ns"], "switching_period_ns": doc["switching"]["period_ns"],
+                "instance_current_range_a": [min(r["current_a"] for r in digital["rows"]),
+                                             max(r["current_a"] for r in digital["rows"])],
+                "bbox_whole_um": doc["placement"]["bbox_whole_um"],
+                "snap_resolution": snap, "injection_check": injection,
+                "fraction_of_vdd_attached": digital_a / rec["rails"]["vdd"]["attached_a"],
+                "reason": "per-instance Liberty ESTIMATE at the mapped view placed at DEF positions; the W1 clock is "
+                          "stopped, so leakage is the consistent W1 digital load"
+                          + (" and the switching term is the period's time-averaged superposition bound"
+                             if mode == "leakage+switching" else "")}
         extra = base | {
             "load_case": {"point": row["point"], "source": row["source"], "process": row["process"],
                           "temperature_c": row["temperature_c"], "supply_v": supply_v, "window": a.window,
-                          "window_definition": table["windows"][a.window], "status": "measured loads, no digital load",
+                          "window_definition": table["windows"][a.window],
+                          "status": "measured analog loads" + (" + ESTIMATED digital loads" if digital is not None else ", no digital load"),
                           "report_sha256": row["report_sha256"], "netlist_sha256": row["netlist_sha256"],
                           "remote_job_id": row["remote_job_id"], "record_id": table["record_id"]},
             "measured_table": measured_table,
-            "loads": {"instances": inst, "sampler_placement": a.sampler_placement,
+            # The analog instances are listed here; the digital rows (one per
+            # routed instance) live in the spec the solver read, which the
+            # record checks against digital-loads.json row by row.
+            "loads": {"instances": inst[:len(inst) - (len(digital["rows"]) if digital is not None else 0)],
+                      "sampler_placement": a.sampler_placement,
                       "ring_total_a": sum(cur[f"vddr{k}_{a.window}_a"] for k in (1, 2, 3, 4)),
                       "sampler_vdd_a": cur[f"vdd_{a.window}_a"],
-                      "digital": {"modelled": False, "current_a": None,
-                                  "reason": "no transistor-level digital current exists: the coupled deck's gate model "
-                                            "has no supply connection (adc_bridge input current 0 A, dac_bridge driver "
-                                            "charge 0 C); the W2 - W1 delta is the sampler's own duty/clock dependence"},
+                      "analog_instance_count": len(inst) - (len(digital["rows"]) if digital is not None else 0),
+                      "digital": digital_block,
                       "ground_return": "every instance returns its current to vss"},
             "reconciliation": rec, "independent_checks": checks,
+            "injection_check": injection_check(r1, inst),
+            "unsolved_current_a": r1["ir_drop_map"]["unsolved_current_a"],
             "em_limits": None if lef is None else {
                 "sha256": lef_sha, **lef_provenance(lef), "limits": limits,
                 "conversion": "mA/um -> A/um and mA per via -> A, x 1e-3",

@@ -148,6 +148,7 @@
       "voltage_v": 0.0
     }
   ],
+  "max_ir_iterations": 4000,
   "current_model": {
     "supply_net": "vdd",
     "ground_net": "vss",

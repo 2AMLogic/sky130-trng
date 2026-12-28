@@ -5,10 +5,11 @@
   "top": "trng_whole",
   "spec": {
     "path": "spec.measured-loads.json",
-    "sha256": "891d5b464e9d5716017da21781ecd82634a81caee81768f6471aec393d115239"
+    "sha256": "b6a54cce6a223e2739f299869d2c0dc082dc43649e5c2fb632828183f635821e"
   },
+  "response_sha256": "870d1c6a4aa738802938de858d3ec3e159c4dcb695dba36596b10e2be869f021",
   "max_decomposition_cells": 4096,
-  "klt_version": "0.10.13.dev1+ga53d10ccab03",
+  "klt_version": "0.10.15.dev183+ge5995b9c21b3",
   "klayout_version": "0.30.14",
   "input_content_hash": "sha256:6738c0eb87057caf19bc6b14420a390dcce437f2a218aaf2199db4f420df6ff5",
   "node_count": 11748,
@@ -309,7 +310,7 @@
       "current_a": 0.000237943,
       "solved_island_count": 1,
       "unsolved_island_count": 12,
-      "worst_case_droop_mv": 21.200029027,
+      "worst_case_droop_mv": 21.200029026,
       "worst_case_node": {
         "net": "vdd",
         "island_id": "vdd#0",
@@ -318,20 +319,20 @@
         "x_um": 304.0225,
         "y_um": 274.42,
         "voltage_v": 1.958799971,
-        "droop_mv": 21.200029027
+        "droop_mv": 21.200029026
       },
       "islands": [
         {
           "island_id": "vdd#0",
           "solved": true,
           "unsolved_reason": null,
-          "worst_case_droop_mv": 21.200029027,
+          "worst_case_droop_mv": 21.200029026,
           "worst_case_node_id": "n761",
           "current_a": 0.000237943,
           "pad_current_a": 0.000237943,
           "instance_count": 16,
-          "iterations": 2877,
-          "residual": 1.338375563578683e-09
+          "iterations": 54,
+          "residual": 5.1641488814519646e-11
         },
         {
           "island_id": "vdd#1",
@@ -507,8 +508,8 @@
           "current_a": 2.27989e-05,
           "pad_current_a": 2.27989e-05,
           "instance_count": 1,
-          "iterations": 756,
-          "residual": 3.026221303885881e-11
+          "iterations": 0,
+          "residual": 1.7319280475527756e-12
         }
       ]
     },
@@ -540,8 +541,8 @@
           "current_a": 2.40065e-05,
           "pad_current_a": 2.40065e-05,
           "instance_count": 1,
-          "iterations": 747,
-          "residual": 2.9308736299595804e-11
+          "iterations": 0,
+          "residual": 1.9677969333307145e-12
         }
       ]
     },
@@ -573,8 +574,8 @@
           "current_a": 2.52131e-05,
           "pad_current_a": 2.52131e-05,
           "instance_count": 1,
-          "iterations": 761,
-          "residual": 2.151386583842048e-11
+          "iterations": 0,
+          "residual": 2.0108329115718835e-12
         }
       ]
     },
@@ -606,8 +607,8 @@
           "current_a": 2.64171e-05,
           "pad_current_a": 2.64171e-05,
           "instance_count": 1,
-          "iterations": 747,
-          "residual": 2.5118577369082065e-11
+          "iterations": 0,
+          "residual": 2.048686943701152e-12
         }
       ]
     },
@@ -639,8 +640,8 @@
           "current_a": 0.0003363786,
           "pad_current_a": -0.0003363786,
           "instance_count": 20,
-          "iterations": 7767,
-          "residual": 6.786351482961525e-09
+          "iterations": 257,
+          "residual": 6.24703831883234e-10
         }
       ]
     }
@@ -650,6 +651,9 @@
     "checked_edge_count": 19199,
     "unchecked_edge_count": 1092,
     "fail_count": 0,
+    "unchecked_reasons": {
+      "unavailable_branch_current": 1092
+    },
     "worst_case": {
       "net": "vdd",
       "island_id": "vdd#0",
@@ -986,7 +990,7 @@
     "supply_v": 1.98,
     "window": "w1",
     "window_definition": "rings enabled, rst_n low, clk not started (50-250 ns)",
-    "status": "measured loads, no digital load",
+    "status": "measured analog loads, no digital load",
     "report_sha256": "468bd0129b926257e021ea0259e4b1886e5fc2d1b8c14ec5e8dcb4b9f746034f",
     "netlist_sha256": "fb43e87e27a6254296b517408d07caab421e9a84a23fab9d0eab6b3f8841165d",
     "remote_job_id": [
@@ -997,8 +1001,8 @@
   "stack_scope": "met1-5",
   "partial": true,
   "scope_limit": "li1/mcon omitted: cell-internal straps not in the network; met1-met5 grid only",
+  "max_ir_iterations": 4000,
   "measured_table": {
-    "path": "measured-currents.json",
     "sha256": "975104251d1b1731578ac6130f68b562fcc03a36f788cef6892f0090a87ff62c"
   },
   "loads": {
@@ -1167,6 +1171,7 @@
     "sampler_placement": "distributed",
     "ring_total_a": 9.84356e-05,
     "sampler_vdd_a": 0.000237943,
+    "analog_instance_count": 20,
     "digital": {
       "modelled": false,
       "current_a": null,
@@ -1179,31 +1184,43 @@
       "vdd": {
         "attached_a": 0.000237943,
         "measured_a": 0.000237943,
+        "digital_estimate_a": 0.0,
+        "expected_a": 0.000237943,
         "attached_minus_measured_a": 0.0
       },
       "vddr1": {
         "attached_a": 2.27989e-05,
         "measured_a": 2.27989e-05,
+        "digital_estimate_a": 0.0,
+        "expected_a": 2.27989e-05,
         "attached_minus_measured_a": 0.0
       },
       "vddr2": {
         "attached_a": 2.40065e-05,
         "measured_a": 2.40065e-05,
+        "digital_estimate_a": 0.0,
+        "expected_a": 2.40065e-05,
         "attached_minus_measured_a": 0.0
       },
       "vddr3": {
         "attached_a": 2.52131e-05,
         "measured_a": 2.52131e-05,
+        "digital_estimate_a": 0.0,
+        "expected_a": 2.52131e-05,
         "attached_minus_measured_a": 0.0
       },
       "vddr4": {
         "attached_a": 2.64171e-05,
         "measured_a": 2.64171e-05,
+        "digital_estimate_a": 0.0,
+        "expected_a": 2.64171e-05,
         "attached_minus_measured_a": 0.0
       },
       "vss": {
         "attached_a": 0.0003363786,
         "measured_a": null,
+        "digital_estimate_a": 0.0,
+        "expected_a": 0.0,
         "attached_minus_measured_a": null
       }
     },
@@ -1212,7 +1229,8 @@
       "expected_return_a": 0.0003363786,
       "measured_return_w2_a": 0.000185111,
       "measured_minus_rail_sum_w2_a": -2.299999999971162e-09,
-      "note": "attached/expected use the load window; the measured return exists for W2 only"
+      "digital_estimate_a": 0.0,
+      "note": "attached/expected use the load window; the measured return exists for W2 only; the digital estimate enters vdd and the vss return only"
     }
   },
   "independent_checks": {
@@ -1222,13 +1240,13 @@
         "pad_node": "n2979",
         "target_node": "n761",
         "edges": 297,
-        "sum_ir_v": 0.021200029080392188,
+        "sum_ir_v": 0.021200029035489478,
         "delta_v": 0.021200029000000065,
-        "difference_v": -8.039212351373948e-11
+        "difference_v": -3.548941349129642e-11
       },
       "pad_current_a": 0.000237943,
-      "residual": 1.338375563578683e-09,
-      "iterations": 2877
+      "residual": 5.1641488814519646e-11,
+      "iterations": 54
     },
     "vddr1": {
       "kcl_max_residual_a": 0.0,
@@ -1241,8 +1259,8 @@
         "difference_v": 1.1413841383535808e-10
       },
       "pad_current_a": 2.27989e-05,
-      "residual": 3.026221303885881e-11,
-      "iterations": 756
+      "residual": 1.7319280475527756e-12,
+      "iterations": 0
     },
     "vddr2": {
       "kcl_max_residual_a": 0.0,
@@ -1255,8 +1273,8 @@
         "difference_v": 1.535973414971449e-10
       },
       "pad_current_a": 2.40065e-05,
-      "residual": 2.9308736299595804e-11,
-      "iterations": 747
+      "residual": 1.9677969333307145e-12,
+      "iterations": 0
     },
     "vddr3": {
       "kcl_max_residual_a": 0.0,
@@ -1269,8 +1287,8 @@
         "difference_v": 1.4716866473304252e-10
       },
       "pad_current_a": 2.52131e-05,
-      "residual": 2.151386583842048e-11,
-      "iterations": 761
+      "residual": 2.0108329115718835e-12,
+      "iterations": 0
     },
     "vddr4": {
       "kcl_max_residual_a": 0.0,
@@ -1283,8 +1301,8 @@
         "difference_v": -4.8919270414019e-10
       },
       "pad_current_a": 2.64171e-05,
-      "residual": 2.5118577369082065e-11,
-      "iterations": 747
+      "residual": 2.048686943701152e-12,
+      "iterations": 0
     },
     "vss": {
       "kcl_max_residual_a": 1.0000000095567244e-12,
@@ -1292,18 +1310,78 @@
         "pad_node": "n5301",
         "target_node": "n965",
         "edges": 381,
-        "sum_ir_v": -0.028018128455052964,
+        "sum_ir_v": -0.028018128418832396,
         "delta_v": -0.028018128,
-        "difference_v": 4.5505296406012086e-10
+        "difference_v": 4.188323958487228e-10
       },
       "pad_current_a": -0.0003363786,
-      "residual": 6.786351482961525e-09,
-      "iterations": 7767
+      "residual": 6.24703831883234e-10,
+      "iterations": 257
     }
   },
+  "injection_check": {
+    "unsolved_current_a": 0.0,
+    "nets": {
+      "vdd": {
+        "instance_current_a": 0.000237943,
+        "solver_injection_a": 0.000237943008,
+        "clusters": 16,
+        "clusters_matching": 16,
+        "max_cluster_difference_a": 4.999999996961645e-13,
+        "l1_difference_a": 7.999999995138632e-12,
+        "l1_fraction_of_instance_current": 3.36214975651254e-08
+      },
+      "vddr1": {
+        "instance_current_a": 2.27989e-05,
+        "solver_injection_a": 2.27989e-05,
+        "clusters": 1,
+        "clusters_matching": 1,
+        "max_cluster_difference_a": 0.0,
+        "l1_difference_a": 0.0,
+        "l1_fraction_of_instance_current": 0.0
+      },
+      "vddr2": {
+        "instance_current_a": 2.40065e-05,
+        "solver_injection_a": 2.40065e-05,
+        "clusters": 1,
+        "clusters_matching": 1,
+        "max_cluster_difference_a": 0.0,
+        "l1_difference_a": 0.0,
+        "l1_fraction_of_instance_current": 0.0
+      },
+      "vddr3": {
+        "instance_current_a": 2.52131e-05,
+        "solver_injection_a": 2.52131e-05,
+        "clusters": 1,
+        "clusters_matching": 1,
+        "max_cluster_difference_a": 0.0,
+        "l1_difference_a": 0.0,
+        "l1_fraction_of_instance_current": 0.0
+      },
+      "vddr4": {
+        "instance_current_a": 2.64171e-05,
+        "solver_injection_a": 2.64171e-05,
+        "clusters": 1,
+        "clusters_matching": 1,
+        "max_cluster_difference_a": 0.0,
+        "l1_difference_a": 0.0,
+        "l1_fraction_of_instance_current": 0.0
+      },
+      "vss": {
+        "instance_current_a": 0.0003363786,
+        "solver_injection_a": 0.000336378608,
+        "clusters": 20,
+        "clusters_matching": 20,
+        "max_cluster_difference_a": 4.999999996961645e-13,
+        "l1_difference_a": 7.999999995138632e-12,
+        "l1_fraction_of_instance_current": 2.378272575942296e-08
+      }
+    }
+  },
+  "unsolved_current_a": 0.0,
   "em_limits": {
-    "source": "libs.ref/sky130_fd_sc_hd/techlef/sky130_fd_sc_hd__nom.tlef",
     "sha256": "5de46c6f7c2cf82599b93d30a6459465f770f63c85b36182c672782219938519",
+    "source": "libs.ref/sky130_fd_sc_hd/techlef/sky130_fd_sc_hd__nom.tlef",
     "installed_open_pdks": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
     "sources_stamp": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
     "repository_open_pdks": {

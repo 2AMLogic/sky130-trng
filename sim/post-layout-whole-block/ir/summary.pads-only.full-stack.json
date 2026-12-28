@@ -5,10 +5,11 @@
   "top": "trng_whole",
   "spec": {
     "path": "spec.pads-only.full-stack.json",
-    "sha256": "a83de9af5d0ea3e3fc05232c188a82907f22a83a67a758d82c06dcdd2a3c9a4d"
+    "sha256": "aafaea3eef65aedfb67548cfd7ee5145f04b40b38aaf93911a4c92ab7003a8d2"
   },
+  "response_sha256": null,
   "max_decomposition_cells": 200000,
-  "klt_version": "0.10.13.dev1+ga53d10ccab03",
+  "klt_version": "0.10.15.dev183+ge5995b9c21b3",
   "klayout_version": "0.30.14",
   "input_content_hash": "sha256:6738c0eb87057caf19bc6b14420a390dcce437f2a218aaf2199db4f420df6ff5",
   "node_count": 390715,
@@ -362,6 +363,9 @@
     "checked_edge_count": 64900,
     "unchecked_edge_count": 404611,
     "fail_count": 0,
+    "unchecked_reasons": {
+      "missing_current_limit": 404611
+    },
     "worst_case": {
       "net": "vdd",
       "island_id": "vdd#0",
@@ -697,5 +701,6 @@
   },
   "stack_scope": "full",
   "partial": true,
-  "scope_limit": "li1/mcon declared; no via cut counting, no device bodies, no R/C of the transistors"
+  "scope_limit": "li1/mcon declared; no via cut counting, no device bodies, no R/C of the transistors",
+  "max_ir_iterations": 4000
 }

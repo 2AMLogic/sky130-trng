@@ -147,5 +147,6 @@
       "y_um": 332.0,
       "voltage_v": 0.0
     }
-  ]
+  ],
+  "max_ir_iterations": 4000
 }
