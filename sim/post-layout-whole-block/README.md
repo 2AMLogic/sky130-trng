@@ -105,7 +105,7 @@ corner (VIH(1.62 V) = 1.05 V accepts it); the supply sources carry the corner.
 
 ## Static IR (`klt power`) and whole-block active power: measured loads (#308)
 
-The [current digital-load and full-stack record](records/20261228-111010-0ed194c7.md) reports
+The [current digital-load and full-stack record](records/20261228-115827-c9944d9d.md) reports
 EM coverage for each solve. In each of the three converged full-stack cases, the solver
 checked all 44 609 mcon edges against 0.36 mA per via at 90 °C and skipped 404 611 li1
 edges because the LEF gives no li1 limit. A bounded solve can also skip edges whose

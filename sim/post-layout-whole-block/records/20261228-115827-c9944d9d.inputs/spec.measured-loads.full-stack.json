@@ -1,0 +1,337 @@
+{
+  "power_nets": [
+    "vdd",
+    "vddr1",
+    "vddr2",
+    "vddr3",
+    "vddr4",
+    "vss"
+  ],
+  "stackup": [
+    {
+      "name": "li1",
+      "layer": "67/20",
+      "label_layer": "67/5",
+      "sheet_resistance_ohm_per_sq": 12.8
+    },
+    {
+      "name": "met1",
+      "layer": "68/20",
+      "label_layer": "68/5",
+      "sheet_resistance_ohm_per_sq": 0.125,
+      "current_limit_a_per_um": 0.0028,
+      "current_limit_source": "sky130_fd_sc_hd__nom.tlef sha256 5de46c6f7c2cf825 met1 DCCURRENTDENSITY AVERAGE 2.8 mA/um (Iavg_max at Tj = 90.0 C)",
+      "sheet_resistance_source": "sky130A magic tech file, extract section (sheet resistance ohm/sq; via ohm per cut)"
+    },
+    {
+      "name": "met2",
+      "layer": "69/20",
+      "label_layer": "69/5",
+      "sheet_resistance_ohm_per_sq": 0.125,
+      "current_limit_a_per_um": 0.0028,
+      "current_limit_source": "sky130_fd_sc_hd__nom.tlef sha256 5de46c6f7c2cf825 met2 DCCURRENTDENSITY AVERAGE 2.8 mA/um (Iavg_max at Tj = 90.0 C)",
+      "sheet_resistance_source": "sky130A magic tech file, extract section (sheet resistance ohm/sq; via ohm per cut)"
+    },
+    {
+      "name": "met3",
+      "layer": "70/20",
+      "label_layer": "70/5",
+      "sheet_resistance_ohm_per_sq": 0.047,
+      "current_limit_a_per_um": 0.0068,
+      "current_limit_source": "sky130_fd_sc_hd__nom.tlef sha256 5de46c6f7c2cf825 met3 DCCURRENTDENSITY AVERAGE 6.8 mA/um (Iavg_max at Tj = 90.0 C)",
+      "sheet_resistance_source": "sky130A magic tech file, extract section (sheet resistance ohm/sq; via ohm per cut)"
+    },
+    {
+      "name": "met4",
+      "layer": "71/20",
+      "label_layer": "71/5",
+      "sheet_resistance_ohm_per_sq": 0.047,
+      "current_limit_a_per_um": 0.0068,
+      "current_limit_source": "sky130_fd_sc_hd__nom.tlef sha256 5de46c6f7c2cf825 met4 DCCURRENTDENSITY AVERAGE 6.8 mA/um (Iavg_max at Tj = 90.0 C)",
+      "sheet_resistance_source": "sky130A magic tech file, extract section (sheet resistance ohm/sq; via ohm per cut)"
+    },
+    {
+      "name": "met5",
+      "layer": "72/20",
+      "label_layer": "72/5",
+      "sheet_resistance_ohm_per_sq": 0.029,
+      "current_limit_a_per_um": 0.01017,
+      "current_limit_source": "sky130_fd_sc_hd__nom.tlef sha256 5de46c6f7c2cf825 met5 DCCURRENTDENSITY AVERAGE 10.17 mA/um (Iavg_max at Tj = 90.0 C)",
+      "sheet_resistance_source": "sky130A magic tech file, extract section (sheet resistance ohm/sq; via ohm per cut)"
+    }
+  ],
+  "vias": [
+    {
+      "name": "mcon",
+      "layer": "67/44",
+      "between": [
+        "li1",
+        "met1"
+      ],
+      "resistance_ohm": 9.3,
+      "current_limit_a": 0.00035999999999999997,
+      "current_limit_source": "sky130_fd_sc_hd__nom.tlef sha256 5de46c6f7c2cf825 mcon DCCURRENTDENSITY AVERAGE 0.36 mA_per_via (Iavg_max at Tj = 90.0 C)",
+      "resistance_ohm_source": "sky130A magic tech file, extract section (sheet resistance ohm/sq; via ohm per cut)"
+    },
+    {
+      "name": "via",
+      "layer": "68/44",
+      "between": [
+        "met1",
+        "met2"
+      ],
+      "resistance_ohm": 4.5,
+      "current_limit_a": 0.00029,
+      "current_limit_source": "sky130_fd_sc_hd__nom.tlef sha256 5de46c6f7c2cf825 via DCCURRENTDENSITY AVERAGE 0.29 mA_per_via (Iavg_max at Tj = 90.0 C)",
+      "resistance_ohm_source": "sky130A magic tech file, extract section (sheet resistance ohm/sq; via ohm per cut)"
+    },
+    {
+      "name": "via2",
+      "layer": "69/44",
+      "between": [
+        "met2",
+        "met3"
+      ],
+      "resistance_ohm": 3.41,
+      "current_limit_a": 0.00048,
+      "current_limit_source": "sky130_fd_sc_hd__nom.tlef sha256 5de46c6f7c2cf825 via2 DCCURRENTDENSITY AVERAGE 0.48 mA_per_via (Iavg_max at Tj = 90.0 C)",
+      "resistance_ohm_source": "sky130A magic tech file, extract section (sheet resistance ohm/sq; via ohm per cut)"
+    },
+    {
+      "name": "via3",
+      "layer": "70/44",
+      "between": [
+        "met3",
+        "met4"
+      ],
+      "resistance_ohm": 3.41,
+      "current_limit_a": 0.00048,
+      "current_limit_source": "sky130_fd_sc_hd__nom.tlef sha256 5de46c6f7c2cf825 via3 DCCURRENTDENSITY AVERAGE 0.48 mA_per_via (Iavg_max at Tj = 90.0 C)",
+      "resistance_ohm_source": "sky130A magic tech file, extract section (sheet resistance ohm/sq; via ohm per cut)"
+    },
+    {
+      "name": "via4",
+      "layer": "71/44",
+      "between": [
+        "met4",
+        "met5"
+      ],
+      "resistance_ohm": 0.38,
+      "current_limit_a": 0.0024900000000000005,
+      "current_limit_source": "sky130_fd_sc_hd__nom.tlef sha256 5de46c6f7c2cf825 via4 DCCURRENTDENSITY AVERAGE 2.49 mA_per_via (Iavg_max at Tj = 90.0 C)",
+      "resistance_ohm_source": "sky130A magic tech file, extract section (sheet resistance ohm/sq; via ohm per cut)"
+    }
+  ],
+  "pads": [
+    {
+      "name": "pad_vdd",
+      "net": "vdd",
+      "x_um": 138.77,
+      "y_um": 332.0,
+      "voltage_v": 1.98
+    },
+    {
+      "name": "pad_vddr1",
+      "net": "vddr1",
+      "x_um": 313.77,
+      "y_um": 332.0,
+      "voltage_v": 1.98
+    },
+    {
+      "name": "pad_vddr2",
+      "net": "vddr2",
+      "x_um": 258.77,
+      "y_um": 332.0,
+      "voltage_v": 1.98
+    },
+    {
+      "name": "pad_vddr3",
+      "net": "vddr3",
+      "x_um": 196.77,
+      "y_um": 332.0,
+      "voltage_v": 1.98
+    },
+    {
+      "name": "pad_vddr4",
+      "net": "vddr4",
+      "x_um": 148.77,
+      "y_um": 332.0,
+      "voltage_v": 1.98
+    },
+    {
+      "name": "pad_vss",
+      "net": "vss",
+      "x_um": 184.77,
+      "y_um": 332.0,
+      "voltage_v": 0.0
+    }
+  ],
+  "max_decomposition_cells": 200000,
+  "max_ir_iterations": 4000,
+  "current_model": {
+    "supply_net": "vdd",
+    "ground_net": "vss",
+    "instances": [
+      {
+        "name": "ring1_w1",
+        "x_um": 309.538,
+        "y_um": 296.625,
+        "current_a": 2.27989e-05,
+        "supply_net": "vddr1",
+        "ground_net": "vss"
+      },
+      {
+        "name": "ring2_w1",
+        "x_um": 254.251,
+        "y_um": 296.628,
+        "current_a": 2.40065e-05,
+        "supply_net": "vddr2",
+        "ground_net": "vss"
+      },
+      {
+        "name": "ring3_w1",
+        "x_um": 198.664,
+        "y_um": 296.631,
+        "current_a": 2.52131e-05,
+        "supply_net": "vddr3",
+        "ground_net": "vss"
+      },
+      {
+        "name": "ring4_w1",
+        "x_um": 143.695,
+        "y_um": 296.634,
+        "current_a": 2.64171e-05,
+        "supply_net": "vddr4",
+        "ground_net": "vss"
+      },
+      {
+        "name": "sampler_w1_00",
+        "x_um": 0.52,
+        "y_um": 273.0,
+        "current_a": 1.48714375e-05,
+        "supply_net": "vdd",
+        "ground_net": "vss"
+      },
+      {
+        "name": "sampler_w1_01",
+        "x_um": 20.815,
+        "y_um": 275.64,
+        "current_a": 1.48714375e-05,
+        "supply_net": "vdd",
+        "ground_net": "vss"
+      },
+      {
+        "name": "sampler_w1_02",
+        "x_um": 44.66,
+        "y_um": 273.0,
+        "current_a": 1.48714375e-05,
+        "supply_net": "vdd",
+        "ground_net": "vss"
+      },
+      {
+        "name": "sampler_w1_03",
+        "x_um": 65.32,
+        "y_um": 272.12,
+        "current_a": 1.48714375e-05,
+        "supply_net": "vdd",
+        "ground_net": "vss"
+      },
+      {
+        "name": "sampler_w1_04",
+        "x_um": 92.305,
+        "y_um": 273.59,
+        "current_a": 1.48714375e-05,
+        "supply_net": "vdd",
+        "ground_net": "vss"
+      },
+      {
+        "name": "sampler_w1_05",
+        "x_um": 114.655,
+        "y_um": 295.805,
+        "current_a": 1.48714375e-05,
+        "supply_net": "vdd",
+        "ground_net": "vss"
+      },
+      {
+        "name": "sampler_w1_06",
+        "x_um": 126.41,
+        "y_um": 272.17,
+        "current_a": 1.48714375e-05,
+        "supply_net": "vdd",
+        "ground_net": "vss"
+      },
+      {
+        "name": "sampler_w1_07",
+        "x_um": 149.925,
+        "y_um": 272.83,
+        "current_a": 1.48714375e-05,
+        "supply_net": "vdd",
+        "ground_net": "vss"
+      },
+      {
+        "name": "sampler_w1_08",
+        "x_um": 170.975,
+        "y_um": 299.565,
+        "current_a": 1.48714375e-05,
+        "supply_net": "vdd",
+        "ground_net": "vss"
+      },
+      {
+        "name": "sampler_w1_09",
+        "x_um": 192.14,
+        "y_um": 273.0,
+        "current_a": 1.48714375e-05,
+        "supply_net": "vdd",
+        "ground_net": "vss"
+      },
+      {
+        "name": "sampler_w1_10",
+        "x_um": 212.225,
+        "y_um": 274.42,
+        "current_a": 1.48714375e-05,
+        "supply_net": "vdd",
+        "ground_net": "vss"
+      },
+      {
+        "name": "sampler_w1_11",
+        "x_um": 231.09,
+        "y_um": 272.33,
+        "current_a": 1.48714375e-05,
+        "supply_net": "vdd",
+        "ground_net": "vss"
+      },
+      {
+        "name": "sampler_w1_12",
+        "x_um": 254.94,
+        "y_um": 275.725,
+        "current_a": 1.48714375e-05,
+        "supply_net": "vdd",
+        "ground_net": "vss"
+      },
+      {
+        "name": "sampler_w1_13",
+        "x_um": 268.01,
+        "y_um": 274.42,
+        "current_a": 1.48714375e-05,
+        "supply_net": "vdd",
+        "ground_net": "vss"
+      },
+      {
+        "name": "sampler_w1_14",
+        "x_um": 286.13,
+        "y_um": 272.745,
+        "current_a": 1.48714375e-05,
+        "supply_net": "vdd",
+        "ground_net": "vss"
+      },
+      {
+        "name": "sampler_w1_15",
+        "x_um": 309.48,
+        "y_um": 272.17,
+        "current_a": 1.48714375e-05,
+        "supply_net": "vdd",
+        "ground_net": "vss"
+      }
+    ]
+  }
+}
