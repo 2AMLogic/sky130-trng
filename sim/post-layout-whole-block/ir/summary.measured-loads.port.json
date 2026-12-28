@@ -5,10 +5,11 @@
   "top": "trng_whole",
   "spec": {
     "path": "spec.measured-loads.port.json",
-    "sha256": "f1e71e920e12e7e60de8c2116dc4e9756a2f20525ecfec5efd1282ee5e8b31dc"
+    "sha256": "6e653232daa53f73167aa58621c7826de3f2ea464b06ccde4320273860514102"
   },
+  "response_sha256": null,
   "max_decomposition_cells": 4096,
-  "klt_version": "0.10.13.dev1+ga53d10ccab03",
+  "klt_version": "0.10.15.dev183+ge5995b9c21b3",
   "klayout_version": "0.30.14",
   "input_content_hash": "sha256:6738c0eb87057caf19bc6b14420a390dcce437f2a218aaf2199db4f420df6ff5",
   "node_count": 11748,
@@ -300,7 +301,7 @@
       }
     ]
   },
-  "worst_case_droop_mv": 14.602117132,
+  "worst_case_droop_mv": 14.602117134,
   "ir_drop_nets": [
     {
       "net": "vdd",
@@ -313,10 +314,10 @@
       "worst_case_node": {
         "net": "vdd",
         "island_id": "vdd#0",
-        "node_id": "n243",
+        "node_id": "n42",
         "layer": "met1",
-        "x_um": 310.4525,
-        "y_um": 272.88,
+        "x_um": -39.66,
+        "y_um": 122.4,
         "voltage_v": 1.979861238,
         "droop_mv": 0.138761666
       },
@@ -326,12 +327,12 @@
           "solved": true,
           "unsolved_reason": null,
           "worst_case_droop_mv": 0.138761666,
-          "worst_case_node_id": "n243",
+          "worst_case_node_id": "n42",
           "current_a": 0.000237943,
           "pad_current_a": 0.000237943,
           "instance_count": 1,
-          "iterations": 2595,
-          "residual": 1.1936676974122072e-11
+          "iterations": 54,
+          "residual": 2.706093225336395e-13
         },
         {
           "island_id": "vdd#1",
@@ -507,8 +508,8 @@
           "current_a": 2.27989e-05,
           "pad_current_a": 2.27989e-05,
           "instance_count": 1,
-          "iterations": 756,
-          "residual": 3.026221303885881e-11
+          "iterations": 0,
+          "residual": 1.7319280475527756e-12
         }
       ]
     },
@@ -540,8 +541,8 @@
           "current_a": 2.40065e-05,
           "pad_current_a": 2.40065e-05,
           "instance_count": 1,
-          "iterations": 747,
-          "residual": 2.9308736299595804e-11
+          "iterations": 0,
+          "residual": 1.9677969333307145e-12
         }
       ]
     },
@@ -573,8 +574,8 @@
           "current_a": 2.52131e-05,
           "pad_current_a": 2.52131e-05,
           "instance_count": 1,
-          "iterations": 761,
-          "residual": 2.151386583842048e-11
+          "iterations": 0,
+          "residual": 2.0108329115718835e-12
         }
       ]
     },
@@ -606,8 +607,8 @@
           "current_a": 2.64171e-05,
           "pad_current_a": 2.64171e-05,
           "instance_count": 1,
-          "iterations": 747,
-          "residual": 2.5118577369082065e-11
+          "iterations": 0,
+          "residual": 2.048686943701152e-12
         }
       ]
     },
@@ -618,7 +619,7 @@
       "current_a": 0.0003363786,
       "solved_island_count": 1,
       "unsolved_island_count": 0,
-      "worst_case_droop_mv": 14.602117132,
+      "worst_case_droop_mv": 14.602117134,
       "worst_case_node": {
         "net": "vss",
         "island_id": "vss#0",
@@ -627,20 +628,20 @@
         "x_um": 308.69,
         "y_um": 294.8975,
         "voltage_v": 0.014602117,
-        "droop_mv": 14.602117132
+        "droop_mv": 14.602117134
       },
       "islands": [
         {
           "island_id": "vss#0",
           "solved": true,
           "unsolved_reason": null,
-          "worst_case_droop_mv": 14.602117132,
+          "worst_case_droop_mv": 14.602117134,
           "worst_case_node_id": "n2314",
           "current_a": 0.0003363786,
           "pad_current_a": -0.0003363786,
           "instance_count": 5,
-          "iterations": 7688,
-          "residual": 2.820421959445623e-09
+          "iterations": 264,
+          "residual": 1.1362901844081994e-10
         }
       ]
     }
@@ -650,6 +651,9 @@
     "checked_edge_count": 19199,
     "unchecked_edge_count": 1092,
     "fail_count": 0,
+    "unchecked_reasons": {
+      "unavailable_branch_current": 1092
+    },
     "worst_case": {
       "net": "vss",
       "island_id": "vss#0",
@@ -986,7 +990,7 @@
     "supply_v": 1.98,
     "window": "w1",
     "window_definition": "rings enabled, rst_n low, clk not started (50-250 ns)",
-    "status": "measured loads, no digital load",
+    "status": "measured analog loads, no digital load",
     "report_sha256": "468bd0129b926257e021ea0259e4b1886e5fc2d1b8c14ec5e8dcb4b9f746034f",
     "netlist_sha256": "fb43e87e27a6254296b517408d07caab421e9a84a23fab9d0eab6b3f8841165d",
     "remote_job_id": [
@@ -997,8 +1001,8 @@
   "stack_scope": "met1-5",
   "partial": true,
   "scope_limit": "li1/mcon omitted: cell-internal straps not in the network; met1-met5 grid only",
+  "max_ir_iterations": 4000,
   "measured_table": {
-    "path": "measured-currents.json",
     "sha256": "975104251d1b1731578ac6130f68b562fcc03a36f788cef6892f0090a87ff62c"
   },
   "loads": {
@@ -1047,6 +1051,7 @@
     "sampler_placement": "port",
     "ring_total_a": 9.84356e-05,
     "sampler_vdd_a": 0.000237943,
+    "analog_instance_count": 5,
     "digital": {
       "modelled": false,
       "current_a": null,
@@ -1059,31 +1064,49 @@
       "vdd": {
         "attached_a": 0.000237943,
         "measured_a": 0.000237943,
+        "digital_estimate_a": 0.0,
+        "expected_a": 0.000237943,
+        "attached_minus_expected_a": 0.0,
         "attached_minus_measured_a": 0.0
       },
       "vddr1": {
         "attached_a": 2.27989e-05,
         "measured_a": 2.27989e-05,
+        "digital_estimate_a": 0.0,
+        "expected_a": 2.27989e-05,
+        "attached_minus_expected_a": 0.0,
         "attached_minus_measured_a": 0.0
       },
       "vddr2": {
         "attached_a": 2.40065e-05,
         "measured_a": 2.40065e-05,
+        "digital_estimate_a": 0.0,
+        "expected_a": 2.40065e-05,
+        "attached_minus_expected_a": 0.0,
         "attached_minus_measured_a": 0.0
       },
       "vddr3": {
         "attached_a": 2.52131e-05,
         "measured_a": 2.52131e-05,
+        "digital_estimate_a": 0.0,
+        "expected_a": 2.52131e-05,
+        "attached_minus_expected_a": 0.0,
         "attached_minus_measured_a": 0.0
       },
       "vddr4": {
         "attached_a": 2.64171e-05,
         "measured_a": 2.64171e-05,
+        "digital_estimate_a": 0.0,
+        "expected_a": 2.64171e-05,
+        "attached_minus_expected_a": 0.0,
         "attached_minus_measured_a": 0.0
       },
       "vss": {
         "attached_a": 0.0003363786,
         "measured_a": null,
+        "digital_estimate_a": 0.0,
+        "expected_a": 0.0003363786,
+        "attached_minus_expected_a": 0.0,
         "attached_minus_measured_a": null
       }
     },
@@ -1091,8 +1114,9 @@
       "attached_a": 0.0003363786,
       "expected_return_a": 0.0003363786,
       "measured_return_w2_a": 0.000185111,
-      "measured_minus_rail_sum_w2_a": -2.299999999971162e-09,
-      "note": "attached/expected use the load window; the measured return exists for W2 only"
+      "measured_minus_rail_sum_w2_a": -2.299999999998267e-09,
+      "digital_estimate_a": 0.0,
+      "note": "attached/expected use the load window; the measured return exists for W2 only; the digital estimate enters vdd and the vss return only"
     }
   },
   "independent_checks": {
@@ -1100,15 +1124,15 @@
       "kcl_max_residual_a": 0.0,
       "path": {
         "pad_node": "n2979",
-        "target_node": "n243",
-        "edges": 313,
+        "target_node": "n42",
+        "edges": 25,
         "sum_ir_v": 0.000138761665691068,
         "delta_v": 0.00013876199999995897,
         "difference_v": 3.3430889098142423e-10
       },
       "pad_current_a": 0.000237943,
-      "residual": 1.1936676974122072e-11,
-      "iterations": 2595
+      "residual": 2.706093225336395e-13,
+      "iterations": 54
     },
     "vddr1": {
       "kcl_max_residual_a": 0.0,
@@ -1121,8 +1145,8 @@
         "difference_v": 1.1413841383535808e-10
       },
       "pad_current_a": 2.27989e-05,
-      "residual": 3.026221303885881e-11,
-      "iterations": 756
+      "residual": 1.7319280475527756e-12,
+      "iterations": 0
     },
     "vddr2": {
       "kcl_max_residual_a": 0.0,
@@ -1135,8 +1159,8 @@
         "difference_v": 1.535973414971449e-10
       },
       "pad_current_a": 2.40065e-05,
-      "residual": 2.9308736299595804e-11,
-      "iterations": 747
+      "residual": 1.9677969333307145e-12,
+      "iterations": 0
     },
     "vddr3": {
       "kcl_max_residual_a": 0.0,
@@ -1149,8 +1173,8 @@
         "difference_v": 1.4716866473304252e-10
       },
       "pad_current_a": 2.52131e-05,
-      "residual": 2.151386583842048e-11,
-      "iterations": 761
+      "residual": 2.0108329115718835e-12,
+      "iterations": 0
     },
     "vddr4": {
       "kcl_max_residual_a": 0.0,
@@ -1163,8 +1187,8 @@
         "difference_v": -4.8919270414019e-10
       },
       "pad_current_a": 2.64171e-05,
-      "residual": 2.5118577369082065e-11,
-      "iterations": 747
+      "residual": 2.048686943701152e-12,
+      "iterations": 0
     },
     "vss": {
       "kcl_max_residual_a": 1.0000000095567244e-12,
@@ -1177,13 +1201,73 @@
         "difference_v": 1.266553441986451e-10
       },
       "pad_current_a": -0.0003363786,
-      "residual": 2.820421959445623e-09,
-      "iterations": 7688
+      "residual": 1.1362901844081994e-10,
+      "iterations": 264
     }
   },
+  "injection_check": {
+    "unsolved_current_a": 0.0,
+    "nets": {
+      "vdd": {
+        "instance_current_a": 0.000237943,
+        "solver_injection_a": 0.000237943,
+        "clusters": 1,
+        "clusters_matching": 1,
+        "max_cluster_difference_a": 0.0,
+        "l1_difference_a": 0.0,
+        "l1_fraction_of_instance_current": 0.0
+      },
+      "vddr1": {
+        "instance_current_a": 2.27989e-05,
+        "solver_injection_a": 2.27989e-05,
+        "clusters": 1,
+        "clusters_matching": 1,
+        "max_cluster_difference_a": 0.0,
+        "l1_difference_a": 0.0,
+        "l1_fraction_of_instance_current": 0.0
+      },
+      "vddr2": {
+        "instance_current_a": 2.40065e-05,
+        "solver_injection_a": 2.40065e-05,
+        "clusters": 1,
+        "clusters_matching": 1,
+        "max_cluster_difference_a": 0.0,
+        "l1_difference_a": 0.0,
+        "l1_fraction_of_instance_current": 0.0
+      },
+      "vddr3": {
+        "instance_current_a": 2.52131e-05,
+        "solver_injection_a": 2.52131e-05,
+        "clusters": 1,
+        "clusters_matching": 1,
+        "max_cluster_difference_a": 0.0,
+        "l1_difference_a": 0.0,
+        "l1_fraction_of_instance_current": 0.0
+      },
+      "vddr4": {
+        "instance_current_a": 2.64171e-05,
+        "solver_injection_a": 2.64171e-05,
+        "clusters": 1,
+        "clusters_matching": 1,
+        "max_cluster_difference_a": 0.0,
+        "l1_difference_a": 0.0,
+        "l1_fraction_of_instance_current": 0.0
+      },
+      "vss": {
+        "instance_current_a": 0.0003363786,
+        "solver_injection_a": 0.0003363786,
+        "clusters": 5,
+        "clusters_matching": 5,
+        "max_cluster_difference_a": 0.0,
+        "l1_difference_a": 0.0,
+        "l1_fraction_of_instance_current": 0.0
+      }
+    }
+  },
+  "unsolved_current_a": 0.0,
   "em_limits": {
-    "source": "libs.ref/sky130_fd_sc_hd/techlef/sky130_fd_sc_hd__nom.tlef",
     "sha256": "5de46c6f7c2cf82599b93d30a6459465f770f63c85b36182c672782219938519",
+    "source": "libs.ref/sky130_fd_sc_hd/techlef/sky130_fd_sc_hd__nom.tlef",
     "installed_open_pdks": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
     "sources_stamp": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
     "repository_open_pdks": {

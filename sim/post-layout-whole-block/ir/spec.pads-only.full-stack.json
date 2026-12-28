@@ -166,5 +166,6 @@
       "voltage_v": 0.0
     }
   ],
-  "max_decomposition_cells": 200000
+  "max_decomposition_cells": 200000,
+  "max_ir_iterations": 4000
 }

@@ -1,0 +1,499 @@
+{
+  "schema": "whole-block-measured-currents/1",
+  "record": "20261201-034131-ca14b027.json",
+  "record_id": "20261201-034131-ca14b027",
+  "record_repo_sha": "ca14b027",
+  "level": "mixed-level (analog transistor / digital gate-level), connectivity-only extract (no R/C)",
+  "provenance": {
+    "analog": "transistor",
+    "digital": "gate-level"
+  },
+  "program": {
+    "ts_ns": 100.0,
+    "t0_ns": 320.0,
+    "rst_n_release_ns": 300.0,
+    "w1_ns": [
+      50.0,
+      250.0
+    ],
+    "w2_ns": [
+      520.0,
+      7770.0
+    ],
+    "ring_enable": {
+      "delay_ns": 5.0,
+      "width_ns": 1000.0,
+      "period_ns": 2000.0,
+      "duty_w1": 1.0,
+      "duty_w2": 0.4807
+    }
+  },
+  "sign_convention": "delivered current = -i(V<rail>) in A; vss return = +i(Vvss) in A; power = supply_v * delivered current per rail, summed over the five rails",
+  "units": {
+    "current": "A",
+    "charge": "C",
+    "power": "W"
+  },
+  "windows": {
+    "w1": "rings enabled, rst_n low, clk not started (50-250 ns)",
+    "w2": "every program cycle at Ts = 100 ns, ring enable duty 48.07 % (520-7770 ns)"
+  },
+  "points": [
+    {
+      "point": "tt/-40C/1.62V",
+      "source": "grid-tt-m40C-1.62V",
+      "process": "tt",
+      "temperature_c": -40.0,
+      "vdd_v": 1.62,
+      "status": "MET",
+      "report_sha256": "3ca88c76915270ec5fc8eb8fb3f7a6ecf380318239f8118a1001b9d70047165b",
+      "netlist_sha256": "6ff2e8dbe0d6ccfb63c4e1d27dd055ed2931683ebf981bcee70b306d984d7dc0",
+      "remote_job_id": [
+        "klt-sim-c4aaada4b4b5"
+      ],
+      "currents": {
+        "vdd_w1_a": 5.9743e-05,
+        "vdd_w2_a": 3.18415e-05,
+        "vddr1_w1_a": 6.77349e-06,
+        "vddr1_w2_a": 3.26041e-06,
+        "vddr2_w1_a": 7.03889e-06,
+        "vddr2_w2_a": 3.38677e-06,
+        "vddr3_w1_a": 7.31049e-06,
+        "vddr3_w2_a": 3.51543e-06,
+        "vddr4_w1_a": 7.58282e-06,
+        "vddr4_w2_a": 3.64774e-06,
+        "vss_w2_return_a": 4.56492e-05
+      },
+      "charge_w2_c": {
+        "vdd": 2.3078e-10,
+        "vddr1": 2.36383e-11,
+        "vddr2": 2.45543e-11,
+        "vddr3": 2.54872e-11,
+        "vddr4": 2.64464e-11
+      },
+      "sum_w1_a": 8.844869e-05,
+      "sum_w2_a": 4.5651850000000006e-05,
+      "return_minus_sum_w2_a": -2.6500000000024226e-09,
+      "p_w1_w": 0.00014328687780000002,
+      "p_w2_w": 7.395599700000002e-05
+    },
+    {
+      "point": "ss/-40C/1.62V",
+      "source": "grid-ss-m40C-1.62V",
+      "process": "ss",
+      "temperature_c": -40.0,
+      "vdd_v": 1.62,
+      "status": "MET",
+      "report_sha256": "747b589b9521184a57e9789010e718e48bc97ba900f848739ecdd9ebf3510582",
+      "netlist_sha256": "f9959d0f057c3f883d475c230c276b0de73b5944e5ca669bdeed942e24007d1f",
+      "remote_job_id": [
+        "klt-sim-19b31624b9e1"
+      ],
+      "currents": {
+        "vdd_w1_a": 4.62742e-05,
+        "vdd_w2_a": 2.5027e-05,
+        "vddr1_w1_a": 5.39584e-06,
+        "vddr1_w2_a": 2.59631e-06,
+        "vddr2_w1_a": 5.59835e-06,
+        "vddr2_w2_a": 2.70308e-06,
+        "vddr3_w1_a": 5.81308e-06,
+        "vddr3_w2_a": 2.79687e-06,
+        "vddr4_w1_a": 6.02325e-06,
+        "vddr4_w2_a": 2.90308e-06,
+        "vss_w2_return_a": 3.6024e-05
+      },
+      "charge_w2_c": {
+        "vdd": 1.81382e-10,
+        "vddr1": 1.88236e-11,
+        "vddr2": 1.95974e-11,
+        "vddr3": 2.02776e-11,
+        "vddr4": 2.10475e-11
+      },
+      "sum_w1_a": 6.910472e-05,
+      "sum_w2_a": 3.602634e-05,
+      "return_minus_sum_w2_a": -2.340000000001065e-09,
+      "p_w1_w": 0.00011194964640000001,
+      "p_w2_w": 5.836267080000001e-05
+    },
+    {
+      "point": "ff/-40C/1.62V",
+      "source": "grid-ff-m40C-1.62V",
+      "process": "ff",
+      "temperature_c": -40.0,
+      "vdd_v": 1.62,
+      "status": "MET",
+      "report_sha256": "ff922fe96f97f6355b4936d6b1135fafd520b5222dd1ae443d6f8fa8980e225f",
+      "netlist_sha256": "45822f31ee87d6f4f48f99f63eb7a92fc3dce89f6b2f50f3d3fa4909e91e1b35",
+      "remote_job_id": [
+        "klt-sim-5f4f2c65148e"
+      ],
+      "currents": {
+        "vdd_w1_a": 7.602e-05,
+        "vdd_w2_a": 4.05032e-05,
+        "vddr1_w1_a": 8.50881e-06,
+        "vddr1_w2_a": 4.09861e-06,
+        "vddr2_w1_a": 8.84225e-06,
+        "vddr2_w2_a": 4.25543e-06,
+        "vddr3_w1_a": 9.17555e-06,
+        "vddr3_w2_a": 4.41162e-06,
+        "vddr4_w1_a": 9.51609e-06,
+        "vddr4_w2_a": 4.57598e-06,
+        "vss_w2_return_a": 5.78423e-05
+      },
+      "charge_w2_c": {
+        "vdd": 2.93579e-10,
+        "vddr1": 2.97152e-11,
+        "vddr2": 3.08522e-11,
+        "vddr3": 3.19842e-11,
+        "vddr4": 3.31762e-11
+      },
+      "sum_w1_a": 0.0001120627,
+      "sum_w2_a": 5.784484e-05,
+      "return_minus_sum_w2_a": -2.5400000000015037e-09,
+      "p_w1_w": 0.000181541574,
+      "p_w2_w": 9.370864080000001e-05
+    },
+    {
+      "point": "tt/27C/1.80V",
+      "source": "grid-tt-27C-1.80V",
+      "process": "tt",
+      "temperature_c": 27.0,
+      "vdd_v": 1.8,
+      "status": "MET",
+      "report_sha256": "2feaaaaebfaf7893f77b51c33abfdc05afaee1b6debc65c63455d269932cb619",
+      "netlist_sha256": "4783527500aae110a8fc0495e3d3e9f901eeba86076df2e6276d86489991a055",
+      "remote_job_id": [
+        "klt-sim-eb10483d8477"
+      ],
+      "currents": {
+        "vdd_w1_a": 0.00010965,
+        "vdd_w2_a": 5.9087e-05,
+        "vddr1_w1_a": 1.2198e-05,
+        "vddr1_w2_a": 5.86967e-06,
+        "vddr2_w1_a": 1.27809e-05,
+        "vddr2_w2_a": 6.14387e-06,
+        "vddr3_w1_a": 1.33574e-05,
+        "vddr3_w2_a": 6.41933e-06,
+        "vddr4_w1_a": 1.39348e-05,
+        "vddr4_w2_a": 6.69698e-06,
+        "vss_w2_return_a": 8.42144e-05
+      },
+      "charge_w2_c": {
+        "vdd": 4.28318e-10,
+        "vddr1": 4.25554e-11,
+        "vddr2": 4.45429e-11,
+        "vddr3": 4.65407e-11,
+        "vddr4": 4.85533e-11
+      },
+      "sum_w1_a": 0.0001619211,
+      "sum_w2_a": 8.421685e-05,
+      "return_minus_sum_w2_a": -2.4499999999952077e-09,
+      "p_w1_w": 0.00029145798,
+      "p_w2_w": 0.00015159033
+    },
+    {
+      "point": "ss/27C/1.80V",
+      "source": "grid-ss-27C-1.80V",
+      "process": "ss",
+      "temperature_c": 27.0,
+      "vdd_v": 1.8,
+      "status": "MET",
+      "report_sha256": "e00eaa6f2881b70775218877653d7667ddba5b733f9581e29ab06c6351f2c55e",
+      "netlist_sha256": "d25d3b03001da95a521ec16bb67b5454af10175a9af275d4e92e3dc08dad231a",
+      "remote_job_id": [
+        "klt-sim-71c50fc56d39"
+      ],
+      "currents": {
+        "vdd_w1_a": 8.35364e-05,
+        "vdd_w2_a": 4.46803e-05,
+        "vddr1_w1_a": 9.55093e-06,
+        "vddr1_w2_a": 4.5961e-06,
+        "vddr2_w1_a": 1.003e-05,
+        "vddr2_w2_a": 4.82406e-06,
+        "vddr3_w1_a": 1.05018e-05,
+        "vddr3_w2_a": 5.0519e-06,
+        "vddr4_w1_a": 1.09715e-05,
+        "vddr4_w2_a": 5.27733e-06,
+        "vss_w2_return_a": 6.44274e-05
+      },
+      "charge_w2_c": {
+        "vdd": 3.23851e-10,
+        "vddr1": 3.33219e-11,
+        "vddr2": 3.49746e-11,
+        "vddr3": 3.66263e-11,
+        "vddr4": 3.82608e-11
+      },
+      "sum_w1_a": 0.00012459063,
+      "sum_w2_a": 6.442969e-05,
+      "return_minus_sum_w2_a": -2.2899999999975674e-09,
+      "p_w1_w": 0.000224263134,
+      "p_w2_w": 0.00011597344199999999
+    },
+    {
+      "point": "ff/27C/1.80V",
+      "source": "grid-ff-27C-1.80V",
+      "process": "ff",
+      "temperature_c": 27.0,
+      "vdd_v": 1.8,
+      "status": "MET",
+      "report_sha256": "702030cb61d57c4e79358854b18fa5661c5a30a752d1fbacb6716b836e41179f",
+      "netlist_sha256": "477564a1f8f13f4353646a81cf043f09c11c6b821eb227e92d4c086dc5f10eef",
+      "remote_job_id": [
+        "klt-sim-d9aa18a6ac22"
+      ],
+      "currents": {
+        "vdd_w1_a": 0.000143552,
+        "vdd_w2_a": 7.63218e-05,
+        "vddr1_w1_a": 1.54882e-05,
+        "vddr1_w2_a": 7.45051e-06,
+        "vddr2_w1_a": 1.61831e-05,
+        "vddr2_w2_a": 7.77777e-06,
+        "vddr3_w1_a": 1.68671e-05,
+        "vddr3_w2_a": 8.10665e-06,
+        "vddr4_w1_a": 1.75529e-05,
+        "vddr4_w2_a": 8.43435e-06,
+        "vss_w2_return_a": 0.000108089
+      },
+      "charge_w2_c": {
+        "vdd": 5.5357e-10,
+        "vddr1": 5.40158e-11,
+        "vddr2": 5.63893e-11,
+        "vddr3": 5.87753e-11,
+        "vddr4": 6.11481e-11
+      },
+      "sum_w1_a": 0.0002096433,
+      "sum_w2_a": 0.00010809108,
+      "return_minus_sum_w2_a": -2.0799999999964293e-09,
+      "p_w1_w": 0.00037735793999999997,
+      "p_w2_w": 0.000194563944
+    },
+    {
+      "point": "tt/-40C/1.98V",
+      "source": "grid-tt-m40C-1.98V",
+      "process": "tt",
+      "temperature_c": -40.0,
+      "vdd_v": 1.98,
+      "status": "MET",
+      "report_sha256": "9043c5d877d9a6596aea9b01ea43b2f4a0c505ab7e04ce3a1c3ac56de8465d28",
+      "netlist_sha256": "1ea378e7fd09b9449d91a541a396e6efba4858546b62d59eb24b06952ce59b89",
+      "remote_job_id": [
+        "klt-sim-92eee9da4999"
+      ],
+      "currents": {
+        "vdd_w1_a": 0.00016299,
+        "vdd_w2_a": 8.75055e-05,
+        "vddr1_w1_a": 1.88662e-05,
+        "vddr1_w2_a": 9.06562e-06,
+        "vddr2_w1_a": 1.95799e-05,
+        "vddr2_w2_a": 9.40944e-06,
+        "vddr3_w1_a": 2.03117e-05,
+        "vddr3_w2_a": 9.76198e-06,
+        "vddr4_w1_a": 2.10659e-05,
+        "vddr4_w2_a": 1.01262e-05,
+        "vss_w2_return_a": 0.000125866
+      },
+      "charge_w2_c": {
+        "vdd": 6.34888e-10,
+        "vddr1": 6.5726e-11,
+        "vddr2": 6.82188e-11,
+        "vddr3": 7.07756e-11,
+        "vddr4": 7.34166e-11
+      },
+      "sum_w1_a": 0.0002428137,
+      "sum_w2_a": 0.00012586874,
+      "return_minus_sum_w2_a": -2.7400000000019423e-09,
+      "p_w1_w": 0.000480771126,
+      "p_w2_w": 0.0002492201052
+    },
+    {
+      "point": "ss/-40C/1.98V",
+      "source": "grid-ss-m40C-1.98V",
+      "process": "ss",
+      "temperature_c": -40.0,
+      "vdd_v": 1.98,
+      "status": "MET",
+      "report_sha256": "88779f8fed2644e410d317b4e377055603b7a0cddfb281763aa2c7f4ed6dc386",
+      "netlist_sha256": "467490c1cef2cca721e9cd1be9c9b827fcf6425330bd0664f1af4d1c0f00f20c",
+      "remote_job_id": [
+        "klt-sim-11b4fa51fa8b"
+      ],
+      "currents": {
+        "vdd_w1_a": 0.00013174,
+        "vdd_w2_a": 6.9561e-05,
+        "vddr1_w1_a": 1.55618e-05,
+        "vddr1_w2_a": 7.48361e-06,
+        "vddr2_w1_a": 1.60311e-05,
+        "vddr2_w2_a": 7.7112e-06,
+        "vddr3_w1_a": 1.65643e-05,
+        "vddr3_w2_a": 7.96026e-06,
+        "vddr4_w1_a": 1.71396e-05,
+        "vddr4_w2_a": 8.23962e-06,
+        "vss_w2_return_a": 0.000100953
+      },
+      "charge_w2_c": {
+        "vdd": 5.04515e-10,
+        "vddr1": 5.4257e-11,
+        "vddr2": 5.5907e-11,
+        "vddr3": 5.77124e-11,
+        "vddr4": 5.97378e-11
+      },
+      "sum_w1_a": 0.00019703680000000002,
+      "sum_w2_a": 0.00010095568999999999,
+      "return_minus_sum_w2_a": -2.6899999999984445e-09,
+      "p_w1_w": 0.00039013286400000003,
+      "p_w2_w": 0.0001998922662
+    },
+    {
+      "point": "ff/-40C/1.98V",
+      "source": "grid-ff-m40C-1.98V",
+      "process": "ff",
+      "temperature_c": -40.0,
+      "vdd_v": 1.98,
+      "status": "MET",
+      "report_sha256": "9261c3d19a0cb76c98918f84cfcb31accd2d205380584a721748a8f874c0253b",
+      "netlist_sha256": "3256c614b537930f120a1c27297e704eff022795b2b5a3ba6ec0684b2dbb69bb",
+      "remote_job_id": [
+        "klt-sim-e047cf3886af"
+      ],
+      "currents": {
+        "vdd_w1_a": 0.000206685,
+        "vdd_w2_a": 0.00010937,
+        "vddr1_w1_a": 2.31663e-05,
+        "vddr1_w2_a": 1.1135e-05,
+        "vddr2_w1_a": 2.40616e-05,
+        "vddr2_w2_a": 1.15656e-05,
+        "vddr3_w1_a": 2.49584e-05,
+        "vddr3_w2_a": 1.19879e-05,
+        "vddr4_w1_a": 2.58573e-05,
+        "vddr4_w2_a": 1.24282e-05,
+        "vss_w2_return_a": 0.000156484
+      },
+      "charge_w2_c": {
+        "vdd": 7.93545e-10,
+        "vddr1": 8.07326e-11,
+        "vddr2": 8.38487e-11,
+        "vddr3": 8.69108e-11,
+        "vddr4": 9.01051e-11
+      },
+      "sum_w1_a": 0.0003047286,
+      "sum_w2_a": 0.0001564867,
+      "return_minus_sum_w2_a": -2.699999999999144e-09,
+      "p_w1_w": 0.000603362628,
+      "p_w2_w": 0.000309843666
+    },
+    {
+      "point": "tt/125C/1.98V",
+      "source": "grid-tt-125C-1.98V",
+      "process": "tt",
+      "temperature_c": 125.0,
+      "vdd_v": 1.98,
+      "status": "MET",
+      "report_sha256": "4de4e762471a816fd3e46b394ce948cb1940737f8d385b6c3a59ab77af6b2761",
+      "netlist_sha256": "e9ae561ace40df88ec1a5a1738a4840732e659bc5ef508e1ca55f6ef3c5c0107",
+      "remote_job_id": [
+        "klt-sim-9e6c5984a099"
+      ],
+      "currents": {
+        "vdd_w1_a": 0.00018453,
+        "vdd_w2_a": 0.000100509,
+        "vddr1_w1_a": 1.83793e-05,
+        "vddr1_w2_a": 8.85263e-06,
+        "vddr2_w1_a": 1.94431e-05,
+        "vddr2_w2_a": 9.36421e-06,
+        "vddr3_w1_a": 2.04937e-05,
+        "vddr3_w2_a": 9.86414e-06,
+        "vddr4_w1_a": 2.15188e-05,
+        "vddr4_w2_a": 1.03611e-05,
+        "vss_w2_return_a": 0.000138948
+      },
+      "charge_w2_c": {
+        "vdd": 7.28658e-10,
+        "vddr1": 6.41817e-11,
+        "vddr2": 6.78906e-11,
+        "vddr3": 7.15158e-11,
+        "vddr4": 7.51178e-11
+      },
+      "sum_w1_a": 0.0002643649,
+      "sum_w2_a": 0.00013895107999999998,
+      "return_minus_sum_w2_a": -3.079999999971517e-09,
+      "p_w1_w": 0.000523442502,
+      "p_w2_w": 0.00027512313839999996
+    },
+    {
+      "point": "ss/125C/1.98V",
+      "source": "grid-ss-125C-1.98V",
+      "process": "ss",
+      "temperature_c": 125.0,
+      "vdd_v": 1.98,
+      "status": "MET",
+      "report_sha256": "854c30a34cd47c8d79ce9b4ed65911638c2009bb17beafa887f2c3160e9abfe9",
+      "netlist_sha256": "f7c4b074caa0ff96e0e1d4fd81253cc61d8b9dc660584e1adf9e95779094506d",
+      "remote_job_id": [
+        "klt-sim-05b2252fda9a"
+      ],
+      "currents": {
+        "vdd_w1_a": 0.000139834,
+        "vdd_w2_a": 7.56615e-05,
+        "vddr1_w1_a": 1.44364e-05,
+        "vddr1_w2_a": 6.94645e-06,
+        "vddr2_w1_a": 1.5336e-05,
+        "vddr2_w2_a": 7.37779e-06,
+        "vddr3_w1_a": 1.62043e-05,
+        "vddr3_w2_a": 7.79334e-06,
+        "vddr4_w1_a": 1.70508e-05,
+        "vddr4_w2_a": 8.19339e-06,
+        "vss_w2_return_a": 0.00010597
+      },
+      "charge_w2_c": {
+        "vdd": 5.48481e-10,
+        "vddr1": 5.03622e-11,
+        "vddr2": 5.34891e-11,
+        "vddr3": 5.65016e-11,
+        "vddr4": 5.94023e-11
+      },
+      "sum_w1_a": 0.0002028615,
+      "sum_w2_a": 0.00010597247,
+      "return_minus_sum_w2_a": -2.469999999996607e-09,
+      "p_w1_w": 0.00040166576999999996,
+      "p_w2_w": 0.0002098254906
+    },
+    {
+      "point": "ff/125C/1.98V",
+      "source": "grid-ff-125C-1.98V",
+      "process": "ff",
+      "temperature_c": 125.0,
+      "vdd_v": 1.98,
+      "status": "MET",
+      "report_sha256": "468bd0129b926257e021ea0259e4b1886e5fc2d1b8c14ec5e8dcb4b9f746034f",
+      "netlist_sha256": "fb43e87e27a6254296b517408d07caab421e9a84a23fab9d0eab6b3f8841165d",
+      "remote_job_id": [
+        "klt-sim-29f18b13584b"
+      ],
+      "currents": {
+        "vdd_w1_a": 0.000237943,
+        "vdd_w2_a": 0.000137291,
+        "vddr1_w1_a": 2.27989e-05,
+        "vddr1_w2_a": 1.10901e-05,
+        "vddr2_w1_a": 2.40065e-05,
+        "vddr2_w2_a": 1.16657e-05,
+        "vddr3_w1_a": 2.52131e-05,
+        "vddr3_w2_a": 1.22441e-05,
+        "vddr4_w1_a": 2.64171e-05,
+        "vddr4_w2_a": 1.28224e-05,
+        "vss_w2_return_a": 0.000185111
+      },
+      "charge_w2_c": {
+        "vdd": 9.95619e-10,
+        "vddr1": 8.04031e-11,
+        "vddr2": 8.45761e-11,
+        "vddr3": 8.87699e-11,
+        "vddr4": 9.29632e-11
+      },
+      "sum_w1_a": 0.0003363786,
+      "sum_w2_a": 0.0001851133,
+      "return_minus_sum_w2_a": -2.299999999998267e-09,
+      "p_w1_w": 0.000666029628,
+      "p_w2_w": 0.00036652433400000004
+    }
+  ]
+}
