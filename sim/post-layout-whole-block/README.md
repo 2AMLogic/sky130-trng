@@ -260,12 +260,16 @@ stack (548 of 572 `vdd` clusters on met1-met5, the rest one small-cell leakage e
 between two nodes 0.02 µm apart). EM is unchanged (`pass_partial`, 0 failures; the worst
 edges are in the analog macro's `vdd` path). The estimate is 5.6 % of the sampler's `vdd`
 current and moves the worst droop by 0.026 %: the digital half is not the grid's problem.
+The W1 ground return is derived from all five analog supply currents and the
+placed digital estimate. In each rail summary, `attached_minus_expected_a` is
+the residual against that load model. `attached_minus_measured_a` compares
+the attachment directly with the rail measurement and is null for W1 ground.
 The digital current never enters a measured sum, so O7 stays UNMET and #18 AC3 stays open.
 
 ### Reproduce measured loads
 
 Run from the repository root with the fleet artifact broker configured, the
-sky130A HD library installed and `klt` built from commit `a53d10ccab03`
+sky130A HD library installed and `klt` built from commit `e5995b9c21b3`
 (KLayout 0.30.14 for the IR solver and its Python bindings for the contact census). The collector unpacks the single report
 from each restored tarball in memory and checks its digest against #307.
 
@@ -282,8 +286,7 @@ python3 "$ir/collect-currents.py" "$block/records/$rid.json" "$out/art/$block/ru
 loads="$out/ir/measured-currents.json"
 # Per-instance ESTIMATE digital loads (iverilog + the pinned decks; the GDS check
 # runs on the klt environment's Python, the interpreter named in klt's shebang).
-python3 "$ir/digital-loads.py" --require-gds-check --out "$out/ir/digital-loads.json"
-cmp "$out/ir/digital-loads.json" "$ir/digital-loads.json"
+python3 "$ir/digital-loads.py" --require-gds-check --check "$ir/digital-loads.json" --out "$out/ir/digital-loads.json"
 digital="$out/ir/digital-loads.json"
 python3 "$ir/run-ir.py" "$out/ir" --measured "$loads"
 python3 "$ir/run-ir.py" "$out/port" --measured "$loads" --sampler-placement port --no-response
@@ -297,13 +300,14 @@ python3 "$ir/run-ir.py" "$out/ir" --measured "$loads" --stack full --no-response
 python3 "$ir/run-ir.py" "$out/ir" --measured "$loads" --stack full --no-response --digital-loads "$digital" --digital-mode leakage
 python3 "$ir/run-ir.py" "$out/ir" --measured "$loads" --stack full --no-response --digital-loads "$digital" --digital-mode leakage+switching
 python3 "$ir/island-classify.py" --ir-dir "$out/ir" --out "$out/ir/island-contacts.json"
-python3 "$ir/bridge-check.py" --out "$out/bridge-check.json"
+python3 "$ir/bridge-check.py" --out "$out/ir/bridge-check.json"
 python3 "$ir/record-308.py" --ir-dir "$out/ir" --out-dir "$out/records"
 ```
 
 Keep the record pair and its `<record-id>.inputs/` directory together. Each
 path in `artifacts` resolves from the record's directory, and `artifact_sha256`
-gives the digest of those bytes. The distributed W1 solve needs its compressed
+gives the exact digest of those bytes. Regenerated digital-load floats use the
+shared relative replay comparison across Python versions. The distributed W1 solve needs its compressed
 response. Rerunning that case with `--no-response` removes the previous response.
 The record producer matches all twelve distinct corners, report and netlist hashes,
 and ten W1/W2 rail currents per corner against #307. It checks the ground returns

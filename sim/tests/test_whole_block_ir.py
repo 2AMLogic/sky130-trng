@@ -49,6 +49,8 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 IR = REPO / "sim" / "post-layout-whole-block" / "ir"
+sys.path.insert(0, str(REPO / "sim/bin"))
+from replay_equal import replay_equal
 
 
 def _load(name: str):
@@ -275,6 +277,17 @@ class Placement(unittest.TestCase):
         self.assertIsNone(rec["rails"]["vss"]["measured_a"])
         self.assertAlmostEqual(rec["vss"]["expected_return_a"], 2.8e-4)
         self.assertAlmostEqual(rec["vss"]["measured_minus_rail_sum_w2_a"], 1.4e-4 - 1.4e-4)
+
+        # W2 has an independent ground measurement. The model still returns
+        # exactly the sum of the supply loads, even when the measurement differs.
+        cur = GOOD | {"vss_w2_return_a": 1.39e-4}
+        resp["ir_drop_map"]["nets"][-1]["current_a"] = 1.4e-4
+        rec = R.reconcile(resp, cur, "w2")
+        ground = rec["rails"]["vss"]
+        self.assertAlmostEqual(ground["expected_a"], 1.4e-4, delta=1e-16)
+        self.assertEqual(ground["expected_a"], rec["vss"]["expected_return_a"])
+        self.assertAlmostEqual(ground["attached_minus_expected_a"], 0.0, delta=1e-16)
+        self.assertAlmostEqual(ground["attached_minus_measured_a"], 1e-6, delta=1e-16)
 
 
 class IndependentChecks(unittest.TestCase):
@@ -677,6 +690,10 @@ class PowerTerms(unittest.TestCase):
 
             valid = observe(grid / name)
             producer.verify_period_circuits([valid], src, grid)
+            rounded = {k: math.nextafter(valid[k], math.inf) for k in ("w1_power_uw", "w1_power_uw_307")}
+            producer.verify_period_circuits([valid | rounded], src, grid)
+            with self.assertRaisesRegex(ValueError, "w1_power_uw differs"):
+                producer.verify_period_circuits([valid | {"w1_power_uw": valid["w1_power_uw"] * 1.01}], src, grid)
             for field in ("measured_digital_leakage_uw", "measured_digital_switching_uw"):
                 (ir_dir / "active-period.json").write_text(json.dumps([valid | {field: 0}]))
                 with mock.patch.object(producer, "SOURCE_RECORD", matrix), self.assertRaisesRegex(ValueError, field):
@@ -1017,6 +1034,22 @@ class DigitalLoads(unittest.TestCase):
     in whole-block coordinates, the VPWR / VGND mapping applied once, and the
     per-instance currents refused rather than clamped."""
 
+    def test_cli_checks_recomputed_currents_and_exact_source_hashes_before_writing(self):
+        dl = _load("digital-loads")
+        doc = {"totals_a": {"leakage": 1e-9}, "sha256": "a" * 64}
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(dl, "build", return_value=doc):
+            saved, out = Path(tmp) / "saved.json", Path(tmp) / "out.json"
+            saved.write_text(json.dumps(doc | {"totals_a": {"leakage": math.nextafter(1e-9, math.inf)}}))
+            args = ["--check", str(saved), "--out", str(out)]
+            self.assertEqual(dl.main(args), 0)
+            self.assertEqual(json.loads(out.read_text()), doc)
+            out.unlink()
+            for change in ({"sha256": "b" * 64}, {"totals_a": {"leakage": 1.01e-9}}):
+                saved.write_text(json.dumps(doc | change))
+                with self.assertRaisesRegex(SystemExit, "digital loads differ"):
+                    dl.main(args)
+                self.assertFalse(out.exists())
+
     def test_def_components_and_pins_parse_and_unplaced_is_refused(self):
         dl = _load("digital-loads")
         doc = dl.parse_def(DEF_TEXT)
@@ -1204,8 +1237,8 @@ class DigitalLoads(unittest.TestCase):
         switching = record["sampler_vs_digital"]["digital_switching_power"]["estimate"]
         self.assertAlmostEqual(doc["totals_a"]["leakage"], lib["leakage_nw"] * 1e-9 / lib["vdd_v"])
         self.assertAlmostEqual(doc["leakage"]["views"]["ff_100C_1v95"]["leakage_nw"], lib["leakage_nw"])
-        self.assertEqual(sum(r["leakage_a"] for r in doc["loads"]), doc["totals_a"]["leakage"])
-        self.assertEqual(sum(r["switching_a"] for r in doc["loads"]), doc["totals_a"]["switching"])
+        for component in ("leakage", "switching"):
+            self.assertTrue(replay_equal(sum(r[component + "_a"] for r in doc["loads"]), doc["totals_a"][component]))
         sv = doc["switching"]["selected_view"]
         self.assertAlmostEqual(sv["power_uw"], switching["views"]["ff_100C_1v95"]["power_uw"])
         self.assertAlmostEqual(sv["power_uw"] * 1e-6 / lib["vdd_v"], doc["totals_a"]["switching"]
@@ -1216,7 +1249,7 @@ class DigitalLoads(unittest.TestCase):
         self.assertLess(doc["totals_a"]["switching"], 1e-6)
         rows = dl.load_rows(doc, "leakage")
         self.assertEqual(len(rows), 2321)
-        self.assertEqual(R.DIGITAL.digital_total(doc, "leakage"), doc["totals_a"]["leakage"])
+        self.assertTrue(replay_equal(R.DIGITAL.digital_total(doc, "leakage"), doc["totals_a"]["leakage"]))
         with self.assertRaisesRegex(ValueError, "derived for 'ff/125C/1.98V'"):
             R.digital_load_rows(doc, "leakage", "ff/-40C/1.98V")
 
@@ -1258,7 +1291,13 @@ class DigitalLoadedScenario(unittest.TestCase):
             self.assertAlmostEqual(digital["current_a"], doc["totals_a"]["leakage"])
             self.assertEqual(digital["switching_a"], 0.0)
             self.assertEqual(summary["reconciliation"]["rails"]["vdd"]["digital_estimate_a"], digital["current_a"])
-            self.assertAlmostEqual(summary["reconciliation"]["rails"]["vdd"]["attached_minus_measured_a"], 0.0, delta=1e-12)
+            self.assertAlmostEqual(summary["reconciliation"]["rails"]["vdd"]["attached_minus_measured_a"],
+                                   digital["current_a"], delta=1e-12)
+            rails = summary["reconciliation"]["rails"]
+            self.assertIsNone(rails["vss"]["attached_minus_measured_a"])
+            self.assertEqual(rails["vss"]["expected_a"], summary["reconciliation"]["vss"]["expected_return_a"])
+            for rail in rails.values():
+                self.assertAlmostEqual(rail["attached_minus_expected_a"], 0.0, delta=1e-12)
             self.assertAlmostEqual(summary["reconciliation"]["vss"]["attached_a"], summary["reconciliation"]["vss"]["expected_return_a"], delta=1e-12)
             self.assertEqual(summary["unsolved_current_a"], 0.0)
             self.assertEqual(summary["load_case"]["status"], "measured analog loads + ESTIMATED digital loads")
@@ -1321,13 +1360,35 @@ class DigitalLoadedScenario(unittest.TestCase):
             summary = json.loads((out / "d/summary.measured-loads.digital-leakage-switching.json").read_text())
             self.assertEqual(summary["loads"]["digital"]["mode"], "leakage+switching")
             self.assertAlmostEqual(summary["loads"]["digital"]["switching_a"], base["totals_a"]["switching"])
-            self.assertAlmostEqual(summary["reconciliation"]["rails"]["vdd"]["attached_minus_measured_a"], 0.0, delta=1e-12)
+            self.assertAlmostEqual(summary["reconciliation"]["rails"]["vdd"]["attached_minus_expected_a"], 0.0, delta=1e-12)
             short = json.loads((out / "d2/summary.measured-loads.digital-leakage-switching.json").read_text())
-            self.assertAlmostEqual(short["reconciliation"]["rails"]["vdd"]["attached_minus_measured_a"],
+            self.assertAlmostEqual(short["reconciliation"]["rails"]["vdd"]["attached_minus_expected_a"],
                                    -base["totals_a"]["switching"], delta=1e-9)
             with contextlib.redirect_stdout(io.StringIO()), self.assertRaisesRegex(SystemExit, "W1 distributed case only"):
                 R.main([str(out / "e"), "--no-em", "--no-response", "--digital-loads", str(IR / "digital-loads.json"),
                         "--sampler-placement", "port"])
+
+    def test_incomplete_inventory_and_stale_totals_are_rejected_before_solving(self):
+        original = (IR / "digital-loads.json").read_text()
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(R, "klt_power") as solve:
+            root = Path(tmp)
+            path = root / "loads.json"
+            for change, message in (
+                    (lambda d: d.update(loads=d["loads"][:1]), "names or cell types"),
+                    (lambda d: d["loads"].__setitem__(0, d["loads"][1]), "duplicate"),
+                    (lambda d: d["loads"][0].update(name="unknown"), "names or cell types"),
+                    (lambda d: d["loads"][0].update(cell="unknown"), "names or cell types"),
+                    (lambda d: d["instances"].update(matched=1), "inventory"),
+                    (lambda d: d["loads"][0].update(leakage_a=1.0), "current totals"),
+                    (lambda d: d["totals_a"].update(switching=0.0), "current totals"),
+                    (lambda d: d["totals_a"].update({"leakage+switching": 0.0}), "current totals")):
+                doc = json.loads(original)
+                change(doc)
+                path.write_text(json.dumps(doc))
+                with self.subTest(message=message), self.assertRaisesRegex(ValueError, message):
+                    R.main([str(root / "out"), "--digital-loads", str(path)])
+            solve.assert_not_called()
+            self.assertFalse(list((root / "out").glob("spec.*")))
 
     def test_nearest_node_grid_matches_a_brute_force_search(self):
         import random
@@ -1462,6 +1523,13 @@ class CommittedEvidence(unittest.TestCase):
                                                | {"response_sha256": R.sha256_file(response)}))
             (ir_dir / "active-period.json").write_text("[]")
             (ir_dir / "unrelated.json").write_text("{}")
+            # Replay a genuine archived summary with the old W1 ground model.
+            old_bundle = IR.parent / "records/20261228-070702-9ebdb15c.inputs"
+            archived = old_bundle / "summary.measured-loads.digital-leakage.json"
+            shutil.copyfile(archived, ir_dir / archived.name)
+            for case, config in producer.SCENARIOS.items():
+                if config.get("optional"):
+                    (ir_dir / f"summary.{case}.json").unlink()
             rid = "fresh-inputs"
             args = ["--ir-dir", str(ir_dir), "--out-dir", str(out), "--record-id", rid,
                     "--timestamp", record["timestamp_utc"]]
@@ -1491,6 +1559,13 @@ class CommittedEvidence(unittest.TestCase):
             self.assertEqual(producer.main(args), 0)
             rec = json.loads((out / f"{rid}.json").read_text())
             md = (out / f"{rid}.md").read_text()
+            self.assertIn("met1-met5 (analog only 6/18 islands solved (no_pad)", rec["claim"])
+            self.assertIn("li1+mcon (analog only not run, leakage not run, leakage+switching not run)", rec["claim"])
+            self.assertIn("**Full stack with loads.** not run", md)
+            self.assertNotIn("on both stacks", rec["claim"])
+            reconciliation = rec["reduction"]["ir"]["digital_loaded_met1_5_leakage"]["reconciliation"]
+            self.assertEqual(reconciliation["rails"]["vss"]["expected_a"], reconciliation["vss"]["expected_return_a"])
+            self.assertAlmostEqual(reconciliation["rails"]["vdd"]["attached_minus_expected_a"], 0.0, delta=1e-12)
             self.assertIn("No complete full-period measurement", md)
             self.assertNotIn("Each full-period run", md)
             self.assertNotIn("20321n", md)
@@ -1597,6 +1672,22 @@ class CommittedEvidence(unittest.TestCase):
         self.assertEqual({c for c, s in producer.SCENARIOS.items() if s["digital"]}, {
             "measured-loads.digital-leakage", "measured-loads.digital-leakage-switching",
             "measured-loads.digital-leakage.full-stack", "measured-loads.digital-leakage-switching.full-stack"})
+
+    def test_full_stack_coverage_reports_partial_convergence_and_missing_baseline(self):
+        producer = _load("record-308")
+        case = "measured-loads.digital-leakage.full-stack"
+        summary = json.loads((IR / f"summary.{case}.json").read_text())
+        net = summary["ir_drop_nets"][0]
+        net.update(solved_island_count=0, unsolved_island_count=1, worst_case_node=None, worst_case_droop_mv=None)
+        net["islands"][0].update(solved=False, unsolved_reason="not_converged")
+        claim = producer.loaded_coverage({case: summary})
+        self.assertIn("li1+mcon (analog only not run, leakage 5/6 islands solved (not_converged), leakage+switching not run)", claim)
+        ir = {"digital_loaded_full_stack_leakage": producer.scenario(summary),
+              "digital_comparison": {"full_stack": producer.compare(None, summary)}}
+        coverage, md = producer.render_full_stack({"reduction": {"ir": ir}})
+        self.assertIn("5/6 islands solved (not_converged)", coverage)
+        self.assertIn("analog-only baseline was not run", md)
+        self.assertIn("| 0 / 1 | - |", md)
 
     def test_digital_scenarios_are_checked_against_the_load_file(self):
         producer = _load("record-308")

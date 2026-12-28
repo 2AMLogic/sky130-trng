@@ -40,7 +40,7 @@ it does, derives them at every routed instance's own location:
 Level: ESTIMATE (Liberty at the mapped view x gate-level activity x DEF
 placement). Not a measurement, not transistor level, never in a measured sum.
 
-Usage: digital-loads.py [--point PROC:T_C:V] [--libs-ref DIR] [--out FILE]
+Usage: digital-loads.py [--point PROC:T_C:V] [--libs-ref DIR] [--out FILE] [--check FILE]
                         [--require-gds-check] [--format json|text]
 """
 from __future__ import annotations
@@ -58,10 +58,12 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / "layout" / "bin"))
+sys.path.insert(0, str(REPO / "sim/bin"))
 sys.path.insert(0, str(REPO / "sim/post-layout-whole-block"))
 import pvt_deck_map as pvt
 from _hashing import sha256_file, sha256_text
 from pvt_deck_map import DeckMapError
+from replay_equal import replay_equal
 
 DEF = REPO / "layout" / "trng_digital" / "trng_digital.def"
 ROUTED_V = REPO / "layout" / "trng_digital" / "trng_digital.routed.v"
@@ -330,6 +332,25 @@ def digital_total(doc: dict, mode: str) -> float:
     return sum(r["current_a"] for r in load_rows(doc, mode))
 
 
+def verify_load_inventory(doc: dict) -> None:
+    """Bind the validated rows and their advertised totals to the routed design."""
+    instances, _ = _load("digital-switching").parse_netlist(ROUTED_V.read_text())
+    matched, report = match_instances(parse_def(DEF.read_text())["components"], instances)
+    loads = doc["loads"]
+    cells = {r["name"]: r["cell"] for r in loads}
+    if len(cells) != len(loads):
+        raise ValueError("duplicate digital load instance")
+    if cells != {name: component["cell"] for name, component in matched.items()}:
+        raise ValueError("digital load names or cell types differ from the routed instances")
+    if doc["instances"] != report:
+        raise ValueError("digital instance inventory differs from the routed netlist and DEF")
+    leakage = math.fsum(r["leakage_a"] for r in loads)
+    switching = math.fsum(r["switching_a"] for r in loads)
+    if not replay_equal(doc["totals_a"], {"leakage": leakage, "switching": switching,
+                                          "leakage+switching": leakage + switching}):
+        raise ValueError("digital current totals differ from the load rows")
+
+
 # ------------------------------------------------------------------------- assembly
 def leakage_views(libs_ref: Path, counts: collections.Counter, leak_module) -> dict:
     views = {}
@@ -419,9 +440,9 @@ def build(point: tuple[str, float, float], libs_ref: Path, gds: Path = GDS, raw_
     leakage_total = sum(r["leakage_a"] for r in loads)
     switching_total = sum(r["switching_a"] for r in loads)
     unattributed_a = sum(est["external_driver_pj"].values()) / period_ns * 1e-3 / v_view
-    if not math.isclose(leakage_total, views[view]["current_a"], rel_tol=1e-9):
+    if not replay_equal(leakage_total, views[view]["current_a"]):
         raise ValueError("per-instance leakage does not sum to the view total")
-    if not math.isclose(switching_total + unattributed_a - clamped_total, est["power_uw"] * 1e-6 / v_view, rel_tol=1e-9):
+    if not replay_equal(switching_total + unattributed_a - clamped_total, est["power_uw"] * 1e-6 / v_view):
         raise ValueError("per-instance switching does not sum to the view total")
     return {
         "level": LEVEL,
@@ -488,13 +509,16 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--gds", type=Path, default=GDS)
     ap.add_argument("--raw-bit", type=int, choices=(0, 1), default=0)
     ap.add_argument("--require-gds-check", action="store_true", help="fail unless the GDS instance transform was read")
-    ap.add_argument("--out", type=Path, help="write here (default: ir/digital-loads.json)")
+    ap.add_argument("--out", type=Path, help="write the JSON output to this file (default: stdout)")
+    ap.add_argument("--check", type=Path, help="require the result to reproduce this load file under the replay rule")
     ap.add_argument("--format", choices=("text", "json"), default="json")
     a = ap.parse_args(argv)
     proc, temp, supply = pvt.parse_point(a.point)
     doc = build((proc, temp, supply), a.libs_ref, a.gds, a.raw_bit)
     if a.require_gds_check and doc["placement"]["verification"]["gds"]["status"] != "verified":
         raise SystemExit("GDS instance transform was not verified")
+    if a.check and not replay_equal(doc, json.loads(a.check.read_text())):
+        raise SystemExit(f"digital loads differ from {a.check}")
     if a.format == "json":
         text = json.dumps(doc, indent=2) + "\n"
         if a.out:

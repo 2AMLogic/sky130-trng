@@ -1066,6 +1066,7 @@
         "measured_a": 0.000237943,
         "digital_estimate_a": 0.0,
         "expected_a": 0.000237943,
+        "attached_minus_expected_a": 0.0,
         "attached_minus_measured_a": 0.0
       },
       "vddr1": {
@@ -1073,6 +1074,7 @@
         "measured_a": 2.27989e-05,
         "digital_estimate_a": 0.0,
         "expected_a": 2.27989e-05,
+        "attached_minus_expected_a": 0.0,
         "attached_minus_measured_a": 0.0
       },
       "vddr2": {
@@ -1080,6 +1082,7 @@
         "measured_a": 2.40065e-05,
         "digital_estimate_a": 0.0,
         "expected_a": 2.40065e-05,
+        "attached_minus_expected_a": 0.0,
         "attached_minus_measured_a": 0.0
       },
       "vddr3": {
@@ -1087,6 +1090,7 @@
         "measured_a": 2.52131e-05,
         "digital_estimate_a": 0.0,
         "expected_a": 2.52131e-05,
+        "attached_minus_expected_a": 0.0,
         "attached_minus_measured_a": 0.0
       },
       "vddr4": {
@@ -1094,13 +1098,15 @@
         "measured_a": 2.64171e-05,
         "digital_estimate_a": 0.0,
         "expected_a": 2.64171e-05,
+        "attached_minus_expected_a": 0.0,
         "attached_minus_measured_a": 0.0
       },
       "vss": {
         "attached_a": 0.0003363786,
         "measured_a": null,
         "digital_estimate_a": 0.0,
-        "expected_a": 0.0,
+        "expected_a": 0.0003363786,
+        "attached_minus_expected_a": 0.0,
         "attached_minus_measured_a": null
       }
     },
@@ -1108,7 +1114,7 @@
       "attached_a": 0.0003363786,
       "expected_return_a": 0.0003363786,
       "measured_return_w2_a": 0.000185111,
-      "measured_minus_rail_sum_w2_a": -2.299999999971162e-09,
+      "measured_minus_rail_sum_w2_a": -2.299999999998267e-09,
       "digital_estimate_a": 0.0,
       "note": "attached/expected use the load window; the measured return exists for W2 only; the digital estimate enters vdd and the vss return only"
     }

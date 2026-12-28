@@ -169,7 +169,9 @@ def digital_load_rows(doc: dict, mode: str, point: str) -> list[dict]:
         raise ValueError(f"digital mode {mode!r} is not one of {DIGITAL_MODES}")
     if doc.get("point") != point:
         raise ValueError(f"digital loads were derived for {doc.get('point')!r}, not the load case {point!r}")
-    return DIGITAL.load_rows(doc, mode, doc.get("placement", {}).get("bbox_whole_um"))
+    rows = DIGITAL.load_rows(doc, mode, doc["placement"]["bbox_whole_um"])
+    DIGITAL.verify_load_inventory(doc)
+    return rows
 
 
 # ------------------------------------------------------------------------ EM limits
@@ -481,25 +483,34 @@ def reconcile(resp: dict, cur: dict, window: str, digital_a: float = 0.0) -> dic
     """Per-rail: the current the solver attached vs. the measured one (plus
     the ESTIMATED digital current on ``vdd``, kept separate); the ground
     return attached to ``vss`` vs. the measured ``i(Vvss)``."""
-    nets = {n["net"]: n for n in resp["ir_drop_map"]["nets"]}
-    out = {"rails": {}, "vss": {}}
+    # A saved summary retains the same attached net currents as the response.
+    net_rows = resp["ir_drop_nets"] if "ir_drop_nets" in resp else resp["ir_drop_map"]["nets"]
+    nets = {n["net"]: n for n in net_rows}
+    # Each modelled load draws from a supply and returns the same current to
+    # ground. The independent W2 ground measurement is a comparison to this sum.
+    analog = {r: cur[f"{r}_{window}_a"] for r in SUPPLIES}
+    expected_return = math.fsum(analog.values()) + digital_a
+    rails = {}
     for r in NETS:
         attached = nets[r]["current_a"]
-        measured = cur[f"vss_w2_return_a"] if r == "vss" and window == "w2" else cur[f"{r}_{window}_a"] if r != "vss" else None
         digital = digital_a if r in ("vdd", "vss") else 0.0
-        out["rails"][r] = {"attached_a": attached, "measured_a": measured, "digital_estimate_a": digital,
-                           "expected_a": (measured if measured is not None else 0.0) + digital,
-                           "attached_minus_measured_a": None if measured is None else attached - measured - digital}
-    ring_sum = sum(cur[f"vddr{k}_{window}_a"] for k in (1, 2, 3, 4))
-    ring_sum_w2 = sum(cur[f"vddr{k}_w2_a"] for k in (1, 2, 3, 4))
-    out["vss"] = {"attached_a": nets["vss"]["current_a"],
-                  "expected_return_a": cur[f"vdd_{window}_a"] + ring_sum + digital_a,
-                  "measured_return_w2_a": cur["vss_w2_return_a"],
-                  "measured_minus_rail_sum_w2_a": cur["vss_w2_return_a"] - (cur["vdd_w2_a"] + ring_sum_w2),
-                  "digital_estimate_a": digital_a,
-                  "note": "attached/expected use the load window; the measured return exists for W2 only; "
-                          "the digital estimate enters vdd and the vss return only"}
-    return out
+        if r == "vss":
+            measured = cur["vss_w2_return_a"] if window == "w2" else None
+            expected = expected_return
+        else:
+            measured = analog[r]
+            expected = measured + digital
+        rails[r] = {"attached_a": attached, "measured_a": measured, "digital_estimate_a": digital,
+                    "expected_a": expected, "attached_minus_expected_a": attached - expected,
+                    "attached_minus_measured_a": None if measured is None else attached - measured}
+    w2_sum = math.fsum(cur[f"{r}_w2_a"] for r in SUPPLIES)
+    return {"rails": rails, "vss": {
+        "attached_a": nets["vss"]["current_a"], "expected_return_a": expected_return,
+        "measured_return_w2_a": cur["vss_w2_return_a"],
+        "measured_minus_rail_sum_w2_a": cur["vss_w2_return_a"] - w2_sum,
+        "digital_estimate_a": digital_a,
+        "note": "attached/expected use the load window; the measured return exists for W2 only; "
+                "the digital estimate enters vdd and the vss return only"}}
 
 
 def solved_islands(resp: dict) -> list[tuple[str, dict]]:
