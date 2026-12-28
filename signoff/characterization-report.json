@@ -369,9 +369,9 @@
           "detail": "matched digital leakage and switching measurements are unavailable",
           "level": "mixed-level (analog transistor / digital gate-level), connectivity-only extract (no R/C) currents reused from 20261201-034131-ca14b027 + klt power static IR / EM on the composed GDS (met1-met5, and li1+mcon full stack for the census); digital switching current unmeasured",
           "pvt": [],
-          "record_id": "20261227-234106-dbe00906",
-          "record_path": "sim/post-layout-whole-block/records/20261227-234106-dbe00906.json",
-          "sha256": "630c11190639dbbfef0650e8f979bcdcdff59fd68b4ef7de1114ef6a2ca88e1d",
+          "record_id": "20261228-002040-40de1917",
+          "record_path": "sim/post-layout-whole-block/records/20261228-002040-40de1917.json",
+          "sha256": "f92f7793571f694c3371205a9f9949fb0bdee745b2d931adff0212cf0c4872bc",
           "verdict": "not measured"
         }
       ],
