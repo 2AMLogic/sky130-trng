@@ -367,15 +367,15 @@
         {
           "check": "active: whole-block active power < 500 uW at Ts = 20 us with rings enabled. A measured rail sum can demonstrate failure. Compliance requires all twelve corners including measured digital leakage and switching (#308); the Liberty digital terms in the record are labelled estimates.",
           "detail": "measured supply terms reach the limit at ff / 125 C / 1.98 V (733.85 uW), ff / -40 C / 1.98 V (648.42 uW), tt / 125 C / 1.98 V (563.21 uW)",
-          "level": "mixed-level (analog transistor / digital gate-level), connectivity-only extract (no R/C): W1/W2 currents reused from 20261201-034131-ca14b027, Ts = 20 us full-period analog currents from the batch fleet, klt power static IR / EM on the composed GDS (met1-met5, li1+mcon full stack for the census); digital leakage and switching are Liberty ESTIMATES (gate-level activity), not measured",
+          "level": "mixed-level (analog transistor / digital gate-level), connectivity-only extract (no R/C): W1/W2 currents reused from 20261201-034131-ca14b027, Ts = 20 us full-period analog currents using batch (tran 20p 20321n), klt power static IR / EM on the composed GDS (met1-met5, li1+mcon full stack for the census); digital leakage and switching are Liberty ESTIMATES (gate-level activity), not measured",
           "pvt": [
             "ff -40C 1.98V",
             "ff 125C 1.98V",
             "tt 125C 1.98V"
           ],
-          "record_id": "20261228-041434-f961791d",
-          "record_path": "sim/post-layout-whole-block/records/20261228-041434-f961791d.json",
-          "sha256": "83b36384ec052cc6796536545490e48635644112b3fee28d84377eb34c00cdf2",
+          "record_id": "20261228-050024-2017a231",
+          "record_path": "sim/post-layout-whole-block/records/20261228-050024-2017a231.json",
+          "sha256": "e42cdafbc1f0ffc48e8090ac59e4ad583fc5647fa15eeec927c383e02b04210c",
           "verdict": "unmet"
         }
       ],

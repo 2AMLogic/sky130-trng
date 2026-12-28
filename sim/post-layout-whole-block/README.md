@@ -103,8 +103,8 @@ corner (VIH(1.62 V) = 1.05 V accepts it); the supply sources carry the corner.
 
 ## Static IR (`klt power`) and whole-block active power: measured loads (#308)
 
-Current record: [measured-load and full-period record](records/20261228-041434-f961791d.md)
-(superseding the [first measured-load record](records/20261228-002040-40de1917.md)). Two `klt power`
+Current record: [measured-load and full-period record](records/20261228-050024-2017a231.md)
+(superseding the [original full-period estimate](records/20261228-041434-f961791d.md)). Two `klt power`
 results exist side by side; the historical outputs are preserved unchanged.
 
 **Archived (assumed loads, `ir/summary.json`, #174):** met1-met5 stack, four
@@ -183,7 +183,7 @@ so the new specs request the six physical nets only.
 523.4 µW at tt/+125 °C and 666.0 µW at ff/+125 °C, all at 1.98 V with
 reset held and the clock stopped; W2 averages the 100 ns bus program at
 48.07% ring duty. Neither window measures a full active period. The
-[current record](records/20261228-041434-f961791d.md) adds three complete coupled
+[current record](records/20261228-050024-2017a231.md) replays three complete coupled
 Ts = 20 µs periods on the batch fleet (`tran 20p 20321n`, rings on, reset released
 at 300 ns, bus quiet, measured over 320–20320 ns, job runtime 2229–2684 s):
 
@@ -201,22 +201,26 @@ before grading; the fleet's ngspice-47 binary is a different build from #307's
 (`b53a1e33…` vs `e12148ba…`), and the W1 re-measurement on the same deck bounds what that
 change moved at 0.23 %.
 
-**Digital switching power: estimate, not measured.** `ir/digital-switching.py` (`ir/digital-switching.json`)
-runs the routed digital netlist (2321 cells, 456 flops) in Icarus Verilog under the same
-period -- clk 1.8 V with one rising and one falling edge in the window, `raw_valid` high
-one clk edge after reset, the bus quiet so `CTRL.EN` stays 0 -- counts the toggles in
-320–20320 ns (152 on 76 nets: the clock tree only) and prices them with the pinned Liberty
-views (receiver `internal_power` at one nominal slew index plus pin capacitance, driver
-output arcs). Result 2.42 µW (`tt_100C_1v80`) to 2.94 µW (`ff_100C_1v95`) per period, under
-0.6 % of the analog sum. Wire capacitance, slews beyond the nominal index and the sampler-side
-drivers are omitted; it never enters a measured sum and does not close O5d. The twelve Liberty
+**Digital switching power estimate.** Icarus Verilog simulated the routed digital netlist
+(2321 cells, 456 flops) over 320–20320 ns with a quiet bus and `CTRL.EN` at zero.
+The VCD contains one rising and one falling clock edge. The clock tree accounts for 152
+transitions and `raw_valid` rises at 320.3 ns, just after the first clock edge, giving 153
+transitions on 77 nets. `ir/digital-switching.py` charges receiver capacitance on rising
+edges and reads the Liberty rise/fall energy at the nominal slew and each output's pin
+load. Flop outputs hold throughout the window and contribute zero output-arc energy.
+
+For the three measured analog corners the mapped digital views give **1.33 µW**
+(`tt_100C_1v80`), **1.52 µW** (`ff_n40C_1v95`) and **1.63 µW** (`ff_100C_1v95`).
+Each estimate is below 0.24 % of its corresponding analog sum. The per-view breakdown in
+`ir/digital-switching.json` excludes wire capacitance, slew variation and sampler-side
+drivers. O5d still requires a digital current measurement. The twelve Liberty
 leakage estimates use the same voltage-first deck mapping as the grid, each at the view's own
 temperature and voltage. The [isolated sampler_core study](../post-layout-sampler-core/analysis/active-power-budget.md)
 covers a full 20 µs period on the unloaded schematic and PEX configurations.
 The coupled whole-block deck has its own extraction and loading.
 
 **Digital-loaded IR remains open.** The only digital currents are the estimates above
-(about 1.5 µA switching plus 27 µW leakage at `ff_100C_1v95`); `ir/run-ir.py` places loads at
+(about 0.83 µA switching and 27 µW leakage at `ff_100C_1v95`); `ir/run-ir.py` places loads at
 given coordinates but no defensible per-instance digital current exists to place, so no
 digital load was attached and O7 stays UNMET.
 
@@ -266,9 +270,9 @@ The return current is recorded separately. A completed run yields the analog
 term only. A pass requires matched digital measurements over all twelve corners.
 Before accepting an observation, the producer checks its corner's grid deck
 against the hash in the #307 record. To reproduce that hash across PDK
-installations, it restores the original directory in the Liberty source comment.
-It checks the observation's grid and full-period hashes against the actual bytes
-used on the measurement host. Pass the original decks with `--grid-dir`, or
+installations, preparation, reduction and replay all use the #307 directory in the
+Liberty source comment. The filename and every circuit card remain covered by the
+hash. The regenerated full-period deck must match the digest of the submitted deck. Pass the original decks with `--grid-dir`, or
 let the producer regenerate them locally. Prepare the request again for every
 retry. Preparation gives that attempt a unique completion measurement at the final
 clock edge. Both the klt report and ngspice log must contain it. The reducer
@@ -289,7 +293,8 @@ reducer reads the backend from the saved request. For a batch report the execute
 the runner's: `environment.remote.runner_models_lib_sha256` must equal the #307 worker's,
 the client/runner model-library, runner-version and PDK-stamp comparisons must all match,
 the worker's PDK stamp scope must be `executed` and the report's engine must be the worker's
-binary. The client's own library digest is not evidence. The same run re-measures the W1
+binary. The worker must also verify the netlist closure: its sole entry must match the
+regenerated full-period deck's SHA-256. The same run re-measures the W1
 window on #307's own deck; a W1 power more than 2 % from #307's is refused, which bounds what
 the engine build (the one input that may have moved) changed. The client/worker engine
 comparison is recorded, not gated. `PDK_ROOT` pins the client's install (`~/.ciel` is the

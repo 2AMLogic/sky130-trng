@@ -359,7 +359,9 @@ class Committed(unittest.TestCase):
         self.assertEqual(active["verdict"], a["verdict"])
         self.assertEqual(row["verdict"], active["verdict"])
         self.assertEqual(len(active["pvt"]), len(a["points"]))
-        self.assertEqual(rec["supersedes"], "20261228-002040-40de1917")
+        self.assertEqual(rec["supersedes"], "20261228-041434-f961791d")
+        estimate = json.loads((REPO / "sim/post-layout-whole-block/ir/digital-switching.json").read_text())
+        self.assertEqual(rec["reduction"]["sampler_vs_digital"]["digital_switching_power"]["estimate"], estimate)
         # The measured five-rail sum reaches 500 uW at every fleet-run corner on
         # its own: a measured failure, with the digital terms kept as estimates.
         self.assertEqual(a["verdict"], "unmet")
@@ -371,6 +373,7 @@ class Committed(unittest.TestCase):
             self.assertIsNone(point["measured_digital_switching_uw"])
             self.assertFalse(digital["measured"])
             self.assertFalse(digital["enters_measured_sum"])
+            self.assertEqual(digital["switching_uw"], estimate["views"][digital["view"]]["power_uw"])
             self.assertTrue(digital["level"].startswith("ESTIMATE"))
         self.assertEqual(len(a["uncovered_corners"]), 9)
         self.assertEqual(row["verdict"], "unmet")
