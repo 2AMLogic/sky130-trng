@@ -363,6 +363,54 @@
     "checked_edge_count": 64900,
     "unchecked_edge_count": 404611,
     "fail_count": 0,
+    "coverage_by_layer": {
+      "li1": {
+        "checked": 0,
+        "skipped": {
+          "missing_current_limit": 404611
+        }
+      },
+      "met1": {
+        "checked": 7068,
+        "skipped": {}
+      },
+      "met2": {
+        "checked": 2418,
+        "skipped": {}
+      },
+      "met3": {
+        "checked": 746,
+        "skipped": {}
+      },
+      "met4": {
+        "checked": 23,
+        "skipped": {}
+      },
+      "met5": {
+        "checked": 197,
+        "skipped": {}
+      },
+      "mcon": {
+        "checked": 44609,
+        "skipped": {}
+      },
+      "via": {
+        "checked": 3756,
+        "skipped": {}
+      },
+      "via2": {
+        "checked": 2966,
+        "skipped": {}
+      },
+      "via3": {
+        "checked": 2966,
+        "skipped": {}
+      },
+      "via4": {
+        "checked": 151,
+        "skipped": {}
+      }
+    },
     "unchecked_reasons": {
       "missing_current_limit": 404611
     },
@@ -397,6 +445,7 @@
           "margin_a": 6.6928437e-05,
           "status": "pass"
         },
+        "failing_edges": [],
         "failing_edge_count": 0,
         "failing_edges_first5": []
       },
@@ -418,6 +467,7 @@
           "margin_a": 0.000120508347,
           "status": "pass"
         },
+        "failing_edges": [],
         "failing_edge_count": 0,
         "failing_edges_first5": []
       },
@@ -439,6 +489,7 @@
           "margin_a": 0.000120217468,
           "status": "pass"
         },
+        "failing_edges": [],
         "failing_edge_count": 0,
         "failing_edges_first5": []
       },
@@ -460,6 +511,7 @@
           "margin_a": 0.000126,
           "status": "pass"
         },
+        "failing_edges": [],
         "failing_edge_count": 0,
         "failing_edges_first5": []
       },
@@ -481,6 +533,7 @@
           "margin_a": 0.000119636819,
           "status": "pass"
         },
+        "failing_edges": [],
         "failing_edge_count": 0,
         "failing_edges_first5": []
       },
@@ -502,6 +555,7 @@
           "margin_a": 8.1799875e-05,
           "status": "pass"
         },
+        "failing_edges": [],
         "failing_edge_count": 0,
         "failing_edges_first5": []
       }
@@ -889,8 +943,8 @@
       "enters_measured_sum": false,
       "level": "ESTIMATE: per-instance Liberty cell_leakage_power (static, state-independent) and Liberty pin energy x Icarus gate-level activity at the mapped view, placed at the DEF instance locations; not a measurement, not transistor level",
       "source": {
-        "path": "digital-loads.json",
-        "sha256": "dab3f61f4c233857ab6113945d1a1ab3f40f8e241cfad440cc02f8e97ba2003f"
+        "path": "sim/post-layout-whole-block/ir/digital-loads.json",
+        "sha256": "b7ff711993b319d43d533c3d1ff73b5d54a51de6daf60c0184e29928a5c2e518"
       },
       "point": "ff/125C/1.98V",
       "view": {
@@ -905,7 +959,7 @@
         "note": "1.95 V at 100 C is the closest any shipped deck comes to the 125 C / 1.98 V point from any process corner"
       },
       "correspondence": {
-        "leakage": "cell_leakage_power at the view's own 100 C / 1.95 V, a static current at the analog case's ff corner; the view is 25 K cooler and 0.03 V lower than 125 C / 1.98 V, and leakage rises with both, so the placed leakage is a LOWER bound at the analog case (power_direction 'optimistic' in pvt_deck_map.py); no interpolation is applied",
+        "leakage": "cell_leakage_power at the view's own 100 C / 1.95 V, a static current at the analog case's ff corner; the view is 25 K cooler and 0.03 V lower than 125 C / 1.98 V, so the view is expected to underestimate leakage at the analog case (power_direction 'optimistic' in pvt_deck_map.py). The state-independent cell values give no guaranteed minimum for reset-held W1. No interpolation is applied",
         "switching": "Liberty pin energies priced at the view's 1.95 V (not the case's 1.98 V) over the quiet-bus Ts = 20 us period (320-20320 ns), time-averaged; the W1 analog window has the clock stopped, so only leakage is the consistent W1 digital load and the switching term is a labelled superposition bound, never an operating point",
         "temperature_sensitivity": {
           "pair": [

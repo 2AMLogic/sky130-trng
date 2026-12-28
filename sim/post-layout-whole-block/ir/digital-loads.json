@@ -16,7 +16,7 @@
     "note": "1.95 V at 100 C is the closest any shipped deck comes to the 125 C / 1.98 V point from any process corner"
   },
   "correspondence": {
-    "leakage": "cell_leakage_power at the view's own 100 C / 1.95 V, a static current at the analog case's ff corner; the view is 25 K cooler and 0.03 V lower than 125 C / 1.98 V, and leakage rises with both, so the placed leakage is a LOWER bound at the analog case (power_direction 'optimistic' in pvt_deck_map.py); no interpolation is applied",
+    "leakage": "cell_leakage_power at the view's own 100 C / 1.95 V, a static current at the analog case's ff corner; the view is 25 K cooler and 0.03 V lower than 125 C / 1.98 V, so the view is expected to underestimate leakage at the analog case (power_direction 'optimistic' in pvt_deck_map.py). The state-independent cell values give no guaranteed minimum for reset-held W1. No interpolation is applied",
     "switching": "Liberty pin energies priced at the view's 1.95 V (not the case's 1.98 V) over the quiet-bus Ts = 20 us period (320-20320 ns), time-averaged; the W1 analog window has the clock stopped, so only leakage is the consistent W1 digital load and the switching term is a labelled superposition bound, never an operating point",
     "temperature_sensitivity": {
       "pair": [

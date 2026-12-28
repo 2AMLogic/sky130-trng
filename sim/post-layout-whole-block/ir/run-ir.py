@@ -48,6 +48,7 @@ Usage: run-ir.py OUTDIR [--point PROC:T_C:V] [--window w1|w2]
                        [--max-ir-iterations N] [--lef PATH] [--no-em]
 Writes OUTDIR/spec.<case>.json, OUTDIR/response.<case>.json.gz and
 OUTDIR/summary.<case>.json for case in pads-only, measured-loads.
+An EM violation exits 3 after the requested cases and their summaries are written.
 """
 from __future__ import annotations
 
@@ -494,11 +495,24 @@ def check_unsolved_current(nets: list[dict], unsolved_a: float | None) -> None:
 def klt_power(spec_path: Path, gds: Path = GDS) -> dict:
     out = subprocess.run(["klt", "power", str(gds), str(spec_path), "--top", "trng_whole",
                           "--format", "json"], capture_output=True, text=True)
-    # exit 4 = EM verdict not "pass" (not_checked / pass_partial / fail): the
-    # report on stdout is complete; every other non-zero code is a failure.
-    if out.returncode not in (0, 4):
+    # klt emits a complete report for findings (3) and unchecked runs (4).
+    if out.returncode not in (0, 3, 4):
         raise SystemExit(f"klt power failed rc={out.returncode}: {out.stderr[-500:]}")
-    return json.loads(out.stdout)
+    resp = json.loads(out.stdout)
+    verdict = resp["em_verdict"]
+    status = resp["status"]
+    if (status != verdict["status"] or
+            {"pass": 0, "pass_partial": 0, "fail": 3, "not_checked": 4}.get(status) != out.returncode):
+        raise ValueError(f"klt power exit {out.returncode} disagrees with EM status {status!r}")
+    failures = 0
+    for net in verdict["nets"]:
+        count = len(net["failing_edges"])
+        if count != net["fail_count"] or (count > 0) != (net["status"] == "fail"):
+            raise ValueError(f"inconsistent EM failures on {net['net']}")
+        failures += count
+    if failures != verdict["fail_count"] or (failures > 0) != (status == "fail"):
+        raise ValueError("inconsistent EM failure count")
+    return resp
 
 
 def reconcile(resp: dict, cur: dict, window: str, digital_a: float = 0.0) -> dict:
@@ -609,15 +623,43 @@ def census(resp: dict) -> dict:
     return out
 
 
+def em_coverage_by_layer(resp: dict) -> dict:
+    """Join klt's coverage IDs to extracted edges. Edge IDs restart on each island."""
+    coverage = resp["coverage"]
+    checked = set(coverage["checked"])
+    skipped = {edge["id"]: edge["reason"] for edge in coverage["skipped"]}
+    ev = resp["em_verdict"]
+    if (len(checked) != len(coverage["checked"]) or len(skipped) != len(coverage["skipped"])
+            or len(checked) != ev["checked_edge_count"] or len(skipped) != ev["unchecked_edge_count"]):
+        raise ValueError("EM coverage counts disagree with the verdict")
+    layers = {}
+    for net in resp["networks"]:
+        for island in net["islands"]:
+            for edge in island["edges"]:
+                key = "em:" + json.dumps([net["net"], island["island_id"], edge["id"]], separators=(",", ":"))
+                layer = layers.setdefault(edge["layer"], {"checked": 0, "skipped": {}})
+                if key in checked:
+                    checked.remove(key)
+                    layer["checked"] += 1
+                elif key in skipped:
+                    reason = skipped.pop(key)
+                    layer["skipped"][reason] = layer["skipped"].get(reason, 0) + 1
+                else:
+                    raise ValueError(f"missing or duplicate EM coverage for {key}")
+    if checked or skipped:
+        raise ValueError("EM coverage references edges outside the extracted networks")
+    return layers
+
+
 def em_summary(resp: dict) -> dict:
     ev = resp.get("em_verdict") or {}
     return {
         "status": ev.get("status"), "checked_edge_count": ev.get("checked_edge_count"),
         "unchecked_edge_count": ev.get("unchecked_edge_count"), "fail_count": ev.get("fail_count"),
+        "coverage_by_layer": em_coverage_by_layer(resp) if ev and "networks" in resp else {},
         "unchecked_reasons": dict(Counter(edge["reason"] for edge in resp.get("coverage", {}).get("skipped", []))),
         "worst_case": ev.get("worst_case"),
-        "nets": [{k: v for k, v in n.items() if k != "failing_edges"}
-                 | {"failing_edge_count": len(n.get("failing_edges", [])),
+        "nets": [n | {"failing_edge_count": len(n.get("failing_edges", [])),
                     "failing_edges_first5": n.get("failing_edges", [])[:5]} for n in ev.get("nets", [])],
     }
 
@@ -897,7 +939,7 @@ def main(argv: list[str]) -> int:
             result["unsolved_loaded_islands"] = {i["island_id"]: i["unsolved_reason"] for n in ir_map["nets"]
                                                  for i in n["islands"] if i["current_a"] and i["unsolved_reason"]}
         print(json.dumps(result), flush=True)
-    return 0
+    return 3 if any(s["em_verdict"]["status"] == "fail" for s in summaries.values()) else 0
 
 
 if __name__ == "__main__":

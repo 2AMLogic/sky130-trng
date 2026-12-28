@@ -45,7 +45,7 @@ from evidence_record import RESERVED_RECORD_KEYS, mint_record
 from pvt_deck_map import deck_row, matrix_points
 from replay_equal import replay_equal
 
-SUPERSEDES = "20261228-090951-9411ef9d"
+SUPERSEDES = "20261228-111010-0ed194c7"
 SOURCE_RECORD = BLOCK / "records" / COUPLED_MATRIX_RECORD
 TARGET_UW = 500.0
 # Only scenarios consumed by this reduction can become record artifacts.
@@ -110,6 +110,16 @@ def check_scenario(R, table: dict, summary: dict, ir_dir: Path, case: str, stack
             missing.append(name)
     if limits:
         require(set(missing) == set(limits["roles_without_limit"]), "unchecked EM roles")
+    em = summary["em_verdict"]
+    layers = em.get("coverage_by_layer")
+    if layers:
+        require(sum(v["checked"] for v in layers.values()) == em["checked_edge_count"], "EM checked edges")
+        skipped = {}
+        for layer in layers.values():
+            for reason, count in layer["skipped"].items():
+                skipped[reason] = skipped.get(reason, 0) + count
+        require(skipped == em["unchecked_reasons"] and sum(skipped.values()) == em["unchecked_edge_count"],
+                "EM skipped edges")
     loads = summary["loads"]
     require(loads["sampler_placement"] == placement, "sampler placement")
     taps = ["port"] if placement == "port" else [f"{j:02d}" for j in range(16)]
@@ -139,6 +149,7 @@ def check_scenario(R, table: dict, summary: dict, ir_dir: Path, case: str, stack
               "supply_net": i["supply_net"], "ground_net": i["ground_net"]} for i in placed] == rows, "digital rows")
     require(replay_equal(loads["digital"]["current_a"], sum(r["current_a"] for r in rows)), "digital total")
     require(loads["digital"]["level"] == doc["level"], "digital level text")
+    require(replay_equal(loads["digital"]["correspondence"], doc["correspondence"]), "digital correspondence")
 
 
 def contact_file(ir_dir: Path) -> Path:
@@ -292,12 +303,15 @@ def read_scenarios(R, table: dict, ir_dir: Path, digests: dict, gds_sha: str) ->
                     or raw["provenance"]["klt_version"] != summary["klt_version"]
                     or raw["provenance"]["klayout_version"] != summary["klayout_version"]):
                 raise ValueError(f"{case}: solver response differs from summary")
-            # The first summaries predate the reason histogram. Recover it
-            # from the solver's retained edge coverage for those inputs.
+            # Earlier summaries lack the reason histogram and the full list
+            # of failures. Check their previews against the retained response.
             replayed_em = R.em_summary(raw)
+            saved_em = summary["em_verdict"]
+            for saved, actual in zip(saved_em["nets"], replayed_em["nets"]):
+                saved.setdefault("failing_edges", actual["failing_edges"])
             if (sum(replayed_em["unchecked_reasons"].values()) != replayed_em["unchecked_edge_count"]
                     or not replay_equal(R.em_utilization(raw), summary["em_utilization"])
-                    or not all(replayed_em[k] == v for k, v in summary["em_verdict"].items())):
+                    or not all(replayed_em[k] == v for k, v in saved_em.items())):
                 raise ValueError(f"{case}: EM verdict differs from retained response")
             summary["em_verdict"] = replayed_em
             del raw
@@ -332,25 +346,41 @@ def check_comparable_specs(summaries: dict, ir_dir: Path) -> None:
                              "the difference would not be the digital load's effect")
 
 
-def full_stack_em_note(summary: dict | None) -> str:
-    """Which of the full stack's li1 / mcon roles the solved scenario checked."""
-    if summary is None:
-        return "The full stack was not solved with loads, so li1/mcon EM coverage is not established."
-    limits = summary["em_limits"]
-    if not limits:
-        return "No EM limits were applied to the full-stack solve."
-    notes = []
+def full_stack_em_note(summary: dict) -> str:
+    """Describe this solve's checked and skipped edges, including partial convergence."""
+    em = summary["em_verdict"]
+    counts = em.get("coverage_by_layer", {})
+    notes = [f"`{summary['case']}` reported **{em['status']}** with {em['checked_edge_count']} edges checked, "
+             f"{em['fail_count']} failed and {em['unchecked_edge_count']} unchecked."]
     for role in ("li1", "mcon"):
-        if role in limits["roles_without_limit"]:
-            notes.append(f"the installed tech LEF applies no DCCURRENTDENSITY limit to {role}, "
-                         f"so every {role} edge of the full stack is unchecked")
-        else:
-            lim = limits["limits"][role]
-            notes.append(f"{role} edges are checked against {lim['average']:g} "
-                         f"{lim['unit'].replace('_per_via', ' per via')} at Tj = {lim['tj_c']:g} C "
-                         "(not a +125 C check)")
-    text = "; ".join(notes)
-    return text[0].upper() + text[1:] + "."
+        if role not in counts:
+            notes.append(f"Edge counts for {role} are unavailable.")
+            continue
+        layer = counts[role]
+        skipped = layer["skipped"]
+        reasons = ", ".join(f"{n} {reason.replace('_', ' ')}" for reason, n in sorted(skipped.items()))
+        detail = f"{role} had {layer['checked']} checked and {sum(skipped.values())} skipped"
+        if reasons:
+            detail += f" ({reasons})"
+        if layer["checked"]:
+            limit = summary["em_limits"]["limits"][role]
+            unit = limit["unit"].replace("_per_via", " per via")
+            detail += f" using the {limit['average']:g} {unit} limit at Tj = {limit['tj_c']:g} C"
+        notes.append(detail + ".")
+    return " ".join(notes)
+
+
+def scenario_em(summary: dict) -> dict:
+    """Keep solver coverage and every failing edge even without the raw response."""
+    em = summary["em_verdict"]
+    failures = [edge for net in em["nets"] for edge in net.get("failing_edges", [])]
+    if len(failures) != em["fail_count"]:
+        raise ValueError(f"{summary['case']}: incomplete EM failure list")
+    return {"status": em["status"], "checked_edge_count": em["checked_edge_count"],
+            "unchecked_edge_count": em["unchecked_edge_count"], "fail_count": em["fail_count"],
+            "unchecked_reasons": em.get("unchecked_reasons"), "coverage_by_layer": em.get("coverage_by_layer"),
+            "failing_edges": failures,
+            "worst_edge": em["worst_case"], "utilization_by_net": summary["em_utilization"]}
 
 
 def short_git(*args: str) -> str:
@@ -421,6 +451,7 @@ def build(record_id: str | None = None, ts: str | None = None, ir_dir: Path = IR
     _load("island-classify").verify_saved(islands, pads, full_pads, digests)
     full_loads = summaries.get("measured-loads.full-stack")
     full_digital = {mode: summaries.get(f"measured-loads.digital-{mode}.full-stack") for mode in ("leakage", "leakage-switching")}
+    full_coverage = [full_stack_em_note(s) for s in (full_loads, *full_digital.values()) if s is not None]
     limits = dist["em_limits"]
 
     leak = json.loads(subprocess.run([sys.executable, str(IR / "digital-leakage.py")], capture_output=True, text=True, check=True).stdout)
@@ -474,12 +505,6 @@ def build(record_id: str | None = None, ts: str | None = None, ir_dir: Path = IR
             "islands": [{kk: i.get(kk) for kk in ("island_id", "solved", "unsolved_reason", "current_a", "pad_current_a",
                                                   "worst_case_droop_mv", "worst_case_node_id")} for i in n["islands"]]}
                 for n in s["ir_drop_nets"]]
-
-    def em(s):
-        return {"status": s["em_verdict"]["status"], "checked_edge_count": s["em_verdict"]["checked_edge_count"],
-                "unchecked_edge_count": s["em_verdict"]["unchecked_edge_count"], "fail_count": s["em_verdict"]["fail_count"],
-                "unchecked_reasons": s["em_verdict"].get("unchecked_reasons"),
-                "worst_edge": s["em_verdict"]["worst_case"], "utilization_by_net": s["em_utilization"]}
 
     points = []
     for row in table["points"]:
@@ -657,13 +682,13 @@ def build(record_id: str | None = None, ts: str | None = None, ir_dir: Path = IR
                 "measured_loads_met1_5": {"spec": dist["spec"], "klt_version": dist["klt_version"], "klt_status": dist["klt_status"],
                                           "node_count": dist["node_count"], "edge_count": dist["edge_count"], "island_count": dist["island_count"],
                                           "worst_case_droop_mv": dist["worst_case_droop_mv"], "nets": nets(dist),
-                                          "em": em(dist), "reconciliation": dist["reconciliation"], "independent_checks": dist["independent_checks"],
+                                          "em": scenario_em(dist), "reconciliation": dist["reconciliation"], "independent_checks": dist["independent_checks"],
                                           "loads": dist["loads"], "unsolved": dist["warnings_unsolved"]},
                 "measured_loads_port_placement": {"spec": port["spec"], "worst_case_droop_mv": port["worst_case_droop_mv"],
-                                                  "nets": nets(port), "em": em(port)},
+                                                  "nets": nets(port), "em": scenario_em(port)},
                 "pads_only_met1_5": {"spec": pads["spec"], "islands": pads["islands"], "unsolved": pads["warnings_unsolved"]},
                 "measured_loads_w2_program": ({"spec": w2["spec"], "load_case": w2["load_case"], "worst_case_droop_mv": w2["worst_case_droop_mv"],
-                                               "nets": nets(w2), "em": em(w2), "reconciliation": w2["reconciliation"],
+                                               "nets": nets(w2), "em": scenario_em(w2), "reconciliation": w2["reconciliation"],
                                                "note": "the 100 ns program window with 48.07 % ring duty"}
                                               ),
                 "full_stack_pads_only": ({"spec": full_pads["spec"], "node_count": full_pads["node_count"], "edge_count": full_pads["edge_count"],
@@ -700,13 +725,12 @@ def build(record_id: str | None = None, ts: str | None = None, ir_dir: Path = IR
                     "instances": digital_doc["instances"],
                     "totals_a": digital_doc["totals_a"],
                     "deficiencies": [
-                        "Liberty cell_leakage_power is state-independent and characterised at the view's (T, V), not the "
-                        "analog case's: at ff/125C/1.98V the view is 25 K cooler and 0.03 V lower, so the placed leakage is "
-                        "a lower bound (the deck-pair extrapolation is direction evidence only)",
+                        "The cooler, lower-voltage view is expected to underestimate leakage. The cell scalars "
+                        "leave reset-state leakage at ff/125C/1.98V undetermined",
                         "switching is a time average over one quiet-bus period with no wire capacitance, one slew index "
                         "and the sampler-side drivers omitted; peak instantaneous current at a clock edge is not bounded",
-                        "the W1 analog window has the clock stopped: the leakage+switching scenario superposes the "
-                        "period's average digital switching on W1 analog currents and is a bound, not an operating point",
+                        "the leakage+switching scenario adds the period's average digital switching to W1 analog "
+                        "currents for a sensitivity check with the W1 clock stopped",
                         "klt power snaps each instance to the nearest extracted node (row rails are one resistor with two "
                         "end nodes); the snap resolution and the per-node injection check are recorded per scenario"]},
                 "digital_loaded_met1_5_leakage": scenario(digital) if digital else "not run",
@@ -740,9 +764,8 @@ def build(record_id: str | None = None, ts: str | None = None, ir_dir: Path = IR
                                    "digital_leakage": digital["em_utilization"] if digital else None,
                                    "full_stack": full_loads["em_utilization"] if full_loads else None},
                    "caveats": ["one merged via polygon = one via's limit (klt power's per-shape model): a via array is "
-                               "judged pessimistically",
-                               full_stack_em_note(full_loads)],
-                   "full_stack_coverage": full_stack_em_note(full_loads)},
+                               "judged pessimistically"],
+                   "full_stack_coverage": "\n\n".join(full_coverage)},
             "obligations": [
                 {"id": "O5a", "status": "MET", "reason": "ring currents transistor-level at 12 points (unchanged)"},
                 {"id": "O5d", "status": "UNMET", "reason": "sampler's own vdd current is transistor-level (bridge check) and "
@@ -773,10 +796,7 @@ def scenario(s: dict) -> dict:
                                                          "worst_case_droop_mv", "worst_case_node_id", "iterations", "residual")}
                                 for i in n["islands"]]}
                for n in s["ir_drop_nets"]],
-           "em": {"status": s["em_verdict"]["status"], "checked_edge_count": s["em_verdict"]["checked_edge_count"],
-                  "unchecked_edge_count": s["em_verdict"]["unchecked_edge_count"], "fail_count": s["em_verdict"]["fail_count"],
-                  "unchecked_reasons": s["em_verdict"].get("unchecked_reasons"),
-                  "worst_edge": s["em_verdict"]["worst_case"], "utilization_by_net": s["em_utilization"]},
+           "em": scenario_em(s),
            "reconciliation": s["reconciliation"], "independent_checks": s["independent_checks"],
            "injection_check": s.get("injection_check"), "unsolved_current_a": s.get("unsolved_current_a"),
            "unsolved": s["warnings_unsolved"]}
@@ -1072,8 +1092,8 @@ def render_digital(rec: dict) -> str:
     if sens:
         sens_text = (f" The ff temperature pair at 1.95 V multiplies cell_leakage_power by {sens['factor_per_k']:.4f} per K "
                      f"({sens['ratio']:.0f}x over {sens['span_k']:g} K); extended over the {abs(v['dT_K']):g} K gap that is "
-                     f"x{sens['extrapolated_factor_over_dT']:.2f} ({sens['extrapolated_current_a']*1e6:.1f} uA) -- direction "
-                     "evidence for a lower bound, not a corrected value.")
+                     f"x{sens['extrapolated_factor_over_dT']:.2f} ({sens['extrapolated_current_a']*1e6:.1f} uA). "
+                     "This extrapolation illustrates the temperature trend at fixed voltage.")
     pl = d["placement"]["verification"]
     g = pl["gds"]
     rows = "\n".join(f"| {p['pin']} | {p['local_source']} | {p['local_um']} | {p['composed_um']} | {p['interface_um']} | "
@@ -1154,7 +1174,9 @@ The JSON gives each supply's residual against its measured and estimated loads a
 {chr(10).join(cmp_rows) or "| — | not run | — | — | — | — | — | — | — | — | — | — |"}
 
 The digital current never enters a measured sum; the per-instance figure is a Liberty estimate at the mapped view, so
-O7 stays UNMET and #18 AC3 stays open. Deficiencies: {'; '.join(d['deficiencies'])}.
+O7 stays UNMET and #18 AC3 stays open.
+
+{chr(10).join("- " + item + "." for item in d['deficiencies'])}
 """
 
 
@@ -1184,26 +1206,20 @@ def render_full_stack(rec: dict) -> tuple[str, str]:
                         f"{('%.4f uA estimate' % (d['current_a']*1e6)) if d else 'none'} | {delta} |")
     sentence = "Full-stack load coverage: " + "; ".join(
         f"`{q['case']}` {island_coverage(q['nets'])}" for q in loaded) + "."
-    em_text = "The full-stack analog-only baseline was not run."
-    if isinstance(fs, dict):
-        em = fs["em"]
-        skipped = ", ".join(f"{reason.replace('_', ' ')}: {count}"
-                            for reason, count in sorted((em["unchecked_reasons"] or {}).items())) or "none"
-        em_text = (f"EM on the full stack without a digital load: **{em['status']}**, {em['checked_edge_count']} edges "
-                   f"checked, {em['fail_count']} failed, {em['unchecked_edge_count']} unchecked ({skipped}).")
+    baseline_note = "" if isinstance(fs, dict) else "The full-stack analog-only baseline was not run. Droop deltas are unavailable."
     first = loaded[0]
     return sentence, f"""
 **Full stack (li1 + mcon) with loads** (`klt power` {first['klt_version']}, {first['max_decomposition_cells']} decomposition cells,
 iteration cap {first['max_ir_iterations']}; **partial**: no via cut counting, no device bodies, static loads). The response is
 not retained (about 0.5 GB plain); the summary carries the KCL and path checks. The sampler taps are re-spread over the padded
 island's full-stack nodes, so this is a third assumed allocation of the same measured load.
-{r.get('em', {}).get('full_stack_coverage', '')}
+{baseline_note}
 
 | scenario | net | attached (uA) | islands solved / unsolved | worst droop (mV) | worst node | iterations | residual | digital load | delta vs no digital (mV) |
 |---|---|---:|---|---:|---|---:|---:|---|---:|
 {chr(10).join(rows)}
 
-{em_text}
+{r.get('em', {}).get('full_stack_coverage', '')}
 """
 
 

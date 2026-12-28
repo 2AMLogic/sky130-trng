@@ -15,7 +15,7 @@ it does, derives them at every routed instance's own location:
   x, origin.y + y)``). That formula is verified twice before any load is
   written: against ``interface.json``'s audited ``digital_port_composed_um``
   for ``clk``, ``rst_n``, ``VPWR`` and ``VGND`` (each read back from the DEF
-  ``PINS``), and, when the ``klt`` environment's Python is available, against
+  ``PINS``), and, when Python can import ``klayout.db``, against
   the ``trng_whole.gds`` instance transform itself (KLayout).
 * **Supply mapping, once.** ``interface.json`` ``supply_aliases`` maps the
   digital macro's ``VPWR`` / ``VGND`` to the physical nets ``vdd`` / ``vss``
@@ -24,9 +24,10 @@ it does, derives them at every routed instance's own location:
 * **Leakage (static).** Liberty ``cell_leakage_power`` of each instance's cell
   at the point's MAPPED view (``pvt_deck_map.deck_row``: ff/125C/1.98V ->
   ``ff_100C_1v95``) divided by the view's own Vdd: a per-instance DC current,
-  state-independent, at the view's (T, V) -- a LOWER bound at the analog case
-  where the view is cooler or lower-voltage (the view's offsets and the
-  deck-pair temperature sensitivity are recorded as direction evidence).
+  state-independent, at the view's (T, V). The cooler, lower-voltage view is
+  expected to underestimate leakage. The offsets and deck-pair sensitivity
+  indicate the direction of the PVT bias. The cell scalar cannot establish
+  a minimum current in the W1 reset state.
 * **Switching (time-averaged).** ``digital-switching.py``'s Liberty pin-energy
   pricing of the Icarus Verilog activity over one quiet-bus Ts = 20 us period,
   attributed per instance (pin charging and output arcs to the driver, input
@@ -50,6 +51,7 @@ import collections
 import importlib.util
 import json
 import math
+import os
 import re
 import shutil
 import subprocess
@@ -186,13 +188,26 @@ def composed_bbox(def_doc: dict, comp: dict) -> dict:
 
 
 def klt_python() -> Path | None:
-    """The Python of the ``klt`` environment (its launcher's shebang), if any."""
+    """Prefer the klt environment, including relocatable shell launchers."""
     launcher = shutil.which("klt")
-    if not launcher:
-        return None
-    first = Path(launcher).read_text().splitlines()[0]
-    path = Path(first[2:]) if first.startswith("#!") else None
-    return path if path and path.is_file() else None
+    candidates = []
+    if launcher:
+        script = Path(launcher).resolve()
+        candidates.append(script.with_name("python"))
+        with script.open("rb") as stream:
+            first = stream.readline(4096)
+        if first.startswith(b"#!"):
+            interpreter = Path(first[2:].decode(errors="replace").strip())
+            if interpreter.is_absolute() and re.fullmatch(r"python[\d.]*", interpreter.name):
+                candidates.append(interpreter)
+    candidates.append(Path(sys.executable))
+    for python in dict.fromkeys(candidates):
+        if not python.is_file() or not os.access(python, os.X_OK):
+            continue
+        probe = subprocess.run([str(python), "-c", "import klayout.db"], capture_output=True)
+        if probe.returncode == 0:
+            return python
+    return None
 
 
 GDS_PROBE = """import json, sys
@@ -214,10 +229,10 @@ print(json.dumps({"top": top.name, "cell": hits[0].cell.name, "disp_um": [t.disp
 
 def gds_transform(gds: Path, macro: str, points: list[tuple[float, float]]) -> dict:
     """Compose ``points`` through the macro's actual GDS instance transform
-    with the klt environment's KLayout Python."""
+    with KLayout's Python bindings."""
     python = klt_python()
     if python is None:
-        raise RuntimeError("klt environment Python not found: cannot read the GDS instance transform")
+        raise RuntimeError("no Python with klayout.db found: cannot read the GDS instance transform")
     out = subprocess.run([str(python), "-c", GDS_PROBE, str(gds), macro, json.dumps(points)],
                          capture_output=True, text=True)
     if out.returncode != 0:
@@ -458,9 +473,7 @@ def leakage_correspondence(point: tuple[str, float, float], row: dict) -> str:
     dt, dv = row["dT_K"], row["dV_V"]
     temp_offset = f"{abs(dt):g} K {'cooler' if dt < 0 else 'warmer'}" if dt else "at the same temperature"
     voltage_offset = f"{abs(dv):g} V {'lower' if dv < 0 else 'higher'}" if dv else "at the same voltage"
-    if dt < 0 and dv < 0:
-        direction = ", and leakage rises with both, so the placed leakage is a LOWER bound at the analog case"
-    elif dt >= 0 and dv >= 0 and (dt or dv):
+    if dt >= 0 and dv >= 0 and (dt or dv):
         direction = ", so the view is expected to overestimate leakage at the analog case"
     elif dt <= 0 and dv <= 0 and (dt or dv):
         direction = ", so the view is expected to underestimate leakage at the analog case"
@@ -471,7 +484,8 @@ def leakage_correspondence(point: tuple[str, float, float], row: dict) -> str:
     return (f"cell_leakage_power at the view's own {temp:g} C / {voltage:g} V, "
             f"a static current at the analog case's {process} corner; the view is {temp_offset} and "
             f"{voltage_offset} {'than' if dt and dv else 'relative to'} {case_temp:g} C / {case_voltage:g} V"
-            f"{direction} (power_direction {row['power_direction']!r} in pvt_deck_map.py); no interpolation is applied")
+            f"{direction} (power_direction {row['power_direction']!r} in pvt_deck_map.py). "
+            "The state-independent cell values give no guaranteed minimum for reset-held W1. No interpolation is applied")
 
 
 def load_correspondence(point: tuple[str, float, float], row: dict, window_ns) -> dict[str, str]:

@@ -363,6 +363,54 @@
     "checked_edge_count": 64900,
     "unchecked_edge_count": 404611,
     "fail_count": 0,
+    "coverage_by_layer": {
+      "li1": {
+        "checked": 0,
+        "skipped": {
+          "missing_current_limit": 404611
+        }
+      },
+      "met1": {
+        "checked": 7068,
+        "skipped": {}
+      },
+      "met2": {
+        "checked": 2418,
+        "skipped": {}
+      },
+      "met3": {
+        "checked": 746,
+        "skipped": {}
+      },
+      "met4": {
+        "checked": 23,
+        "skipped": {}
+      },
+      "met5": {
+        "checked": 197,
+        "skipped": {}
+      },
+      "mcon": {
+        "checked": 44609,
+        "skipped": {}
+      },
+      "via": {
+        "checked": 3756,
+        "skipped": {}
+      },
+      "via2": {
+        "checked": 2966,
+        "skipped": {}
+      },
+      "via3": {
+        "checked": 2966,
+        "skipped": {}
+      },
+      "via4": {
+        "checked": 151,
+        "skipped": {}
+      }
+    },
     "unchecked_reasons": {
       "missing_current_limit": 404611
     },
@@ -397,6 +445,7 @@
           "margin_a": 6.6928437e-05,
           "status": "pass"
         },
+        "failing_edges": [],
         "failing_edge_count": 0,
         "failing_edges_first5": []
       },
@@ -418,6 +467,7 @@
           "margin_a": 0.000120508347,
           "status": "pass"
         },
+        "failing_edges": [],
         "failing_edge_count": 0,
         "failing_edges_first5": []
       },
@@ -439,6 +489,7 @@
           "margin_a": 0.000120217468,
           "status": "pass"
         },
+        "failing_edges": [],
         "failing_edge_count": 0,
         "failing_edges_first5": []
       },
@@ -460,6 +511,7 @@
           "margin_a": 0.000126,
           "status": "pass"
         },
+        "failing_edges": [],
         "failing_edge_count": 0,
         "failing_edges_first5": []
       },
@@ -481,6 +533,7 @@
           "margin_a": 0.000119636819,
           "status": "pass"
         },
+        "failing_edges": [],
         "failing_edge_count": 0,
         "failing_edges_first5": []
       },
@@ -502,6 +555,7 @@
           "margin_a": 8.1799875e-05,
           "status": "pass"
         },
+        "failing_edges": [],
         "failing_edge_count": 0,
         "failing_edges_first5": []
       }

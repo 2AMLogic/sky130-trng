@@ -105,11 +105,14 @@ corner (VIH(1.62 V) = 1.05 V accepts it); the supply sources carry the corner.
 
 ## Static IR (`klt power`) and whole-block active power: measured loads (#308)
 
-The [current digital-load and full-stack record](records/20261228-111010-0ed194c7.md) states
-full-stack EM coverage from the solved scenario: li1 edges are unchecked (no LEF limit) and mcon
-edges are checked against 0.36 mA per via at 90 °C. Earlier records say mcon was unchecked too;
-that statement is wrong. The record writer also refuses a digital delta whose spec differs from its
-baseline in analog loads, stack or pads. The [second digital-load record](records/20261228-090951-9411ef9d.md) corrects the
+The [current digital-load and full-stack record](records/20261228-111010-0ed194c7.md) reports
+EM coverage for each solve. In each of the three converged full-stack cases, the solver
+checked all 44 609 mcon edges against 0.36 mA per via at 90 °C and skipped 404 611 li1
+edges because the LEF gives no li1 limit. A bounded solve can also skip edges whose
+branch currents are unavailable. The record gives the counts and reasons by layer.
+The [previous record](records/20261228-111010-0ed194c7.md) checked that the analog loads,
+stack and pads match the baseline before attributing a droop change to digital loads.
+The [second digital-load record](records/20261228-090951-9411ef9d.md) corrects the
 rail reconciliation in the [first digital-load record](records/20261228-070702-9ebdb15c.md). It retains the
 three measured power points from the [full-period record](records/20261228-050024-2017a231.md),
 which superseded the [original full-period estimate](records/20261228-041434-f961791d.md).
@@ -236,9 +239,12 @@ each DEF position into whole-block coordinates with the composition recipe
 (`mirror_x` at x = 200 µm: whole = (200 − x, y); verified against `interface.json`'s
 audited `clk`/`rst_n`/`VPWR`/`VGND` ports and the GDS instance transform, 0 µm
 difference), maps VPWR/VGND to `vdd`/`vss` once, and derives two currents per instance at
-the worst-current point's mapped view `ff_100C_1v95` (100 °C / 1.95 V; 25 K cooler and
-0.03 V lower than the analog case, so the leakage is a lower bound -- the ff deck pair
-suggests ×3.8 over that gap, direction evidence only):
+the worst-current point's mapped view `ff_100C_1v95` (100 °C / 1.95 V). The view is 25 K
+cooler and 0.03 V lower than the analog case, so it is expected to underestimate leakage.
+The ff deck pair suggests a ×3.8 increase over the temperature gap at fixed voltage.
+The cell scalars and this extrapolation give no guaranteed minimum for reset-held W1.
+For example, the 348 routed `nor2_1` cells each use 3.970399 nW, while the same view's
+conditional values range from 0.4408792 to 8.2658351 nW. The two loads are
 
 * **leakage**, 14.0796 µA total: Liberty `cell_leakage_power` / 1.95 V per cell, static
   and state-independent -- the consistent digital term in the clock-stopped W1 window;
@@ -290,7 +296,7 @@ klt artifact get --all --prefix "$block/runs/$rid/grid-" \
 python3 "$ir/collect-currents.py" "$block/records/$rid.json" "$out/art/$block/runs/$rid" "$out/ir/measured-currents.json"
 loads="$out/ir/measured-currents.json"
 # Per-instance ESTIMATE digital loads (iverilog + the pinned decks; the GDS check
-# runs on the klt environment's Python, the interpreter named in klt's shebang).
+# uses a Python that imports klayout.db, preferring the klt environment).
 python3 "$ir/digital-loads.py" --require-gds-check --check "$ir/digital-loads.json" --out "$out/ir/digital-loads.json"
 digital="$out/ir/digital-loads.json"
 python3 "$ir/run-ir.py" "$out/ir" --measured "$loads"
@@ -326,6 +332,9 @@ spec must carry exactly the analog instances plus that file's rows. `run-ir.py`
 checks the named DEF positions and composed macro bounds before writing a spec.
 The summary keeps solver convergence failures and their unsolved current. A
 whole-block droop delta requires comparable solutions for every loaded island.
+An EM violation returns exit 3 after `run-ir.py` writes the droop and all failing
+edges to the summary, including with `--no-response`. The summary counts checked
+and skipped edges by layer using the solver's net, island and edge identifiers.
 
 The full-period experiment uses the regenerated grid deck, with its four-word
 routed logic and analog sampler. Rings rise at 5 ns, reset releases at 300 ns,
