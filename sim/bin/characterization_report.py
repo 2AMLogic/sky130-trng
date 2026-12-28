@@ -204,7 +204,7 @@ EVIDENCE: dict[str, list[dict]] = {
             "pvt": "rows[]",
         },
         {
-            "record": "sim/post-layout-whole-block/records/20261228-070702-9ebdb15c.json",
+            "record": "sim/post-layout-whole-block/records/20261228-090951-9411ef9d.json",
             "check": "active: whole-block active power < 500 uW at Ts = 20 us with rings enabled. "
                      "A measured rail sum can demonstrate failure. Compliance requires all "
                      "twelve corners including measured digital leakage and switching (#308); "

@@ -105,9 +105,10 @@ corner (VIH(1.62 V) = 1.05 V accepts it); the supply sources carry the corner.
 
 ## Static IR (`klt power`) and whole-block active power: measured loads (#308)
 
-Current record: [digital-load and full-stack record](records/20261228-070702-9ebdb15c.md)
-(superseding the [full-period record](records/20261228-050024-2017a231.md), which superseded the
-[original full-period estimate](records/20261228-041434-f961791d.md)). The historical outputs are preserved unchanged.
+The [current digital-load and full-stack record](records/20261228-090951-9411ef9d.md) corrects the
+rail reconciliation in the [first digital-load record](records/20261228-070702-9ebdb15c.md). It retains the
+three measured power points from the [full-period record](records/20261228-050024-2017a231.md),
+which superseded the [original full-period estimate](records/20261228-041434-f961791d.md).
 
 **Archived (assumed loads, `ir/summary.json`, #174):** met1-met5 stack, four
 ring loads of 20.55 uA each (DR-0003's per-ring maximum, an assumption) at the
