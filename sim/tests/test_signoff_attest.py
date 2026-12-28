@@ -603,7 +603,10 @@ class WorkflowWiring(unittest.TestCase):
         )
         offsets = [self.job.index(needle) for needle in steps]
         self.assertEqual(offsets, sorted(offsets))
-        self.assertIn("if-no-files-found: error", self.job)
+        upload_step = self.job[offsets[-1]:].split("\n      - ", 1)[0]
+        upload_lines = [line.strip() for line in upload_step.splitlines()]
+        self.assertIn("path: ${{ steps.render.outputs.dir }}", upload_lines)
+        self.assertIn("if-no-files-found: error", upload_lines)
         # Render goes to a scratch directory, never into the checkout, and the
         # job ends by proving nothing above wrote into it.
         self.assertIn('scratch="$(mktemp -d)"', self.job)
