@@ -43,10 +43,10 @@ sys.path.insert(0, str(REPO / "sim/bin"))
 from active_power import COUPLED_MATRIX_RECORD, grade
 from evidence_paths import redact_sim_metadata
 from evidence_record import RESERVED_RECORD_KEYS, mint_record
-from pvt_deck_map import deck_row
+from pvt_deck_map import deck_row, matrix_points
 from replay_equal import replay_equal
 
-SUPERSEDES = "20261227-234106-dbe00906"
+SUPERSEDES = "20261228-002040-40de1917"
 SOURCE_RECORD = BLOCK / "records" / COUPLED_MATRIX_RECORD
 TARGET_UW = 500.0
 # Only scenarios consumed by this reduction can become record artifacts.
@@ -168,7 +168,8 @@ def verify_period_circuits(periods: list, source_record: dict, grid_dir: Path | 
             evidence = point.get("run_evidence")
             if not isinstance(evidence, dict) or not point.get("attempt_id"):
                 raise ValueError(f"{name}: missing completed-run evidence")
-            request, deck = active.prepare(grid_dir / name, point.get("step_ps"), point["attempt_id"])
+            request, deck = active.prepare(grid_dir / name, point.get("step_ps"), point["attempt_id"],
+                                           json.loads(evidence["request"]).get("backend", "local"))
             observed = active.observation(grid_dir / name, request, deck, evidence, matrix)
             for field, value in observed.items():
                 if field == "phase_power_uw" and replay_equal(point.get(field), value):
@@ -308,6 +309,9 @@ def build(record_id: str | None = None, ts: str | None = None, ir_dir: Path = IR
     limits = dist["em_limits"]
 
     leak = json.loads(subprocess.run([sys.executable, str(IR / "digital-leakage.py")], capture_output=True, text=True, check=True).stdout)
+    switching = json.loads(subprocess.run([sys.executable, str(IR / "digital-switching.py")], capture_output=True, text=True, check=True).stdout)
+    if switching["netlist_sha256"] != leak["netlist_sha256"]:
+        raise ValueError("digital leakage and switching estimates read different routed netlists")
     with gzip.open(BLOCK / "trng_whole.sim.spice.gz", "rb") as f:
         flat_sha = sha256_bytes(f.read())
 
@@ -342,6 +346,20 @@ def build(record_id: str | None = None, ts: str | None = None, ir_dir: Path = IR
                                          "dT_K": mapping["dT_K"], "dV_V": mapping["dV_V"]},
         })
     now = dt.datetime.fromisoformat(ts) if ts else dt.datetime.now(dt.timezone.utc)
+    # Digital terms per full-period corner: Liberty ESTIMATES at the mapped view's
+    # own (T, V); neither is a measurement and neither enters a measured sum.
+    digital_terms = []
+    for point in periods:
+        mapping = deck_row(point["process"], point["temp_c"], point["vdd_v"])
+        view = mapping["liberty_corner"]
+        digital_terms.append({"point": f"{point['process']}/{point['temp_c']:g}C/{point['vdd_v']:g}V", "source": point["source"],
+                              "view": view, "liberty_sha256": leak["views"][view]["liberty_sha256"],
+                              "temperature_c": leak["views"][view]["temperature_c"], "vdd_v": leak["views"][view]["vdd_v"],
+                              "leakage_uw": leak["views"][view]["leakage_nw"] * 1e-3,
+                              "switching_uw": switching["views"][view]["power_uw"],
+                              "switching_supply_a_at_view_v": switching["views"][view]["power_uw"] * 1e-6 / leak["views"][view]["vdd_v"],
+                              "level": "ESTIMATE (Liberty cell_leakage_power sum; Liberty pin energy x Icarus gate-level activity)",
+                              "measured": False, "enters_measured_sum": False})
     rid = record_id or f"{now:%Y%m%d-%H%M%S}-{short_git('rev-parse', '--short=8', 'HEAD')}"
     bundle = Path(f"{rid}.inputs")
     artifact_sha256 = {str(bundle / name): digest for name, digest in sorted(digests.items())}
@@ -350,9 +368,10 @@ def build(record_id: str | None = None, ts: str | None = None, ir_dir: Path = IR
     composition = json.loads((REPO / "layout/trng_whole/report.json").read_text())["inputs_sha256"]
     rec = {
         "record_id": rid, "slug": "post-layout-whole-block",
-        "level": ("mixed-level (analog transistor / digital gate-level), connectivity-only extract (no R/C) currents "
-                  "reused from 20261201-034131-ca14b027 + klt power static IR / EM on the composed GDS (met1-met5, "
-                  "and li1+mcon full stack for the census); digital switching current unmeasured"),
+        "level": ("mixed-level (analog transistor / digital gate-level), connectivity-only extract (no R/C): W1/W2 "
+                  "currents reused from 20261201-034131-ca14b027, Ts = 20 us full-period analog currents from the batch "
+                  "fleet, klt power static IR / EM on the composed GDS (met1-met5, li1+mcon full stack for the census); "
+                  "digital leakage and switching are Liberty ESTIMATES (gate-level activity), not measured"),
         "claim": ("Measured reset-held W1 and directed-program W2 rail currents, scenario-based "
                   "static IR and EM coverage on the composed four-word layout. "
                   f"Whole-block active power at Ts = 20 us: {verdict}."),
@@ -365,7 +384,8 @@ def build(record_id: str | None = None, ts: str | None = None, ir_dir: Path = IR
         "tools": {"klt": dist["klt_version"], "klayout": dist["klayout_version"], "ngspice_local": bridge["engine"],
                   "python": sys.version.split()[0],
                   "scripts": ["ir/collect-currents.py", "ir/run-ir.py", "ir/bridge-check.py", "ir/digital-leakage.py",
-                              "ir/island-classify.py", "ir/record-308.py", "ir/active-period.py"]},
+                              "ir/digital-switching.py", "ir/island-classify.py", "ir/record-308.py",
+                              "ir/active-period.py"]},
         "artifact_path_base": "record directory",
         "artifacts": list(artifact_sha256),
         "artifact_sha256": artifact_sha256,
@@ -441,17 +461,29 @@ def build(record_id: str | None = None, ts: str | None = None, ir_dir: Path = IR
                                                        "follows the ring duty (rings' W2/W1 = 0.4806..0.4858) and its "
                                                        "clocked DFFs run at 10 MHz only in W2",
                 "digital_leakage_liberty": leak,
-                "digital_switching_power": {"measured": False, "value_w": None,
-                                            "reason": "no transistor-level digital transient exists (flat whole-block "
-                                                      "probe timed out, records/20261106b-rate-probe-repinned-timeout.md); "
-                                                      "the gate model draws no supply current; a Liberty activity "
-                                                      "estimate would be gate-level evidence and is not made here"},
+                "digital_switching_power": {"measured": False, "value_w": None, "estimate_uw_by_view": {
+                    v: r["power_uw"] for v, r in switching["views"].items()},
+                    "estimate": switching,
+                    "reason": "no transistor-level digital transient exists (flat whole-block probe timed out, "
+                              "records/20261106b-rate-probe-repinned-timeout.md) and the gate model draws no supply "
+                              "current; the figure above is a Liberty pin-energy ESTIMATE over Icarus gate-level "
+                              "activity under the full-period stimulus: gate-level evidence, never a measurement, "
+                              "never in a measured sum"},
             },
             "active_power": {
                 "target_uw": TARGET_UW, "verdict": verdict, "detail": detail, "points": periods,
                 "basis": "Released reset, continuous ring enable, both phases of a full 20 us clock "
-                         "period. The gate model draws no digital supply current.",
-                "missing_terms": ["matched digital leakage and switching power at 50 kHz"],
+                         "period. The gate model draws no digital supply current. A corner reaching the "
+                         "target on its five measured analog rails alone is a measured failure; a pass needs "
+                         "all twelve corners and measured digital leakage and switching.",
+                "digital_terms": digital_terms,
+                "digital_terms_note": "Liberty estimates at each mapped view's own (T, V); the analog runs are at "
+                                      "1.98 V. Activity: the same quiet-bus, reset-released, rings-on period, "
+                                      "clk 1.8 V with one rising and one falling edge in the window; only the "
+                                      "clock tree toggles (CTRL.EN stays 0). Not measured; not in any measured sum.",
+                "uncovered_corners": sorted(f"{p}/{t:g}C/{v:g}V" for p, t, v in set(matrix_points()) - {
+                    (q["process"], q["temp_c"], q["vdd_v"]) for q in periods}),
+                "missing_terms": ["measured digital leakage and switching power at 50 kHz (estimates only)"],
             },
             "ir": {
                 "scope": "klt power on layout/trng_whole/trng_whole.gds (sha256 above), top trng_whole; PARTIAL: no via cut "
@@ -494,11 +526,14 @@ def build(record_id: str | None = None, ts: str | None = None, ir_dir: Path = IR
                                "judged pessimistically"]},
             "obligations": [
                 {"id": "O5a", "status": "MET", "reason": "ring currents transistor-level at 12 points (unchanged)"},
-                {"id": "O5d", "status": "UNMET", "reason": "sampler's own vdd current is now transistor-level (bridge check) but the "
-                                                           "digital switching current / power is not measured; the sampler's own vss "
-                                                           "return is derived, not measured"},
+                {"id": "O5d", "status": "UNMET", "reason": "sampler's own vdd current is transistor-level (bridge check) and "
+                                                            "digital switching now has a labelled Liberty activity estimate "
+                                                            f"({switching['views']['ff_100C_1v95']['power_uw']:.2f} uW at "
+                                                            "ff_100C_1v95), but no digital current is measured; the sampler's own "
+                                                            "vss return is derived, not measured"},
                 {"id": "O7", "status": "UNMET", "reason": "static IR with the measured ring + sampler loads is solved (28.0 mV worst, "
-                                                          "met1-met5, partial) but with no digital load"},
+                                                           "met1-met5, partial) but with no digital load; the only digital "
+                                                           "currents are estimates"},
                 {"id": "O8", "status": "UNMET", "reason": "entropy statistics at the ratified Ts: unchanged"},
             ],
             "ac3_claimable": False,
@@ -564,28 +599,68 @@ def render_md(rec: dict) -> str:
                     for i in r["island_classification"]["islands"])
     fs = r["ir"]["full_stack_pads_only"]
     active = r["active_power"]
-    period_rows = []
-    for point in active["points"]:
+    period_rows, digital_rows = [], []
+    for point, digital in zip(active["points"], active.get("digital_terms", [])):
         power = point["phase_power_uw"]
+        currents = point["delivered_cycle_a"]
         period_rows.append(f"| {point['process']} / {point['temp_c']:g} C / {point['vdd_v']:g} V | "
-                           f"{power['high']:.2f} | {power['low']:.2f} | {power['cycle']:.2f} |")
+                           f"{power['high']:.2f} | {power['low']:.2f} | {power['cycle']:.2f} | "
+                           f"{currents['vddr1']*1e6:.3f} / {currents['vddr2']*1e6:.3f} / {currents['vddr3']*1e6:.3f} / {currents['vddr4']*1e6:.3f} | "
+                           f"{currents['vdd']*1e6:.3f} | {point['return_cycle_a']*1e6:.3f} | {point['backend']} |")
+        digital_rows.append(f"| {digital['point']} | {digital['view']} | {digital['temperature_c']:g} / {digital['vdd_v']:g} | "
+                            f"{digital['leakage_uw']:.4f} | {digital['switching_uw']:.3f} | estimate, not measured |")
+    switching_block = ""
+    if "estimate" in r["sampler_vs_digital"]["digital_switching_power"]:
+        switching = r["sampler_vs_digital"]["digital_switching_power"]["estimate"]
+        activity = switching["activity"]
+        switching_block = f"""
+**Digital switching power: ESTIMATE, not measured.** {switching['level']}.
+Activity: Icarus Verilog on the routed netlist ({switching['instance_count']} cells,
+{switching['flop_count']} flops) under the same period -- {switching['clock']};
+{activity['total_net_toggles']} toggles on {activity['nets_toggling']} nets in the window, {activity['bus']}.
+{switching['method']['input_pin']}; {switching['method']['combinational_output']};
+{switching['method']['flop_output']}. Omitted: {'; '.join(switching['omitted'])}.
+It does not enter any measured sum, cannot meet the target and does not close O5d.
+
+| full-period corner | Liberty view | view T (C) / V (V) | digital leakage estimate (µW) | digital switching estimate (µW) | level |
+|---|---|---|---:|---:|---|
+{chr(10).join(digital_rows) or '| — | — | — | — | — | — |'}
+"""
+    else:
+        switching_open = "Digital switching and digital-loaded IR remain open under #308."
+    if switching_block:
+        switching_open = "Digital switching power is a labelled ESTIMATE (below), not a measurement; digital-loaded IR remains open under #308."
+    uncovered = ", ".join(active.get("uncovered_corners", [])) or "none"
+    w1_check = "; ".join(f"{q['process']} / {q['temp_c']:g} C: {q['w1_power_uw']:.2f} vs {q['w1_power_uw_307']:.2f} uW "
+                         f"({(q['w1_power_uw'] / q['w1_power_uw_307'] - 1) * 100:+.2f} %)" for q in active["points"])
+    engines = sorted({(q["ngspice"], q["ngspice_binary_sha256"][:16], q["engine_binary_same_as_307"]) for q in active["points"]})
     return f"""# {rec['record_id']} — whole-block supply currents and static IR
 
 {rec['claim']} The JSON companion includes each input digest, the coupled grid deck at
 each corner, and the uncompressed flat netlist hash. The [IR input files]({rec['record_id']}.inputs/)
 are stored beside this record. Supersedes `{rec['supersedes']}` for #308.
 
-**Active power at Ts = 20 µs: {active['verdict']}.** {active['detail'].capitalize()}.
+**Active power at Ts = 20 µs: {active['verdict']}.** {active['detail'][0].upper() + active['detail'][1:]}.
 The coupled deck measures the rings and sampler at transistor level. Its digital gate
 model has no supply pin. The ADC input probe measured {bridge['adc_bridge_input_current_a']:g} A.
 The DAC output probe measured {bridge['dac_bridge_open_output_charge_c'] * 1e12:g} pC into the open port
 and {bridge['dac_bridge_loaded_output_charge_c'] * 1e12:.1f} pC into the {bridge['dac_bridge_load_ohm']:g} Ω control
 load. Digital leakage estimates below use the mapped Liberty view's
-own temperature and voltage. Digital switching and digital-loaded IR remain open under #308.
+own temperature and voltage. {switching_open}
 
-| Full-period corner | clock high (µW) | clock low (µW) | full cycle, five analog rails (µW) |
-|---|---:|---:|---:|
-{chr(10).join(period_rows) or '| No complete full-period measurement | — | — | — |'}
+| Full-period corner | clock high (µW) | clock low (µW) | full cycle, five analog rails (µW) | vddr1 / vddr2 / vddr3 / vddr4 (µA) | sampler vdd (µA) | vss return (µA) | backend |
+|---|---:|---:|---:|---|---:|---:|---|
+{chr(10).join(period_rows) or '| No complete full-period measurement | — | — | — | — | — | — | — |'}
+
+Full-period runs: the regenerated #307 coupled deck (hash-checked) at `tran {active['points'][0]['step_ps'] if active['points'] else '—'}p 20321n` on the
+batch fleet, rings on, reset released at 300 ns, the bus quiet, measured over 320–20320 ns
+(one 20 µs clock period, 49.8 % high). Each report's executed model library, PDK and runner
+identity were matched to its #307 worker run before grading. Uncovered corners: {uncovered}.
+A corner at or above 500 µW on the five analog rails alone is a measured failure.
+Each run also re-measures the W1 window (50–250 ns) of the same deck, models and stimulus
+that #307 reused: {w1_check or '—'}. {'' if not engines else 'Engine: ' + '; '.join(f"{v} binary {d}…, {'the same build as' if same else 'a different build from'} #307's worker" for v, d, same in engines) + '. The W1 agreement bounds what the engine change moved.'}
+
+{switching_block}
 
 **#307 windows.** W1 is reset-held and clock-stopped, 50–250 ns with the rings on.
 W2 is the 100 ns directed program, 520–7770 ns at 48.07% ring duty. Power sums the

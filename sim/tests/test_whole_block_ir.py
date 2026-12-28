@@ -60,6 +60,9 @@ def _load(name: str):
 
 R = _load("run-ir")
 C = _load("collect-currents")
+_spec = importlib.util.spec_from_file_location("pvt_deck_map", IR.parent / "pvt_deck_map.py")
+PVT = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(PVT)
 
 GOOD = {"vdd_w1_a": 2.0e-4, "vdd_w2_a": 1.0e-4, "vddr1_w1_a": 2.0e-5, "vddr1_w2_a": 1.0e-5,
         "vddr2_w1_a": 2.0e-5, "vddr2_w2_a": 1.0e-5, "vddr3_w1_a": 2.0e-5, "vddr3_w2_a": 1.0e-5,
@@ -314,6 +317,9 @@ def completed_run(experiment, output, request, deck):
     corner_deck.parent.mkdir(parents=True, exist_ok=True)
     corner_deck.write_text("\n".join([m["spice"] for m in request["measurements"]]
                                      + ["tran " + request["analysis"]["args"]]))
+    matrix = json.loads((experiment.BLOCK / "records" / experiment.COUPLED_MATRIX_RECORD).read_text())
+    point = next(p for p in matrix["reduction"]["points"] if p["source"] == "grid-ff-125C-1.98V")
+    source = next(s["remote"] for s in matrix["reduction"]["sources"] if s["dir"] == "grid-ff-125C-1.98V")
     results, lines = [], []
     for measurement in request["measurements"]:
         name = measurement["name"]
@@ -321,6 +327,11 @@ def completed_run(experiment, output, request, deck):
         suffix = " at= 1.0e-6"
         if name.startswith("i_"):
             value = 5e-4 if name.startswith("i_vss") else -1e-4
+            if name.endswith("_w1"):
+                # W1 is re-measured against #307's own currents: match them.
+                rail = name[2:-3]
+                value = sum(point["power"]["currents_a"][r]["w1_a"] for r in experiment.SUPPLIES) if rail == "vss" \
+                    else -point["power"]["currents_a"][rail]["w1_a"]
             start, stop = re.search(r"FROM=(\d+)n TO=(\d+)n", measurement["spice"]).groups()
             suffix = f" from= {int(start) * 1e-9:e} to= {int(stop) * 1e-9:e}"
         results.append({"name": name, "status": "pass", "value": value})
@@ -331,8 +342,6 @@ def completed_run(experiment, output, request, deck):
     corner = {"status": "pass", "process": pvt["process"][0], "temperature_c": pvt["temperature_c"][0],
               "engine_exit_code": 0, "engine_killed_by_signal": None,
               "supply_v": {k: v[0] for k, v in pvt["supply_v"].items()}, "measurements": results}
-    matrix = json.loads((experiment.BLOCK / "records" / experiment.COUPLED_MATRIX_RECORD).read_text())
-    source = next(s["remote"] for s in matrix["reduction"]["sources"] if s["dir"] == "grid-ff-125C-1.98V")
     pdk = source["worker_environment"]["pdk"]
     env = {"netlist_sha256": experiment.sha256_text(deck), "models_lib_sha256": source["runner_models_lib_sha256"],
            "models_lib_sha256_scope": "local",
@@ -342,6 +351,27 @@ def completed_run(experiment, output, request, deck):
     report_path = output / "report.json"
     report_path.write_text(json.dumps(report))
     return corner_deck, report_path, report, log
+
+
+def fleet_report(experiment, report, source):
+    """Reshape a completed local report into the fleet's own evidence shape.
+
+    The client never executed anything: its library digest has ``client``
+    scope, the executed identity sits under ``environment.remote`` and the
+    report's engine is the worker's.
+    """
+    remote = source
+    env = report["environment"]
+    env["backend"] = {"resolved": "batch", "source": "flag", "requested": "batch"}
+    env["engine_host"] = "worker"
+    env["models_lib_sha256_scope"] = "client"
+    env["remote"] = {"provider": "aws-batch-fleet", "job_id": "klt-sim-fleet", "state": "done", "exit_code": "0",
+                     "runner_compatibility": "match", "models_lib_comparison": {"status": "match"},
+                     "engine_build_comparison": {"status": "match", "digest": "mismatch"},
+                     "runner_models_lib_sha256": remote["runner_models_lib_sha256"],
+                     "worker_environment": json.loads(json.dumps(remote["worker_environment"]))}
+    env["engine_build"] = dict(remote["worker_environment"]["simulator"]) | {"probe": "ok", "reason": None}
+    return env["remote"]
 
 
 def pinned_test_grid(root, producer):
@@ -457,6 +487,121 @@ class PowerTerms(unittest.TestCase):
             report["provenance"]["pdk"]["version"] = "open_pdks different"
             report_path.write_text(json.dumps(report))
             with self.assertRaisesRegex(ValueError, "executed PDK differs from #307"):
+                experiment.reduce_report(grid, output, request, deck)
+
+    def test_fleet_report_is_admitted_only_through_its_executed_runner_identity(self):
+        producer, experiment = _load("record-308"), _load("active-period")
+        source = next(s["remote"] for s in json.loads(producer.SOURCE_RECORD.read_text())["reduction"]["sources"]
+                      if s["dir"] == "grid-ff-125C-1.98V")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            grid, src, matrix = pinned_test_grid(root, producer)
+            output, ir_dir, out = root / "period", root / "ir", root / "records"
+            shutil.copytree(IR, ir_dir)
+            request, deck = experiment.prepare(grid, 100, backend="batch")
+            self.assertEqual(request["backend"], "batch")
+            self.assertEqual(request["options"]["timeout_s"] + 120, 3120)
+            self.assertLess(request["options"]["timeout_s"] + 120, request["batch"]["poll_timeout_s"])
+            corner_deck, report_path, report, log = completed_run(experiment, output, request, deck)
+            fleet_report(experiment, report, source)
+
+            # The client's library digest is not evidence of what ran.
+            report["environment"]["models_lib_sha256"] = "5" * 64
+            report_path.write_text(json.dumps(report))
+            fleet_env = json.loads(json.dumps(report["environment"]))
+            valid = experiment.reduce_report(grid, output, request, deck)
+            self.assertEqual(valid["backend"], "batch")
+            self.assertEqual(valid["model_library_sha256"], source["runner_models_lib_sha256"])
+            self.assertTrue(valid["engine_binary_same_as_307"])
+            self.assertEqual(valid["engine_comparison"], "match")  # client vs worker: recorded, not a gate
+            self.assertAlmostEqual(valid["w1_power_uw"] / valid["w1_power_uw_307"], 1.0)
+            (ir_dir / "active-period.json").write_text(json.dumps([valid]))
+            producer.verify_period_circuits([valid], src, grid.parent)
+            # The re-measured W1 window binds this run to #307's reused currents
+            # whichever engine produced it; a drifted W1 is refused at both entry points.
+            w1 = next(m for m in report["corners"][0]["measurements"] if m["name"] == "i_vdd_w1")
+            w1["value"] *= 1.1
+            log.write_text(re.sub(r"(i_vdd_w1 = )\S+", lambda m: m[1] + f"{w1['value']}", log.read_text()))
+            report_path.write_text(json.dumps(report))
+            with self.assertRaisesRegex(ValueError, "W1 power .* differs from #307"):
+                experiment.reduce_report(grid, output, request, deck)
+            public = json.loads(valid["run_evidence"]["report"])
+            next(m for m in public["corners"][0]["measurements"] if m["name"] == "i_vdd_w1")["value"] = w1["value"]
+            evidence = valid["run_evidence"] | {"engine_log": log.read_text(),
+                                                "report": json.dumps(public, indent=2)}
+            drifted = valid | {"run_evidence": evidence, "w1_power_uw": valid["w1_power_uw"] * 1.1,
+                               "phase_power_uw": valid["phase_power_uw"] | {"w1": valid["w1_power_uw"] * 1.1},
+                               "report_sha256": experiment.sha256_text(evidence["report"]),
+                               "measurement_log_sha256": experiment.sha256_text(evidence["engine_log"])}
+            (ir_dir / "active-period.json").write_text(json.dumps([drifted]))
+            with mock.patch.object(producer, "SOURCE_RECORD", matrix), self.assertRaisesRegex(ValueError, "W1 power"):
+                producer.main(["--ir-dir", str(ir_dir), "--out-dir", str(out), "--grid-dir", str(grid.parent)])
+            self.assertFalse(out.exists())
+            w1["value"] /= 1.1
+            log.write_text(re.sub(r"(i_vdd_w1 = )\S+", lambda m: m[1] + f"{w1['value']}", log.read_text()))
+            report_path.write_text(json.dumps(report))
+            for tamper, pattern in (("runner_models_lib_sha256", "executed model library differs from #307"),
+                                    ("models_lib_comparison", "executed runner identity")):
+                evidence = json.loads(valid["run_evidence"]["report"])
+                value = "5" * 64 if tamper == "runner_models_lib_sha256" else {"status": "mismatch"}
+                evidence["environment"]["remote"][tamper] = value
+                altered = valid | {"run_evidence": valid["run_evidence"] | {"report": json.dumps(evidence, indent=2)},
+                                   "report_sha256": experiment.sha256_text(json.dumps(evidence, indent=2))}
+                (ir_dir / "active-period.json").write_text(json.dumps([altered]))
+                with mock.patch.object(producer, "SOURCE_RECORD", matrix), self.assertRaisesRegex(ValueError, pattern):
+                    producer.main(["--ir-dir", str(ir_dir), "--out-dir", str(out), "--grid-dir", str(grid.parent)])
+                self.assertFalse(out.exists())
+            # A stale reduction written for the local backend cannot be replayed
+            # as a fleet observation, whatever the public evidence says.
+            (ir_dir / "active-period.json").write_text(json.dumps([valid | {"backend": "local"}]))
+            with mock.patch.object(producer, "SOURCE_RECORD", matrix), self.assertRaisesRegex(ValueError, "backend differs"):
+                producer.main(["--ir-dir", str(ir_dir), "--out-dir", str(out), "--grid-dir", str(grid.parent)])
+            self.assertFalse(out.exists())
+
+            def refuse(change, pattern):
+                env = json.loads(json.dumps(fleet_env))
+                change(env, env["remote"])
+                report["environment"] = env
+                report_path.write_text(json.dumps(report))
+                with self.assertRaisesRegex(ValueError, pattern):
+                    experiment.reduce_report(grid, output, request, deck)
+
+            worker = lambda r: r["worker_environment"]
+            sim = lambda r: worker(r)["simulator"]
+            for change, pattern in (
+                    (lambda e, r: r.__setitem__("runner_models_lib_sha256", "5" * 64), "executed model library differs"),
+                    (lambda e, r: r.__setitem__("runner_models_lib_sha256", None), "executed model library differs"),
+                    (lambda e, r: r["models_lib_comparison"].__setitem__("status", "mismatch"), "executed runner identity"),
+                    (lambda e, r: r.__setitem__("models_lib_comparison", None), "executed runner identity"),
+                    (lambda e, r: worker(r)["pdk"].__setitem__("stamp_text", "open_pdks c6d73a35"),
+                     "executed PDK differs from #307"),
+                    (lambda e, r: worker(r)["pdk"].__setitem__("stamp_scope", "client"), "executed runner identity"),
+                    (lambda e, r: worker(r).__setitem__("pdk_stamp_comparison", {"status": "mismatch"}),
+                     "executed runner identity"),
+                    (lambda e, r: r.__setitem__("state", "failed"), "executed runner identity"),
+                    (lambda e, r: r.__setitem__("exit_code", "124"), "executed runner identity"),
+                    (lambda e, r: r.__setitem__("runner_compatibility", "mismatch"), "executed runner identity"),
+                    (lambda e, r: sim(r).__setitem__("binary_sha256", "another engine"), "executed runner identity"),
+                    (lambda e, r: r.__setitem__("worker_environment", None), "executed runner identity"),
+                    (lambda e, r: e.__setitem__("engine_host", "client"), "executed runner identity"),
+                    (lambda e, r: e["backend"].__setitem__("resolved", "local"), "report backend is not batch"),
+                    (lambda e, r: e.pop("remote"), "executed runner identity")):
+                with self.subTest(pattern=pattern):
+                    refuse(change, pattern)
+
+            # A local report cannot borrow the fleet's identity, and a fleet
+            # report cannot pass as a local execution of the client's library.
+            local_request, local_deck = experiment.prepare(grid, 100)
+            _, local_path, local_report, _ = completed_run(experiment, output, local_request, local_deck)
+            experiment.reduce_report(grid, output, local_request, local_deck)
+            local_report["environment"]["remote"] = fleet_env["remote"]
+            local_report["environment"]["backend"] = {"resolved": "batch"}
+            local_path.write_text(json.dumps(local_report))
+            with self.assertRaisesRegex(ValueError, "report backend is not local"):
+                experiment.reduce_report(grid, output, local_request, local_deck)
+            with self.assertRaisesRegex(ValueError, "unsupported backend"):
+                experiment.prepare(grid, 100, backend="ssh")
+            with self.assertRaisesRegex(ValueError, "active-period request mismatch"):
                 experiment.reduce_report(grid, output, request, deck)
 
     def test_record_checks_the_coupled_circuit_for_the_observed_corner(self):
@@ -699,6 +844,41 @@ class BridgeProbe(unittest.TestCase):
             self.assertFalse(output.exists())
 
 
+class DigitalSwitchingEstimate(unittest.TestCase):
+    """The Liberty activity estimate is labelled, bounded to its window and
+    never a measurement; a supplied measured digital term is refused."""
+
+    def test_vcd_counts_only_edges_inside_the_half_open_window(self):
+        experiment = _load("digital-switching")
+        # 1 ps timescale: clk rises at 320 ns, falls at 10279.9 ns and rises
+        # again exactly at the 20320 ns boundary, which the analog window excludes.
+        vcd = ("$timescale 1ps $end\n$scope module tb $end\n$scope module dut $end\n"
+               "$var wire 1 % clk $end\n$var wire 2 # bus_addr [1:0] $end\n$upscope $end\n"
+               "$scope module inner $end\n$var wire 1 & hidden $end\n$upscope $end\n$upscope $end\n"
+               "$enddefinitions $end\n#0\n0%\nb00 #\n0&\n#320000\n1%\nb10 #\n1&\n"
+               "#10279900\n0%\nb11 #\n#20320000\n1%\nb00 #\n")
+        counts = experiment.read_vcd(vcd, (320, 20320))
+        self.assertEqual(counts, {"clk": 2, "bus_addr[0]": 1, "bus_addr[1]": 1})
+        self.assertEqual(experiment.read_vcd(vcd, (0, 320)), {})
+        self.assertEqual(experiment.read_vcd(vcd, (320, 10280)), {"clk": 2, "bus_addr[0]": 1, "bus_addr[1]": 1})
+
+    def test_committed_estimate_is_labelled_and_binds_its_inputs(self):
+        out = json.loads((IR / "digital-switching.json").read_text())
+        self.assertTrue(out["level"].startswith("ESTIMATE"))
+        self.assertEqual(out["netlist_sha256"], R.sha256_file(REPO / out["netlist"]))
+        self.assertEqual(out["window_ns"], [320, 20320])
+        self.assertEqual(out["period_ns"], 20000)
+        self.assertEqual(out["views"]["ff_100C_1v95"]["clock_toggles"], {"clk": 2})
+        pins = {Path(deck).stem.split("__")[1]: digest for deck, digest in PVT.DECK_SHA256.items()}
+        for view, r in out["views"].items():
+            self.assertGreaterEqual(r["power_uw"], 0.0)
+            self.assertEqual(r["liberty_sha256"], pins[view])
+        record = json.loads((IR.parent / "records/20261228-002040-40de1917.json").read_text())["reduction"]
+        self.assertFalse(record["sampler_vs_digital"]["digital_switching_power"]["measured"])
+        self.assertIsNone(record["sampler_vs_digital"]["digital_switching_power"]["value_w"])
+        self.assertEqual(record["active_power"]["verdict"], "not measured")
+
+
 class CommittedEvidence(unittest.TestCase):
     def test_publication_rejects_changed_censuses_and_private_responses(self):
         producer = _load("record-308")
@@ -777,14 +957,17 @@ class CommittedEvidence(unittest.TestCase):
 
     def test_record_publishes_verified_inputs_and_preserves_them_on_collision(self):
         producer = _load("record-308")
-        # Substitute only the PDK-dependent leakage calculation.
+        # Substitute only the PDK-dependent leakage and switching estimates.
         record = json.loads((IR.parent / "records/20261227-204656-5245fb35.json").read_text())
         leakage = record["reduction"]["sampler_vs_digital"]["digital_leakage_liberty"]
         run = subprocess.run
+        switching = json.loads((IR / "digital-switching.json").read_text())
 
         def with_leakage(args, **kwargs):
             if args[:2] == [sys.executable, str(IR / "digital-leakage.py")]:
                 return subprocess.CompletedProcess(args, 0, stdout=json.dumps(leakage))
+            if args[:2] == [sys.executable, str(IR / "digital-switching.py")]:
+                return subprocess.CompletedProcess(args, 0, stdout=json.dumps(switching))
             return run(args, **kwargs)
 
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(subprocess, "run", side_effect=with_leakage):

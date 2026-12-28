@@ -103,7 +103,8 @@ corner (VIH(1.62 V) = 1.05 V accepts it); the supply sources carry the corner.
 
 ## Static IR (`klt power`) and whole-block active power: measured loads (#308)
 
-Current record: [measured-load record](records/20261228-002040-40de1917.md). Two `klt power`
+Current record: [measured-load and full-period record](records/20261228-041434-f961791d.md)
+(superseding the [first measured-load record](records/20261228-002040-40de1917.md)). Two `klt power`
 results exist side by side; the historical outputs are preserved unchanged.
 
 **Archived (assumed loads, `ir/summary.json`, #174):** met1-met5 stack, four
@@ -178,17 +179,46 @@ output, no iteration or timeout bound on the solve).
 (`interface.json` `supply_aliases`; `klt power` matches by any label carried),
 so the new specs request the six physical nets only.
 
-**Active power at Ts = 20 µs.** W1 gives 603.4 µW at ff/−40 °C,
+**Active power at Ts = 20 µs: unmet (measured).** W1 gives 603.4 µW at ff/−40 °C,
 523.4 µW at tt/+125 °C and 666.0 µW at ff/+125 °C, all at 1.98 V with
-reset held and the clock stopped. The sampler draws different currents in
-the high and low phases after reset release. W2 averages the 100 ns bus
-program at 48.07% ring duty. Neither window measures a full active period.
-The [superseding record](records/20261228-002040-40de1917.md) gives the full-period coverage.
-The twelve Liberty leakage estimates use the same voltage-first deck mapping
-as the grid. Each is reported at the view's temperature and voltage.
-The [isolated sampler_core study](../post-layout-sampler-core/analysis/active-power-budget.md)
+reset held and the clock stopped; W2 averages the 100 ns bus program at
+48.07% ring duty. Neither window measures a full active period. The
+[current record](records/20261228-041434-f961791d.md) adds three complete coupled
+Ts = 20 µs periods on the batch fleet (`tran 20p 20321n`, rings on, reset released
+at 300 ns, bus quiet, measured over 320–20320 ns, job runtime 2229–2684 s):
+
+| corner (1.98 V) | clock high (µW) | clock low (µW) | full cycle, five analog rails (µW) | W1 re-measured vs #307 |
+|---|---:|---:|---:|---|
+| ff / −40 °C | 541.47 | 754.51 | **648.42** | 604.77 vs 603.36 (+0.23 %) |
+| ff / +125 °C | 631.99 | 834.90 | **733.85** | 665.23 vs 666.03 (−0.12 %) |
+| tt / +125 °C | 474.51 | 651.21 | **563.21** | 523.44 vs 523.44 (+0.00 %) |
+
+Each corner reaches the 500 µW target on the five measured analog rails alone, so
+the strict target is a measured failure there, as DR-0021 expected; nine corners are
+uncovered and a pass would need all twelve plus measured digital leakage and switching.
+Each fleet report's executed model library and PDK were matched to its #307 worker run
+before grading; the fleet's ngspice-47 binary is a different build from #307's
+(`b53a1e33…` vs `e12148ba…`), and the W1 re-measurement on the same deck bounds what that
+change moved at 0.23 %.
+
+**Digital switching power: estimate, not measured.** `ir/digital-switching.py` (`ir/digital-switching.json`)
+runs the routed digital netlist (2321 cells, 456 flops) in Icarus Verilog under the same
+period -- clk 1.8 V with one rising and one falling edge in the window, `raw_valid` high
+one clk edge after reset, the bus quiet so `CTRL.EN` stays 0 -- counts the toggles in
+320–20320 ns (152 on 76 nets: the clock tree only) and prices them with the pinned Liberty
+views (receiver `internal_power` at one nominal slew index plus pin capacitance, driver
+output arcs). Result 2.42 µW (`tt_100C_1v80`) to 2.94 µW (`ff_100C_1v95`) per period, under
+0.6 % of the analog sum. Wire capacitance, slews beyond the nominal index and the sampler-side
+drivers are omitted; it never enters a measured sum and does not close O5d. The twelve Liberty
+leakage estimates use the same voltage-first deck mapping as the grid, each at the view's own
+temperature and voltage. The [isolated sampler_core study](../post-layout-sampler-core/analysis/active-power-budget.md)
 covers a full 20 µs period on the unloaded schematic and PEX configurations.
 The coupled whole-block deck has its own extraction and loading.
+
+**Digital-loaded IR remains open.** The only digital currents are the estimates above
+(about 1.5 µA switching plus 27 µW leakage at `ff_100C_1v95`); `ir/run-ir.py` places loads at
+given coordinates but no defensible per-instance digital current exists to place, so no
+digital load was attached and O7 stays UNMET.
 
 ### Reproduce measured loads
 
@@ -248,22 +278,43 @@ public request and report, the executed measurement and transient cards, and
 the corresponding lines from the engine log. It removes client paths and
 private runner identifiers before hashing the public evidence. The record
 producer replays that evidence from `active-period.json` and rejects supplied
-digital terms. Both reduction and replay require the local report's model
-library digest and PDK variant and version to match the selected #307
-worker run. The coupled supply sum can establish a failure on its own.
-The following commands add the three 1.98 V runs to the same fresh output.
+digital terms. Both reduction and replay require the report's *executed* model
+library digest and PDK identity to match the selected #307 worker run: a local
+report's own digest, or a batch report's runner digest. The coupled supply sum
+can establish a failure on its own.
+The following commands add the three 1.98 V runs to the same fresh output. They go to the
+batch fleet (`--backend batch`: one unit per job, `timeout_s` 3000 so the job fits the
+fleet's 3,600 s ceiling; a local single corner may use the default backend instead). The
+reducer reads the backend from the saved request. For a batch report the executed identity is
+the runner's: `environment.remote.runner_models_lib_sha256` must equal the #307 worker's,
+the client/runner model-library, runner-version and PDK-stamp comparisons must all match,
+the worker's PDK stamp scope must be `executed` and the report's engine must be the worker's
+binary. The client's own library digest is not evidence. The same run re-measures the W1
+window on #307's own deck; a W1 power more than 2 % from #307's is refused, which bounds what
+the engine build (the one input that may have moved) changed. The client/worker engine
+comparison is recorded, not gated. `PDK_ROOT` pins the client's install (`~/.ciel` is the
+`f6eeac7d` build #307 ran; `~/.volare` is the newer `c6d73a35` pin).
 
 ```bash
+export PDK_ROOT="$HOME/.ciel"
 python3 "$block/make-requests.py" "$out/grid" --set grid --libs-ref "$HOME/.ciel/sky130A/libs.ref"
 for corner in grid-ff-m40C-1.98V grid-ff-125C-1.98V grid-tt-125C-1.98V; do
     unit="$out/period/$corner"
-    python3 "$ir/active-period.py" "$out/grid/$corner" "$unit" --step-ps 100
-    klt sim "$unit/request.json" --pdk-root "$HOME/.ciel" -o "$unit/run" --report-out "$unit/report.json"
-    python3 "$ir/active-period.py" "$out/grid/$corner" "$unit" --step-ps 100 --reduce > "$unit/observation.json"
+    python3 "$ir/active-period.py" "$out/grid/$corner" "$unit" --step-ps 20 --backend batch
+    klt sim "$unit/request.json" --backend batch --dry-run -o "$unit/run"
+    klt sim "$unit/request.json" --backend batch --submit-only --wait-for-capacity 600 \
+        --submit-token "issue-308-$corner" --format json -o "$unit/run" > "$unit/submit.json"
+    job=$(jq -r .job_id "$unit/submit.json")
+    klt sim --job-status "$job"                                        # until state: done
+    klt sim "$unit/request.json" --backend batch --attach "$job" -o "$unit/run" --report-out "$unit/report.json"
+    python3 "$ir/active-period.py" "$out/grid/$corner" "$unit" --step-ps 20 --reduce > "$unit/observation.json"
 done
 jq -s . "$out"/period/*/observation.json > "$out/ir/active-period.json"
 python3 "$ir/record-308.py" --ir-dir "$out/ir" --grid-dir "$out/grid" --out-dir "$out/records"
 ```
+
+`ir/digital-switching.py` needs `iverilog` and the same `libs.ref`; its committed output
+is `ir/digital-switching.json`, and the record producer re-runs it at mint time.
 
 ## Reproduce (representative, isolated output)
 
