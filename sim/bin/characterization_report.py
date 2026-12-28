@@ -35,7 +35,8 @@ Usage::
     python3 sim/bin/characterization_report.py            # (re)write
     python3 sim/bin/characterization_report.py --check    # exit 1 if stale
 
-Standard library only, plus the repo's shared digest helper (layout/bin/_hashing.py).
+Standard library only, plus the repo's shared digest helper (layout/bin/_hashing.py)
+and ``active_power`` from sim/post-layout-whole-block (the full-period grader).
 """
 from __future__ import annotations
 
@@ -203,10 +204,11 @@ EVIDENCE: dict[str, list[dict]] = {
             "pvt": "rows[]",
         },
         {
-            "record": "sim/post-layout-whole-block/records/20261228-002040-40de1917.json",
+            "record": "sim/post-layout-whole-block/records/20261228-050024-2017a231.json",
             "check": "active: whole-block active power < 500 uW at Ts = 20 us with rings enabled. "
                      "A measured rail sum can demonstrate failure. Compliance requires all "
-                     "twelve corners including measured digital leakage and switching (#308).",
+                     "twelve corners including measured digital leakage and switching (#308); "
+                     "the Liberty digital terms in the record are labelled estimates.",
             "field": "reduction.active_power.points[]", "op": "lt", "value": 500,
             "basis": "full_period_power", "pvt": None,
         },

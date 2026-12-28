@@ -359,7 +359,24 @@ class Committed(unittest.TestCase):
         self.assertEqual(active["verdict"], a["verdict"])
         self.assertEqual(row["verdict"], active["verdict"])
         self.assertEqual(len(active["pvt"]), len(a["points"]))
-        self.assertEqual(rec["supersedes"], "20261227-234106-dbe00906")
+        self.assertEqual(rec["supersedes"], "20261228-041434-f961791d")
+        estimate = json.loads((REPO / "sim/post-layout-whole-block/ir/digital-switching.json").read_text())
+        self.assertEqual(rec["reduction"]["sampler_vs_digital"]["digital_switching_power"]["estimate"], estimate)
+        # The measured five-rail sum reaches 500 uW at every fleet-run corner on
+        # its own: a measured failure, with the digital terms kept as estimates.
+        self.assertEqual(a["verdict"], "unmet")
+        self.assertEqual(sorted(f"{p['process']} {p['temp_c']:g}C {p['vdd_v']:g}V" for p in a["points"]),
+                         ["ff -40C 1.98V", "ff 125C 1.98V", "tt 125C 1.98V"])
+        for point, digital in zip(a["points"], a["digital_terms"]):
+            self.assertEqual(point["backend"], "batch")
+            self.assertGreaterEqual(point["phase_power_uw"]["cycle"], 500.0)
+            self.assertIsNone(point["measured_digital_switching_uw"])
+            self.assertFalse(digital["measured"])
+            self.assertFalse(digital["enters_measured_sum"])
+            self.assertEqual(digital["switching_uw"], estimate["views"][digital["view"]]["power_uw"])
+            self.assertTrue(digital["level"].startswith("ESTIMATE"))
+        self.assertEqual(len(a["uncovered_corners"]), 9)
+        self.assertEqual(row["verdict"], "unmet")
 
     def test_active_power_needs_full_period_all_corners_and_digital_terms(self):
         entry = cr.EVIDENCE["Power"][1]

@@ -13,6 +13,7 @@ import re
 import sys
 import uuid
 from pathlib import Path
+from typing import NamedTuple
 
 BLOCK = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BLOCK))
@@ -26,6 +27,11 @@ from replay_equal import replay_equal
 RAILS = (*SUPPLIES, "vss")
 WINDOWS_NS = {"cycle": (320, 20320), "high": (320, 10280), "low": (10280, 20320), "w1": (50, 250)}
 STEPS_PS = (20, 50, 100)
+# W1 (50-250 ns) is re-measured by the full-period run on #307's own deck,
+# models and stimulus: the engine build is the one input that may have moved.
+W1_ENGINE_TOLERANCE = 0.02
+# A batch unit must fit the fleet's 3,600 s whole-job ceiling (timeout + 120 s).
+TIMEOUTS_S = {"local": {"timeout_s": 7200}, "batch": {"timeout_s": 3000, "poll_timeout_s": 3500}}
 
 
 def active_deck(source: bytes) -> str:
@@ -55,18 +61,47 @@ def active_deck(source: bytes) -> str:
     return "\n".join(lines) + "\n"
 
 
-def prepare(grid, step_ps, attempt=None):
+class GridPoint(NamedTuple):
+    name: str
+    request: dict
+    corners: dict
+    source: bytes
+    coupled_sha256: str
+
+
+def coupled_matrix():
+    return json.loads((BLOCK / "records" / COUPLED_MATRIX_RECORD).read_text())["reduction"]
+
+
+def read_grid(grid, matrix, measured_deck_sha=None):
+    request = json.loads((grid / "request.json").read_text())
+    source = (grid / request["netlist"]).read_bytes()
+    plan = json.loads((grid / "plan.json").read_text())
+    if sha256_bytes(source) != plan["netlist_sha256"]:
+        raise ValueError(f"{grid.name}: grid differs from its generated plan")
+    reference = next(p for p in matrix["points"] if p["source"] == grid.name)
+    # One SPICE comment contains the generator's absolute Liberty path. Use
+    # the measured #307 directory when preparing, reducing and replaying a full-period run.
+    # The filename and every circuit card are still covered by the deck hash.
+    directory = Path(reference["digital_deck"]["liberty_deck"]).parent.as_posix().encode()
+    archived = re.sub(rb"(?m)^(\* Liberty deck: )[^\r\n]*/",
+                      lambda match: match[1] + directory + b"/", source, count=1)
+    # Earlier runs could retain the measurement host's directory instead.
+    # With their original grid, use those bytes only on an exact digest match.
+    measured = archived
+    if measured_deck_sha and source != archived and sha256_text(active_deck(source)) == measured_deck_sha:
+        measured = source
+    return GridPoint(grid.name, request, plan["corners"], measured, sha256_bytes(archived))
+
+
+def period_request(grid, step_ps, attempt, backend):
     if step_ps not in STEPS_PS:
         raise ValueError("unsupported transient step")
+    if backend not in TIMEOUTS_S:
+        raise ValueError("unsupported backend")
     attempt = attempt if attempt is not None else uuid.uuid4().hex
     if not isinstance(attempt, str) or not re.fullmatch("[0-9a-f]{32}", attempt):
         raise ValueError("invalid active-period attempt identifier")
-    request = json.loads((grid / "request.json").read_text())
-    source = (grid / request["netlist"]).read_bytes()
-    point = json.loads((grid / "plan.json").read_text())
-    if sha256_bytes(source) != point["netlist_sha256"]:
-        raise ValueError(f"{grid.name}: grid deck differs from its generated plan")
-    deck = active_deck(source)
     measures = []
     for name, (start, stop) in WINDOWS_NS.items():
         for rail in RAILS:
@@ -79,10 +114,20 @@ def prepare(grid, step_ps, attempt=None):
     # ngspice emits this name only after it reaches the end of this attempt.
     key = f"completed_{attempt}"
     measures.append({"name": key, "spice": f".meas tran {key} FIND v(rst_n) AT=20320n"})
+    request = grid.request.copy()
+    request["options"] = request["options"].copy()
     request.pop("batch")
-    request.update(backend="local", measurements=measures, analysis={"kind": "tran", "args": f"{step_ps}p 20321n"})
-    request["options"].update(timeout_s=7200, ngspice_init=["set num_threads=1", "set ng_nomodcheck"])
-    return request, deck
+    if backend == "batch":
+        request["batch"] = {"poll_timeout_s": TIMEOUTS_S["batch"]["poll_timeout_s"]}
+    request.update(backend=backend, measurements=measures, analysis={"kind": "tran", "args": f"{step_ps}p 20321n"})
+    request["options"].update(timeout_s=TIMEOUTS_S[backend]["timeout_s"],
+                              ngspice_init=["set num_threads=1", "set ng_nomodcheck"])
+    return request
+
+
+def prepare(grid, step_ps, attempt=None, backend="local", measured_deck_sha=None):
+    point = read_grid(grid, coupled_matrix(), measured_deck_sha)
+    return period_request(point, step_ps, attempt, backend), active_deck(point.source)
 
 
 def attempt_id(request):
@@ -140,39 +185,72 @@ def public_capture(evidence, request):
 
 
 def reduce_report(grid, output, request, deck):
+    matrix = coupled_matrix()
+    point = read_grid(grid, matrix, sha256_text(deck))
     executed, = (output / "run").glob("*/corner.cir")
-    if sha256_text(deck) != sha256_file(output / request["netlist"]):
+    if deck != active_deck(point.source) or sha256_text(deck) != sha256_file(output / request["netlist"]):
         raise ValueError("active-period deck hash mismatch")
     files = {"request": output / "request.json", "report": output / "report.json",
              "corner_deck": executed, "engine_log": executed.parent / "ngspice.log"}
     evidence = public_capture({key: path.read_text() for key, path in files.items()}, request)
-    matrix = json.loads((BLOCK / "records" / COUPLED_MATRIX_RECORD).read_text())["reduction"]
-    return observation(grid, request, deck, evidence, matrix) | {"run_evidence": evidence}
+    return observation(point, request, evidence, matrix) | {"run_evidence": evidence}
 
 
-def check_model_provenance(report, matrix, point, corner):
-    """Match the local run's model library and PDK to the #307 worker."""
+def executed_identity(report, backend):
+    """The model library, PDK and engine the run actually executed, per backend.
+
+    A local report digests the model library it executed itself. A batch report
+    digests the library the client staged; the executed identity is the
+    runner's, which the report carries under ``environment.remote`` together
+    with the client/runner comparison.
+    """
+    env = report["environment"]
+    if env.get("backend", {}).get("resolved", "local") != backend:
+        raise ValueError(f"report backend is not {backend}")
+    pdk = report["provenance"].get("pdk") or {}
+    engine = (env.get("engine_build") or {}).get("binary_sha256")
+    if backend == "local":
+        return {"library": env.get("models_lib_sha256") if env.get("models_lib_sha256_scope") == "local" else None,
+                "pdk": (pdk.get("name"), pdk.get("version")), "engine": engine}
+    remote = env.get("remote") or {}
+    worker = remote.get("worker_environment") or {}
+    wpdk = worker.get("pdk") or {}
+    wengine = (worker.get("simulator") or {}).get("binary_sha256")
+    # The client/worker engine comparison moved under worker_environment.
+    engine_comparison = worker.get("engine_build_comparison", remote.get("engine_build_comparison"))
+    if (env.get("engine_host") != "worker" or remote.get("state") != "done"
+            or str(remote.get("exit_code")) != "0" or remote.get("runner_compatibility") != "match"
+            or (remote.get("models_lib_comparison") or {}).get("status") != "match"
+            or not isinstance(engine_comparison, dict) or not engine_comparison.get("status")
+            or wpdk.get("stamp_scope") != "executed"
+            or (worker.get("pdk_stamp_comparison") or {}).get("status") != "match"
+            or not wengine or engine != wengine):
+        raise ValueError("fleet report lacks a matched, executed runner identity")
+    return {"library": remote.get("runner_models_lib_sha256"),
+            "pdk": (wpdk.get("variant"), wpdk.get("stamp_text")), "engine": engine,
+            "engine_comparison": engine_comparison["status"]}
+
+
+def check_model_provenance(report, matrix, point, corner, backend="local"):
+    """Match the executed model library and PDK to the #307 worker."""
     reference = next((p for p in matrix["points"] if p["source"] == point), None)
     if reference is None or corner != (reference["process"], reference["temperature_c"], reference["vdd_v"]):
         raise ValueError(f"{point}: report corner is not the corresponding #307 point")
     source = next(s for s in matrix["sources"] if s["dir"] == reference["source"])
     remote = source["remote"]
-    env = report["environment"]
     library = remote.get("runner_models_lib_sha256")
-    if env.get("models_lib_sha256_scope") != "local":
-        raise ValueError(f"{point}: report lacks an executed local model library digest")
-    if not library or env.get("models_lib_sha256") != library:
+    executed = executed_identity(report, backend)
+    if not library or executed["library"] != library:
         raise ValueError(f"{point}: executed model library differs from #307 (expected {library}, "
-                         f"reported {env.get('models_lib_sha256')})")
+                         f"reported {executed['library']})")
     expected = remote["worker_environment"]["pdk"]
-    pdk = report["provenance"].get("pdk") or {}
-    if not expected.get("stamp_text") or (pdk.get("name"), pdk.get("version")) != (
-            expected["variant"], expected["stamp_text"]):
+    if not expected.get("stamp_text") or executed["pdk"] != (expected["variant"], expected["stamp_text"]):
         raise ValueError(f"{point}: executed PDK differs from #307 (expected {expected['variant']} "
-                         f"{expected.get('stamp_text')}, reported {pdk.get('name')} {pdk.get('version')})")
+                         f"{expected.get('stamp_text')}, reported {executed['pdk'][0]} {executed['pdk'][1]})")
+    return executed
 
 
-def observation(grid, request, deck, evidence, matrix):
+def observation(grid, request, evidence, matrix):
     """Reduce the public report, measurement cards and engine output lines."""
     report = json.loads(evidence["report"])
     corner, = report["corners"]
@@ -180,7 +258,7 @@ def observation(grid, request, deck, evidence, matrix):
     if (report["status"] != "pass" or corner["status"] != "pass"
             or corner["engine_exit_code"] != 0 or corner["engine_killed_by_signal"] is not None):
         raise ValueError(f"{grid.name}: incomplete transient")
-    digest = sha256_text(deck)
+    digest = sha256_text(active_deck(grid.source))
     if digest != env["netlist_sha256"]:
         raise ValueError("active-period deck hash mismatch")
     if json.loads(evidence["request"]) != request:
@@ -190,14 +268,25 @@ def observation(grid, request, deck, evidence, matrix):
     if ([line for line in cards if line.startswith(".meas ")] != expected
             or [line for line in cards if line.startswith("tran ")] != ["tran " + request["analysis"]["args"]]):
         raise ValueError("executed transient or measurement windows differ from request")
-    plan = json.loads((grid / "plan.json").read_text())
-    pvt = plan["corners"]
+    pvt = grid.corners
     voltages = {k: v[0] for k, v in pvt["supply_v"].items()}
     if ([corner["process"]] != pvt["process"] or [corner["temperature_c"]] != pvt["temperature_c"]
             or corner["supply_v"] != voltages or len(set(voltages.values())) != 1):
         raise ValueError("report corner differs from grid point")
     volts = voltages["Vvdd"]
-    check_model_provenance(report, matrix, grid.name, (corner["process"], corner["temperature_c"], volts))
+    backend = request["backend"]
+    executed = check_model_provenance(report, matrix, grid.name, (corner["process"], corner["temperature_c"], volts), backend)
+    if backend == "batch":
+        # This self-contained netlist is the sole staged circuit. On batch
+        # the top-level digest was collected on the client after the run.
+        remote = env["remote"]
+        closure = remote.get("runner_netlist_closure")
+        if (remote.get("netlist_closure_verified_by") != "worker"
+                or not isinstance(closure, list) or len(closure) != 1
+                or not isinstance(closure[0], dict) or closure[0].get("sha256") != digest):
+            raise ValueError(f"{grid.name}: worker-verified netlist closure differs from the active-period deck")
+    reference = next(p for p in matrix["points"] if p["source"] == grid.name)
+    worker_engine = next(s for s in matrix["sources"] if s["dir"] == grid.name)["remote"]["worker_environment"]["simulator"]["binary_sha256"]
     values = {m["name"]: m["value"] for m in corner["measurements"] if m["status"] == "pass"}
     if (len(values) != len(corner["measurements"])
             or set(values) != {m["name"] for m in request["measurements"]}):
@@ -221,21 +310,31 @@ def observation(grid, request, deck, evidence, matrix):
     # ngspice rounds its measurement text; allow for the last integration step.
     if not replay_equal(powers["cycle"], .498 * powers["high"] + .502 * powers["low"], rel=1e-4):
         raise ValueError("full-cycle power disagrees with the two phase integrals")
+    w1_307 = volts * sum(reference["power"]["currents_a"][r]["w1_a"] for r in SUPPLIES) * 1e6
+    if abs(powers["w1"] / w1_307 - 1) > W1_ENGINE_TOLERANCE:
+        raise ValueError(f"{grid.name}: W1 power {powers['w1']:.2f} uW differs from #307's {w1_307:.2f} uW "
+                         "beyond the engine-rebuild tolerance")
     return {"process": corner["process"], "temp_c": corner["temperature_c"], "vdd_v": volts,
             "source": grid.name, "clock_period_ns": 20000, "window_ns": [320, 20320],
             "clock_high_ns": 9960, "rings_on": True, "reset_released": True, "bus": "quiet",
-            "transient": request["analysis"], "ngspice_init": request["options"]["ngspice_init"],
+            "backend": backend, "transient": request["analysis"], "ngspice_init": request["options"]["ngspice_init"],
             "delivered_cycle_a": currents["cycle"], "delivered_high_a": currents["high"],
             "delivered_low_a": currents["low"], "return_cycle_a": values["i_vss_cycle"],
             "phase_power_uw": powers, "measured_digital_leakage_uw": None, "measured_digital_switching_uw": None,
-            "regenerated_grid_deck_sha256": plan["netlist_sha256"], "active_deck_sha256": digest,
+            "regenerated_grid_deck_sha256": sha256_bytes(grid.source), "active_deck_sha256": digest,
             "attempt_id": attempt, "step_ps": step_ps,
             "request_sha256": sha256_text(evidence["request"]), "report_sha256": sha256_text(evidence["report"]),
             "measurement_cards_sha256": sha256_text(evidence["corner_deck"]),
             "measurement_log_sha256": sha256_text(evidence["engine_log"]),
             "klt": report["provenance"]["klt_version"], "pdk": report["provenance"]["pdk"]["version"],
-            "model_library_sha256": env["models_lib_sha256"], "ngspice": env["engine_version"],
-            "ngspice_binary_sha256": env["engine_build"]["binary_sha256"]}
+            "model_library_sha256": executed["library"], "ngspice": env["engine_version"],
+            "ngspice_binary_sha256": env["engine_build"]["binary_sha256"],
+            # The same deck, models and stimulus govern W1 here and in #307; the
+            # engine build is the one input that may have moved since.
+            "engine_binary_same_as_307": executed["engine"] == worker_engine,
+            "engine_comparison": executed.get("engine_comparison", "local"),
+            "w1_power_uw": powers["w1"],
+            "w1_power_uw_307": w1_307}
 
 
 if __name__ == "__main__":
@@ -243,10 +342,14 @@ if __name__ == "__main__":
     parser.add_argument("grid", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--step-ps", type=int, choices=STEPS_PS, default=50)
+    parser.add_argument("--backend", choices=TIMEOUTS_S, default="local")
     parser.add_argument("--reduce", action="store_true", help="read report.json and print verified cycle data")
     args = parser.parse_args()
-    attempt = attempt_id(json.loads((args.output / "request.json").read_text())) if args.reduce else None
-    req, deck = prepare(args.grid, args.step_ps, attempt)
+    saved = json.loads((args.output / "request.json").read_text()) if args.reduce else {}
+    attempt = attempt_id(saved) if args.reduce else None
+    backend = saved.get("backend", "local") if args.reduce else args.backend
+    measured_sha = sha256_file(args.output / saved["netlist"]) if args.reduce else None
+    req, deck = prepare(args.grid, args.step_ps, attempt, backend, measured_sha)
     if args.reduce:
         print(json.dumps(reduce_report(args.grid, args.output, req, deck), indent=2))
     else:

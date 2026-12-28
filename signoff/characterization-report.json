@@ -2,8 +2,8 @@
   "caveat": "Simulation-derived and provisional until measured on silicon. Aggregates committed records only; never upgrades a verdict.",
   "counts": {
     "met": 5,
-    "not measured": 2,
-    "unmet": 3
+    "not measured": 1,
+    "unmet": 4
   },
   "generator": "sim/bin/characterization_report.py",
   "overall": "fail",
@@ -365,14 +365,18 @@
           "verdict": "met"
         },
         {
-          "check": "active: whole-block active power < 500 uW at Ts = 20 us with rings enabled. A measured rail sum can demonstrate failure. Compliance requires all twelve corners including measured digital leakage and switching (#308).",
-          "detail": "matched digital leakage and switching measurements are unavailable",
-          "level": "mixed-level (analog transistor / digital gate-level), connectivity-only extract (no R/C) currents reused from 20261201-034131-ca14b027 + klt power static IR / EM on the composed GDS (met1-met5, and li1+mcon full stack for the census); digital switching current unmeasured",
-          "pvt": [],
-          "record_id": "20261228-002040-40de1917",
-          "record_path": "sim/post-layout-whole-block/records/20261228-002040-40de1917.json",
-          "sha256": "f92f7793571f694c3371205a9f9949fb0bdee745b2d931adff0212cf0c4872bc",
-          "verdict": "not measured"
+          "check": "active: whole-block active power < 500 uW at Ts = 20 us with rings enabled. A measured rail sum can demonstrate failure. Compliance requires all twelve corners including measured digital leakage and switching (#308); the Liberty digital terms in the record are labelled estimates.",
+          "detail": "measured supply terms reach the limit at ff / 125 C / 1.98 V (733.85 uW), ff / -40 C / 1.98 V (648.42 uW), tt / 125 C / 1.98 V (563.21 uW)",
+          "level": "mixed-level (analog transistor / digital gate-level), connectivity-only extract (no R/C): W1/W2 currents reused from 20261201-034131-ca14b027, Ts = 20 us full-period analog currents using batch (tran 20p 20321n), klt power static IR / EM on the composed GDS (met1-met5, li1+mcon full stack for the census); digital leakage and switching are Liberty ESTIMATES (gate-level activity), not measured",
+          "pvt": [
+            "ff -40C 1.98V",
+            "ff 125C 1.98V",
+            "tt 125C 1.98V"
+          ],
+          "record_id": "20261228-050024-2017a231",
+          "record_path": "sim/post-layout-whole-block/records/20261228-050024-2017a231.json",
+          "sha256": "e42cdafbc1f0ffc48e8090ac59e4ad583fc5647fa15eeec927c383e02b04210c",
+          "verdict": "unmet"
         }
       ],
       "parameter": "Power",
@@ -407,7 +411,7 @@
       ],
       "stretch": "\u2014",
       "target": "< 500 \u00b5W active; idle \u2264 200 \u00b5W worst-corner envelope, 125 \u00b0C digital term counted as a labelled extrapolation (simulation-derived, pre-layout; [DR-0018](spec/decision-records/DR-0018-idle-power-target.md))",
-      "verdict": "not measured"
+      "verdict": "unmet"
     },
     {
       "evidence": [
