@@ -9,8 +9,29 @@ Chronological record of recently merged pull requests and closed issues.
 
 ## Entries
 
+### 2026-12-27
+
+- **PR #1004**: fix(digital): keep a health flag raised on the edge of an ALARM clear (#1003)
+- **PR #1005**: fix(digital): no conditioned stream transfer on the edge that trips a health test
+- **Issue #1003** (closed): ALARM write-1-to-clear on the edge that trips a health test erases that failure
+- **Issue #1002** (closed): Conditioned stream: a waiting word transfers on the edge that trips a health test (DR-0004 §2.5 accepts it; change it)
+
+### 2026-12-26
+
+- **PR #999**: refactor(sim): share the probe runners' saved-report decision
+- **PR #997**: sim: record the 2026-12-26 fleet jitter campaign (issue #600)
+- **Issue #998** (closed): Share the local probe runners’ saved-report policy
+- **Issue #600** (closed): Raw rate row (> 1 Mbps): evidence study of sample-before-combine and higher-jitter ring options against the rate, power and area rows
+- **Issue #307** (closed): Run and record the 12-point coupled whole-block PVT matrix on the klt batch fleet
+
 ### 2026-12-25
 
+- **PR #996**: fix(digital): qualify the stream pop by the port seen before the edge (#909, two-word FIFO)
+- **PR #995**: docs(layout): drop ro_array_core's stale rebuild-failure banner
+- **Issue #909** (closed): Always-ready streaming receiver loses words when the selected FIFO starts empty
+- **Issue #749** (closed): ro_array_core recipe no longer rebuilds: 0.8.0 leaf regens moved the taps its declared ports name (compose-cell --check red)
+- **PR #993**: sim: fleet jitter campaign reducer and failed-attempt note (part of #600)
+- **Issue #771** (closed): 7.digital SDF evidence re-mint is blocked: empty-artifact staging and the post-#347 citation scheme
 - **PR #878**: fix(gate-model): emit one delay per primitive so a gate cannot lose a transition under the coupled solver
 - **PR #620**: feat(sim): raw-rate row options evidence -- sample-before-combine and 3-inversion ring study
 - **Issue #862** (closed): Re-realise the gate model so a d_genlut cannot lose a transition under the coupled solver (follow-up of #853)
@@ -620,19 +641,4 @@ Chronological record of recently merged pull requests and closed issues.
 ### 2026-10-29
 
 - **PR #389**: fix(sim): map sub-0.42um nFETs to special_nfet_01v8 in whole-block netlist
-
-### 2026-10-27
-
-- **PR #379**: fix: regenerate xor2 layout evidence under klayout-tools 0.8.0
-- **PR #377**: docs(sim): move batch-client recipes and friction ledger to klayout-tools 0.8.0
-- **PR #375**: fix(layout): regenerate leaf cells under klayout-tools 0.8.0
-- **Issue #370** (closed): Re-floorplan ro_nand2*, sampler_nand2 and xor2 for klayout-tools 0.8.0
-- **Issue #369** (closed): Regenerate leaf layout cells under klayout-tools 0.8.0 (primitives, ro_buf, ro_stage*, sampler_tg)
-- **Issue #363** (closed): Bump klayout-tools pin 0.7.0, 5edb557f91d0 → 0.8.0
-- **PR #376**: fix(layout): re-floorplan nand2 cells for klt 0.8.0 block growth
-- **PR #373**: docs: record klayout-tools#4428 and the deck rule-diff recipe
-- **Issue #368** (closed): File klayout-tools friction issues for 0.8.0 PDK-root preference and missing deck-rule diff (from #367)
-- **Issue #364** (closed): Nightly compose-cell --check does not reproduce the nineteen cells under klt 0.8.0
-- **PR #367**: docs(layout): classify klayout-tools 0.8.0 drift across layout cells
-- **PR #365**: ci: move signoff grader pin to klayout-tools 0.8.0
 

@@ -90,7 +90,8 @@ class HealthMonitor:
     software acknowledgement is required before the conditioned path can
     resume):
 
-    * the alarm bits are **sticky**, cleared only by a write-1-to-clear;
+    * the alarm bits are **sticky**, cleared only by a write-1-to-clear --
+      and never by one on the very edge that raised the bit;
     * the **conditioned** path is gated on failure; the **raw** path never is;
     * a gate flushes the conditioner and the conditioned FIFO;
     * ungating requires *both* a cleared alarm and a fresh, passing
@@ -125,8 +126,14 @@ class HealthMonitor:
         """True while the conditioned path must produce nothing."""
         return self.alarm or not self.startup_done
 
-    def clear_alarm(self, mask: int) -> None:
-        """Write-1-to-clear over the ALARM register's three bits."""
+    def clear_alarm(self, mask: int, raised: int = 0) -> None:
+        """Write-1-to-clear over the ALARM register's three bits.
+
+        ``raised`` is the set of bits the sample on this same edge raised: a
+        failure survives the write that would have erased it on the very edge
+        that detected it (DR-0004 §2.5), so those bits are kept.
+        """
+        mask &= ~raised
         if mask & 0b001:
             self.alarm_rct = False
         if mask & 0b010:
@@ -136,18 +143,18 @@ class HealthMonitor:
 
     # -- the per-sample step ---------------------------------------------
 
-    def update(self, bit: int) -> bool:
-        """Feed one raw sample. Returns True if this sample raised an alarm."""
+    def update(self, bit: int) -> int:
+        """Feed one raw sample. Returns the ALARM bits this sample raised (0 if none)."""
         rct_fail = self.rct.update(bit)
         apt_fail = self.apt.update(bit)
-        raised = False
+        raised = 0
 
         if rct_fail:
             self.alarm_rct = True
-            raised = True
+            raised |= 0b001
         if apt_fail:
             self.alarm_apt = True
-            raised = True
+            raised |= 0b010
 
         if not self.startup_done:
             if rct_fail or apt_fail:
@@ -156,10 +163,10 @@ class HealthMonitor:
                 # output was permissible, which software must be able to tell
                 # apart from a mid-run trip.
                 self.alarm_startup = True
+                raised |= 0b100
                 self.startup_count = 0
                 self.rct.reset()
                 self.apt.reset()
-                raised = True
             else:
                 self.startup_count += 1
                 if self.startup_count >= self.startup_samples:

@@ -35,9 +35,9 @@ ff/high-Vdd corners, #604; re-cited on the 0.8.0 layout by #952), and `7.digital
 
 | Target row | Verdict | Why, and who owns it |
 |---|---|---|
-| Raw rate | unmet | 50 kbps operating point against > 1 Mbps (DR-0003); the operator kept the target on 2026-12-20 (PR #620); evidence study #600 |
+| Raw rate | unmet | 50 kbps operating point against > 1 Mbps (DR-0003). The operator kept the target on 2026-12-20 (PR #620). PR #997 records the #600 fleet campaign. |
 | Raw min-entropy | unmet | one tt local-mismatch record at `H_bias` 0.472 against the 0.5 floor; #221 |
-| Interface | unmet | the always-ready streaming receiver loses words (#909); routed replay pending #702 |
+| Interface | unmet | streaming delivery met at RTL and on both mappings since the #909 repair; the committed route predates it |
 | Power | not measured | idle half met against DR-0018's 200 µW envelope; whole-block active record pending #308 |
 | Area | not measured | two-word drawn area pending #702 and #703; the four-word block measured 0.126116 mm² against < 0.05 mm² |
 
@@ -74,16 +74,10 @@ Tool pins: grader and layout are both on klayout-tools 0.8.0 (`layout/pdk.json`;
    composite and pex regeneration issue (#371, PR #382) and the `ro_array_core` recipe whose taps moved (#749,
    PR #754). The pin itself has moved; these and the tracker #366 are still open. #371 is the stated
    prerequisite of #702.
-3. **Stop the streaming receiver losing words when the selected FIFO starts empty** (#909, PR #911,
-   operator-held). It is the Interface row's recorded failure.
-4. **Finish the two evidence studies on the unmet rows.** Raw rate (#600, PR #620: sample-before-combine and a
-   three-inversion ring): the operator rejected the amendment to 50 kbps on 2026-12-20 and kept > 1 Mbps as
-   an unmet target ([ruling](https://github.com/2AMLogic/sky130-trng/pull/620#issuecomment-7902480091)).
-   PR #620 records that in DR-0010; it is approved as a partial delivery of #600 and held for
-   [ratification](https://github.com/2AMLogic/sky130-trng/pull/620#issuecomment-7904295527). The fleet
-   baseline and the remaining five-stage tt and three-stage ss measurements stay open under #600. Area
-   (#599, PR #612: each structural option DR-0010 names) is evidence only and decides nothing about its
-   target.
+3. **Repeat the depth-2 route on the #909-repaired RTL.** The stream-pop repair is in the RTL, the model and
+   both mappings; the committed route, its SDF run and the whole-block captures still describe the design that
+   lost words, which keeps the Interface row unmet.
+4. **Finish the area evidence study** (#599, PR #612), covering each structural option named in DR-0010.
 5. **Signoff plumbing under the milestone cadence** ([`CLAUDE.md`](../CLAUDE.md)): run the strict item-7
    checks once in the record producer (#939, PR #950; PR #903 makes routine drift advisory), drop the fixed
    equivalence claim from RTL-cosim reports (#767, PR #772), and guard that every `test_*.py` is wired into
@@ -117,11 +111,13 @@ Tool pins: grader and layout are both on klayout-tools 0.8.0 (`layout/pdk.json`;
   (DR-0021), and its raw-bit entropy is open.
 - **Raw min-entropy below the floor at tt** (#221, DR-0013 in PR #249): amend the floor, the operating point
   or the lock-proximity criterion, or add trim or selection?
-- **Raw rate: what reaches > 1 Mbps?** The target itself is decided: the operator rejected the 50 kbps
-  amendment and kept > 1 Mbps, unmet (2026-12-20; PR #620 carries DR-0010's record of it and awaits
-  ratification). What stays open is how to meet it. PR #620's DR-0010 text leaves the row open pending
-  evidence of sustained raw-tap throughput at the entropy target, and #600's study of the two structural
-  options is unfinished.
+- **Raw rate: what reaches > 1 Mbps?** PR #620 merged on 2026-12-25 with DR-0010 recording the
+  [operator's decision](https://github.com/2AMLogic/sky130-trng/pull/620#issuecomment-7902480091) to keep
+  `> 1 Mbps` as an unmet target. The [December 26 fleet campaign](../sim/raw-rate-row-options/records/20261226-055737-328f5f33.md)
+  in PR #997 completes the evidence study scoped to #600. The baseline passed, and the two available
+  long pairs (five-stage tt and three-stage ss) showed slower-than-independent accumulation at 20 µs.
+  The rate ceiling remains undetermined. The five-stage ss long pair, the short-draw spread and
+  ensemble accumulation with the sampler load remain unmeasured.
 - **Area: hold < 0.05 mm² or amend it?** Not decided. DR-0010 presents both options without a recommendation
   and waits on the two-word measurement (#702, #703). #599 supplies the evidence; the folded-sampler cell
   and whole block (#609, #611) are labelled blocked.
@@ -136,14 +132,13 @@ Tool pins: grader and layout are both on klayout-tools 0.8.0 (`layout/pdk.json`;
 ## Blocked and waiting
 
 - **Ratification.** Seventeen decision records and the README target table are Proposed; the README calls
-  ratification an operator decision. T1 item 5 and the Chipalooza submission status both wait on it. PR #620,
-  which records the raw-rate ruling in DR-0010, is under a Champion ratification hold.
+  ratification an operator decision. T1 item 5 and the Chipalooza submission status both wait on it.
 - **Whole-block chain:** #18 (AC3) <- #170 <- #174 <- #307 and #308 <- #862.
 - **End-of-life Vth drift** (#262, decided 2026-10-15): the operating point is nominal-only for aging.
   End-of-life qualification requires a reliability-backed mission profile and a Vth guard band; the
   ruling sets no numerical guard band and no lifetime, and authorizes no resizing
   ([October 15 ruling](https://github.com/2AMLogic/sky130-trng/issues/262#issuecomment-6202634084)).
-- **Operator-held:** PRs #878 (#862), #911 (#909), #754 (#749) and #612 (#599); issues #921 and #771; the
+- **Operator-held:** PRs #878 (#862), #754 (#749) and #612 (#599); issues #921 and #771; the
   merge-risk digest #5.
 - **Labelled blocked:** #347 and #356 (evidence bytes in the artifact store, DR-0016 Proposed), #906 (fleet
   roll-up path resolution), #786 (no CI guard on the area study's record), #470 (SPICE continuation-line

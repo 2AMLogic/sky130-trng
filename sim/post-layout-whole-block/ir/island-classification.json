@@ -1,0 +1,362 @@
+{
+  "gds": "layout/trng_whole/trng_whole.gds",
+  "gds_sha256": "6738c0eb87057caf19bc6b14420a390dcce437f2a218aaf2199db4f420df6ff5",
+  "met1_5_census": "summary.pads-only.measured.json",
+  "full_stack_census": "summary.pads-only.full-stack.json",
+  "pad_less_vdd_island_count": 12,
+  "counts_by_classification": {
+    "connected_via_li1_mcon": 12,
+    "missing_strap": 0,
+    "unresolved": 0
+  },
+  "islands": [
+    {
+      "island_id": "vdd#1",
+      "node_count": 83,
+      "edge_count": 91,
+      "bbox_um": [
+        5.638,
+        272.62,
+        8.66,
+        273.675
+      ],
+      "layers": "met1 only",
+      "met1_labels": [
+        "vdd",
+        "y"
+      ],
+      "li1_labels": [
+        "mpa_py",
+        "mpa_y",
+        "mpb_py",
+        "mpb_y",
+        "nwell_vdd"
+      ],
+      "mcon_cuts_in_window": 7,
+      "via_m1m2_in_window": 0,
+      "merged_into_padded_vdd_in_full_stack": true,
+      "classification": "connected_via_li1_mcon",
+      "full_stack_island": "vdd#0",
+      "evidence": "met1 vdd tie carrying vdd, y over the mpa_py, mpa_y, mpb_py, mpb_y, nwell_vdd pmos sources of a sampler-core slice; 7 mcon(s) to li1, 0 met1-met2 via; connected to the pad on vdd#0"
+    },
+    {
+      "island_id": "vdd#2",
+      "node_count": 83,
+      "edge_count": 91,
+      "bbox_um": [
+        36.498,
+        272.62,
+        39.52,
+        273.675
+      ],
+      "layers": "met1 only",
+      "met1_labels": [
+        "vdd",
+        "y"
+      ],
+      "li1_labels": [
+        "mpa_py",
+        "mpa_y",
+        "mpb_py",
+        "mpb_y",
+        "nwell_vdd"
+      ],
+      "mcon_cuts_in_window": 7,
+      "via_m1m2_in_window": 0,
+      "merged_into_padded_vdd_in_full_stack": true,
+      "classification": "connected_via_li1_mcon",
+      "full_stack_island": "vdd#0",
+      "evidence": "met1 vdd tie carrying vdd, y over the mpa_py, mpa_y, mpb_py, mpb_y, nwell_vdd pmos sources of a sampler-core slice; 7 mcon(s) to li1, 0 met1-met2 via; connected to the pad on vdd#0"
+    },
+    {
+      "island_id": "vdd#3",
+      "node_count": 83,
+      "edge_count": 91,
+      "bbox_um": [
+        61.297,
+        272.62,
+        64.32,
+        273.675
+      ],
+      "layers": "met1 only",
+      "met1_labels": [
+        "vdd",
+        "y"
+      ],
+      "li1_labels": [
+        "mpa_py",
+        "mpa_y",
+        "mpb_py",
+        "mpb_y",
+        "nwell_vdd"
+      ],
+      "mcon_cuts_in_window": 7,
+      "via_m1m2_in_window": 0,
+      "merged_into_padded_vdd_in_full_stack": true,
+      "classification": "connected_via_li1_mcon",
+      "full_stack_island": "vdd#0",
+      "evidence": "met1 vdd tie carrying vdd, y over the mpa_py, mpa_y, mpb_py, mpb_y, nwell_vdd pmos sources of a sampler-core slice; 7 mcon(s) to li1, 0 met1-met2 via; connected to the pad on vdd#0"
+    },
+    {
+      "island_id": "vdd#4",
+      "node_count": 83,
+      "edge_count": 91,
+      "bbox_um": [
+        92.157,
+        272.62,
+        95.18,
+        273.675
+      ],
+      "layers": "met1 only",
+      "met1_labels": [
+        "vdd",
+        "y"
+      ],
+      "li1_labels": [
+        "mpa_py",
+        "mpa_y",
+        "mpb_py",
+        "mpb_y",
+        "nwell_vdd"
+      ],
+      "mcon_cuts_in_window": 7,
+      "via_m1m2_in_window": 0,
+      "merged_into_padded_vdd_in_full_stack": true,
+      "classification": "connected_via_li1_mcon",
+      "full_stack_island": "vdd#0",
+      "evidence": "met1 vdd tie carrying vdd, y over the mpa_py, mpa_y, mpb_py, mpb_y, nwell_vdd pmos sources of a sampler-core slice; 7 mcon(s) to li1, 0 met1-met2 via; connected to the pad on vdd#0"
+    },
+    {
+      "island_id": "vdd#5",
+      "node_count": 83,
+      "edge_count": 91,
+      "bbox_um": [
+        116.957,
+        272.62,
+        119.98,
+        273.675
+      ],
+      "layers": "met1 only",
+      "met1_labels": [
+        "vdd",
+        "y"
+      ],
+      "li1_labels": [
+        "mpa_py",
+        "mpa_y",
+        "mpb_py",
+        "mpb_y",
+        "nwell_vdd"
+      ],
+      "mcon_cuts_in_window": 7,
+      "via_m1m2_in_window": 0,
+      "merged_into_padded_vdd_in_full_stack": true,
+      "classification": "connected_via_li1_mcon",
+      "full_stack_island": "vdd#0",
+      "evidence": "met1 vdd tie carrying vdd, y over the mpa_py, mpa_y, mpb_py, mpb_y, nwell_vdd pmos sources of a sampler-core slice; 7 mcon(s) to li1, 0 met1-met2 via; connected to the pad on vdd#0"
+    },
+    {
+      "island_id": "vdd#6",
+      "node_count": 83,
+      "edge_count": 91,
+      "bbox_um": [
+        147.817,
+        272.62,
+        150.84,
+        273.675
+      ],
+      "layers": "met1 only",
+      "met1_labels": [
+        "vdd",
+        "y"
+      ],
+      "li1_labels": [
+        "mpa_py",
+        "mpa_y",
+        "mpb_py",
+        "mpb_y",
+        "nwell_vdd"
+      ],
+      "mcon_cuts_in_window": 7,
+      "via_m1m2_in_window": 0,
+      "merged_into_padded_vdd_in_full_stack": true,
+      "classification": "connected_via_li1_mcon",
+      "full_stack_island": "vdd#0",
+      "evidence": "met1 vdd tie carrying vdd, y over the mpa_py, mpa_y, mpb_py, mpb_y, nwell_vdd pmos sources of a sampler-core slice; 7 mcon(s) to li1, 0 met1-met2 via; connected to the pad on vdd#0"
+    },
+    {
+      "island_id": "vdd#7",
+      "node_count": 83,
+      "edge_count": 91,
+      "bbox_um": [
+        172.618,
+        272.62,
+        175.64,
+        273.675
+      ],
+      "layers": "met1 only",
+      "met1_labels": [
+        "vdd",
+        "y"
+      ],
+      "li1_labels": [
+        "mpa_py",
+        "mpa_y",
+        "mpb_py",
+        "mpb_y",
+        "nwell_vdd"
+      ],
+      "mcon_cuts_in_window": 7,
+      "via_m1m2_in_window": 0,
+      "merged_into_padded_vdd_in_full_stack": true,
+      "classification": "connected_via_li1_mcon",
+      "full_stack_island": "vdd#0",
+      "evidence": "met1 vdd tie carrying vdd, y over the mpa_py, mpa_y, mpb_py, mpb_y, nwell_vdd pmos sources of a sampler-core slice; 7 mcon(s) to li1, 0 met1-met2 via; connected to the pad on vdd#0"
+    },
+    {
+      "island_id": "vdd#8",
+      "node_count": 83,
+      "edge_count": 91,
+      "bbox_um": [
+        203.477,
+        272.62,
+        206.5,
+        273.675
+      ],
+      "layers": "met1 only",
+      "met1_labels": [
+        "vdd",
+        "y"
+      ],
+      "li1_labels": [
+        "mpa_py",
+        "mpa_y",
+        "mpb_py",
+        "mpb_y",
+        "nwell_vdd"
+      ],
+      "mcon_cuts_in_window": 7,
+      "via_m1m2_in_window": 0,
+      "merged_into_padded_vdd_in_full_stack": true,
+      "classification": "connected_via_li1_mcon",
+      "full_stack_island": "vdd#0",
+      "evidence": "met1 vdd tie carrying vdd, y over the mpa_py, mpa_y, mpb_py, mpb_y, nwell_vdd pmos sources of a sampler-core slice; 7 mcon(s) to li1, 0 met1-met2 via; connected to the pad on vdd#0"
+    },
+    {
+      "island_id": "vdd#9",
+      "node_count": 83,
+      "edge_count": 91,
+      "bbox_um": [
+        228.278,
+        272.62,
+        231.3,
+        273.675
+      ],
+      "layers": "met1 only",
+      "met1_labels": [
+        "vdd",
+        "y"
+      ],
+      "li1_labels": [
+        "mpa_py",
+        "mpa_y",
+        "mpb_py",
+        "mpb_y",
+        "nwell_vdd"
+      ],
+      "mcon_cuts_in_window": 7,
+      "via_m1m2_in_window": 0,
+      "merged_into_padded_vdd_in_full_stack": true,
+      "classification": "connected_via_li1_mcon",
+      "full_stack_island": "vdd#0",
+      "evidence": "met1 vdd tie carrying vdd, y over the mpa_py, mpa_y, mpb_py, mpb_y, nwell_vdd pmos sources of a sampler-core slice; 7 mcon(s) to li1, 0 met1-met2 via; connected to the pad on vdd#0"
+    },
+    {
+      "island_id": "vdd#10",
+      "node_count": 83,
+      "edge_count": 91,
+      "bbox_um": [
+        259.137,
+        272.62,
+        262.16,
+        273.675
+      ],
+      "layers": "met1 only",
+      "met1_labels": [
+        "vdd",
+        "y"
+      ],
+      "li1_labels": [
+        "mpa_py",
+        "mpa_y",
+        "mpb_py",
+        "mpb_y",
+        "nwell_vdd"
+      ],
+      "mcon_cuts_in_window": 7,
+      "via_m1m2_in_window": 0,
+      "merged_into_padded_vdd_in_full_stack": true,
+      "classification": "connected_via_li1_mcon",
+      "full_stack_island": "vdd#0",
+      "evidence": "met1 vdd tie carrying vdd, y over the mpa_py, mpa_y, mpb_py, mpb_y, nwell_vdd pmos sources of a sampler-core slice; 7 mcon(s) to li1, 0 met1-met2 via; connected to the pad on vdd#0"
+    },
+    {
+      "island_id": "vdd#11",
+      "node_count": 83,
+      "edge_count": 91,
+      "bbox_um": [
+        283.938,
+        272.62,
+        286.96,
+        273.675
+      ],
+      "layers": "met1 only",
+      "met1_labels": [
+        "vdd",
+        "y"
+      ],
+      "li1_labels": [
+        "mpa_py",
+        "mpa_y",
+        "mpb_py",
+        "mpb_y",
+        "nwell_vdd"
+      ],
+      "mcon_cuts_in_window": 7,
+      "via_m1m2_in_window": 0,
+      "merged_into_padded_vdd_in_full_stack": true,
+      "classification": "connected_via_li1_mcon",
+      "full_stack_island": "vdd#0",
+      "evidence": "met1 vdd tie carrying vdd, y over the mpa_py, mpa_y, mpb_py, mpb_y, nwell_vdd pmos sources of a sampler-core slice; 7 mcon(s) to li1, 0 met1-met2 via; connected to the pad on vdd#0"
+    },
+    {
+      "island_id": "vdd#12",
+      "node_count": 83,
+      "edge_count": 91,
+      "bbox_um": [
+        314.798,
+        272.62,
+        317.82,
+        273.675
+      ],
+      "layers": "met1 only",
+      "met1_labels": [
+        "vdd",
+        "y"
+      ],
+      "li1_labels": [
+        "mpa_py",
+        "mpa_y",
+        "mpb_py",
+        "mpb_y",
+        "nwell_vdd"
+      ],
+      "mcon_cuts_in_window": 7,
+      "via_m1m2_in_window": 0,
+      "merged_into_padded_vdd_in_full_stack": true,
+      "classification": "connected_via_li1_mcon",
+      "full_stack_island": "vdd#0",
+      "evidence": "met1 vdd tie carrying vdd, y over the mpa_py, mpa_y, mpb_py, mpb_y, nwell_vdd pmos sources of a sampler-core slice; 7 mcon(s) to li1, 0 met1-met2 via; connected to the pad on vdd#0"
+    }
+  ]
+}

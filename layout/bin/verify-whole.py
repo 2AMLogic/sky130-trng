@@ -358,7 +358,7 @@ def run_drc(gds: Path, workdir: Path, *, klt: str, env: dict[str, str]) -> tuple
 
 def build_baseline(args, workdir: Path) -> dict:
     inp = Inputs()
-    env = klt_env(os.environ.get("PDK_ROOT"))
+    env = klt_env()
     pdk_root = resolve_pdk_root(args.klt, env)
     env["PDK_ROOT"] = pdk_root
     pins = tool_pins(args.klt, env, pdk_root)
@@ -1048,7 +1048,7 @@ def check(args) -> int:
     # others entirely (the audit refuses to run at all on a deck other than
     # the pinned one, so the estimates-only path must not depend on it)
     if args.audit_only:
-        audit_drifts = audit_check(args.klt, klt_env(os.environ.get("PDK_ROOT")))
+        audit_drifts = audit_check(args.klt, klt_env())
         if audit_drifts:
             print("DRIFT in: " + "; ".join(audit_drifts))
             return 1
@@ -1062,7 +1062,7 @@ def check(args) -> int:
         print("verify-whole check --estimates-only: physical estimates reproduced")
         return 0
     # the coverage audit first: seconds, and it refuses (naming both hashes) on a deck other than the pinned one
-    audit_drifts = audit_check(args.klt, klt_env(os.environ.get("PDK_ROOT")))
+    audit_drifts = audit_check(args.klt, klt_env())
     # the physical estimates next: also seconds (klayout geometry, no klt run),
     # and deliberately part of the same drift gate as the audit (issue #283)
     estimate_drifts = estimates_check()
@@ -1161,7 +1161,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "check":
             return check(args)
         if args.command in ("audit", "audit-controls"):
-            env = klt_env(os.environ.get("PDK_ROOT"))
+            env = klt_env()
             if args.command == "audit":
                 doc = compute_audit(args.klt, env)
                 if not args.no_publish:

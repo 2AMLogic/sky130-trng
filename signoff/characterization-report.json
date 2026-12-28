@@ -192,13 +192,13 @@
     {
       "evidence": [
         {
-          "check": "two-word RTL: at least one RAW_DATA read returns a nonzero word with alarm and gate asserted",
+          "check": "historical #1003 RTL before #1002: at least one RAW_DATA read returns a nonzero word with alarm and gate asserted",
           "detail": "observed 2",
-          "level": "RTL and mapped gate co-simulation",
+          "level": "behavioral (RTL co-simulation)",
           "pvt": [],
-          "record_id": "20261203-175028-5587b2ac",
-          "record_path": "sim/digital-synthesis/records/20261203-175028-5587b2ac.json",
-          "sha256": "b51f23502a70e870bcf65f0dccdd2f005ce2f123786ab2c3f52491aea3f9f216",
+          "record_id": "20261227-185453-695dbd54",
+          "record_path": "sim/digital-rtl-equivalence/records/20261227-185453-695dbd54.json",
+          "sha256": "1fdcc5347e8c528a3ea2d8580adbd24ec0804c7903e76d1be32689e4dce434c2",
           "verdict": "met"
         },
         {
@@ -327,8 +327,8 @@
     {
       "evidence": [
         {
-          "check": "idle: two-word FIFO worst-corner standby 84.87 uW (analog .op + digital Liberty leakage) <= 200 uW envelope (DR-0018); the 125 C digital term is a LABELLED EXTRAPOLATION from the ff_100C_1v95 view, not a 125 C library corner (30.40 uW with the hottest Liberty view). Pre-layout sampler_core; provisional until silicon.",
-          "detail": "observed 84.8695306090469",
+          "check": "idle: worst-corner standby <= 200 uW (DR-0018). Pre-layout estimate from analog .op and 50 kHz mapped digital Liberty leakage, with the 125 C digital term extrapolated above the hottest library view. Provisional until silicon.",
+          "detail": "observed 85.96200788267495",
           "level": "pre-layout (analog .op plus mapped digital Liberty leakage)",
           "pvt": [
             "ff -40C 1.62V",
@@ -359,19 +359,19 @@
             "tt 27C 1.8V",
             "tt 27C 1.98V"
           ],
-          "record_id": "20261203-170822-4eb71307",
-          "record_path": "sim/ro-array-idle-leakage/records/20261203-170822-4eb71307.json",
-          "sha256": "7b306706543d5b9f34611f190f2fae6866f730de1c53fd6e4fab69616969797a",
+          "record_id": "20261227-204027-bad53a4d",
+          "record_path": "sim/ro-array-idle-leakage/records/20261227-204027-bad53a4d.json",
+          "sha256": "f73ca5639fdc224964fe7599208428825c64f390b61d30d698a2597c733a161d",
           "verdict": "met"
         },
         {
-          "check": "active: whole-block active power < 500 uW -- NOT MEASURED. No whole-block active-power record exists yet; #308 (gated on #307) must land one. Re-point this entry at the real record id and field when it does.",
-          "detail": "record file not found",
-          "level": null,
+          "check": "active: whole-block active power < 500 uW at Ts = 20 us with rings enabled. A measured rail sum can demonstrate failure. Compliance requires all twelve corners including measured digital leakage and switching (#308).",
+          "detail": "matched digital leakage and switching measurements are unavailable",
+          "level": "mixed-level (analog transistor / digital gate-level), connectivity-only extract (no R/C) currents reused from 20261201-034131-ca14b027 + klt power static IR / EM on the composed GDS (met1-met5, and li1+mcon full stack for the census); digital switching current unmeasured",
           "pvt": [],
-          "record_id": null,
-          "record_path": "sim/post-layout-whole-block/records/<pending-308>.json",
-          "sha256": null,
+          "record_id": "20261228-002040-40de1917",
+          "record_path": "sim/post-layout-whole-block/records/20261228-002040-40de1917.json",
+          "sha256": "f92f7793571f694c3371205a9f9949fb0bdee745b2d931adff0212cf0c4872bc",
           "verdict": "not measured"
         }
       ],
@@ -519,115 +519,115 @@
     {
       "evidence": [
         {
-          "check": "two-word-FIFO RTL is cycle-for-cycle equivalent to the behavioural model (0 mismatches)",
+          "check": "historical #1003 RTL and model agree on the 10,657-cycle suite before #1002",
           "detail": "observed 0",
-          "level": "RTL and mapped gate co-simulation",
+          "level": "behavioral (RTL co-simulation)",
           "pvt": [],
-          "record_id": "20261203-175028-5587b2ac",
-          "record_path": "sim/digital-synthesis/records/20261203-175028-5587b2ac.json",
-          "sha256": "b51f23502a70e870bcf65f0dccdd2f005ce2f123786ab2c3f52491aea3f9f216",
+          "record_id": "20261227-185453-695dbd54",
+          "record_path": "sim/digital-rtl-equivalence/records/20261227-185453-695dbd54.json",
+          "sha256": "1fdcc5347e8c528a3ea2d8580adbd24ec0804c7903e76d1be32689e4dce434c2",
           "verdict": "met"
         },
         {
-          "check": "two-word-FIFO mapped netlists (unconstrained and 50 kHz) reproduce the directed suite in gate co-simulation (0 mismatches each)",
+          "check": "historical #1003 mappings (unconstrained and 50 kHz) agree with the model on the pre-#1002 suite. Publication of the expanded #1002 suite is pending",
           "detail": "observed 0",
-          "level": "RTL and mapped gate co-simulation",
+          "level": "gate",
           "pvt": [
             "tt 25C 1.8V"
           ],
-          "record_id": "20261203-175028-5587b2ac",
-          "record_path": "sim/digital-synthesis/records/20261203-175028-5587b2ac.json",
-          "sha256": "b51f23502a70e870bcf65f0dccdd2f005ce2f123786ab2c3f52491aea3f9f216",
+          "record_id": "20261227-185420-695dbd54",
+          "record_path": "sim/digital-synthesis/records/20261227-185420-695dbd54.json",
+          "sha256": "eeee10c9ddbf0bee3a4bffa21197b1bd78a7130c1d68bc4b17b7a64852f2a777",
           "verdict": "met"
         },
         {
-          "check": "routed two-word gate-level netlist passes the directed suite bit-exact through `klt functional-verification` against the independent model (route of #702)",
-          "detail": "observed True",
-          "level": "gate (post-route as-built netlist, functional/unit-delay -- NOT SDF-timed)",
+          "check": "committed routed two-word gate-level netlist reproduces the directed suite bit-exact against the current #1002 and #1003 model (the route of #702 predates #909)",
+          "detail": "observed False",
+          "level": "gate (routed netlist replay, unit delay)",
           "pvt": [],
-          "record_id": "20261224-050913-a73c991c",
-          "record_path": "sim/digital-functional-verification/records/20261224-050913-a73c991c.json",
-          "sha256": "7a771ad375d09a195978aad08cab8e8fd787fb0c8c530b96ccee786a8e321f80",
-          "verdict": "met"
+          "record_id": "20261227-203806-59edc075",
+          "record_path": "sim/digital-functional-verification/records/20261227-203806-59edc075.json",
+          "sha256": "5e81b4eb5091e417a58f8025833bd6a651e45510aa99022b540c95a264198ad0",
+          "verdict": "unmet"
         },
         {
           "check": "always-ready raw receiver takes all three words in order from empty (#909)",
-          "detail": "observed 0/3 transfers, sequence did not match",
+          "detail": "observed 3/3 transfers, sequence matched",
           "level": "functional RTL, ideal clock",
           "pvt": [],
-          "record_id": "20261204-045649-e555dda8",
-          "record_path": "sim/digital-rtl-equivalence/records/20261204-045649-e555dda8.json",
-          "sha256": "bdbed1764338082a9df9894f41bfce4e267437538150039354a703899ab1f758",
-          "verdict": "unmet"
-        },
-        {
-          "check": "always-ready conditioned receiver takes all three words in order after startup (#909)",
-          "detail": "observed 0/3 transfers, sequence did not match",
-          "level": "functional RTL, ideal clock",
-          "pvt": [],
-          "record_id": "20261204-045649-e555dda8",
-          "record_path": "sim/digital-rtl-equivalence/records/20261204-045649-e555dda8.json",
-          "sha256": "bdbed1764338082a9df9894f41bfce4e267437538150039354a703899ab1f758",
-          "verdict": "unmet"
-        },
-        {
-          "check": "raw register pop with READY high: bus alone receives A, stream stays idle (#909)",
-          "detail": "observed 2/1 transfers, sequence did not match",
-          "level": "functional RTL, ideal clock",
-          "pvt": [],
-          "record_id": "20261204-045649-e555dda8",
-          "record_path": "sim/digital-rtl-equivalence/records/20261204-045649-e555dda8.json",
-          "sha256": "bdbed1764338082a9df9894f41bfce4e267437538150039354a703899ab1f758",
-          "verdict": "unmet"
-        },
-        {
-          "check": "raw register pop with READY high: bus alone receives A, then stream receives B exactly once (#909)",
-          "detail": "observed 3/2 transfers, sequence did not match",
-          "level": "functional RTL, ideal clock",
-          "pvt": [],
-          "record_id": "20261204-045649-e555dda8",
-          "record_path": "sim/digital-rtl-equivalence/records/20261204-045649-e555dda8.json",
-          "sha256": "bdbed1764338082a9df9894f41bfce4e267437538150039354a703899ab1f758",
-          "verdict": "unmet"
-        },
-        {
-          "check": "conditioned register pop with READY high: bus alone receives A, stream stays idle (#909)",
-          "detail": "observed 2/1 transfers, sequence did not match",
-          "level": "functional RTL, ideal clock",
-          "pvt": [],
-          "record_id": "20261204-045649-e555dda8",
-          "record_path": "sim/digital-rtl-equivalence/records/20261204-045649-e555dda8.json",
-          "sha256": "bdbed1764338082a9df9894f41bfce4e267437538150039354a703899ab1f758",
-          "verdict": "unmet"
-        },
-        {
-          "check": "conditioned register pop with READY high: bus alone receives A, then stream receives B exactly once (#909)",
-          "detail": "observed 3/2 transfers, sequence did not match",
-          "level": "functional RTL, ideal clock",
-          "pvt": [],
-          "record_id": "20261204-045649-e555dda8",
-          "record_path": "sim/digital-rtl-equivalence/records/20261204-045649-e555dda8.json",
-          "sha256": "bdbed1764338082a9df9894f41bfce4e267437538150039354a703899ab1f758",
-          "verdict": "unmet"
-        },
-        {
-          "check": "two-word RTL: at least one RAW_DATA read returns a nonzero word with alarm and gate asserted",
-          "detail": "observed 2",
-          "level": "RTL and mapped gate co-simulation",
-          "pvt": [],
-          "record_id": "20261203-175028-5587b2ac",
-          "record_path": "sim/digital-synthesis/records/20261203-175028-5587b2ac.json",
-          "sha256": "b51f23502a70e870bcf65f0dccdd2f005ce2f123786ab2c3f52491aea3f9f216",
+          "record_id": "20261227-203813-d12917b5",
+          "record_path": "sim/digital-rtl-equivalence/records/20261227-203813-d12917b5.json",
+          "sha256": "b75e5255dd0803606d64dc52372aab58d340a871172eaf3e9fb28cac23670ffe",
           "verdict": "met"
         },
         {
-          "check": "two-word RTL: every DATA read during the health trip returns zero",
-          "detail": "observed 0",
-          "level": "RTL and mapped gate co-simulation",
+          "check": "always-ready conditioned receiver takes all three words in order after startup (#909)",
+          "detail": "observed 3/3 transfers, sequence matched",
+          "level": "functional RTL, ideal clock",
           "pvt": [],
-          "record_id": "20261203-175028-5587b2ac",
-          "record_path": "sim/digital-synthesis/records/20261203-175028-5587b2ac.json",
-          "sha256": "b51f23502a70e870bcf65f0dccdd2f005ce2f123786ab2c3f52491aea3f9f216",
+          "record_id": "20261227-203813-d12917b5",
+          "record_path": "sim/digital-rtl-equivalence/records/20261227-203813-d12917b5.json",
+          "sha256": "b75e5255dd0803606d64dc52372aab58d340a871172eaf3e9fb28cac23670ffe",
+          "verdict": "met"
+        },
+        {
+          "check": "raw register pop with READY high: bus alone receives A, stream stays idle (#909)",
+          "detail": "observed 1/1 transfers, sequence matched",
+          "level": "functional RTL, ideal clock",
+          "pvt": [],
+          "record_id": "20261227-203813-d12917b5",
+          "record_path": "sim/digital-rtl-equivalence/records/20261227-203813-d12917b5.json",
+          "sha256": "b75e5255dd0803606d64dc52372aab58d340a871172eaf3e9fb28cac23670ffe",
+          "verdict": "met"
+        },
+        {
+          "check": "raw register pop with READY high: bus alone receives A, then stream receives B exactly once (#909)",
+          "detail": "observed 2/2 transfers, sequence matched",
+          "level": "functional RTL, ideal clock",
+          "pvt": [],
+          "record_id": "20261227-203813-d12917b5",
+          "record_path": "sim/digital-rtl-equivalence/records/20261227-203813-d12917b5.json",
+          "sha256": "b75e5255dd0803606d64dc52372aab58d340a871172eaf3e9fb28cac23670ffe",
+          "verdict": "met"
+        },
+        {
+          "check": "conditioned register pop with READY high: bus alone receives A, stream stays idle (#909)",
+          "detail": "observed 1/1 transfers, sequence matched",
+          "level": "functional RTL, ideal clock",
+          "pvt": [],
+          "record_id": "20261227-203813-d12917b5",
+          "record_path": "sim/digital-rtl-equivalence/records/20261227-203813-d12917b5.json",
+          "sha256": "b75e5255dd0803606d64dc52372aab58d340a871172eaf3e9fb28cac23670ffe",
+          "verdict": "met"
+        },
+        {
+          "check": "conditioned register pop with READY high: bus alone receives A, then stream receives B exactly once (#909)",
+          "detail": "observed 2/2 transfers, sequence matched",
+          "level": "functional RTL, ideal clock",
+          "pvt": [],
+          "record_id": "20261227-203813-d12917b5",
+          "record_path": "sim/digital-rtl-equivalence/records/20261227-203813-d12917b5.json",
+          "sha256": "b75e5255dd0803606d64dc52372aab58d340a871172eaf3e9fb28cac23670ffe",
+          "verdict": "met"
+        },
+        {
+          "check": "historical #1003 RTL before #1002: at least one RAW_DATA read returns a nonzero word with alarm and gate asserted",
+          "detail": "observed 2",
+          "level": "behavioral (RTL co-simulation)",
+          "pvt": [],
+          "record_id": "20261227-185453-695dbd54",
+          "record_path": "sim/digital-rtl-equivalence/records/20261227-185453-695dbd54.json",
+          "sha256": "1fdcc5347e8c528a3ea2d8580adbd24ec0804c7903e76d1be32689e4dce434c2",
+          "verdict": "met"
+        },
+        {
+          "check": "historical #1003 RTL before #1002: every DATA read during the health trip returns zero",
+          "detail": "observed 0",
+          "level": "behavioral (RTL co-simulation)",
+          "pvt": [],
+          "record_id": "20261227-185453-695dbd54",
+          "record_path": "sim/digital-rtl-equivalence/records/20261227-185453-695dbd54.json",
+          "sha256": "1fdcc5347e8c528a3ea2d8580adbd24ec0804c7903e76d1be32689e4dce434c2",
           "verdict": "met"
         }
       ],

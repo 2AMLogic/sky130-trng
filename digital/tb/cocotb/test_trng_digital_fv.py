@@ -10,8 +10,9 @@ independent oracle (`digital/model/digital_top.py` via
 (`digital/tb/tb_trng_digital.v`) is checked against -- only the transcriber is
 different. This bench holds no golden vectors of its own: it drives the DUT
 per the stimulus, records the six observed outputs once per cycle exactly as
-`tb_trng_digital.v` does (record at the falling edge, THEN drive the inputs
-for the next rising edge), and compares them to the model's trace.
+`tb_trng_digital.v` does (drive the inputs at the falling edge, let the
+combinational outputs settle, THEN record), and compares them to the model's
+trace.
 
 One `@cocotb.test()` per directed phase (named after `build_program`'s phase
 list), plus `test_00_drive_program` (drives the whole program, asserts the
@@ -49,7 +50,7 @@ from pathlib import Path
 
 import cocotb
 from cocotb.clock import Clock
-from cocotb.triggers import FallingEdge, RisingEdge
+from cocotb.triggers import FallingEdge, RisingEdge, Timer
 from cocotb.utils import get_sim_time
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -64,10 +65,10 @@ _spec.loader.exec_module(rtl_cosim)
 SEED = int(os.environ.get("TRNG_FV_SEED", rtl_cosim.DEFAULT_SEED))
 FAULT = os.environ.get("TRNG_FV_FAULT", "")
 OBS_OUT = os.environ.get("TRNG_FV_OBS_OUT")
-# Clock period in ns. Default 10 reproduces the #222 functional/unit-delay
-# runs byte-for-byte; the SDF-timed campaign (#227) sets it from the declared
-# timing. Drive and observe on successive falling edges. Rising-edge capture
-# is half a period after drive and half a period before observation.
+# Clock period in ns. Default 10 matches the #222 functional/unit-delay runs;
+# the SDF-timed campaign (#227) sets it from the declared timing. Inputs are
+# driven at a falling edge and the outputs recorded 40 % of a period later,
+# with that cycle's inputs applied and before the rising edge that acts on them.
 CLK_NS = int(os.environ.get("TRNG_FV_CLK_NS", "10"))
 
 CYCLES, PHASES = rtl_cosim.build_program(SEED)
@@ -150,10 +151,7 @@ async def _drive_program(dut):
 
     OBSERVED.clear()
     for i, (raw_bit, raw_valid, addr, we, re, wdata, ready) in enumerate(CYCLES):
-        # 1. record the outputs visible DURING this cycle
-        if not _fault_skips(i):       # injected fault: no record at all
-            OBSERVED.append(_observe(dut))
-        # 2. drive the inputs this cycle's posedge will act on
+        # 1. drive the inputs this cycle's posedge will act on
         dut.raw_bit.value = raw_bit
         dut.raw_valid.value = raw_valid
         dut.bus_addr.value = addr
@@ -161,6 +159,15 @@ async def _drive_program(dut):
         dut.bus_re.value = re
         dut.bus_wdata.value = wdata
         dut.out_ready.value = ready
+        # 2. let the combinational outputs settle, then record what is visible
+        #    DURING this cycle: out_valid is combinational in the register-read
+        #    strobe/address and the raw tap (#909 register ownership), so it is
+        #    read with this cycle's inputs applied, as tb_trng_digital.v does.
+        #    The settle is a fraction of the clock period (not a fixed time) so
+        #    an SDF-annotated DUT is sampled after its real delays, too.
+        await Timer(CLK_NS * 0.4, unit="ns")
+        if not _fault_skips(i):       # injected fault: no record at all
+            OBSERVED.append(_observe(dut))
         await FallingEdge(dut.clk)
 
 

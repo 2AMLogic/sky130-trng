@@ -398,8 +398,11 @@ def klt_env(pdk_root: str | None = None) -> dict[str, str]:
     """The environment every klt invocation in this repo runs under.
 
     The ambient environment with ``PDK`` forced to ``sky130A``, plus
-    ``PDK_ROOT`` set to *pdk_root* when one is given (verify-whole.py's
-    ``--pdk-root`` override for a non-default install location).
+    ``PDK_ROOT`` set to *pdk_root* when one is given (a caller's override
+    for a non-default install location). Every caller in this repo calls
+    it bare -- ``compose-whole.py``, ``verify-whole.py`` and
+    ``lvs-digital-macro.py`` -- and inherits the ambient ``$PDK_ROOT``,
+    resolving an unset root through :func:`pdk_root` (issue #1006).
     """
     env = {**os.environ, "PDK": "sky130A"}
     if pdk_root:

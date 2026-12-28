@@ -3,7 +3,7 @@
 This backlog snapshot is generated from GitHub labels.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-25T03:47:01Z (snapshot; compare against live labels)_
+_Generated: 2026-12-27T22:08:12Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -14,14 +14,13 @@ _None._
 
 `loom:very-important` (one counts per workspace); every stage takes these first.
 
-- **#307**: Run and record the 12-point coupled whole-block PVT matrix on the klt batch fleet
+- **#308**: Whole-block static IR and digital dynamic power: replace assumed loads with measured per-supply currents (follow-up of #174)
 
 ## Important
 
 `loom:important`; taken before unlabelled work.
 
 - **#174**: Whole-block characterization: post-layout PVT, dynamic power and IR evidence *(held)*
-- **#308**: Whole-block static IR and digital dynamic power: replace assumed loads with measured per-supply currents (follow-up of #174) *(held)*
 - **#314**: Re-pin open_pdks to f6eeac7 (ciel) — fleet retires volare c6d73a3
 - **#703**: Recompose the whole block with the verified two-word FIFO macro and measure its drawn area
 
@@ -29,7 +28,7 @@ _None._
 
 Human-approved issues (`loom:issue`) ready for implementation — excluding held (`loom:blocked`/`loom:operator`/`loom:frozen`), `loom:building`, and issues with an open linked PR (native admission `OPEN_PR`; listed under Issues with Open PRs).
 
-- **#600**: Raw rate row (> 1 Mbps): evidence study of sample-before-combine and higher-jitter ring options against the rate, power and area rows
+_None._
 
 ## Issues with Open PRs (Not Dispatchable)
 
@@ -43,12 +42,12 @@ Issues currently being built (`loom:building`).
 
 - **#221**: Decision record request: local mismatch can cap tt raw-bit H below DR-0004's 0.5 floor; adjacent rings approach 1:1
 - **#230**: CI: guard that every test_*.py is wired into a CI workflow and path filter
+- **#308**: Whole-block static IR and digital dynamic power: replace assumed loads with measured per-supply currents (follow-up of #174)
 - **#314**: Re-pin open_pdks to f6eeac7 (ciel) — fleet retires volare c6d73a3
 - **#599**: Area row (< 0.05 mm2): measure each structural option DR-0010 names, starting from the repaired 65 % floorplan, and find what limits the layout
 - **#703**: Recompose the whole block with the verified two-word FIFO macro and measure its drawn area
-- **#749**: ro_array_core recipe no longer rebuilds: 0.8.0 leaf regens moved the taps its declared ports name (compose-cell --check red)
 - **#767**: Remove the unconditional equivalence claim from RTL-cosim reports
-- **#909**: Always-ready streaming receiver loses words when the selected FIFO starts empty
+- **#1006**: Use the shared PDK environment and root lookup in layout verification
 
 ## PRs Awaiting Review
 
@@ -58,7 +57,7 @@ _None._
 
 ## Approved (Awaiting Merge)
 
-PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
+PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides), and PRs marked `*(draft: not queued)*` are drafts the Champion queue skips.
 
 _None._
 
@@ -69,22 +68,19 @@ Issues carrying `loom:curated`.
 - **#174**: Whole-block characterization: post-layout PVT, dynamic power and IR evidence *(curated)* *(held)*
 - **#221**: Decision record request: local mismatch can cap tt raw-bit H below DR-0004's 0.5 floor; adjacent rings approach 1:1 *(curated)*
 - **#230**: CI: guard that every test_*.py is wired into a CI workflow and path filter *(curated)*
-- **#307**: Run and record the 12-point coupled whole-block PVT matrix on the klt batch fleet *(curated)*
+- **#308**: Whole-block static IR and digital dynamic power: replace assumed loads with measured per-supply currents (follow-up of #174) *(curated)*
 - **#314**: Re-pin open_pdks to f6eeac7 (ciel) — fleet retires volare c6d73a3 *(curated)*
 - **#347**: Adopt the common artifact store for sim evidence (manifests in git, bytes via klt artifact) *(curated)* *(held)*
 - **#599**: Area row (< 0.05 mm2): measure each structural option DR-0010 names, starting from the repaired 65 % floorplan, and find what limits the layout *(curated)*
-- **#600**: Raw rate row (> 1 Mbps): evidence study of sample-before-combine and higher-jitter ring options against the rate, power and area rows *(curated)*
 - **#611**: Compose and verify the compacted two-word digital macro with the folded F1 sampler as a whole block *(curated)* *(held)*
 - **#703**: Recompose the whole block with the verified two-word FIFO macro and measure its drawn area *(curated)*
-- **#749**: ro_array_core recipe no longer rebuilds: 0.8.0 leaf regens moved the taps its declared ports name (compose-cell --check red) *(curated)*
 - **#767**: Remove the unconditional equivalence claim from RTL-cosim reports *(curated)*
-- **#771**: 7.digital SDF evidence re-mint is blocked: empty-artifact staging and the post-#347 citation scheme *(curated)* *(held)*
-- **#909**: Always-ready streaming receiver loses words when the selected FIFO starts empty *(curated)*
 - **#921**: Sampler core power: sizing study to meet the <500 µW whole-block target at ff / 1.98 V *(curated)* *(held)*
 
 ## Proposed (Architect / Hermit)
 
-_None._
+- **#1000**: Use direct imports for whole-block physical estimates *(hermit)* *(held)*
+- **#1008**: Run the final-route electrical audit once per study request *(hermit)* *(held)*
 
 ## Epics
 
@@ -97,13 +93,13 @@ _None._
 |------|-------|
 | Operator merge-risk holds | 0 |
 | Very important | 1 |
-| Important | 4 |
-| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 1 |
+| Important | 3 |
+| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
 | In Progress (`loom:building`) | 8 |
 | Held, no other bucket | 7 |
 | PRs awaiting review | 0 |
 | Approved PRs awaiting merge | 0 |
-| Curated | 15 |
-| Architect / Hermit proposals | 0 |
+| Curated | 11 |
+| Architect / Hermit proposals | 2 |
 | Active epics | 2 |
 <!-- guide:plan-body:end -->

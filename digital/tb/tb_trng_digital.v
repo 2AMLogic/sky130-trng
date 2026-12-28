@@ -10,14 +10,16 @@
 //
 // Timing contract (matches the model's cycle contract exactly):
 //   * clk has a posedge at t = 5, 15, 25, ... and a negedge at 10, 20, ...
-//   * at each negedge the testbench FIRST records the outputs -- which are
-//     the start-of-cycle values, since the previous posedge -- and THEN
-//     drives the inputs for the cycle whose posedge is next.
+//   * at each negedge the testbench FIRST drives the inputs for the cycle
+//     whose posedge is next, lets the combinational outputs settle (#1),
+//     and THEN records the outputs -- the registers still hold their
+//     start-of-cycle values, and `out_valid` is the value the receiver
+//     sees at that edge: it is combinational in the register-read strobe
+//     and address (a register read of the selected FIFO owns its head word,
+//     issue #909) and in the raw tap (a health trip on that edge).
 //   * so observation line N and stimulus line N describe the same cycle,
-//     just as `obs = observe(); update(stim)` does in the model.
-//   * +receiver instead samples the settled pins 1 ns before the rising
-//     edge, with that cycle's register read and READY already driven.
-//     The registered read response appears on the next observation line.
+//     just as `obs = observe(inputs); update(stim)` does in the model.
+//   * a registered read response therefore appears on the NEXT line.
 //
 //   iverilog -g2005 -o build/tb digital/rtl/trng_digital.v digital/tb/tb_trng_digital.v
 //   vvp build/tb +stim=<path> +obs=<path>
@@ -57,7 +59,6 @@ module tb_trng_digital;
     reg [1023:0] stim_path, obs_path;
     integer v_raw_bit, v_raw_valid, v_addr, v_we, v_re, v_ready;
     reg [31:0] v_wdata;
-    reg receiver;
 
     task observe;
         begin
@@ -84,7 +85,6 @@ module tb_trng_digital;
         end
 
         cycles = 0;
-        receiver = $test$plusargs("receiver");
         rst_n = 1'b0;
         @(negedge clk);          // the posedge at t=5 applied the async reset
         rst_n = 1'b1;
@@ -100,9 +100,7 @@ module tb_trng_digital;
                 $finish;
             end
 
-            if (!receiver) observe;
-
-            // Drive the inputs this cycle's posedge will act on.
+            // 1. drive the inputs this cycle's posedge will act on
             raw_bit   = v_raw_bit[0];
             raw_valid = v_raw_valid[0];
             bus_addr  = v_addr[3:0];
@@ -110,11 +108,10 @@ module tb_trng_digital;
             bus_re    = v_re[0];
             bus_wdata = v_wdata;
             out_ready = v_ready[0];
+            #1;
 
-            if (receiver) begin
-                #4;
-                observe;
-            end
+            // 2. record the outputs visible DURING this cycle
+            observe;
 
             cycles = cycles + 1;
             @(negedge clk);

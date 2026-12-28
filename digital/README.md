@@ -90,10 +90,29 @@ empty at a word boundary, pop `RAW_DATA` **before 1.92 ms** and sustain at
 least one pop per 0.64 ms. For `DATA` after startup, pop **before 15.36 ms**
 and sustain one pop per 5.12 ms. A third arrival sees the full FIFO even
 when a pop occurs on that edge. These deadlines assume register reads.
-The always-ready streaming transfer defect is tracked in #909, together
-with the queued-word collision rule (a same-edge register read owns the word;
-the stream must not also count it, DR-0004 §4.4). Neither is fixed at this
-head, so the interface row stays unmet.
+
+A stream transfer accepts the selected head word when `out_valid` and
+`out_ready` are both high before the rising edge; a word the edge enqueues
+is visible from the next cycle on. A register read that pops the selected
+FIFO (`RAW_DATA` in raw mode, a successful `DATA` read in conditioned mode)
+owns that word: `out_valid` is low on that edge, the bus returns the word,
+and the stream's next transfer is the following word, exactly once. The
+other FIFO stays independently readable. On the edge that trips a health
+test (RCT or APT) the conditioned stream shows no valid, with or without a
+`DATA` read (#1002): the trip flushes the conditioned FIFO first, the read
+returns zero and pops nothing, and a ready receiver counts no word. The
+raw stream is never gated and still transfers on that edge. `out_valid` is
+therefore combinational in the register-read strobe and address and in the
+raw tap.
+See [DR-0004 §4.5](../spec/decision-records/DR-0004-sky130-digital-section-architecture.md#45-consumer-ownership-of-each-fifo).
+Measured on the RTL with READY held high from reset, the receiver takes all
+three words in order on each path and every register-pop collision delivers
+each word once ([receiver record](../sim/digital-rtl-equivalence/records/20261227-203813-d12917b5.md)).
+The #1002 trip suppresses conditioned transfers even when software writes
+the corresponding ALARM bit on that edge (#1003). The newly raised flags
+survive the clear, while other selected flags clear. The raw stream still
+transfers. The committed route predates these repairs, so the interface row
+stays unmet until the route is repeated.
 
 **Every entropy-dependent number here is provisional and
 simulation-derived.** Nothing in this directory has been measured on
@@ -124,11 +143,22 @@ python3 sim/digital-synthesis/harness/synthesize-and-verify.py --emit-record   #
 are committed `klt synthesize` requests against `sky130_fd_sc_hd` at
 `tt_025C_1v80`: one unconstrained (`clock_period_ns: null`, the reproducible
 cell-count baseline), one at this block's own 50 kHz sample-clock period
-(`clock_period_ns: 20000`). At the two-word FIFO depth (DR-0004 §4.4,
-#701) both map to 1748 instances (16264.35 µm² / 16179.27 µm²
-respectively; the pre-#701 four-word design mapped to 2320 instances,
-22203.80 µm² / 22099.95 µm², record `20260910-001436-a4c3194`, kept as
-append-only history); `klt equiv` (`"yosys-sequential"` engine --
+(`clock_period_ns: 20000`). With #1002 and #1003 together the 50 kHz
+mapping has 1,753 cells. The [standby replay](../sim/ro-array-idle-leakage/records/20261227-204027-bad53a4d.md)
+estimates 85.96 µW at the worst corner including the 125 °C extrapolation.
+The archived synthesis and gate co-simulation results below predate #1002.
+
+With the #1003 ALARM fix alone both map to 1721 instances
+(16330.66 µm² unconstrained, 16218.05 µm² at 50 kHz).
+[Synthesis and gate co-simulation record](../sim/digital-synthesis/records/20261227-185420-695dbd54.md).
+The #909 stream-pop repair mapped to 1774 instances (16279.36 µm² / 16178.02 µm²).
+That earlier #1003 mapping gives a worst-corner standby estimate of 85.90 µW with
+the digital leakage extrapolated to 125 °C.
+[Standby record](../sim/ro-array-idle-leakage/records/20261227-195433-20240afe.md).
+The pre-#909 two-word mapping was 1748
+instances, 16264.35 / 16179.27 µm², and the pre-#701 four-word design
+mapped to 2320 instances, 22203.80 µm² / 22099.95 µm² (record
+`20260910-001436-a4c3194`); both are kept as append-only history. `klt equiv` (`"yosys-sequential"` engine --
 this design has flip-flops, so the default combinational engine is a hard
 scope error) proves both mapped netlists sequentially equivalent to the
 source RTL, and the same directed stimulus program
@@ -141,10 +171,14 @@ for both configurations, and `sim/README.md`'s "`level: gate` records"
 section for the convention.
 
 **Reproducing the two-word mapping.** Use open_pdks
-`f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`, klayout-tools 0.4.0,
-Yosys 0.67+post and Icarus 13.0. Set `PDK_ROOT` to the directory that
-contains this build of `sky130A`. The December replay records the RTL
-revision and TT Liberty digest. [Replay and reproduction commands](../sim/digital-synthesis/records/20261203-170822-4eb71307.md).
+`f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7` (the project pin is
+`c6d73a35`, `sim/pdk.json`; the re-pin is tracked by #314/#315), Yosys
+0.67+post and Icarus 13.0. Set `PDK_ROOT` to the directory that contains
+this build of `sky130A`. The #1003 record used klayout-tools 0.9.2.dev111+g978f7464fae1.
+The [#909 record](../sim/digital-synthesis/records/20261225-184200-96e1db4f.md) used
+klayout-tools 0.10.12.dev16. Versions 0.10.12.dev16 and 0.4.0 mapped the
+pre-#909 RTL to identical cell counts and areas with the same Yosys and
+Liberty deck. [Earlier replay and reproduction commands](../sim/digital-synthesis/records/20261203-170822-4eb71307.md).
 
 ```bash
 # either request document, run standalone --
@@ -221,6 +255,12 @@ negative controls detected. The same netlist then passes the native
 (`sim/digital-functional-verification/records/20261224-050913-a73c991c`) and with the
 post-route SDF back-annotated (`sim/digital-sdf-timed-verification/records/20261224-051210-eaaa7e59`).
 Layout detail: `layout/README.md`, "`layout/trng_digital_depth2/`".
+
+That route is of the **pre-#909** RTL (`eb37fb2d…`). Replayed against the
+current program, the routed netlist differs from the model on 123 of 12,025 cycles
+([route replay](../sim/digital-functional-verification/records/20261227-203806-59edc075.md)).
+The route, its STA, SDF and whole-block evidence therefore describe the
+earlier design until the depth-2 route is repeated on the repaired RTL.
 
 What it does **not** establish: the DRC deck is klt's curated `sky130` deck,
 not the foundry deck, with no metal-fill/density coverage; LVS compares

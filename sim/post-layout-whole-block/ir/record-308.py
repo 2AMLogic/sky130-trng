@@ -1,0 +1,705 @@
+#!/usr/bin/env python3
+"""Mint the #308 record: whole-block measured currents, active power, static IR, EM.
+
+Assembles an append-only record and Markdown companion from the selected
+IR inputs. Verified copies of those inputs accompany the record in
+``<record-id>.inputs/``, including the distributed W1 response:
+
+* the 12-point coupled matrix's measured supply currents
+  (``ir/measured-currents.json``, from record ``20261201-034131-ca14b027``'s
+  fleet reports) and complete Ts = 20 us measurements when available;
+* the gate-model supply-current check (``ir/bridge-check.json``);
+* the routed digital netlist's Liberty leakage (``ir/digital-leakage.py``);
+* the ``klt power`` results: ``summary.measured-loads.json`` (met1-met5,
+  distributed sampler), ``summary.measured-loads.port.json``,
+  ``summary.pads-only.measured.json``, and the full-stack
+  (li1 + mcon) pads-only census and optional loaded solution;
+* the GDS contacts of the pad-less ``vdd`` islands (``ir/island-contacts.json``).
+
+Usage: record-308.py [--out-dir DIR]   (writes nothing if a required input is missing)
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import gzip
+import importlib.util
+import json
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(REPO / "layout" / "bin"))
+from _hashing import sha256_bytes, sha256_file, sha256_text  # noqa: E402
+
+BLOCK = REPO / "sim" / "post-layout-whole-block"
+IR = BLOCK / "ir"
+sys.path.insert(0, str(BLOCK))
+sys.path.insert(0, str(REPO / "sim/bin"))
+from active_power import COUPLED_MATRIX_RECORD, grade
+from evidence_paths import redact_sim_metadata
+from evidence_record import RESERVED_RECORD_KEYS, mint_record
+from pvt_deck_map import deck_row
+from replay_equal import replay_equal
+
+SUPERSEDES = "20261227-234106-dbe00906"
+SOURCE_RECORD = BLOCK / "records" / COUPLED_MATRIX_RECORD
+TARGET_UW = 500.0
+# Only scenarios consumed by this reduction can become record artifacts.
+SCENARIOS = {
+    "measured-loads": ("met1-5", "w1", "distributed"),
+    "measured-loads.port": ("met1-5", "w1", "port"),
+    "measured-loads.w2": ("met1-5", "w2", "distributed"),
+    "measured-loads.full-stack": ("full", "w1", "distributed"),
+    "pads-only.measured": ("met1-5", None, None),
+    "pads-only.full-stack": ("full", None, None),
+}
+
+
+def _load(name: str):
+    spec = importlib.util.spec_from_file_location(name, IR / f"{name}.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def check_scenario(R, table: dict, summary: dict, ir_dir: Path, case: str, stack: str,
+                   window: str | None = None, placement: str | None = None) -> None:
+    """Refuse a solver result that is not the scenario its record field names.
+
+    Hash checks alone accept one genuine summary copied over another. Pads-only
+    cases carry no load window or placement (both ``None``).
+    """
+    def require(ok: bool, what: str) -> None:
+        if not ok:
+            raise ValueError(f"expected the {case} solver result: {what} differs")
+
+    load = summary["load_case"]
+    require(summary["case"] == case, "case")
+    require(summary["stack_scope"] == stack, "stack scope")
+    require(summary["spec"]["path"] == f"spec.{case}.json", "spec path")
+    row = R.select_point(table, None, window or "w1")
+    require(load["point"] == row["point"], "load point")
+    spec = json.loads((ir_dir / summary["spec"]["path"]).read_text())
+    if window is None:
+        require("loads" not in summary and "current_model" not in spec, "pads-only load model")
+        return
+    require(load["window"] == window, "window")
+    limits = summary["em_limits"]
+    declared = limits["limits"] if limits else {}
+    missing = []
+    for role in (*spec["stackup"], *spec["vias"]):
+        name = role["name"]
+        current_limit = role.get("current_limit_a_per_um", role.get("current_limit_a"))
+        require(current_limit == declared.get(name, {}).get("limit"), f"{name} EM limit")
+        if current_limit is None:
+            missing.append(name)
+    if limits:
+        require(set(missing) == set(limits["roles_without_limit"]), "unchecked EM roles")
+    loads = summary["loads"]
+    require(loads["sampler_placement"] == placement, "sampler placement")
+    require(spec["current_model"]["instances"] == loads["instances"], "spec load instances")
+    taps = ["port"] if placement == "port" else [f"{j:02d}" for j in range(16)]
+    sampler = [f"sampler_{window}_{t}" for t in taps]
+    require([i["name"] for i in loads["instances"]]
+            == [f"ring{k}_{window}" for k in (1, 2, 3, 4)] + sampler, "load instance names")
+    cur = R.validate_load_row(row)
+    want = [cur[f"vddr{k}_{window}_a"] for k in (1, 2, 3, 4)]
+    want += [cur[f"vdd_{window}_a"] / len(sampler)] * len(sampler)
+    require(replay_equal([i["current_a"] for i in loads["instances"]], want), "load currents")
+
+
+def contact_file(ir_dir: Path) -> Path:
+    path = ir_dir / "island-contacts.json"
+    return path if path.exists() else ir_dir / "island-classification.json"
+
+
+def input_files(ir_dir: Path):
+    yield contact_file(ir_dir)
+    for name in ("measured-currents.json", "bridge-check.json"):
+        yield ir_dir / name
+    period = ir_dir / "active-period.json"
+    if period.exists():
+        yield period
+    for case in SCENARIOS:
+        summary = ir_dir / f"summary.{case}.json"
+        if case == "measured-loads.full-stack" and not summary.exists():
+            continue
+        yield summary
+        yield ir_dir / f"spec.{case}.json"
+        response = ir_dir / f"response.{case}.json.gz"
+        if case == "measured-loads" or response.exists():
+            yield response
+
+
+def verify_period_circuits(periods: list, source_record: dict, grid_dir: Path | None) -> None:
+    if not periods:
+        return
+    matrix = source_record["reduction"]
+    corners = {(p["process"], p["temperature_c"], p["vdd_v"]): p for p in matrix["points"]}
+    grid_hashes = {s["dir"]: s["netlist_sha256"] for s in matrix["sources"]}
+    active = _load("active-period")
+    with tempfile.TemporaryDirectory() as tmp:
+        if grid_dir is None:
+            grid_dir = Path(tmp)
+            subprocess.run([sys.executable, str(BLOCK / "make-requests.py"), str(grid_dir),
+                            "--set", "grid", "--libs-ref", str(_load("digital-leakage").DEFAULT_LIBS)],
+                           check=True, stdout=subprocess.DEVNULL)
+        for point in periods:
+            corner = corners[point["process"], point["temp_c"], point["vdd_v"]]
+            name = corner["source"]
+            measured = (grid_dir / name / "netlist.cir").read_bytes()
+            # The generator includes the absolute PDK directory in one SPICE
+            # comment. Restore only that directory for comparison with #307.
+            # The filename and every circuit card remain covered by its hash.
+            directory = Path(corner["digital_deck"]["liberty_deck"]).parent.as_posix().encode()
+            archived = re.sub(rb"(?m)^(\* Liberty deck: )[^\r\n]*/",
+                              lambda match: match[1] + directory + b"/", measured, count=1)
+            if sha256_bytes(archived) != grid_hashes[name]:
+                raise ValueError(f"{name}: grid differs from the coupled deck recorded by #307")
+            if (point.get("source") != name
+                    or point.get("regenerated_grid_deck_sha256") != sha256_bytes(measured)
+                    or point.get("active_deck_sha256") != sha256_text(active.active_deck(measured))):
+                raise ValueError(f"{name}: full-period circuit differs from the expected coupled deck")
+            evidence = point.get("run_evidence")
+            if not isinstance(evidence, dict) or not point.get("attempt_id"):
+                raise ValueError(f"{name}: missing completed-run evidence")
+            request, deck = active.prepare(grid_dir / name, point.get("step_ps"), point["attempt_id"])
+            observed = active.observation(grid_dir / name, request, deck, evidence, matrix)
+            for field, value in observed.items():
+                if field == "phase_power_uw" and replay_equal(point.get(field), value):
+                    continue
+                if point.get(field) != value:
+                    raise ValueError(f"{name}: {field} differs from the completed run")
+            if point.keys() != observed.keys() | {"run_evidence"}:
+                raise ValueError(f"{name}: unexpected fields in the full-period observation")
+
+
+def check_current_matrix(R, table: dict, source: dict) -> None:
+    """Verify the report export before ranking loads or claiming matrix coverage."""
+    matrix = source["reduction"]
+    corners = {p["source"]: p for p in matrix["points"]}
+    sources = {s["dir"]: s for s in matrix["sources"]}
+    rows = table["points"]
+    if (table["record_id"] != source["record_id"] or len(rows) != len(corners)
+            or {row["source"] for row in rows} != corners.keys()):
+        raise ValueError("measured currents must cover every #307 point exactly once")
+
+    # #307 retains all ten supply currents. Its reduction omits the ground
+    # return and charge integrals. For those, use the report-verified export
+    # pinned in the first append-only #308 record.
+    original = json.loads((BLOCK / "records/20261227-184643-c40df406.json").read_text())
+    capture = R.MEASURED.read_bytes()
+    if sha256_bytes(capture) != original["reduction"]["inputs"]["measured_currents_json_sha256"]:
+        raise ValueError("original #307 report export digest differs from its record")
+    reference = json.loads(capture)
+    measured = {r["source"]: r for r in reference["points"]}
+    if {k: v for k, v in table.items() if k != "points"} != {
+            k: v for k, v in reference.items() if k != "points"}:
+        raise ValueError("measured current table metadata differs from the #307 export")
+
+    for row in rows:
+        name = row["source"]
+        point, archive, exported = corners[name], sources[name], measured[name]
+        if (any(row[k] != point[k] for k in ("point", "process", "temperature_c", "vdd_v", "status"))
+                or row["report_sha256"] != archive["report_sha256"]
+                or row["netlist_sha256"] != archive["netlist_sha256"]
+                or row["remote_job_id"] != exported["remote_job_id"]):
+            raise ValueError(f"{name}: measured row differs from #307 corner or source")
+        cur = R.validate_load_row(row)
+        for window in ("w1", "w2"):
+            values = [cur[f"{rail}_{window}_a"] for rail in R.SUPPLIES]
+            expected = [point["power"]["currents_a"][rail][window + "_a"] for rail in R.SUPPLIES]
+            total = sum(values)
+            if (values != expected or not replay_equal(row[f"sum_{window}_a"], total)
+                    or not replay_equal(row[f"p_{window}_w"], total * point["vdd_v"])):
+                raise ValueError(f"{name}: {window} rail measurements or totals differ from #307")
+        if (cur["vss_w2_return_a"] != exported["currents"]["vss_w2_return_a"]
+                or row["charge_w2_c"] != exported["charge_w2_c"]
+                or row["return_minus_sum_w2_a"] != cur["vss_w2_return_a"] - row["sum_w2_a"]):
+            raise ValueError(f"{name}: return or charge differs from the #307 report export")
+
+
+def read_scenarios(R, table: dict, ir_dir: Path, digests: dict, gds_sha: str) -> dict:
+    summaries = {}
+    for case, (stack, window, placement) in SCENARIOS.items():
+        path = ir_dir / f"summary.{case}.json"
+        if case == "measured-loads.full-stack" and not path.exists():
+            continue
+        summary = json.loads(path.read_text())
+        check_scenario(R, table, summary, ir_dir, case, stack, window, placement)
+        if window and summary["measured_table"]["sha256"] != digests["measured-currents.json"]:
+            raise ValueError(f"{case}: solver used a different current table")
+        spec_sha = digests[summary["spec"]["path"]]
+        if spec_sha != summary["spec"]["sha256"]:
+            raise ValueError(f"{case}: solver spec hash mismatch")
+        if (summary["gds_sha256"] != gds_sha or summary["input_content_hash"] != "sha256:" + gds_sha
+                or summary["top"] != "trng_whole"):
+            raise ValueError(f"{case}: solver layout mismatch")
+        response = ir_dir / f"response.{case}.json.gz"
+        if "response_sha256" in summary and summary["response_sha256"] != digests.get(response.name):
+            raise ValueError(f"{case}: retained response differs from the solve")
+        if response.name in digests:
+            with gzip.open(response, "rt") as f:
+                raw = json.load(f)
+            R.check_response(raw, spec_sha, gds_sha)
+            if raw.get("file") != str(R.GDS.relative_to(REPO)) or raw.get("spec") != summary["spec"]["path"]:
+                raise ValueError(f"{case}: response must use public GDS and spec paths")
+            if (raw["worst_case_droop_mv"] != summary["worst_case_droop_mv"]
+                    or raw["provenance"]["klt_version"] != summary["klt_version"]
+                    or raw["provenance"]["klayout_version"] != summary["klayout_version"]):
+                raise ValueError(f"{case}: solver response differs from summary")
+            # The first summaries predate the reason histogram. Recover it
+            # from the solver's retained edge coverage for those inputs.
+            replayed_em = R.em_summary(raw)
+            if (sum(replayed_em["unchecked_reasons"].values()) != replayed_em["unchecked_edge_count"]
+                    or not replay_equal(R.em_utilization(raw), summary["em_utilization"])
+                    or not all(replayed_em[k] == v for k, v in summary["em_verdict"].items())):
+                raise ValueError(f"{case}: EM verdict differs from retained response")
+            summary["em_verdict"] = replayed_em
+            del raw
+        summaries[case] = summary
+    return summaries
+
+
+def short_git(*args: str) -> str:
+    return subprocess.run(["git", "-C", str(REPO), *args], capture_output=True, text=True).stdout.strip()
+
+
+def build(record_id: str | None = None, ts: str | None = None, ir_dir: Path = IR,
+          grid_dir: Path | None = None) -> dict:
+    R = _load("run-ir")
+    table = json.loads((ir_dir / "measured-currents.json").read_text())
+    src = json.loads(SOURCE_RECORD.read_text())
+    period_file = ir_dir / "active-period.json"
+    periods = json.loads(period_file.read_text()) if period_file.exists() else []
+    if not isinstance(periods, list):
+        raise ValueError("expected a list of full-period power measurements")
+    verify_period_circuits(periods, src, grid_dir)
+    verdict, detail, covered = grade(periods, TARGET_UW)
+    if len(covered) != len(periods):
+        raise ValueError("invalid full-period power measurement")
+
+    # The public measurement evidence is preserved in the active-period.json input.
+    for point in periods:
+        point.pop("run_evidence")
+
+    check_current_matrix(R, table, src)
+    bridge = json.loads((ir_dir / "bridge-check.json").read_text())
+    _load("bridge-check").check_output_probe(bridge)
+    contacts = contact_file(ir_dir)
+    islands = json.loads(contacts.read_text())
+    if any("mcon_centers_um" not in tie for tie in islands["islands"]):
+        raise ValueError("window-only contact census: rerun island-classify.py for this GDS")
+    digests = {p.name: sha256_file(p) for p in input_files(ir_dir)}
+    gds_sha = sha256_file(R.GDS)
+    summaries = read_scenarios(R, table, ir_dir, digests, gds_sha)
+    dist = summaries["measured-loads"]
+    port = summaries["measured-loads.port"]
+    w2 = summaries["measured-loads.w2"]
+    pads = summaries["pads-only.measured"]
+    full_pads = summaries["pads-only.full-stack"]
+    _load("island-classify").verify_saved(islands, pads, full_pads, digests)
+    full_loads = summaries.get("measured-loads.full-stack")
+    limits = dist["em_limits"]
+
+    leak = json.loads(subprocess.run([sys.executable, str(IR / "digital-leakage.py")], capture_output=True, text=True, check=True).stdout)
+    with gzip.open(BLOCK / "trng_whole.sim.spice.gz", "rb") as f:
+        flat_sha = sha256_bytes(f.read())
+
+    def nets(s):
+        return [{k: v for k, v in n.items() if k != "islands"} | {
+            "islands": [{kk: i.get(kk) for kk in ("island_id", "solved", "unsolved_reason", "current_a", "pad_current_a",
+                                                  "worst_case_droop_mv", "worst_case_node_id")} for i in n["islands"]]}
+                for n in s["ir_drop_nets"]]
+
+    def em(s):
+        return {"status": s["em_verdict"]["status"], "checked_edge_count": s["em_verdict"]["checked_edge_count"],
+                "unchecked_edge_count": s["em_verdict"]["unchecked_edge_count"], "fail_count": s["em_verdict"]["fail_count"],
+                "unchecked_reasons": s["em_verdict"].get("unchecked_reasons"),
+                "worst_edge": s["em_verdict"]["worst_case"], "utilization_by_net": s["em_utilization"]}
+
+    points = []
+    for row in table["points"]:
+        cur = R.validate_load_row(row)
+        mapping = deck_row(row["process"], row["temperature_c"], row["vdd_v"])
+        view = mapping["liberty_corner"]
+        lib = leak["views"][view]
+        points.append({
+            "point": row["point"], "source": row["source"], "process": row["process"],
+            "temperature_c": row["temperature_c"], "temp_c": row["temperature_c"], "vdd_v": row["vdd_v"],
+            "status": row["status"], "report_sha256": row["report_sha256"], "coupled_grid_deck_sha256": row["netlist_sha256"], "remote_job_id": row["remote_job_id"],
+            "currents_a": {k: v for k, v in cur.items()},
+            "sum_w1_a": row["sum_w1_a"], "sum_w2_a": row["sum_w2_a"],
+            "return_minus_sum_w2_a": row["return_minus_sum_w2_a"],
+            "p_w1_w": row["p_w1_w"], "p_w2_w": row["p_w2_w"],
+            "digital_leakage_estimate": {"view": view, "temperature_c": lib["temperature_c"],
+                                         "vdd_v": lib["vdd_v"], "leakage_uw": lib["leakage_nw"] * 1e-3,
+                                         "dT_K": mapping["dT_K"], "dV_V": mapping["dV_V"]},
+        })
+    now = dt.datetime.fromisoformat(ts) if ts else dt.datetime.now(dt.timezone.utc)
+    rid = record_id or f"{now:%Y%m%d-%H%M%S}-{short_git('rev-parse', '--short=8', 'HEAD')}"
+    bundle = Path(f"{rid}.inputs")
+    artifact_sha256 = {str(bundle / name): digest for name, digest in sorted(digests.items())}
+    for summary in summaries.values():
+        summary["spec"]["path"] = str(bundle / summary["spec"]["path"])
+    composition = json.loads((REPO / "layout/trng_whole/report.json").read_text())["inputs_sha256"]
+    rec = {
+        "record_id": rid, "slug": "post-layout-whole-block",
+        "level": ("mixed-level (analog transistor / digital gate-level), connectivity-only extract (no R/C) currents "
+                  "reused from 20261201-034131-ca14b027 + klt power static IR / EM on the composed GDS (met1-met5, "
+                  "and li1+mcon full stack for the census); digital switching current unmeasured"),
+        "claim": ("Measured reset-held W1 and directed-program W2 rail currents, scenario-based "
+                  "static IR and EM coverage on the composed four-word layout. "
+                  f"Whole-block active power at Ts = 20 us: {verdict}."),
+        "seeds": {},
+        "supersedes": SUPERSEDES,
+        "supplements": src["record_id"],
+        "author": "loom-doctor@sky130-trng",
+        "timestamp_utc": now.isoformat(),
+        "repo_sha": short_git("rev-parse", "--short=8", "HEAD"),
+        "tools": {"klt": dist["klt_version"], "klayout": dist["klayout_version"], "ngspice_local": bridge["engine"],
+                  "python": sys.version.split()[0],
+                  "scripts": ["ir/collect-currents.py", "ir/run-ir.py", "ir/bridge-check.py", "ir/digital-leakage.py",
+                              "ir/island-classify.py", "ir/record-308.py", "ir/active-period.py"]},
+        "artifact_path_base": "record directory",
+        "artifacts": list(artifact_sha256),
+        "artifact_sha256": artifact_sha256,
+        "reduction": {
+            "source_record": {"record_id": src["record_id"], "path": str(SOURCE_RECORD.relative_to(REPO)),
+                              "artifact_manifest": src.get("artifact_manifest"),
+                              "sha256": sha256_file(SOURCE_RECORD), "status": "12 of 12 points MET",
+                              "reused": "every rail current of every point (report sha256 re-verified by collect-currents.py)"},
+            "inputs": {
+                "trng_whole_gds_sha256": gds_sha,
+                "interface_json_sha256": sha256_file(REPO / "layout/trng_whole/interface.json"),
+                "trng_digital_routed_v_sha256": leak["netlist_sha256"],
+                "flat_whole_netlist_sha256": flat_sha,
+                "active_period_json_sha256": digests.get(period_file.name),
+                "program_py_sha256": sha256_file(BLOCK / "program.py"),
+                "reduce_whole_block_py_sha256": sha256_file(BLOCK / "analysis/reduce-whole-block.py"),
+                "measured_currents_json_sha256": digests["measured-currents.json"],
+                "summary_measured_loads_sha256": digests["summary.measured-loads.json"],
+                "summary_measured_loads_port_sha256": digests["summary.measured-loads.port.json"],
+                "summary_measured_loads_w2_sha256": digests["summary.measured-loads.w2.json"],
+                "summary_pads_only_measured_sha256": digests["summary.pads-only.measured.json"],
+                "summary_pads_only_full_stack_sha256": digests["summary.pads-only.full-stack.json"],
+                "summary_measured_loads_full_stack_sha256": digests.get("summary.measured-loads.full-stack.json"),
+                "island_classification_sha256": digests[contacts.name],
+                "bridge_check_sha256": digests["bridge-check.json"],
+                "spec_measured_loads_sha256": dist["spec"]["sha256"],
+                "response_measured_loads_sha256": digests["response.measured-loads.json.gz"],
+                "lef_sha256": limits["sha256"] if limits else None,
+            },
+            "program": {
+                "deck": "DR-0017 option (b) coupled deck: extracted analog partition (264 transistors, connectivity-only "
+                        "extract, no R/C) driving the point's gate model (2 264 primitives, one delay each); analog "
+                        "transistor / digital gate-level",
+                "pvt": "3 process x 4 (T, Vdd): tt/ss/ff x (-40 C, 1.62 V), (27 C, 1.80 V), (-40 C, 1.98 V), (125 C, 1.98 V); "
+                       "all five rails at the point's supply (klt sim corner alter)",
+                "clock": "clk 1.8 V PULSE from T0 = 320 ns, period Ts = 100 ns (10 MHz), 49.8 ns wide; rst_n released at 300 ns",
+                "stimulus": "the one directed bus program (75 cycles): ID/HT_STARTUP/STATUS reads, CTRL.EN write, 32 raw "
+                            "samples, STATUS/RAW_DATA/DATA/ALARM reads, 32 samples with out_ready, final STATUS; digital "
+                            "inputs 1.8 V PWL, 0.1 ns edges, 20 ns after each edge",
+                "ring_enable": "en1..en4 1.8 V PULSE from 5 ns, 1 us high every 2 us: duty 100 % in W1, 48.07 % in W2",
+                "windows": {"w1_ns": [50.0, 250.0], "w2_ns": [520.0, 7770.0],
+                            "w1": "rings enabled, rst_n low, clk not started", "w2": "every program cycle at Ts = 100 ns"},
+                "sign_convention": table["sign_convention"], "units": table["units"],
+                "rail_voltages": "Vvdd = Vvddr1..4 = the point's supply (1.62 / 1.80 / 1.98 V); Vvss = 0",
+                "tool_pdk": {"client_klt": src["reduction"]["sources"][0]["remote"]["client_klt_version"],
+                             "runner_klt": src["reduction"]["sources"][0]["remote"]["runner_klt_version"],
+                             "open_pdks": src["reduction"]["sources"][0]["remote"]["worker_environment"]["pdk"]["stamp_text"],
+                             "ngspice": "ngspice-47 (runner binary sha256 "
+                                        + src["reduction"]["sources"][0]["remote"]["worker_environment"]["simulator"]["binary_sha256"][:16] + ")",
+                             "fifo_depth_and_rtl": {
+                                 "composed_digital_macro": "the four-word route (FIFO_DEPTH = 4, pre-#701): routed netlist "
+                                     "layout/trng_digital/trng_digital.routed.v sha256 " + leak["netlist_sha256"][:16]
+                                     + ", the gate model's source (2 264 primitives) and the digital half of trng_whole",
+                                 "macro_gds_sha256": composition["layout/trng_digital/trng_digital.gds"],
+                                 "rtl_file_pinned_by_the_composition": "digital/rtl/trng_digital.v sha256 "
+                                     + sha256_file(REPO / "digital/rtl/trng_digital.v")[:16]
+                                     + " -- the post-#701 two-word source (FIFO_DEPTH = 2 in digital/model/params.py); the "
+                                       "composition read only its port list (records/20261123-fifo-depth-rtl-repin.md)",
+                                 "rtl_git_revision": short_git("log", "-1", "--format=%h", "--", "digital/rtl/trng_digital.v"),
+                                 "route_git_revision": short_git("log", "-1", "--format=%h", "--", "layout/trng_digital/trng_digital.routed.v"),
+                                 "flat_whole_netlist_sha256": flat_sha}},
+            },
+            "points": points,
+            "worst_current_point": {"w1": R.select_point(table, None, "w1")["point"], "w2": R.select_point(table, None, "w2")["point"]},
+            "ground_return": {"measured": "i_vss_w2 = +i(Vvss) over W2 at every point",
+                              "return_minus_rail_sum_w2_a_range": [min(p["return_minus_sum_w2_a"] for p in points),
+                                                                   max(p["return_minus_sum_w2_a"] for p in points)],
+                              "relative": "0.001 to 0.006 % of the W2 rail sum at every point (-2.0 to -3.1 nA); the W1 return was not measured"},
+            "sampler_vs_digital": {
+                "vdd_current_is": "the sampler's transistor-level current: the gate model has no supply terminal",
+                "bridge_check": bridge,
+                "digital_delta_i_a_is_not_switching": "I_vdd[W2] - I_vdd[W1] is negative at every point because the sampler "
+                                                       "follows the ring duty (rings' W2/W1 = 0.4806..0.4858) and its "
+                                                       "clocked DFFs run at 10 MHz only in W2",
+                "digital_leakage_liberty": leak,
+                "digital_switching_power": {"measured": False, "value_w": None,
+                                            "reason": "no transistor-level digital transient exists (flat whole-block "
+                                                      "probe timed out, records/20261106b-rate-probe-repinned-timeout.md); "
+                                                      "the gate model draws no supply current; a Liberty activity "
+                                                      "estimate would be gate-level evidence and is not made here"},
+            },
+            "active_power": {
+                "target_uw": TARGET_UW, "verdict": verdict, "detail": detail, "points": periods,
+                "basis": "Released reset, continuous ring enable, both phases of a full 20 us clock "
+                         "period. The gate model draws no digital supply current.",
+                "missing_terms": ["matched digital leakage and switching power at 50 kHz"],
+            },
+            "ir": {
+                "scope": "klt power on layout/trng_whole/trng_whole.gds (sha256 above), top trng_whole; PARTIAL: no via cut "
+                         "counting, no device bodies, static loads; met1-met5 model omits li1/mcon",
+                "load_case": dist["load_case"],
+                "measured_loads_met1_5": {"spec": dist["spec"], "klt_version": dist["klt_version"], "klt_status": dist["klt_status"],
+                                          "node_count": dist["node_count"], "edge_count": dist["edge_count"], "island_count": dist["island_count"],
+                                          "worst_case_droop_mv": dist["worst_case_droop_mv"], "nets": nets(dist),
+                                          "em": em(dist), "reconciliation": dist["reconciliation"], "independent_checks": dist["independent_checks"],
+                                          "loads": dist["loads"], "unsolved": dist["warnings_unsolved"]},
+                "measured_loads_port_placement": {"spec": port["spec"], "worst_case_droop_mv": port["worst_case_droop_mv"],
+                                                  "nets": nets(port), "em": em(port)},
+                "pads_only_met1_5": {"spec": pads["spec"], "islands": pads["islands"], "unsolved": pads["warnings_unsolved"]},
+                "measured_loads_w2_program": ({"spec": w2["spec"], "load_case": w2["load_case"], "worst_case_droop_mv": w2["worst_case_droop_mv"],
+                                               "nets": nets(w2), "em": em(w2), "reconciliation": w2["reconciliation"],
+                                               "note": "the 100 ns program window with 48.07 % ring duty"}
+                                              ),
+                "full_stack_pads_only": ({"spec": full_pads["spec"], "node_count": full_pads["node_count"], "edge_count": full_pads["edge_count"],
+                                          "island_count": full_pads["island_count"], "islands": full_pads["islands"],
+                                          "max_decomposition_cells": full_pads["max_decomposition_cells"], "klt_version": full_pads["klt_version"]}
+                                         ),
+                "full_stack_measured_loads": ({"spec": full_loads["spec"], "worst_case_droop_mv": full_loads["worst_case_droop_mv"],
+                                               "nets": nets(full_loads), "em": em(full_loads), "reconciliation": full_loads["reconciliation"]}
+                                              if full_loads else "not completed within the #308 budget: two attempts of the "
+                                                                 "390k-node Jacobi-CG solve ran 23 and 32 min of CPU without finishing on the "
+                                                                 "shared host and were stopped; reproduce with run-ir.py --stack full"),
+                "digital_pin_mapping": "the digital macro's VPWR / VGND are labels on the SAME conductors the pads name vdd / vss "
+                                       "(interface.json supply_aliases; klt power matches by any label carried, so the archived "
+                                       "runs reported the identical island under both names); loads for a digital current go on "
+                                       "vdd / vss at the macro's instance locations -- none placed, no measured current exists",
+                "independent_check": "per net: KCL at every non-pad node (|sum| <= 1e-12 A) and the sum of I*R along the "
+                                     "pad-to-worst-node path against the solved node voltages (|diff| < 1e-9 V)",
+            },
+            "island_classification": islands,
+            "em": {"limits": limits, "verdict_met1_5": dist["em_verdict"]["status"],
+                   "verdict_port": port["em_verdict"]["status"], "verdict_full_stack": full_loads["em_verdict"]["status"] if full_loads else None,
+                   "applicability": limits["applicability"] if limits else "No EM limits were applied.",
+                   "worst_edges": {"distributed": dist["em_utilization"], "port": port["em_utilization"]},
+                   "caveats": ["one merged via polygon = one via's limit (klt power's per-shape model): a via array is "
+                               "judged pessimistically"]},
+            "obligations": [
+                {"id": "O5a", "status": "MET", "reason": "ring currents transistor-level at 12 points (unchanged)"},
+                {"id": "O5d", "status": "UNMET", "reason": "sampler's own vdd current is now transistor-level (bridge check) but the "
+                                                           "digital switching current / power is not measured; the sampler's own vss "
+                                                           "return is derived, not measured"},
+                {"id": "O7", "status": "UNMET", "reason": "static IR with the measured ring + sampler loads is solved (28.0 mV worst, "
+                                                          "met1-met5, partial) but with no digital load"},
+                {"id": "O8", "status": "UNMET", "reason": "entropy statistics at the ratified Ts: unchanged"},
+            ],
+            "ac3_claimable": False,
+        },
+    }
+    return rec
+
+
+def most_utilized_via(em: dict) -> str:
+    candidates = ((net, u["via"]) for net, u in em["utilization_by_net"].items() if u["via"])
+    worst = max(candidates, key=lambda item: item[1]["utilization"], default=None)
+    if worst is None:
+        return "No via had a checked current limit."
+    net, via = worst
+    return (f"The highest via utilization is on {net} role `{via['layer']}`: "
+            f"{via['current_a']*1e6:.1f} uA of {via['current_limit_a']*1e6:g} uA "
+            f"({via['utilization']:.1%}).")
+
+
+def render_md(rec: dict) -> str:
+    r = rec["reduction"]
+    bridge = r["sampler_vs_digital"]["bridge_check"]
+    d = r["ir"]["measured_loads_met1_5"]
+    p = r["ir"]["measured_loads_port_placement"]
+    rows = []
+    for q in r["points"]:
+        leakage = q["digital_leakage_estimate"]
+        c = q["currents_a"]
+        rows.append(f"| {q['point']} | " + " | ".join(f"{c[f'{rail}_w1_a']*1e6:.3f}"
+                    for rail in ("vddr1", "vddr2", "vddr3", "vddr4", "vdd")) +
+                    f" | {q['p_w1_w']*1e6:.2f} | {q['p_w2_w']*1e6:.2f} | {c['vss_w2_return_a']*1e6:.3f} | "
+                    f"{leakage['leakage_uw']:.4f} ({leakage['view']}) |")
+    nets = "\n".join(f"| {n['net']} | {n['instance_count']} | {n['current_a']*1e6:.3f} | {n['pad_count']} | {n['solved_island_count']} / {n['unsolved_island_count']} | "
+                     f"{(n['worst_case_droop_mv'] or 0):.4f} | {n['worst_case_node']['node_id'] if n.get('worst_case_node') else '-'} |"
+                     for n in d["nets"])
+    em = d["em"]
+    util = em["utilization_by_net"]
+    limits = r["em"]["limits"]
+    limit_text = "No EM limits were applied."
+    if limits:
+        installed = limits["installed_open_pdks"] or "unverified"
+        values = ", ".join(f"{role} {v['average']:g} {v['unit'].replace('_per_via', ' per via')}"
+                           for role, v in limits["limits"].items())
+        missing = ", ".join(limits["roles_without_limit"]) or "none"
+        limit_text = (f"LEF `{limits['source']}` (sha256 `{limits['sha256']}`, installed open_pdks "
+                      f"`{installed}`, repository pin `{limits['repository_open_pdks']['layout']}`). "
+                      f"DCCURRENTDENSITY AVERAGE limits: {values}. Roles without a limit in this stack: {missing}. "
+                      f"{limits['applicability']}.")
+    skipped = ", ".join(f"{reason.replace('_', ' ')}: {count}"
+                        for reason, count in sorted(em["unchecked_reasons"].items())) or "none"
+    edge = em["worst_edge"]
+    worst = "No edge had a checked current limit."
+    if edge:
+        current, limit = abs(edge["current_a"]), edge["current_limit_a"]
+        worst = (f"The smallest current margin is on {edge['net']} {edge['kind']} edge "
+                 f"`{edge['edge_id']}` ({edge['island_id']}, role `{edge['layer']}`): "
+                 f"{current*1e6:.1f} uA of {limit*1e6:g} uA ({current/limit:.1%}).")
+    emrows = "\n".join(f"| {net} | " + " | ".join(
+        (f"{u['utilization']*100:.1f} % ({u['layer']}, {u['current_a']*1e6:.1f} uA / {u['current_limit_a']*1e6:.0f} uA)" if u else "unchecked")
+        for u in (util[net]["metal"], util[net]["via"])) + " |" for net in util)
+    isl = "\n".join(f"| {i['island_id']} | {i['bbox_um']} | {i['mcon_count']} / {i['via_m1m2_count']} | "
+                    f"{', '.join(i['met1_labels'])} | {', '.join(i['li1_labels'])} | {i['merged_into_padded_vdd_in_full_stack']} | **{i['classification']}** |"
+                    for i in r["island_classification"]["islands"])
+    fs = r["ir"]["full_stack_pads_only"]
+    active = r["active_power"]
+    period_rows = []
+    for point in active["points"]:
+        power = point["phase_power_uw"]
+        period_rows.append(f"| {point['process']} / {point['temp_c']:g} C / {point['vdd_v']:g} V | "
+                           f"{power['high']:.2f} | {power['low']:.2f} | {power['cycle']:.2f} |")
+    return f"""# {rec['record_id']} — whole-block supply currents and static IR
+
+{rec['claim']} The JSON companion includes each input digest, the coupled grid deck at
+each corner, and the uncompressed flat netlist hash. The [IR input files]({rec['record_id']}.inputs/)
+are stored beside this record. Supersedes `{rec['supersedes']}` for #308.
+
+**Active power at Ts = 20 µs: {active['verdict']}.** {active['detail'].capitalize()}.
+The coupled deck measures the rings and sampler at transistor level. Its digital gate
+model has no supply pin. The ADC input probe measured {bridge['adc_bridge_input_current_a']:g} A.
+The DAC output probe measured {bridge['dac_bridge_open_output_charge_c'] * 1e12:g} pC into the open port
+and {bridge['dac_bridge_loaded_output_charge_c'] * 1e12:.1f} pC into the {bridge['dac_bridge_load_ohm']:g} Ω control
+load. Digital leakage estimates below use the mapped Liberty view's
+own temperature and voltage. Digital switching and digital-loaded IR remain open under #308.
+
+| Full-period corner | clock high (µW) | clock low (µW) | full cycle, five analog rails (µW) |
+|---|---:|---:|---:|
+{chr(10).join(period_rows) or '| No complete full-period measurement | — | — | — |'}
+
+**#307 windows.** W1 is reset-held and clock-stopped, 50–250 ns with the rings on.
+W2 is the 100 ns directed program, 520–7770 ns at 48.07% ring duty. Power sums the
+five delivered currents times the point's supply. The VSS return is measured separately.
+
+| point | vddr1 W1 (µA) | vddr2 | vddr3 | vddr4 | sampler vdd | W1 (µW) | W2 (µW) | W2 return (µA) | digital leakage estimate (µW, view) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+{chr(10).join(rows)}
+
+**Static IR with the measured loads** (`klt power` {d['klt_version']}, KLayout {rec['tools']['klayout']}, GDS
+`{r['inputs']['trng_whole_gds_sha256'][:16]}`, top `trng_whole`, pads at {r['ir']['load_case']['supply_v']} V; **partial**:
+no via cut counting, no device bodies, static loads). Load case: the worst-current point
+**{r['ir']['load_case']['point']}**, W1 -- four ring loads at their rail islands' node centroids
+({r['ir']['measured_loads_met1_5']['loads']['ring_total_a']*1e6:.3f} uA), the sampler's {r['ir']['measured_loads_met1_5']['loads']['sampler_vdd_a']*1e6:.3f} uA over 16 equal taps on the padded `vdd`
+island inside the analog macro, every instance returning to `vss`; **no digital load**. Per rail the
+attached current equals the measured one exactly; the `vss` return attached is
+{d['reconciliation']['vss']['attached_a']*1e6:.4f} uA.
+
+| net | instances | attached (uA) | pads | islands solved / unsolved | worst droop (mV) | worst node |
+|---|---:|---:|---:|---:|---:|---|
+{nets}
+
+Independent checks (per net): KCL at every non-pad node, max |residual| <= 1e-12 A; the sum of I x R along
+the pad-to-worst-node path against the solved voltages, e.g. `vss`: {d['independent_checks']['vss']['path']['edges']} edges,
+{d['independent_checks']['vss']['path']['sum_ir_v']*1e3:.6f} mV vs {d['independent_checks']['vss']['path']['delta_v']*1e3:.6f} mV
+(difference {d['independent_checks']['vss']['path']['difference_v']*1e9:.2f} nV). With the sampler load concentrated at the
+macro's `vdd` port instead (`summary.measured-loads.port.json`) the `vdd` droop is {p['nets'][0]['worst_case_droop_mv']:.4f} mV and the worst
+droop {p['worst_case_droop_mv']:.4f} mV. These are two assumed allocations of the same measured load. Other placements can produce greater droop.
+The 100 ns program's own window (W2, {r['ir']['measured_loads_w2_program']['load_case']['point']}, `summary.measured-loads.w2.json`) solves
+separately: worst droop {r['ir']['measured_loads_w2_program']['worst_case_droop_mv']:.2f} mV, `vss` attached
+{r['ir']['measured_loads_w2_program']['reconciliation']['vss']['attached_a']*1e6:.4f} uA against the measured return
+{r['ir']['measured_loads_w2_program']['reconciliation']['vss']['measured_return_w2_a']*1e6:.4f} uA.
+{most_utilized_via(r['ir']['measured_loads_w2_program']['em'])}
+
+**Pad-less VDD islands.** {r['island_classification']['counts_by_classification']}.
+The full-stack pads-only census has {fs['island_count']} islands and {fs['node_count']} nodes.
+The contact counts are distinct GDS cuts touching both the island conductor and li1 or met2.
+The JSON gives their center coordinates and the labels on the connected conductors.
+A full-stack solution with the measured loads remains open.
+
+| island | bbox (um) | mcon / via | met1 labels | li1 labels | merged in full stack | classification |
+|---|---|---|---|---|---|---|
+{isl}
+
+**EM.** {limit_text}
+
+Distributed W1 at {r['ir']['load_case']['point']} (met1-met5): **{em['status']}**.
+{em['checked_edge_count']} edges checked, {em['fail_count']} failed, {em['unchecked_edge_count']} unchecked ({skipped}).
+{worst} {most_utilized_via(em)} One merged via polygon is judged against one via's limit.
+
+| net | worst metal edge | worst via edge |
+|---|---|---|
+{emrows}
+
+## Reproduce
+
+Follow the [measured-load reproduction commands](../README.md#reproduce-measured-loads)
+to restore and unpack the source reports, regenerate the current table and run each scenario.
+
+## Obligations (DR-0017)
+
+| id | obligation | status | reason |
+|---|---|---|---|
+{chr(10).join(f"| {o['id']} | {o['obligation'] if 'obligation' in o else ''} | {o['status']} | {o['reason']} |" for o in r['obligations'])}
+"""
+
+
+def main(argv: list[str]) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--out-dir", type=Path, default=BLOCK / "records")
+    ap.add_argument("--ir-dir", type=Path, default=IR, help="directory containing the IR inputs and solver outputs")
+    ap.add_argument("--grid-dir", type=Path, help="original coupled grid directories (default: regenerate locally)")
+    ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--record-id", help="pin the record id (otherwise now-<git sha8>)")
+    ap.add_argument("--timestamp", help="ISO-8601 timestamp to record with --record-id")
+    a = ap.parse_args(argv)
+    if (a.record_id is None) != (a.timestamp is None):
+        ap.error("--record-id and --timestamp go together")
+    if a.record_id and Path(a.record_id).name != a.record_id:
+        ap.error("--record-id must be a filename component")
+    # Reduce and publish the same snapshot even when a solve is retried in place.
+    with tempfile.TemporaryDirectory() as tmp:
+        snapshot = Path(tmp)
+        for source in input_files(a.ir_dir):
+            dest = snapshot / source.name
+            shutil.copyfile(source, dest)
+            opener = gzip.open if dest.suffix == ".gz" else open
+            with opener(dest, "rt") as stream:
+                if redact_sim_metadata(json.load(stream)):
+                    raise ValueError(f"{source.name}: private fields or client-local paths in record input")
+        return publish(a, snapshot)
+
+
+def publish(a, snapshot: Path) -> int:
+    rec = build(a.record_id, a.timestamp, snapshot, a.grid_dir)
+    for o in rec["reduction"]["obligations"]:
+        o.setdefault("obligation", {"O5a": "ring-supply currents vddr1-vddr4 (transistor-level)",
+                                    "O5d": "digital supply current / dynamic power; sampler's own vdd/vss current",
+                                    "O7": "static IR with a digital load", "O8": "entropy statistics at the ratified Ts"}[o["id"]])
+    md = render_md(rec)
+    if a.dry_run:
+        print(md[:4000])
+        return 0
+    result = mint_record(a.out_dir.resolve(), REPO, rec["record_id"], [], md,
+                         {k: v for k, v in rec.items() if k not in RESERVED_RECORD_KEYS},
+                         author=rec["author"], now=dt.datetime.fromisoformat(rec["timestamp_utc"]),
+                         sha=rec["repo_sha"], supersedes=SUPERSEDES,
+                         input_files={snapshot / Path(name).name: digest
+                                      for name, digest in rec["artifact_sha256"].items()})
+    if result is None:
+        return 1
+    print(rec["record_id"])
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -17,9 +17,10 @@ Cycle convention (matching ``program.model_replay()`` and ``test_trng_digital_fv
 * ``rst_n`` is low across the first rising edge and released at the first
   falling edge;
 * on each cycle ``k = 0 .. N-1`` (at the falling edge, ``CLK_NS/2 = 50 ns =
-  RDATA_NS`` after the preceding rising edge): observe the six outputs visible
-  during cycle ``k``, then drive cycle ``k``'s inputs for cycle ``k``'s rising
-  edge.
+  RDATA_NS`` after the preceding rising edge): drive cycle ``k``'s inputs for
+  cycle ``k``'s rising edge, let the combinational outputs settle (40 % of the
+  period), then observe the six outputs visible during cycle ``k`` --
+  ``out_valid`` is combinational in this cycle's inputs (issue #909).
 
 Unresolvable ``X``/``Z`` bits are recorded literally as strings (never coerced
 to 0) so downstream comparison fails loudly on any unknown net.
@@ -33,7 +34,7 @@ from pathlib import Path
 
 import cocotb
 from cocotb.clock import Clock
-from cocotb.triggers import FallingEdge, RisingEdge
+from cocotb.triggers import FallingEdge, RisingEdge, Timer
 from cocotb.utils import get_sim_time
 
 HERE = Path(__file__).resolve().parent
@@ -138,7 +139,6 @@ async def test_drive_whole_block_program(dut) -> None:
 
     OBSERVED.clear()
     for v in VECTORS:
-        OBSERVED.append(_observe(dut, v["cycle"]))
         dut.raw_bit.value = v["raw_bit"]
         dut.raw_valid.value = v["raw_valid"]
         dut.bus_addr.value = v["addr"]
@@ -146,6 +146,8 @@ async def test_drive_whole_block_program(dut) -> None:
         dut.bus_re.value = v["re"]
         dut.bus_wdata.value = v["wdata"]
         dut.out_ready.value = v["out_ready"]
+        await Timer(CLK_NS * 0.4, unit="ns")
+        OBSERVED.append(_observe(dut, v["cycle"]))
         await FallingEdge(dut.clk)
 
     _flush_outputs()

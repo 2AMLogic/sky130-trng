@@ -181,6 +181,9 @@ jobs:
       - name: sim/tests/test_measurement_names.py (issue #670 shared measurement-name uniqueness guard; repeated name raises instead of silently displacing)
         run: python3 sim/tests/test_measurement_names.py
 
+      - name: sim/tests/test_rtl_cosim_report.py (issue #767 RTL-cosim report prints the observed outcome only; no unconditional equivalence claim, record writer gated on a full pass)
+        run: python3 sim/tests/test_rtl_cosim_report.py
+
       - name: sim/tests/test_replay_equal.py (issue #830 shared DR-0020 replay comparators + no per-reducer re-fork; retires the six per-reducer ReplayTolerance copies)
         run: python3 sim/tests/test_replay_equal.py
 
@@ -259,6 +262,9 @@ jobs:
       - name: sim/tests/test_whole_block_reduction.py (issue #174 whole-block coverage-honesty reduction unit test)
         run: python3 sim/tests/test_whole_block_reduction.py
 
+      - name: sim/tests/test_whole_block_ir.py (issue #308 measured-load / EM-limit contract of ir/run-ir.py -- refused currents, LEF unit conversion, KCL and IxR checks, Ts = 20 us power terms, committed evidence)
+        run: python3 sim/tests/test_whole_block_ir.py
+
       - name: sim/tests/test_xor_alternatives.py (issue #282 XOR-combining alternatives study unit test)
         run: python3 sim/tests/test_xor_alternatives.py
 
@@ -336,6 +342,9 @@ jobs:
         run: |
           pip install --user "klayout-tools==0.8.0"
           klt --version
+
+      - name: Whole-block VDD contact geometry and GDS replay
+        run: python3 sim/tests/test_whole_block_contacts.py
 
       # issue #285: the 7.digital citation is unpinned, so the re-render below
       # cannot see the DUT/SDF/testbench/oracle change after the simulation

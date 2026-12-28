@@ -47,6 +47,8 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "layout" / "bin"))
+sys.path.insert(0, str(REPO / "sim/post-layout-whole-block"))
+import active_power
 from _hashing import sha256_bytes  # noqa: E402
 
 OUT_MD = "signoff/characterization-report.md"
@@ -57,14 +59,21 @@ SPEC_HEADING = "## Target specification"
 
 MET, UNMET, NOT_MEASURED = "met", "unmet", "not measured"
 
-STREAM_RECEIVER = "sim/digital-rtl-equivalence/records/20261204-045649-e555dda8.json"
-# The routed two-word netlist's native functional-verification record (#702); the
-# four-word record 20261009-120511-d9f51a4 is history and is never read here.
-FV_ROUTED = "sim/digital-functional-verification/records/20261224-050913-a73c991c.json"
-FIFO_REPLAY = "sim/digital-synthesis/records/20261203-175028-5587b2ac.json"
+# The #909 stream receiver measurement: always-ready from empty, and a register
+# read owning its word. The pre-fix records 20261203-200734-f094ae68 and
+# 20261204-045649-e555dda8 are history and are never read here.
+STREAM_RECEIVER = "sim/digital-rtl-equivalence/records/20261227-203813-d12917b5.json"
+# The committed routed two-word netlist replayed against the current oracle
+# (sim/digital-functional-verification/harness/routed-replay.py). The route of
+# #702 predates the #909 RTL, so this entry counts its mismatches.
+ROUTED_REPLAY = "sim/digital-functional-verification/records/20261227-203806-59edc075.json"
+# Historical #1003 results before #1002. The current suite adds a second trip edge.
+RTL_EQUIV = "sim/digital-rtl-equivalence/records/20261227-185453-695dbd54.json"
+SYNTHESIS = "sim/digital-synthesis/records/20261227-185420-695dbd54.json"
 RAW_ACCESS = {
-    "record": FIFO_REPLAY,
-    "check": "two-word RTL: at least one RAW_DATA read returns a nonzero word with alarm and gate asserted",
+    "record": RTL_EQUIV,
+    "check": "historical #1003 RTL before #1002: at least one RAW_DATA read returns a nonzero word "
+             "with alarm and gate asserted",
     "field": "health_trip_reads.raw_nonzero_responses", "op": "ge", "value": 1, "pvt": None,
 }
 
@@ -184,30 +193,25 @@ EVIDENCE: dict[str, list[dict]] = {
         "field": "area_mm2", "op": "lt", "value": 0.05, "pvt": None,
     }],
     # DR-0018: idle envelope ratified at <= 200 uW worst-corner. The idle half
-    # is evidenced pre-layout; the 125 C digital Liberty term is a labelled
-    # extrapolation from the ff_100C_1v95 view (no 125 C library corner).
-    # The whole-block active figure (< 500 uW) has no record yet: #308 (gated
-    # on #307) must land one. Its declared path is absent on purpose -- an
-    # absent record renders `not measured`; pointing at the existing
-    # 20261012-042202-dd84c67 whole-block record would render `unmet` and
-    # misreport "not yet measured" as "target failed".
+    # is evidenced pre-layout using the current 50 kHz mapping. The 125 C
+    # digital Liberty term is extrapolated above the hottest library view.
+    # Active power requires released reset, continuously enabled rings and a full clock period.
     "Power": [
         {
-            "record": "sim/ro-array-idle-leakage/records/20261203-170822-4eb71307.json",
-            "check": "idle: two-word FIFO worst-corner standby 84.87 uW (analog .op + digital Liberty "
-                     "leakage) <= 200 uW envelope (DR-0018); the 125 C digital term is a LABELLED "
-                     "EXTRAPOLATION from the ff_100C_1v95 view, not a 125 C library corner "
-                     "(30.40 uW with the hottest Liberty view). Pre-layout sampler_core; provisional until silicon.",
+            "record": "sim/ro-array-idle-leakage/records/20261227-204027-bad53a4d.json",
+            "check": "idle: worst-corner standby <= 200 uW (DR-0018). Pre-layout estimate from analog .op "
+                     "and 50 kHz mapped digital Liberty leakage, with the 125 C digital term extrapolated "
+                     "above the hottest library view. Provisional until silicon.",
             "field": "worst.combined_with_hot_extrapolation.value_uw", "op": "le", "value": 200,
             "pvt": "rows[]",
         },
         {
-            "record": "sim/post-layout-whole-block/records/<pending-308>.json",
-            "check": "active: whole-block active power < 500 uW -- NOT MEASURED. No whole-block "
-                     "active-power record exists yet; #308 (gated on #307) must land one. "
-                     "Re-point this entry at the real record id and field when it does.",
-            "field": "active_power_uw", "op": "lt", "value": 500,
-            "pvt": None,
+            "record": "sim/post-layout-whole-block/records/20261228-002040-40de1917.json",
+            "check": "active: whole-block active power < 500 uW at Ts = 20 us with rings enabled. "
+                     "A measured rail sum can demonstrate failure. Compliance requires all "
+                     "twelve corners including measured digital leakage and switching (#308).",
+            "field": "reduction.active_power.points[]", "op": "lt", "value": 500,
+            "basis": "full_period_power", "pvt": None,
         },
     ],
     # DR-0010 row 9: the combining deck is the only committed record family run
@@ -267,22 +271,21 @@ EVIDENCE: dict[str, list[dict]] = {
     # word-formation times are derived in DR-0004 section 6.
     "Interface": [
         {
-            "record": FIFO_REPLAY,
-            "check": "two-word-FIFO RTL is cycle-for-cycle equivalent to the behavioural model "
-                     "(0 mismatches)",
-            "field": "rtl_cosim.mismatches", "op": "eq", "value": 0, "pvt": None,
+            "record": RTL_EQUIV,
+            "check": "historical #1003 RTL and model agree on the 10,657-cycle suite before #1002",
+            "field": "mismatches", "op": "eq", "value": 0, "pvt": None,
         },
         {
-            "record": FIFO_REPLAY,
-            "check": "two-word-FIFO mapped netlists (unconstrained and 50 kHz) reproduce the "
-                     "directed suite in gate co-simulation (0 mismatches each)",
+            "record": SYNTHESIS,
+            "check": "historical #1003 mappings (unconstrained and 50 kHz) agree with the model "
+                     "on the pre-#1002 suite. Publication of the expanded #1002 suite is pending",
             "field": "configs[].gate_cosim.mismatches", "op": "eq", "value": 0, "pvt": "pvt",
         },
         {
-            "record": FV_ROUTED,
-            "check": "routed two-word gate-level netlist passes the directed suite bit-exact through "
-                     "`klt functional-verification` against the independent model (route of #702)",
-            "field": "verdict.routed_gate_baseline", "op": "eq", "value": True, "pvt": None,
+            "record": ROUTED_REPLAY,
+            "check": "committed routed two-word gate-level netlist reproduces the directed suite "
+                     "bit-exact against the current #1002 and #1003 model (the route of #702 predates #909)",
+            "field": "ok", "op": "eq", "value": True, "pvt": None,
         },
         {
             "record": STREAM_RECEIVER,
@@ -303,8 +306,8 @@ EVIDENCE: dict[str, list[dict]] = {
         ],
         RAW_ACCESS,
         {
-            "record": FIFO_REPLAY,
-            "check": "two-word RTL: every DATA read during the health trip returns zero",
+            "record": RTL_EQUIV,
+            "check": "historical #1003 RTL before #1002: every DATA read during the health trip returns zero",
             "field": "health_trip_reads.conditioned_responses[]", "op": "eq", "value": 0, "pvt": None,
         },
     ],
@@ -460,11 +463,17 @@ def evaluate(root: Path, entry: dict) -> dict:
         return res
     raw = p.read_bytes()
     rec = json.loads(raw)
-    values, missing = extract_strict(rec, entry["field"])
-    ok, detail = compare(values, entry["op"], entry.get("value"), missing)
-    res.update(verdict=MET if ok else UNMET, detail=detail,
-               record_id=rec.get("record_id"), sha256=sha256_bytes(raw),
-               level=rec.get("level"), pvt=pvt_labels(rec, entry.get("pvt")))
+    if entry.get("basis") == "full_period_power":
+        points = extract(rec, entry["field"])
+        verdict, detail, covered = active_power.grade(points, entry["value"])
+        pvt = pvt_labels({"points": covered}, "points[]")
+    else:
+        values, missing = extract_strict(rec, entry["field"])
+        ok, detail = compare(values, entry["op"], entry.get("value"), missing)
+        verdict = MET if ok else UNMET
+        pvt = pvt_labels(rec, entry.get("pvt"))
+    res.update(verdict=verdict, detail=detail, record_id=rec.get("record_id"),
+               sha256=sha256_bytes(raw), level=rec.get("level"), pvt=pvt)
     return res
 
 

@@ -10,6 +10,10 @@ points MET -- and #18 AC3 is NOT claimed** (O5d, O7 and O8 stay UNMET by
 construction under DR-0017; `ac3_claimable` is `false`). The dated record
 under `records/` (`20261201-034131-ca14b027`) covers the four-word routed
 design and supersedes `20261130-195809-ba5306bb` for all twelve rows.
+**#308** supplies measured W1/W2 rail currents, gate-level leakage estimates and
+static IR scenarios on the four-word layout. Digital switching power and digital-loaded
+IR remain open. The [power and IR record](#static-ir-klt-power-and-whole-block-active-power-measured-loads-308)
+gives the coverage at the 20 µs operating point. O5d, O7 and O8 remain UNMET.
 `records/20261130-223000-697d5750` established why the point that record
 left UNMET failed: a lost `d_genlut` transition in the gate model's
 timed-delay realisation under the coupled solver. The timer found positive
@@ -42,7 +46,7 @@ How the whole-block work is to be reduced (analog at transistor level, digital a
 | `make-requests.py` | emits the `klt sim` requests: `--set controls` (startup probe, local + batch), `--set grid` (since #815: **twelve coupled requests, one per matrix point**, `grid-<proc>-<m40C|27C|125C>-<supply>V`, each one process at one (T, Vdd) on all five rails, `backend: batch`, `save_mode: netlist`, 917 measurements) and `--set coupled-probe` / `--set coupled-full` (the nominal coupled rate experiment). Each driven input's `PWL` card **holds its value and then switches over `EDGE_NS` = 0.1 ns** ending at `t_edge(k) + SKEW_NS`; a breakpoint list carrying only the change instants makes a `PWL` source ramp across the whole hold interval instead (#488, `records/20261114b-pwl-hold-point-stimulus-fix.md`). The committed `corners/*/plan.json` predate that fix and are **not** regenerated -- the next run writes a fresh corner directory, and no committed report has a measurement. Since #595 each grid request's `plan.json` also carries `gate_model_pvt`: the boundary-load option (2) plus the digital half's Liberty deck (path + sha256 + error directions, since #815 the point's own single row) from `pvt_deck_map.py`, with an unmapped point failing generation closed. Since #982 every `plan.json` carries two GDS stamps: `trng_whole_gds_sha256`, the GDS the inlined netlist was extracted from (`make-netlist.py`'s `PRODUCING_GDS_SHA256`), and `trng_whole_layout_gds_sha256`, `layout/trng_whole/trng_whole.gds` as it sits on disk when the plan is written -- different while the layout is ahead of the netlist; a plain `trng_whole.sim.spice` that is not byte-identical to the archive refuses generation. (#646: a read in the LAST cycle no longer emits its 32 `rdata_k74_b*` cards.) Since 2026-11-28 the grid's timeouts are sized from the measured coupled run (`records/20261128-coupled-rate.md`): `timeout_s` 864 s per unit (2x the measured 431.63 s), and since #815 `poll_timeout_s` 1284 s (one single-process unit's 984 s bound plus 300 s), the basis in `plan.json.timeouts`; a set the fleet's 3,600 s ceiling cannot hold refuses generation. **Since #815 the grid set emits the coupled deck per point** (DR-0017 option (b)): the extracted analog partition driving a gate model built for that point by the generator's emitter (`gate_model_lib.build_gate_model`, imported -- never the sibling CLI executed) from the deck the point maps to (the 8 distinct decks parsed once), with the 75-cycle program, the fixed 1.8 V input-high convention and the sampler as the sole source of both raw signals, plus `program.coupled_matrix_measurements` (the ring-rail W1/W2 currents and the throughput tap for O5a/O6). Its plan records the three partition hashes, the emitted netlist, gate model and Liberty sha256s and the point's `gate_model_pvt` deviations. Building the models needs the decks: `--libs-ref <dir>` (a sky130A install's `libs.ref`) or a resolvable `klt pdk find`; with neither, `--set grid` refuses before writing anything. The four committed `corners/grid-*` requests are the archived **flat-deck** grid (`grid-<T>-<V>`, three processes each, 21,600 / 6,600 s); they keep their filed values, are never regenerated, and never collide by name with the coupled set. |
 | `test_make_requests.py` | the klt-free unit tests of the request generator's driven-input stimulus, run on every pull request (`.github/workflows/ci.yml`): every emitted `PWL` card evaluated at every cycle's `t_edge + CAPTURE_NS` must sit within 1 mV of a rail (the #488 control -- it fails on the pre-fix change-instants-only shape, where 344 of 3000 samples were >10 % off a rail), the hold/edge pair is asserted on the card text, breakpoint hygiene is checked (`t=0` first, `t_stop` last, no two breakpoints sharing a `f"{t:.1f}n"` timestamp, a constant input still two points), and `GRID_TIMEOUT_S` plus the committed grid requests' timeouts are pinned; (#507) every emitted measurement's `AT=`/`TO=` must sit within its own request's `.tran` stop across all four `--set` groups, the committed startup probes' nine over-`t_stop` cards are pinned in a known-stale ledger over `corners/*/request.json`, and the startup-probe timeouts (generator 3600 / 3480 + poll 3700 vs the committed batch pair's 14400 / 7000) are pinned (`records/20261115a-known-stale-startup-probe-requests.md`); (#646) a read in the last cycle emits no `rdata_k74_b*` measurement (card count 610 -> 578), earlier reads keep all 32 bits each, and a truncation whose last cycle is not a read changes nothing; (#595) the matrix-to-deck table covers tt/ss/ff x `GRID` exactly, every row IS the nearest shipped deck under the |dV|-first rule with self-consistent direction/estimate fields, an unmapped point fails `deck_row` and grid generation closed (with nothing written), and every generated grid plan carries `gate_model_pvt`; (#815) the twelve coupled grid requests are generated offline against a synthetic PDK (`SyntheticPdk`: the 8 mapped decks built from the 64 cells' committed pin/function structure, a distinct delay scale per deck) and checked for identity, mapped Liberty deck and sha256, per-deck delays, bridges and logic supply at the point's supply, partition/netlist hashes, the coupled matrix measurement set, the sampler as sole raw source at the fixed VIH, the 1-unit timeouts, the 8-deck parse cache, and the refusals (no PDK / no `--libs-ref`, a `--libs-ref` that is not a `libs.ref`, decks that do not hash to the pins, an unmapped point). Against the real install, `TestAgainstRealPdk` (skipped without it) checks every point names its pinned deck on disk, that every deck carries the raw pins' bandless bridge (#823), that the nominal point's gate model is the committed, measured one plus exactly the raw pins' bridge lines, and that the ss / -40 C / 1.62 V deck minus exactly that change hashes to the deck the fleet measured. No klt, no PDK, no ngspice. |
 | `corners/<req>/` | request, plan (input hashes), report, stderr and `submit-attempts.log` for every submission, **including the failed ones** (they are the evidence). `netlist.cir` per request is gitignored (regenerated; sha256 in `plan.json` and the report). |
-| `ir/run-ir.py`, `ir/*.json*` | `klt power` extraction + static IR (see below). |
+| `ir/run-ir.py`, `ir/*.json*` | `klt power` extraction + static IR + EM (see below). `run-ir.py` builds the spec from `interface.json` (pads at the load case's supply), the measured loads of `measured-currents.json` (`collect-currents.py`: the 12 points' W1/W2 rail currents and `vss` return, report-sha256-verified) and the EM limits parsed from the installed `sky130_fd_sc_hd__nom.tlef` (`parse_em_limits`, mA/um and mA per via at Tj = 90 C); places the ring loads at their rail islands' centroids and the sampler's `vdd` current over the padded island's nodes inside the analog macro (never on a pad-less piece); reconciles attached vs measured current per rail and the `vss` return; checks KCL at every non-pad node and the I x R sum along the pad-to-worst-node path; and writes `spec.*`, `response.*.json.gz`, `summary.*` per case (`--stack met1-5|full`, `--sampler-placement distributed|port`, `--window w1|w2`, `--point`). `island-classify.py` locates each pad-less `vdd` conductor from its extracted met1 nodes and counts its physical contacts using KLayout; `bridge-check.py` measures the gate model's bridge currents on the deck's own cards (local ngspice); `digital-leakage.py` sums Liberty `cell_leakage_power` over the routed digital netlist; `record-308.py` mints the #308 record from these pieces. Contract tested by `sim/tests/test_whole_block_ir.py` (no klt). |
 | `analysis/reduce-whole-block.py` | the reduction: enumerates the 12 points itself, marks a point MET only on a clean corner + oracle match, everything else UNMET with a reason; mints the record. Since #815 each `grid-*` report is first matched against its own `plan.json` / `request.json` (the deck it ran is the deck the plan hashed; each corner is one of the plan's points on all five rails) -- a mismatch is UNMET on the point it reports *and* on the point its plan asked for, unscored, and a second report claiming a point is UNMET rather than picked between -- and a coupled plan (`raw_source == "analog_sampler"`) is scored through the sampler's oracle (`program.sampler_valid` + `coupled_capture_decode`, every level against the point's own rail) over the coupled matrix set; any other plan, or none, keeps the flat-deck contract, so the archived flat `corners/grid-*` stay readable. Tested by `sim/tests/test_whole_block_reduction.py` (complete matrix MET; an omitted point, oracle mismatch, absent measurement, errored corner and klt error envelope are each UNMET; the committed nominal coupled capture replays to 75 strobes and 311 responses, and a corrupted capture, omitted current, wrong-point report, other deck, rail mismatch, duplicate point and failed unit are each UNMET). |
 | `make-gate-model.py` | the **gate-level model of the digital half** (DR-0017 option (b), issue #486): every `sky130_fd_sc_hd` instance of `layout/trng_digital/trng_digital.routed.v` becomes one XSPICE event-driven primitive (`d_genlut` / `d_dff`) carrying one delay, reduced from one Liberty deck (the rise/fall pair's maximum in both directions since #862, DR-0022: an asymmetric pair let the XSPICE event kernel remove and revive a primitive's pending transition under the coupled solver), with `adc_bridge`/`dac_bridge` at the boundary; emits the model, a manifest, and a runnable `klt sim` request. **Fails closed** on an unknown cell, an output pin with no Liberty `function` and no `ff` group, a multiply-driven or undriven net, or a flop with no `d_dff` mapping -- and writes nothing. Record: `records/20261114-gate-model-realisation.md`. Since #595: `--point PROC:TEMP_C:VDD` takes the Liberty deck from `pvt_deck_map.py` (sha256-pinned, unmapped points refused) and derives the bridge supply, temperature and process corner from the point; every plan carries the boundary-load option (2). Since #815 the XSPICE emitter (`build_gate_model`) and the deck-to-cells loader live in `gate_model_lib.py`, re-exported here, so `make-requests.py --set grid` builds one model per matrix point by import instead of running this CLI twelve times. |
 | `analysis/compare-gate-model.py` | the oracle comparison and rate reduction for a gate-model run: decodes each measured level (refusing anything that is not a resolved rail, so an UNKNOWN net can never round to 0), compares every digital response with `program.model_replay()`, and scores the measured s-per-simulated-ns against the pass criterion computed from the same constants. For a coupled deck (`plan.raw_source == "analog_sampler"`) the model is replayed with the captured sampler input and the strobes are checked against the sampler's documented `raw_valid`, not the standalone testbench's per-cycle strobe; since #815 that reference (`program.sampler_valid`) and the every-cycle strobe/bit decode (`program.coupled_capture_decode`) are `program.py`'s, shared with the 12-point reducer. |
@@ -97,32 +101,169 @@ corner (VIH(1.62 V) = 1.05 V accepts it); the supply sources carry the corner.
   follows the ring enable, so it is not a dynamic-power figure. Leakage and
   dynamic are not otherwise separable in a transient.
 
-## Static IR (`klt power`), what exists
+## Static IR (`klt power`) and whole-block active power: measured loads (#308)
 
-`ir/run-ir.py` runs `klt power` on the committed GDS (top `trng_whole`) with:
-met1-met5 sheet resistances and via/via2/via3/via4 resistances read from
-the sky130A magic tech file in the PDK install (met1-met5: 0.125 / 0.125 / 0.047 / 0.047 /
-0.029 ohm/sq; vias 4.5 / 3.41 / 3.41 / 0.38 ohm), pads at the 16 boundary-pad
-coordinates of `layout/trng_whole/interface.json`, and **only the four
-ring-supply loads**, each 20.55 uA at its ring island's node centroid (DR-0003's
-per-ring running-current *maximum*, ff / -40 C / 1.98 V; ring ground returns on
-`vss`). Results (`ir/summary.json`): worst droop **8.05 mV on `vss`**
-(`(308.7, 295.0)` um, met1; 82.2 uA total ring return through ~98 ohm of
-`vss` grid) and 0.30-0.36 mV on `vddr1`-`vddr4`.
+Current record: [measured-load record](records/20261228-002040-40de1917.md). Two `klt power`
+results exist side by side; the historical outputs are preserved unchanged.
 
-This is a **partial, assumption-loaded** result, not whole-block IR:
+**Archived (assumed loads, `ir/summary.json`, #174):** met1-met5 stack, four
+ring loads of 20.55 uA each (DR-0003's per-ring maximum, an assumption) at the
+ring islands' node centroids, pads at 1.8 V, no EM limits. Worst droop 8.05 mV
+on `vss`; EM `not_checked`; GDS `af2f8dfe...`. **Partial, assumption-loaded.**
 
-* `li1` and `mcon` are omitted from the stackup: with `li1` declared, `klt power`
-  cannot decompose the whole-block `li1` polygons (4096-mesh-cell cap,
-  klayout-tools#3124) and every island is unsolved. The result is a met1-met5
-  grid only.
-* The logic supply `vdd`/`vss` carries **no digital load**: the transistor-level
-  run that would supply digital and sampler currents did not complete, so the
-  digital IR is not evaluated. `vdd` has one pad-connected island solved
-  (zero load, zero droop by construction) and 12 islands with no pad path
-  (`unsolved_reason: no_pad`), listed in `summary.json`.
-* EM: no per-role current limits were declared, so `em_verdict` is
-  `not_checked`.
+**Measured loads (`ir/summary.measured-loads.json`, #308):** the same stack on
+the current GDS (`6738c0eb...`), with the 12-point coupled matrix's **measured**
+per-supply currents (`ir/measured-currents.json`, every rail of every point of
+record `20261201-034131-ca14b027`, report sha256 re-verified by
+`ir/collect-currents.py`, the `vss` return read from the reports). Load case =
+the worst-current point **ff / +125 C / 1.98 V, W1** (rings enabled, clk
+stopped): four ring loads at their rail island centroids (98.44 uA), the
+sampler's `vdd` current (237.94 uA) over 16 equal taps on the padded `vdd`
+island inside the analog macro, every instance returning to `vss`; pads at
+1.98 V. The gate model has no supply terminal, so the solve carries no
+digital load. On the deck's own cards, `ir/bridge-check.py` measured 0 A at
+the ADC input, 0 pC at the open DAC output and 197.9 pC at the DAC output
+with a 1 kΩ load. EM limits per role come from the
+installed sky130A `sky130_fd_sc_hd__nom.tlef` (`DCCURRENTDENSITY AVERAGE`,
+sha256 `5de46c6f...`, **Iavg_max at Tj = 90 C**; installed SOURCES stamp
+`f6eeac7d`, repository layout and sim pins `c6d73a35`), converted x 1e-3 to A/um
+and A. Still **partial**: no via cut counting, no device bodies, static loads,
+li1/mcon omitted.
+
+| net | attached | worst droop | worst metal edge (90 C limit) | worst via edge (90 C limit) |
+|---|---:|---:|---|---|
+| `vdd` | 237.943 uA | 21.20 mV | met1 46.9 % (223.1 / 476 uA) | via 76.9 % (223.1 / 290 uA) |
+| `vss` | 336.379 uA return | 28.02 mV | met1 43.7 % | via 71.8 % (208.2 / 290 uA) |
+| `vddr1`-`vddr4` | 22.8-26.4 uA | 0.37-0.47 mV | met1/met2 <= 5.5 % | via <= 9.1 % |
+
+Per rail the attached current equals the measured one; the `vss` return equals
+the sum. Independent checks per net: KCL at every non-pad node (<= 1e-12 A)
+and the sum of I x R along the pad-to-worst-node path against the solved
+voltages (`vss`: 381 edges, -28.018128 vs -28.018128 mV). With the sampler load
+concentrated at the macro's `vdd` port instead
+(`ir/summary.measured-loads.port.json`) `vdd` droops 0.14 mV and the worst
+droop is 14.60 mV. Both placements assume an allocation of the sampler current.
+Keeping all four ring currents and concentrating the 237.943 uA sampler load at
+`sampler_w1_00` (1.230, 274.420 um) gives 38.8815 mV on VSS.
+In the distributed case, 223 uA (15 of the 16 taps) of the sampler's supply runs
+through a chain of **single-cut met1-met2 `via` hops in series** (three, at
+x = 115-116 um, y = 293-298 um, each one 0.15 x 0.15 um cut) on the analog
+macro's `vdd` path, which uses the met1 rail as a conductor between met2
+jumps. EM verdict
+**`pass_partial`** (19 199 edges checked, 0 fail, 1 092 unchecked = the 12
+pad-less tie pieces); the worst edge sits at 77 % of the 90 C limit **at the
+125 C point**, where the 90 C limit does not apply: EM at 125 C is **open**.
+
+**All twelve pad-less `vdd` ties connect to the padded island through li1/mcon** (`ir/island-contacts.json`). In the met1-met5 model `vdd`
+is one padded island + 12 met1 pieces of 83 nodes / 91 edges, 3.0 x 1.1 um at
+y = 272.6-273.7 um, one or two per ring position: each is the met1 `vdd` tie
+of a sampler-core slice's `sampler_nand2`. Each tie has three distinct mcon
+cuts landing on li1 and zero met1–met2 vias. On `vdd#1`, the three centers
+are at x = 5.87, 7.83 and 8.45 µm, all at y = 272.83 µm. The neighboring
+`y` conductor has its own contacts. The JSON lists the contact coordinates
+and the labels on the connected metal and li1 for every tie. With li1 + mcon
+declared and
+`max_decomposition_cells: 200000` (klayout-tools#3124 closed; klt
+commit `a53d10ccab03`), the full-stack extraction solves: **6 islands, 0 unsolved,
+390 715 nodes** (`ir/summary.pads-only.full-stack.json`) -- all twelve merge
+into the padded island. The earlier census also found twelve islands. Its
+window counts included duplicate shapes and contacts on the neighboring signal. The superseding
+record preserves the individual VDD contact coordinates. Follow-up for
+layout: these ties are supplied through li1 (12.8 ohm/sq). The full-stack solve
+**with loads** did not complete inside the #308 budget (two attempts of the
+390k-node Jacobi-CG solve, 23 and 32 min of CPU, were stopped);
+`ir/run-ir.py --stack full` reproduces it (klayout-tools#11561: no progress
+output, no iteration or timeout bound on the solve).
+`VPWR`/`VGND` are labels on the same conductors as `vdd`/`vss`
+(`interface.json` `supply_aliases`; `klt power` matches by any label carried),
+so the new specs request the six physical nets only.
+
+**Active power at Ts = 20 µs.** W1 gives 603.4 µW at ff/−40 °C,
+523.4 µW at tt/+125 °C and 666.0 µW at ff/+125 °C, all at 1.98 V with
+reset held and the clock stopped. The sampler draws different currents in
+the high and low phases after reset release. W2 averages the 100 ns bus
+program at 48.07% ring duty. Neither window measures a full active period.
+The [superseding record](records/20261228-002040-40de1917.md) gives the full-period coverage.
+The twelve Liberty leakage estimates use the same voltage-first deck mapping
+as the grid. Each is reported at the view's temperature and voltage.
+The [isolated sampler_core study](../post-layout-sampler-core/analysis/active-power-budget.md)
+covers a full 20 µs period on the unloaded schematic and PEX configurations.
+The coupled whole-block deck has its own extraction and loading.
+
+### Reproduce measured loads
+
+Run from the repository root with the fleet artifact broker configured, the
+sky130A HD library installed and `klt` built from commit `a53d10ccab03`
+(KLayout 0.30.14 for the IR solver and its Python bindings for the contact census). The collector unpacks the single report
+from each restored tarball in memory and checks its digest against #307.
+
+```bash
+set -e
+block=sim/post-layout-whole-block
+ir=$block/ir
+rid=20261201-034131-ca14b027
+out=$(mktemp -d)
+mkdir "$out/ir"
+klt artifact get --all --prefix "$block/runs/$rid/grid-" \
+    "manifests/artifacts/post-layout-whole-block-$rid.manifest.json" -o "$out/art"
+python3 "$ir/collect-currents.py" "$block/records/$rid.json" "$out/art/$block/runs/$rid" "$out/ir/measured-currents.json"
+loads="$out/ir/measured-currents.json"
+python3 "$ir/run-ir.py" "$out/ir" --measured "$loads"
+python3 "$ir/run-ir.py" "$out/port" --measured "$loads" --sampler-placement port --no-response
+python3 "$ir/run-ir.py" "$out/w2" --measured "$loads" --window w2 --no-response
+cp "$out/port/"{spec,summary}.measured-loads.port.json "$out/ir/"
+cp "$out/w2/"{spec,summary}.measured-loads.w2.json "$out/ir/"
+python3 "$ir/run-ir.py" "$out/ir" --measured "$loads" --stack full --pads-only --no-response
+python3 "$ir/island-classify.py" --ir-dir "$out/ir" --out "$out/ir/island-contacts.json"
+python3 "$ir/bridge-check.py" --out "$out/ir/bridge-check.json"
+python3 "$ir/record-308.py" --ir-dir "$out/ir" --out-dir "$out/records"
+```
+
+Keep the record pair and its `<record-id>.inputs/` directory together. Each
+path in `artifacts` resolves from the record's directory, and `artifact_sha256`
+gives the digest of those bytes. The distributed W1 solve needs its compressed
+response. Rerunning that case with `--no-response` removes the previous response.
+The record producer matches all twelve distinct corners, report and netlist hashes,
+and ten W1/W2 rail currents per corner against #307. It checks the ground returns
+and charge integrals against the report export pinned by the first #308 record.
+The ranking sums the five measured rails per window. Each retained solver response
+is checked against its spec, GDS and summary.
+
+The full-period experiment uses the regenerated grid deck, with its four-word
+routed logic and analog sampler. Rings rise at 5 ns, reset releases at 300 ns,
+the bus is quiet and the first clock period spans 320–20320 ns (49.8% high).
+The return current is recorded separately. A completed run yields the analog
+term only. A pass requires matched digital measurements over all twelve corners.
+Before accepting an observation, the producer checks its corner's grid deck
+against the hash in the #307 record. To reproduce that hash across PDK
+installations, it restores the original directory in the Liberty source comment.
+It checks the observation's grid and full-period hashes against the actual bytes
+used on the measurement host. Pass the original decks with `--grid-dir`, or
+let the producer regenerate them locally. Prepare the request again for every
+retry. Preparation gives that attempt a unique completion measurement at the final
+clock edge. Both the klt report and ngspice log must contain it. The reducer
+also checks the actual integration bounds and values in the engine log.
+The local run directory holds the native outputs. The reducer exports the
+public request and report, the executed measurement and transient cards, and
+the corresponding lines from the engine log. It removes client paths and
+private runner identifiers before hashing the public evidence. The record
+producer replays that evidence from `active-period.json` and rejects supplied
+digital terms. Both reduction and replay require the local report's model
+library digest and PDK variant and version to match the selected #307
+worker run. The coupled supply sum can establish a failure on its own.
+The following commands add the three 1.98 V runs to the same fresh output.
+
+```bash
+python3 "$block/make-requests.py" "$out/grid" --set grid --libs-ref "$HOME/.ciel/sky130A/libs.ref"
+for corner in grid-ff-m40C-1.98V grid-ff-125C-1.98V grid-tt-125C-1.98V; do
+    unit="$out/period/$corner"
+    python3 "$ir/active-period.py" "$out/grid/$corner" "$unit" --step-ps 100
+    klt sim "$unit/request.json" --pdk-root "$HOME/.ciel" -o "$unit/run" --report-out "$unit/report.json"
+    python3 "$ir/active-period.py" "$out/grid/$corner" "$unit" --step-ps 100 --reduce > "$unit/observation.json"
+done
+jq -s . "$out"/period/*/observation.json > "$out/ir/active-period.json"
+python3 "$ir/record-308.py" --ir-dir "$out/ir" --grid-dir "$out/grid" --out-dir "$out/records"
+```
 
 ## Reproduce (representative, isolated output)
 
@@ -138,8 +279,15 @@ python3 sim/post-layout-whole-block/make-gate-model.py /tmp/gm --cycles 0   # th
 python3 sim/post-layout-whole-block/make-requests.py /tmp/wb --set controls   # needs the gz netlist only
 python3 sim/post-layout-whole-block/make-requests.py /tmp/wb-grid --set grid  # 12 coupled requests; needs the PDK's decks
                                                                           # (klt pdk find, or --libs-ref <libs.ref dir>)
-python3 sim/post-layout-whole-block/ir/run-ir.py /tmp/wb-ir                    # ~10 s; summary.json must equal committed
+python3 sim/tests/test_whole_block_ir.py                 # measured-load and record contracts
 ```
+
+The historical `ir/run-ir.py /tmp/wb-ir` of #174 wrote `spec.pads-only.json`,
+`spec.ring-loads.json`, both `response.*.json.gz` and `summary.json` under the
+assumed-load model at the `af2f8dfe` GDS with klt `0.9.x`; those files are
+kept byte-stable and the current script's `--stack met1-5 --no-em` run on the
+current GDS (`6738c0eb`, klt `0.10.14`) differs by GDS, node counts and the
+six-net `power_nets` list, so `summary.json` is no longer reproduced by it.
 
 `klt sim` needs **absolute** `-o`/request paths (relative `-o` makes ngspice
 never start; klayout-tools#2892/#2939).

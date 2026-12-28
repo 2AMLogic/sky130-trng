@@ -1121,10 +1121,16 @@ class FleetJitterReduction(unittest.TestCase):
                 "status": "pass",
                 "environment": {
                     "netlist_sha256": fj.sha256_file(req / name / "netlist.cir"),
-                    "backend": {"resolved": "batch"}, "remote": {"job_id": f"synthetic-{name}"},
+                    "backend": {"resolved": "batch"},
+                    "remote": {
+                        "job_id": f"synthetic-{name}", "runner_klt_version": "synthetic-runner",
+                        "worker_environment": {"pdk": {"stamp_scope": "executed", "stamp_text": "synthetic"}},
+                        "runner_models_lib_sha256": "0" * 64,
+                    },
                     "transient_noise": {"sources": [{"kind": "trnoise"}] * noise},
-                    "models_lib_sha256": "0" * 64, "engine_version": "synthetic"},
-                "provenance": {"pdk": {"version": "synthetic"}, "klt_version": "synthetic"},
+                    "models_lib_sha256": "1" * 64, "models_lib_sha256_scope": "client",
+                    "engine_version": "synthetic"},
+                "provenance": {"pdk": {"version": "synthetic-client"}, "klt_version": "synthetic"},
                 "corners": [{"status": "pass", "process": plan["process"], "temperature_c": -40.0,
                              "measurements": [{"name": k, "status": "pass", **v} for k, v in values.items()]}]}))
         return chunks
@@ -1168,10 +1174,22 @@ class FleetJitterReduction(unittest.TestCase):
         self.assertIn("No conclusion is drawn", body)
         self.assertNotIn("## Conclusion", body)
 
-    def lay_out_batch_sets(self, req, chunks, refused=()):
-        """Write `chunks` where the README's two --batch-set commands leave them."""
+    def lay_out_batch_sets(self, req, chunks, refused=(), stderr_failed=()):
+        """Write `chunks` where the README's two --batch-set commands leave them.
+
+        A member of `stderr_failed` stands for a failed single request: no
+        report, an empty `resp.json`, and klt's error envelope at the end of
+        `resp.stderr`."""
         sets = {"set-baseline": [], "set-campaign": []}
         for name, _, resp in chunks:
+            if name in stderr_failed:
+                (req / name / "resp.json").write_text("")
+                (req / name / "resp.stderr").write_text(
+                    "klt: batch job klt-sim-synthetic submitting to s3://<bucket>/jobs/klt-sim-synthetic\n"
+                    "klt sim: waiting for capacity: job klt-sim-synthetic: launch refused\n"
+                    + json.dumps({"schema_version": 1, "error": {
+                        "code": "batch_no_capacity", "message": "capacity wait budget exhausted"}}, indent=2) + "\n")
+                continue
             sets["set-baseline" if name == self.fj.BASELINE else "set-campaign"].append((name, resp))
         for outdir, members in sets.items():
             entries = []
@@ -1186,11 +1204,11 @@ class FleetJitterReduction(unittest.TestCase):
                 entries.append(entry)
             (req / f"{outdir}.json").write_text(json.dumps({"requests": entries}))
 
-    def emit_batch_sets(self, refused=(), drop=()):
+    def emit_batch_sets(self, refused=(), drop=(), stderr_failed=()):
         # The record directory must sit inside the repository for mint_record.
         with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory(dir=self.fj.REPO) as out:
             req, study = Path(tmp) / "req", Path(out)
-            self.lay_out_batch_sets(req, self.synthetic_campaign(req), refused)
+            self.lay_out_batch_sets(req, self.synthetic_campaign(req), refused, stderr_failed)
             for name in drop:
                 (req / name).unlink()
             with mock.patch.object(self.fj, "HERE", study):
@@ -1213,6 +1231,127 @@ class FleetJitterReduction(unittest.TestCase):
         self.assertIn("ring3-ss-long-off", self.emit_batch_sets(drop=("set-campaign.json",)))
         self.assertIn("no slot has a usable response", self.emit_batch_sets(refused=self.fj.SLOTS))
 
+    def test_failed_single_run_is_traced_through_its_stderr_envelope(self):
+        body = self.emit_batch_sets(refused=("ctrl5-tt-long-1",), stderr_failed=("ctrl5-ss-short-2",))
+        self.assertIn("19 of 21", body)
+        self.assertIn("| ctrl5-ss-short-2 | batch_no_capacity: capacity wait budget exhausted |", body)
+        self.assertIsNone(self.fj.stderr_envelope(Path(D) / "records" / "absent.stderr"))
+
+    def test_single_run_ignores_stderr_diagnostics(self):
+        slot = "ctrl5-tt-short-1"
+        passed = {"status": "pass", "corners": [{"status": "pass"}]}
+        with tempfile.TemporaryDirectory() as tmp:
+            req = Path(tmp)
+            (req / slot).mkdir()
+            (req / slot / "resp.json").write_text(json.dumps(passed))
+            stderr = req / slot / "resp.stderr"
+            for diagnostic in (
+                "2026-12-26T05:34:27Z collected result\n",
+                "[]", '"done"', "null", '{"status":"progress"}',
+                '{"error":"progress"}', '{"error":{}}', '{"error":{"count":3}}',
+                '{"error":{"message":"full"}}\nmore progress\n',
+            ):
+                with self.subTest(diagnostic=diagnostic):
+                    stderr.write_text(diagnostic)
+                    self.assertEqual(self.fj.load_responses(req)[slot], passed)
+                    self.assertIsNone(self.fj.stderr_envelope(stderr))
+
+    def test_final_batch_error_supersedes_earlier_refusal(self):
+        slot = "ctrl5-ss-long-off"
+        with tempfile.TemporaryDirectory() as tmp:
+            req = Path(tmp)
+            initial = {"request": f"{slot}/request.json", "error": {"code": "not_launched", "message": "skipped"}}
+            retry = {"request": initial["request"], "error": {"code": "batch_no_capacity", "message": "full"}}
+            (req / "set-campaign.json").write_text(json.dumps({"requests": [initial]}))
+            (req / "set-retry.json").write_text(json.dumps({"requests": [retry]}))
+            self.assertEqual(self.fj.load_responses(req)[slot], {"error": retry["error"]})
+
+    def test_single_retry_error_supersedes_failed_batch_report(self):
+        slot = "ctrl5-ss-long-off"
+        with tempfile.TemporaryDirectory() as tmp:
+            req = Path(tmp)
+            (req / slot).mkdir()
+            failed = {"status": "fail", "corners": [{"measurements": [{"name": "ro_rises", "status": "fail"}]}]}
+            self.lay_out_batch_sets(req, [(slot, {}, failed)])
+            (req / slot / "resp.json").write_text("")
+            error = {"error": {"code": "batch_no_capacity", "message": "full"}}
+            (req / slot / "resp.stderr").write_text(json.dumps(error))
+            self.assertEqual(self.fj.load_responses(req)[slot], error)
+
+    def test_usable_batch_report_survives_retry_error(self):
+        slot = "ctrl5-ss-long-off"
+        with tempfile.TemporaryDirectory() as tmp:
+            req = Path(tmp)
+            (req / slot).mkdir()
+            passed = {"status": "pass", "corners": [{"status": "pass"}]}
+            self.lay_out_batch_sets(req, [(slot, {}, passed)])
+            (req / slot / "resp.stderr").write_text(json.dumps({"error": {"code": "batch_no_capacity"}}))
+            self.assertEqual(self.fj.load_responses(req)[slot], passed)
+
+    def test_client_reprovision_is_not_mixed_execution_but_a_runner_change_is(self):
+        def versions(runner):
+            def mutate(chunks):
+                out = []
+                for i, (name, plan, resp) in enumerate(chunks):
+                    resp = json.loads(json.dumps(resp))
+                    resp["provenance"]["klt_version"] = f"client-{i % 2}"
+                    resp["environment"]["remote"]["runner_klt_version"] = runner(i)
+                    out.append((name, plan, resp))
+                return out
+            return mutate
+        result = self.reduce_synthetic(versions(lambda i: "runner-a"))
+        self.assertEqual((result["client_klt"], result["provenance"]["klt"]), (["client-0", "client-1"], "runner-a"))
+        self.assertEqual(result["provenance"]["pdk"], "synthetic")
+        self.assertEqual(result["provenance"]["models_lib_sha256"], "0" * 64)
+        self.assertIn("fleet runner klt runner-a / ngspice synthetic on synthetic", self.fj.render(result))
+        self.assertIn("collected by klt client(s) client-0, client-1.", self.fj.render(result))
+        with self.assertRaisesRegex(self.fj.RD.ReductionError, "mixed executed provenance"):
+            self.reduce_synthetic(versions(lambda i: f"runner-{i % 2}"))
+
+    RECORD = Path(D, "records", "20261226-055737-328f5f33.json")
+
+    def test_committed_fleet_record_replays(self):
+        rec = json.loads(self.RECORD.read_text())
+        result = rec["fleet_jitter"]
+        self.assertTrue(result["control"]["pass"])
+        self.assertEqual(result["provenance"]["klt"], "0.10.0")
+        self.assertEqual((len(result["missing"]), result["client_klt"]), (13, [
+            "0.10.11.dev1015+g2b2b58a2ad81", "0.10.13.dev69+g313afe9c48c3"]))
+        at20 = {v: row["long"] and row["long"]["lags"][str(row["long"]["lag20"])]["floor_subtracted_ratio"]
+                for v, row in result["vehicles"].items()}
+        self.assertEqual([round(at20["ctrl5-tt"], 3), round(at20["ring3-ss"], 3)], [0.336, 0.619])
+        self.assertIsNone(at20["ctrl5-ss"])
+        self.assertEqual(self.fj.check_record(self.RECORD), 0)
+        altered = json.loads(self.RECORD.read_text())
+        altered["fleet_jitter"]["vehicles"]["ctrl5-tt"]["long"]["lags"]["5357"]["floor_subtracted_ratio"] = 1.0
+        with tempfile.TemporaryDirectory() as tmp, self.assertRaises(self.fj.RD.ReductionError):
+            path = Path(tmp) / "altered.json"
+            path.write_text(json.dumps(altered))
+            self.fj.check_record(path)
+
+    def test_replay_rejects_mixed_or_unverified_worker_inputs(self):
+        source = Path(D, "corners", self.RECORD.stem)
+        slot = "ctrl5-tt-long-off"
+        filename = f"{slot}.klt-sim.json.gz"
+        original = gzip.decompress((source / filename).read_bytes())
+        with tempfile.TemporaryDirectory() as tmp:
+            bundle = Path(tmp) / "corners"
+            shutil.copytree(source, bundle)
+            for field, value, error in (
+                ("stamp_text", "open_pdks different-revision", "mixed executed provenance"),
+                ("runner_models_lib_sha256", "9" * 64, "mixed executed provenance"),
+                ("stamp_scope", "client", "missing executed worker PDK stamp"),
+                ("runner_models_lib_sha256", None, "missing or invalid runner model library digest"),
+            ):
+                with self.subTest(field=field, value=value):
+                    report = json.loads(original)
+                    remote = report["environment"]["remote"]
+                    fields = remote["worker_environment"]["pdk"] if field.startswith("stamp_") else remote
+                    fields[field] = value
+                    (bundle / filename).write_bytes(gzip.compress(json.dumps(report).encode()))
+                    with self.assertRaisesRegex(self.fj.RD.ReductionError, f"{slot}: {error}"):
+                        self.fj.check_record(self.RECORD, corners_dir=bundle)
+
     def test_independent_jitter_has_unit_floor_subtracted_ratio(self):
         rng = random.Random(1)
         times = [0.0]
@@ -1222,6 +1361,41 @@ class FleetJitterReduction(unittest.TestCase):
         rows = self.fj.long_pair(times, flat)["lags"]
         self.assertAlmostEqual(rows["1"]["floor_subtracted_ratio"], 1.0, places=9)
         self.assertAlmostEqual(rows["8"]["floor_subtracted_ratio"], 1.0, delta=0.15)
+
+    def test_conclusion_says_where_each_20us_ratio_sits(self):
+        result = self.reduce_synthetic()
+        flat = [i * 4e-9 for i in range(6001)]
+        rng = random.Random(7)
+        alternating = [i * 4e-9 + 2e-12 * (-1) ** i + rng.gauss(0, 1e-13) for i in range(6001)]
+        drifting = [i * 4e-9 + 1e-19 * i * i for i in range(6001)]
+        result["vehicles"]["ctrl5-ss"]["long"] = self.fj.long_pair(alternating, flat)
+        result["vehicles"]["ctrl5-tt"]["long"] = self.fj.long_pair(drifting, flat)
+        result["vehicles"]["ring3-ss"]["long"] = None
+        body = self.fj.render(result)
+        self.assertRegex(body, r"ctrl5-ss 0\.00\d; ctrl5-tt \d{3}\.\d{3}; ring3-ss not measured\. "
+                              r"It is below 1 in 1 of the 2 measured vehicles; below 1 means")
+        for row in result["vehicles"].values():
+            row["long"] = None
+        body = self.fj.render(result)
+        self.assertIn("ring3-ss not measured. Each value comes", body)
+
+    def test_conclusion_excludes_unresolved_20us_ratios(self):
+        result = self.reduce_synthetic()
+        flat = [i * 4e-9 for i in range(6001)]
+        alternating = [t + 2e-12 * (-1) ** i for i, t in enumerate(flat)]
+        unresolved = self.fj.long_pair(alternating, alternating)
+        vehicles = result["vehicles"]
+        vehicles["ctrl5-ss"]["long"] = None
+        vehicles["ctrl5-tt"]["long"] = unresolved
+        vehicles["ring3-ss"]["long"] = self.fj.long_pair(alternating, flat)
+        body = self.fj.render(result)
+        self.assertIn("ctrl5-tt unresolved", body)
+        self.assertIn("The one resolved ratio is below 1", body)
+
+        vehicles["ring3-ss"]["long"] = unresolved
+        body = self.fj.render(result)
+        self.assertIn("ctrl5-tt unresolved; ring3-ss unresolved", body)
+        self.assertNotIn("below 1", body)
 
 
 if __name__ == "__main__":

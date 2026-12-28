@@ -379,19 +379,19 @@
     },
     "1.digital": {
       "file": "signoff/attest/1.digital.json",
-      "content_hash": "sha256:125b123ddedab6a1ab73abb796dc50c96077561f3a3dffefd95bd1e37d8d42da"
+      "content_hash": "sha256:304e8c5f1fbde2c03eac307c5368b5ece381716a88c72d0598bacc859f378418"
     },
     "2.analog": {
       "file": "signoff/attest/2.analog.json",
-      "content_hash": "sha256:d3323c4231ff496a79a28847090acc3a4fdaf2e2dde4c4c4ac201df6c69c9bb7"
+      "content_hash": "sha256:fd4577ab81a2827bbc4fcca968abd247bd82a48d2e4678db0594da508f137328"
     },
     "2.digital": {
       "file": "signoff/attest/2.digital.json",
-      "content_hash": "sha256:9aeec1b8a2604e07f0c7d6c54c649e1cc4b8f50f66a0add53f2a12fbd4f3bfd0"
+      "content_hash": "sha256:923f0e47b79c94f43baa9fda6e0e0514cd61769cf28976a04901ae53c4476713"
     },
     "10": {
       "file": "signoff/attest/10.json",
-      "content_hash": "sha256:4870ead756301b3b95ef72ec69df848541a3418b2e0c28f847ee66e0157e422a"
+      "content_hash": "sha256:757fdbda8bf532fbdaafe35800831d128c7e72507293fc6b9e8c6a4e64e85de3"
     },
     "8.analog": {
       "file": "signoff/characterization-envelope.json"

@@ -117,12 +117,24 @@ class Registry(unittest.TestCase):
         rec_path = REPO_ROOT / pins["input_netlist_synthesis_record"]
         rec = json.loads(rec_path.read_text())
         self.assertEqual(pins["input_netlist_klt_content_hash"], "sha256:" + rec["rtl_sha256"],
-                         "the pin is the RTL the synthesis consumed (the current two-word RTL)")
+                         "the pin is the RTL the synthesis consumed (the two-word RTL that was routed)")
         constrained = [c for c in rec["configs"] if c["label"] == "50khz-constrained"]
         self.assertEqual(pins["input_netlist_sha256"], "sha256:" + constrained[0]["netlist_sha256"])
         self.assertEqual(pins["input_rtl_sha256"], "sha256:" + rec["rtl_sha256"])
-        self.assertEqual(digest((REPO_ROOT / "digital" / "rtl" / "trng_digital.v").read_bytes()),
-                         rec["rtl_sha256"].split(":")[-1], "the pinned RTL is the committed RTL")
+        # ... and the RTL the committed route was routed from
+        pnr = dt.latest_pnr_record(REPO_ROOT / "sim" / "digital-pnr" / "records",
+                                   dt.target("depth2").layout_path.relative_to(REPO_ROOT).as_posix())
+        self.assertEqual(pins["input_rtl_sha256"], pnr["input_hashes"]["rtl"])
+        # The committed RTL carries the #909 stream-pop fix, which has not been
+        # routed: it differs from the pinned one until the depth-2 route is
+        # repeated, and this is where that repetition restores the equality.
+        committed = digest((REPO_ROOT / "digital" / "rtl" / "trng_digital.v").read_bytes())
+        self.assertNotEqual(committed, rec["rtl_sha256"].split(":")[-1],
+                            "the committed RTL is the routed one again: drop this guard")
+        self.assertNotEqual(rec["rtl_sha256"].split(":")[-1],
+                            "a29632d4b325dcf110f983dc25c26eac956d67984b5b6b21977e16e7e35a6e76",
+                            "the #909 RTL is the pinned route input: restore "
+                            "committed == pinned and drop this guard")
         # the pinned netlist is artifact-stored: restored locally, never tracked
         req = json.loads(dt.target("depth2").request_path.read_text())
         netlist = (dt.target("depth2").request_path.parent / req["netlist"]).resolve()

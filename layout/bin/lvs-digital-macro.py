@@ -42,7 +42,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import sys
 import tempfile
 from functools import partial
@@ -52,7 +51,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "layout" / "bin"))
 sys.path.insert(0, str(ROOT / "sim" / "bin"))
 from _hashing import sha256_file  # noqa: E402
-from _klt_common import BuildError, klt_version, pdk_find, pdk_root_of, run_klt_rc, write_json  # noqa: E402
+from _klt_common import BuildError, klt_env, klt_version, pdk_root, run_klt_rc, write_json  # noqa: E402
 from evidence_paths import sanitize_paths  # noqa: E402
 from verify_whole_lib import parse_subckts, strip_substrate_pins  # noqa: E402
 
@@ -134,12 +133,10 @@ def main(argv=None) -> int:
               "(the committed netlist is not the committed extraction's output)", file=sys.stderr)
         return 2
 
-    # Same PDK resolution as the P&R harness: pin the variant into $PDK and,
-    # when the caller named no root, the install klt finds into $PDK_ROOT.
-    env = {**os.environ, "PDK": PDK}
-    if not env.get("PDK_ROOT"):
-        env["PDK_ROOT"] = pdk_root_of(pdk_find(PDK, env=env, klt=args.klt, cwd=ROOT),
-                                      pdk=PDK, klt=args.klt)
+    # The shared environment and root lookup: $PDK pinned to the variant, a
+    # nonempty $PDK_ROOT honoured, otherwise the install klt finds into $PDK_ROOT.
+    env = klt_env()
+    env["PDK_ROOT"] = pdk_root(PDK, env=env, klt=args.klt, cwd=ROOT)
 
     stripped, facts = strip_substrate_pins(native_text, TOP)
     first, rest = stripped.split("\n", 1)

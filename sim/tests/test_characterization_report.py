@@ -20,6 +20,15 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "sim" / "bin"))
 import characterization_report as cr  # noqa: E402
 
+# The #1003-only mapping predates the #1002 trip-edge change.
+PRE_1002_RTL_SHA256 = "sha256:a8d35a21691c8074705dad9c9def68a224771878eee638d944f601d31beb07f6"
+
+
+def committed_rtl_sha256() -> str:
+    return "sha256:" + hashlib.sha256(
+        (REPO / "digital" / "rtl" / "trng_digital.v").read_bytes()).hexdigest()
+
+
 SPEC = """# x
 
 ## Target specification (DRAFT)
@@ -243,14 +252,14 @@ class Committed(unittest.TestCase):
         self.assertTrue(all("#221" in e["check"] for e in health["evidence"][:2]))
 
     def test_interface_row_grades_the_two_word_route_from_its_own_record(self):
-        # The routed check rests on the two-word route's record (#702). The
-        # four-word record is history: it mismatches the two-word model (#701)
-        # and is never read. The row stays unmet on the #909 receiver entries.
+        # The routed check rests on the committed route's replay against the
+        # current oracle. The #909 receiver entries are met; the row stays
+        # unmet on the route, which predates the corrected RTL.
         rep = cr.build_report(REPO)
         row = next(r for r in rep["rows"] if r["parameter"] == "Interface")
         self.assertEqual(row["verdict"], "unmet")
         receiver = [e for e in row["evidence"] if e["record_path"] == cr.STREAM_RECEIVER]
-        self.assertEqual([e["verdict"] for e in receiver], ["unmet"] * 6)
+        self.assertEqual([e["verdict"] for e in receiver], ["met"] * 6)
         paths_measured = json.loads((REPO / cr.STREAM_RECEIVER).read_text())["paths"]
         for path in ("raw", "conditioned"):
             measured = paths_measured[path]
@@ -273,30 +282,61 @@ class Committed(unittest.TestCase):
         paths = [e["record_path"] for e in row["evidence"]]
         self.assertNotIn(
             "sim/digital-functional-verification/records/20261009-120511-d9f51a4.json", paths)
-        routed = next(e for e in row["evidence"] if "functional-verification" in e["record_path"])
-        self.assertEqual((routed["record_path"], routed["verdict"]), (cr.FV_ROUTED, "met"))
-        record = json.loads((REPO / cr.FV_ROUTED).read_text())
-        # the record is the two-word macro's: bound by hash to the committed netlist
-        self.assertEqual(record["target"]["fifo_depth_words"], 2)
-        self.assertTrue(record["verdict"]["routed_gate_baseline"])
+        self.assertNotIn(
+            "sim/digital-functional-verification/records/20261224-050913-a73c991c.json", paths)
+        unmet = [e for e in row["evidence"] if e["verdict"] == "unmet"]
+        self.assertEqual([e["record_path"] for e in unmet], [cr.ROUTED_REPLAY])
+        record = json.loads((REPO / cr.ROUTED_REPLAY).read_text())
+        self.assertEqual(record["target"], "depth2")
+        self.assertEqual(record["macro_dir"], "layout/trng_digital_depth2")
         routed_v = REPO / "layout/trng_digital_depth2/trng_digital.routed.v"
-        self.assertEqual(record["input_hashes"]["layout/trng_digital_depth2/trng_digital.routed.v"],
+        self.assertEqual(record["routed_sha256"],
                          "sha256:" + hashlib.sha256(routed_v.read_bytes()).hexdigest())
+        self.assertEqual(record["committed_rtl_sha256"], committed_rtl_sha256())
+        self.assertTrue(record["length_ok"])
+        self.assertEqual((record["mismatches"], record["cycles"]), (123, 12025))
 
-    def test_interface_uses_corrected_rtl_and_both_mappings(self):
+    def test_historical_equivalence_and_both_mappings(self):
         entries = cr.EVIDENCE["Interface"]
-        replay = json.loads((REPO / entries[0]["record"]).read_text())
-        # SHA-256 of digital/rtl/trng_digital.v at the recorded revision
-        # (git show 5587b2ac:digital/rtl/trng_digital.v | sha256sum).
-        # Keep this check usable in CI's shallow checkout.
-        self.assertEqual((replay.get("repo_sha"), replay.get("rtl_sha256")), (
-            "5587b2ac", "eb37fb2dd5540f28467812ebb089d9a5640ff6afe79c36b6269c4fd18d59a66e"))
-        self.assertEqual(entries[1]["record"], entries[0]["record"])
-        self.assertEqual({c["label"] for c in replay["configs"]}, {"unconstrained", "50khz-constrained"})
-        for config in replay["configs"]:
-            self.assertEqual(config["equivalence"], "equivalent")
-            self.assertEqual(config["gate_cosim"]["cycles"], replay["rtl_cosim"]["cycles"])
-        self.assertEqual(replay["rtl_cosim"]["cycles"], 4239)
+        equiv = json.loads((REPO / entries[0]["record"]).read_text())
+        self.assertEqual((equiv["cycles"], equiv["mismatches"]), (10657, 0))
+        self.assertEqual(len(equiv["phases"]), 16)
+        self.assertEqual(entries[2]["record"], cr.ROUTED_REPLAY)
+        synthesis = json.loads((REPO / entries[1]["record"]).read_text())
+        self.assertEqual({c["label"] for c in synthesis["configs"]},
+                         {"unconstrained", "50khz-constrained"})
+        for config in synthesis["configs"]:
+            self.assertEqual(config["equivalence"]["status"], "equivalent")
+            self.assertEqual(config["gate_cosim"]["cycles"], equiv["cycles"])
+            self.assertEqual(config["gate_cosim"]["mismatches"], 0)
+            self.assertEqual(config["netlist_content_hash_input"], PRE_1002_RTL_SHA256)
+        # Keep the historical standby inventory tied to its own synthesis artifact.
+        standby = REPO / "sim/ro-array-idle-leakage/records/20261227-195433-20240afe.json"
+        digital = json.loads(standby.read_text())["digital"]
+        self.assertEqual(digital["synthesis_record"], cr.SYNTHESIS)
+        constrained = next(c for c in synthesis["configs"] if c["clock_period_ns"] == 20_000)
+        self.assertEqual(f"sha256:{digital['rtl_sha256']}", constrained["netlist_content_hash_input"])
+        self.assertEqual(digital["instance_count"], constrained["instance_count"])
+        self.assertEqual(sum(digital["instance_counts_by_type"].values()), constrained["instance_count"])
+        manifest = json.loads((REPO / synthesis["artifact_manifest"]).read_text())
+        netlist = next(e for e in manifest["entries"]
+                       if e["name"].endswith(f"/{constrained['label']}-trng_digital_synth.v"))
+        self.assertEqual(digital["netlist_sha256"], netlist["sha256"])
+
+    def test_interface_presents_pre_1002_mappings_as_historical(self):
+        # the mappings' zero mismatches are valid for the RTL they were made
+        # from only; the committed report must not read as current conformance
+        self.assertNotEqual(committed_rtl_sha256(), PRE_1002_RTL_SHA256,
+                            "the committed RTL is the mapped one again: drop the "
+                            "historical qualification and this test")
+        report = (REPO / "signoff/characterization-report.md").read_text()
+        section = report.split("### Interface:")[1].split("\n### ")[0]
+        self.assertIn("historical #1003 mappings", section)
+        self.assertIn("pre-#1002 suite", section)
+        self.assertIn("Publication of the expanded #1002 suite is pending", section)
+        self.assertIn("current #1002 and #1003 model", section)
+        summary = " ".join((REPO / "signoff/README.md").read_text().split())
+        self.assertIn("publication of the expanded #1002 suite is pending", summary)
 
     def test_interface_requires_raw_access_and_conditioned_suppression(self):
         entries = [e for e in cr.EVIDENCE["Interface"] if e["field"].startswith("health_trip_reads.")]
@@ -312,28 +352,77 @@ class Committed(unittest.TestCase):
                 grades = [cr.evaluate(root, e)["verdict"] for e in entries]
                 self.assertEqual(grades.count("unmet"), 1)
 
-    def test_power_row_declared_not_measured(self):
-        # DR-0018 idle envelope is evidenced (met on the committed record);
-        # whole-block active power has no record yet (#308), so the row
-        # stays `not measured` (precedence keeps it from being met).
-        rep = cr.build_report(REPO)
-        power = next(r for r in rep["rows"] if r["parameter"] == "Power")
-        self.assertEqual(power["verdict"], "not measured")
-        self.assertEqual(len(power["evidence"]), 2)
-        idle, active = power["evidence"]
+    def test_power_row_traces_only_qualified_measurements(self):
+        row = next(r for r in cr.build_report(REPO)["rows"] if r["parameter"] == "Power")
+        idle, active = row["evidence"]
         self.assertEqual(idle["verdict"], "met")
-        self.assertEqual(idle["record_id"], "20261203-170822-4eb71307")
-        self.assertEqual(active["verdict"], "not measured")
-        self.assertIsNone(active["record_id"])
-        self.assertIn("#308", active["check"])
-        # the declared active record path must not exist: an absent record
-        # renders `not measured`; pointing at the existing whole-block
-        # record would render `unmet` instead
-        self.assertFalse((REPO / active["record_path"]).exists())
-        # pvt_labels must read the record's `process` key: 27 corners
-        # (3 process x 3 temp x 3 vdd), each process-prefixed
+        self.assertEqual(idle["record_id"], Path(idle["record_path"]).stem)
         self.assertEqual(len(idle["pvt"]), 27)
         self.assertIn("ff 125C 1.98V", idle["pvt"])
+        self.assertEqual(active["record_id"], Path(active["record_path"]).stem)
+        self.assertIn("#308", active["check"])
+        rec = json.loads((REPO / active["record_path"]).read_text())
+        a = rec["reduction"]["active_power"]
+        self.assertEqual(active["verdict"], a["verdict"])
+        self.assertEqual(row["verdict"], active["verdict"])
+        self.assertEqual(len(active["pvt"]), len(a["points"]))
+        self.assertEqual(rec["supersedes"], "20261227-234106-dbe00906")
+
+    def test_active_power_needs_full_period_all_corners_and_digital_terms(self):
+        entry = cr.EVIDENCE["Power"][1]
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            path = root / entry["record"]
+            path.parent.mkdir(parents=True)
+            def check(points, verdict):
+                path.write_text(json.dumps({"reduction": {"active_power": {
+                    "worst_measured_uw": 400, "points": points}}}))
+                self.assertEqual(cr.evaluate(root, entry)["verdict"], verdict)
+            points = []
+            for process, temp, voltage in cr.active_power.matrix_points():
+                points.append({"process": process, "temp_c": temp, "vdd_v": voltage,
+                               "clock_period_ns": 20_000, "window_ns": [320, 20320],
+                               "reset_released": True, "rings_on": True,
+                               "delivered_cycle_a": dict.fromkeys(cr.active_power.SUPPLIES, 30e-6),
+                               "measured_digital_leakage_uw": 5, "measured_digital_switching_uw": 10})
+            check([], "not measured")
+            check([points[0]], "not measured")
+            check([points[0]] * 12, "not measured")
+            check(points, "not measured")
+            check([p | {"measured_digital_leakage_uw": 0, "measured_digital_switching_uw": 0}
+                   for p in points], "not measured")
+            check([p | {"measured_digital_switching_uw": None} for p in points], "not measured")
+            high = points[0] | {"delivered_cycle_a": dict.fromkeys(cr.active_power.SUPPLIES, 100e-6),
+                                "measured_digital_switching_uw": None}
+            check([high], "unmet")
+            for bad in ({"clock_period_ns": 100}, {"reset_released": False}, {"rings_on": False},
+                        {"window_ns": [50, 250]}, {"delivered_cycle_a": {}}):
+                check([high | bad], "not measured")
+            # The old 499.9 uW W1 + 0.2985 uW clock estimate has no full cycle.
+            check([{"ts20us": {"measured_total_uw": 500.1985}, "p_w1_w": 499.9e-6}], "not measured")
+            at_limit = points[0] | {"delivered_cycle_a": dict.fromkeys(cr.active_power.SUPPLIES, 0.0),
+                                    "measured_digital_leakage_uw": None, "measured_digital_switching_uw": 500}
+            check([at_limit], "not measured")
+            check([at_limit | {"measured_digital_switching_uw": 499.9}], "not measured")
+            rail = 500 / (1e6 * at_limit["vdd_v"])
+            analog_limit = dict.fromkeys(cr.active_power.SUPPLIES, 0.0) | {"vdd": rail}
+            check([at_limit | {"delivered_cycle_a": analog_limit}], "unmet")
+
+    def test_idle_power_uses_current_constrained_mapping(self):
+        idle, _ = cr.EVIDENCE["Power"]
+        standby = json.loads((REPO / idle["record"]).read_text())
+        digital = standby["digital"]
+        self.assertEqual(f"sha256:{digital['rtl_sha256']}", committed_rtl_sha256())
+        self.assertEqual(digital["synthesis_request"],
+                         "digital/flow/constrained-50khz/synthesize-trng-digital-50khz.json")
+        self.assertEqual(digital["instance_count"], 1753)
+        self.assertEqual(sum(digital["instance_counts_by_type"].values()), digital["instance_count"])
+        self.assertEqual(digital["netlist_sha256"],
+                         "d54c01857f997c57bb93f5a07ec4b7c1ea2edf72dadc2213ea039c835f003177")
+        analog = (REPO / idle["record"]).with_name(standby["analog_record"] + ".json")
+        self.assertEqual(hashlib.sha256(analog.read_bytes()).hexdigest(),
+                         standby["analog_record_sha256"])
+        self.assertEqual(len(digital["liberty_sha256"]), 16)
 
     def test_strict_targets_graded_strictly(self):
         # issue #538: a strict README target must not be graded with an

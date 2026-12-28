@@ -1,0 +1,10 @@
+{
+ "config": "ring3",
+ "process": "ss",
+ "temp_c": -40,
+ "vdd_v": 1.62,
+ "seed_card": 2,
+ "noise_on": true,
+ "settle": "20n",
+ "stop": "160n"
+}

@@ -47,6 +47,11 @@ leakage extrapolated from the 100 °C view. The four-word figures above
 document the basis of the operator's 200 µW target.
 [Two-word standby record](../../sim/ro-array-idle-leakage/records/20261203-170822-4eb71307.md)
 
+The #909 stream-pop repair adds 26 cells to that mapping. Re-summed the same
+way, the two figures become **30.43 µW** and **85.31 µW**; the analog term is
+unchanged and the 200 µW envelope still holds in simulation.
+[Standby record after #909](../../sim/ro-array-idle-leakage/records/20261225-184528-b70da6f1.md)
+
 Published silicon figures cover different operating modes. TI gives a typical
 35.6 µA increment for its CC2652R TRNG with the clock enabled and the module
 idle (106.8 µW at 3.0 V and 25 °C). Microchip gives 30 nA typical for the
