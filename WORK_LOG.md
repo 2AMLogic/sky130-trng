@@ -9,8 +9,24 @@ Chronological record of recently merged pull requests and closed issues.
 
 ## Entries
 
+### 2026-12-28
+
+- **PR #1016**: Place estimated per-instance digital loads in the whole-block static IR and solve the full stack (Part of #308)
+- **PR #1015**: Measure whole-block active power over full Ts = 20 µs periods on the batch fleet (#308)
+- **PR #1014**: Upload the checked tier report from its render directory
+- **PR #1013**: Remove the fixed-string milestone dispatch test
+- **PR #1007**: sim(whole-block): characterize measured supply loads and static IR/EM (#308)
+- **Issue #906** (closed): Fleet roll-up under-grades the tracked attest rows: envelope-internal repo-relative paths do not resolve from the reader's cwd
+- **Issue #308** (closed): Whole-block static IR and digital dynamic power: replace assumed loads with measured per-supply currents (follow-up of #174)
+- **Issue #1011** (closed): Upload the checked tier report from its render directory
+- **Issue #1012** (closed): Remove the fixed-string milestone dispatch test
+
 ### 2026-12-27
 
+- **PR #1010**: refactor(layout): share klt_env and pdk_root in the digital LVS producer and whole-block verifier
+- **PR #772**: fix(sim): print the observed RTL-cosim outcome, not a fixed equivalence claim
+- **Issue #1006** (closed): Use the shared PDK environment and root lookup in layout verification
+- **Issue #767** (closed): Remove the unconditional equivalence claim from RTL-cosim reports
 - **PR #1004**: fix(digital): keep a health flag raised on the edge of an ALARM clear (#1003)
 - **PR #1005**: fix(digital): no conditioned stream transfer on the edge that trips a health test
 - **Issue #1003** (closed): ALARM write-1-to-clear on the edge that trips a health test erases that failure
@@ -637,8 +653,4 @@ Chronological record of recently merged pull requests and closed issues.
 - **PR #393**: docs(sim): record fleet probe of bin-fixed whole-block netlist (past parse, timeout in analysis)
 - **Issue #386** (closed): Flat netlist fails ngspice model binning (sky130_fd_pr__nfet_01v8 L=0.15 W=0.36): blocks #307
 - **PR #391**: feat(sim): all-cards bin-coverage scan for whole-block netlist with pre-fix control
-
-### 2026-10-29
-
-- **PR #389**: fix(sim): map sub-0.42um nFETs to special_nfet_01v8 in whole-block netlist
 
