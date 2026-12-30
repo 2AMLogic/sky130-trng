@@ -13,13 +13,15 @@ The single record is under `records/`. Read it first.
 
 `requests/control.json` is the committed request with the netlist path rebased.
 The other requests add only `constraints.max_transition_ns` and/or
-`max_capacitance_pf` (ns, pF). Each request goes through the unchanged
-`sim/digital-pnr/harness/pnr-and-verify.py` chain (P&R, klt DRC, cell-level
-LVS, 16-corner setup/hold, routed-netlist cosim, 4 negative controls), then:
+`max_capacitance_pf` (ns, pF). For each request, `bin/run-study.sh` calls
+`sim/digital-pnr/harness/pnr-and-verify.py` once. The harness runs P&R, klt
+DRC, cell-level LVS, 16-corner setup/hold, routed-netlist cosim, four negative
+controls and the final-route electrical audit. The runner logs the
+`pnr-verify` exit code before starting the next request.
 
 | script | role |
 |---|---|
-| `analysis/final_route_audit.py` | fresh OpenSTA session per Liberty corner over the archived routed DEF + post-route SPEF; `report_check_types -max_slew/-max_capacitance -violators`. klt has no such check (klayout-tools#3005). A corner whose session fails or whose sensitivity probe sees no pins is `unsupported`, never zero. |
+| `analysis/final_route_audit.py` | The harness calls `audit()` on the routed DEF and extracted SPEF. Each Liberty corner gets an OpenSTA session for `report_check_types -max_slew/-max_capacitance -violators` (klayout-tools#3005). A failed session or a sensitivity probe that sees no pins marks the corner `unsupported`. The standalone CLI can recheck a copy of an archived run. |
 | `analysis/summarise_run.py` | per-run summary: estimate (parsed per pin from the retained engine logs, cross-checked to the klt response counts) vs final route vs cost |
 | `analysis/derive_limits.py` | derives the tt-deck slew budget from the Liberty limits and the routed slew ratios; prints the per-cell capacitance limit table |
 | `analysis/diagnose.py` | groups violating pins by net, driver and fanout |
@@ -46,6 +48,13 @@ python3 sim/digital-electrical-repair/analysis/diagnose.py       --run-dir sim/d
 Runs are append-only evidence; the record cites them. `runs/20261010-control`,
 `runs/20261010-cand1` (`slew0531`, `slew0531-cap034`) and `runs/20261010-cand2`
 (`slew0700`, a deliberately too-loose budget, kept as a failed attempt).
+
+In new runs, `electrical-audit.json` records SHA-256 hashes of the plain DEF
+and SPEF read by the harness. From the point's output directory, compare
+`gzip -dc trng_digital.def.gz | sha256sum` with `input_hashes.routed_def`
+and `gzip -dc trng_digital_route.spef.gz | sha256sum` with
+`input_hashes.post_route_spef`. The standalone archive audit hashes the DEF
+and SPEF gzip files as stored.
 
 ## Routine P&R now gates on this audit (issue #250)
 

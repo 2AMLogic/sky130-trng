@@ -19,16 +19,21 @@ under `records/` first.
 - `requests/rep55-slew0524.json`: the budget `derive_limits.py` gives for the
   55 % floorplan (0.524 ns). Kept but **not run**, because 0.531 ns already
   passed everything at 55 %.
-- `bin/run-study.sh`: sequential P&R + verification chain
-  (`sim/digital-pnr/harness/pnr-and-verify.py`) then
-  `sim/digital-electrical-repair/analysis/final_route_audit.py`.
+- `bin/run-study.sh` runs each request through the shared P&R harness in
+  sequence. The harness audits the plain routed DEF and extracted SPEF once
+  per point. Its `pnr-verify` exit code includes the electrical verdict.
+  Verify the new audit hashes against the decompressed archives as described
+  in the [electrical-repair study](../digital-electrical-repair/README.md#reproduce).
 - `analysis/repaired_compaction.py`: arithmetic and reduction, mints the record.
   It reuses the #226 area model and the #236 reduction.
 - `runs/<id>/limit-derivations/`: `derive_limits.py` output per #226 unrepaired
   floorplan (40: 0.531, 55: 0.524, 65: 0.533 ns with 10 % margin).
 - `runs/<id>/unrepaired-util{55,65}/`: audit inputs copied from the #226 runs
   plus the final-route audit of that unrepaired geometry (the #226 run
-  directories are unchanged).
+  directories are unchanged). For an explicit recheck, pass a copy of that
+  point as `--run-dir` to `python3 sim/digital-electrical-repair/analysis/final_route_audit.py`.
+  Set `--request` to the matching `util55.json` or `util65.json` under
+  `sim/digital-floorplan-compaction/requests/`.
 
 ## Evidence notes
 
