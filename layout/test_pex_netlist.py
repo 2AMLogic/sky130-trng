@@ -67,8 +67,8 @@ calls (``rewrite_cell`` and friends) are ``layout/bin/_pex_rewrite.py``
 point. The last group is the library seam itself: it pins that the library
 imports nothing but the stdlib plus ``BuildError`` and ``REPO_ROOT`` from
 ``_klt_common`` (no ``klayout``, no ``klt`` driver, no ``subprocess`` of
-its own), and that ``pex-netlist.py`` re-exports each of its public
-functions as the *same object* -- a copied-back fork would pass every
+its own), and that ``pex-netlist.py`` imports exactly the four functions it
+calls, each as the *same object* -- a copied-back fork would pass every
 behavioural check above and still drift. The one remaining loader in this
 file loads the entry point for exactly that identity check and nothing
 else.
@@ -1031,10 +1031,9 @@ def check_pex_netlist_refuses_a_stale_alias_table() -> None:
 # the library seam (issue #834)
 # --------------------------------------------------------------------------
 
-#: The contracted pure surface of ``pex_netlist_lib`` (issue #834): the six
-#: public functions ``pex-netlist.py`` re-exports, next to ``CHECK_FIELDS``.
-#: A function added to the library but not re-exported by the entry point,
-#: or not listed here, fails the seam check.
+#: The contracted pure surface of ``pex_netlist_lib`` (issue #834): its six
+#: public functions. A function added to the library but not listed here
+#: fails the seam check.
 _LIB_SURFACE = (
     "anonymous_base",
     "canonical_parasitics",
@@ -1043,6 +1042,15 @@ _LIB_SURFACE = (
     "library_header",
     "wrapper_lines",
 )
+
+#: What ``pex-netlist.py`` takes from the library: the functions its driver
+#: calls, not a mirror of the whole surface (issue #1017).
+_ENTRY_TAKES = {
+    "compare_report",
+    "descriptor_path",
+    "library_header",
+    "wrapper_lines",
+}
 
 #: Every import root the pure library may have: the stdlib ``re``/``Path``
 #: work plus ``BuildError`` and ``REPO_ROOT`` from ``_klt_common`` -- never
@@ -1059,8 +1067,8 @@ def check_pex_netlist_library_seam() -> None:
     library ``pex_netlist_lib.py``. The shared seam check pins its import
     list (stdlib plus ``BuildError`` and ``REPO_ROOT`` -- only -- never the
     ``run_klt`` driver), that it imports with ``klayout`` and ``klt``
-    refused, its contracted public surface, that ``pex-netlist.py``
-    re-exports each public function as the *same object* (a copied-back
+    refused, its contracted public surface, that each function
+    ``pex-netlist.py`` calls is the *same object* there (a copied-back
     fork would pass every behavioural check above and still drift), and
     that the refusal is live. What is specific to this seam: one
     ``BuildError`` class must serve entry point, library, rewrite helpers
@@ -1079,14 +1087,16 @@ def check_pex_netlist_library_seam() -> None:
         refused=_KLT_ONLY_IMPORTS,
         refusal_target=str(_ENTRY_POINT),
         refusal_names=(pex.__name__,),
+        reexported=_ENTRY_TAKES,
     )
-    _check("CHECK_FIELDS on pex-netlist.py is the same object from pex_netlist_lib",
-           getattr(entry, "CHECK_FIELDS", None) is pex.CHECK_FIELDS)
     _check("one BuildError class serves entry point, library, rewrite helpers and _klt_common",
            entry.BuildError is pex.BuildError is rw.BuildError is BuildError)
     _check("pex-netlist.py's REPO_ROOT is _klt_common's, not a second computation of it",
            entry.REPO_ROOT is REPO_ROOT)
     _, taken = imports_of(_ENTRY_POINT)
+    _check("pex-netlist.py takes only the functions it calls from pex_netlist_lib",
+           taken.get("pex_netlist_lib") == _ENTRY_TAKES,
+           sorted(taken.get("pex_netlist_lib", set())))
     _check("pex-netlist.py takes only rewrite_cell from _pex_rewrite (the #638 re-exports are gone)",
            taken.get("_pex_rewrite") == {"rewrite_cell"}, sorted(taken.get("_pex_rewrite", set())))
 
