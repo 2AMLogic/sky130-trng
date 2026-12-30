@@ -12,9 +12,8 @@ The PDK-free, ``klt``-free half of this script (``canonical_parasitics`` and
 ``anonymous_base`` -- the structural rewrite of the extractor's own net
 numbering ``--check`` compares through, issue #93 -- plus ``wrapper_lines``,
 ``library_header``, ``descriptor_path`` and ``compare_report``) lives in
-``layout/bin/pex_netlist_lib.py`` (issue #834), imported by name and
-re-exported so this module's surface is unchanged -- the same seam
-``compose-cell.py`` uses with ``compose_cell_lib.py``. This file keeps the
+``layout/bin/pex_netlist_lib.py`` (issue #834). This file imports by name only
+the four of those it calls (issue #1017) and keeps the
 ``klt extract --parasitics`` driver.
 
 Usage
@@ -138,8 +137,8 @@ netlist text"). Measured here on 2026-09-07 against the nine
 ``\\$3`` -> ``\\$4`` and permute every net's ``net_id``, with **every** R
 value, C value, coupling value, count, terminal and connection identical.
 
-So :func:`canonical_parasitics` rewrites those two identifiers to a
-*structural* key -- an anonymous net is named after the sorted
+So :func:`pex_netlist_lib.canonical_parasitics` rewrites those two
+identifiers to a *structural* key -- an anonymous net is named after the sorted
 ``<device>.<terminal>`` list it actually attaches to -- on **both** sides
 before the report comparison. A pure renumbering therefore stops being
 reported as verdict drift, while any change to an R, a C, a count, a
@@ -198,9 +197,6 @@ from _klt_common import REPO_ROOT, BuildError, run_klt, write_json  # noqa: E402
 from _pex_aliases import descriptor_disagreements  # noqa: E402
 from _pex_rewrite import rewrite_cell  # noqa: E402
 from pex_netlist_lib import (  # noqa: E402
-    CHECK_FIELDS,
-    anonymous_base,
-    canonical_parasitics,
     compare_report,
     descriptor_path,
     library_header,

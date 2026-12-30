@@ -15,8 +15,9 @@ Nothing here imports ``klayout.db`` and nothing runs ``klt``: the
 ``klt extract --parasitics`` driver (``build_library`` / ``check_library`` /
 ``main``, with ``klt_version_pin``, ``_tool_stamp`` and ``_mirror_dir``)
 stays in the CLI entry point ``layout/bin/pex-netlist.py``, which imports
-this module by name and re-exports ``CHECK_FIELDS`` and the six public
-functions so its callers are unchanged -- the same seam
+this module by name, taking only the four functions it calls
+(``compare_report``, ``descriptor_path``, ``library_header``,
+``wrapper_lines``; issue #1017) -- the same seam
 ``verify_whole_lib.py`` (issue #173, extended by #495),
 ``compose_whole_lib.py`` (issue #775), ``physical_estimates_lib.py``
 (issue #818) and ``compose_cell_lib.py`` (issue #831) already cut.

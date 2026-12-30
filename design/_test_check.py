@@ -197,6 +197,7 @@ class Checker:
         refusal_names: tuple[str, ...],
         from_imports: dict[str, set[str]] | None = None,
         surface_of: Callable[[types.ModuleType], set[str]] = defined_functions,
+        reexported: Collection[str] | None = None,
     ) -> None:
         """Pin the seam between a pure library and its entry point.
 
@@ -204,8 +205,9 @@ class Checker:
         and, per *from_imports* module, exactly the names listed; must import
         in a fresh interpreter with every root in *refused* refused; must
         expose exactly *surface* (measured by *surface_of*); every name in
-        *surface* must be the same object on *reexporter* as on *lib* (a
-        copied-back fork passes every behavioural check and still drifts);
+        *reexported* (default: all of *surface*) must be the same object on
+        *reexporter* as on *lib* (a copied-back fork passes every behavioural
+        check and still drifts);
         and loading *refusal_target* (a module name or ``.py`` path) with
         *refusal_names* refused must fail naming what it was refused.
         """
@@ -222,9 +224,11 @@ class Checker:
         found = surface_of(lib)
         self.check(f"{name}'s public surface is exactly the contracted {len(surface)} names",
                    found == set(surface), sorted(found ^ set(surface)))
-        self.check(f"every contracted name is the same object on {reexporter.__name__} and {name}",
-                   all(getattr(reexporter, n, None) is getattr(lib, n) for n in surface),
-                   sorted(n for n in surface if getattr(reexporter, n, None) is not getattr(lib, n)))
+        shared = surface if reexported is None else reexported
+        which = "contracted" if reexported is None else "re-exported"
+        self.check(f"every {which} name is the same object on {reexporter.__name__} and {name}",
+                   all(getattr(reexporter, n, None) is getattr(lib, n) for n in shared),
+                   sorted(n for n in shared if getattr(reexporter, n, None) is not getattr(lib, n)))
         ctl = import_with_refused(lib_path.parent, refusal_target, refusal_names)
         shown = Path(refusal_target).name if refusal_target.endswith(".py") else refusal_target
         self.check(f"the refusal is live: {shown} does not load "
