@@ -218,7 +218,7 @@ class RunStudySh(unittest.TestCase):
         return sorted((str(p.relative_to(d)), p.is_dir(), p.lstat().st_size, p.lstat().st_mtime_ns)
                       for p in d.rglob("*"))
 
-    def _stubbed_run(self, script, study_rel, rid, name):
+    def _stubbed_run(self, study_rel, names):
         import os
         import shutil
         import subprocess
@@ -229,44 +229,56 @@ class RunStudySh(unittest.TestCase):
             bindir = tmp_root / "bin"
             bindir.mkdir()
             (bindir / "klt").write_text("#!/bin/sh\necho fake-klt 0.0.0-test\n")
+            failed_request = f"{study_rel}/requests/{names[0]}.json"
             (bindir / "python3").write_text(
-                "#!/bin/sh\n"
-                f'printf \'%s\\n\' "$*" >> {log}\n'
-                "exit 0\n")
+                f"#!{sys.executable}\n"
+                "import json, sys\n"
+                f"with open({str(log)!r}, 'a') as calls:\n"
+                "    print(json.dumps(sys.argv[1:]), file=calls)\n"
+                f"sys.exit(1 if {failed_request!r} in sys.argv else 0)\n")
             (bindir / "klt").chmod(0o755)
             (bindir / "python3").chmod(0o755)
             for rel in ("sim/digital-electrical-repair/bin/run-study.sh",
                         "sim/digital-repaired-compaction/bin/run-study.sh"):
                 (tmp_root / rel).parent.mkdir(parents=True)
                 shutil.copy2(ROOT / rel, tmp_root / rel)
+            rid = "wrapper-selftest-658"
             rdir = tmp_root / study_rel / "runs" / rid
+            # A failed retry can leave a previous route's audit inputs in place.
+            old_run = rdir / names[0]
+            old_run.mkdir(parents=True)
+            archived = ROOT / "sim/digital-electrical-repair/runs/20261010-control/control"
+            for artifact in ("pnr-output.json", "trng_digital.def.gz", "trng_digital_route.spef.gz"):
+                shutil.copyfile(archived / artifact, old_run / artifact)
             checkout_rdir = ROOT / study_rel / "runs" / rid
             before = self._tree(checkout_rdir)
             env = {**os.environ, "PATH": f"{bindir}{os.pathsep}{os.environ['PATH']}"}
-            subprocess.run(["bash", str(tmp_root / script), str(bindir / "klt"), rid, name],
+            script = tmp_root / study_rel / "bin/run-study.sh"
+            subprocess.run(["bash", str(script), str(bindir / "klt"), rid, *names],
                            cwd=tmp_root, env=env, check=True, capture_output=True, text=True)
             self.assertEqual(self._tree(checkout_rdir), before,
                              msg=f"stubbed run touched the checkout run dir: {checkout_rdir}")
-            calls = log.read_text().splitlines()
-            out_dir = rdir / name
-            self.assertTrue(any("sim/digital-pnr/harness/pnr-and-verify.py" in c
-                                and f"--request {study_rel}/requests/{name}.json" in c
-                                and f"--out-dir {out_dir}" in c for c in calls),
-                            msg=f"pnr-and-verify not routed via {study_rel}: {calls}")
-            self.assertTrue(any("final_route_audit.py" in c
-                                and f"--request {study_rel}/requests/{name}.json" in c for c in calls),
-                            msg=f"final_route_audit not routed via {study_rel}: {calls}")
-            ec = (rdir / "exit-codes.txt").read_text()
-            self.assertIn(f"{name} pnr-verify exit 0", ec)
-            self.assertIn(f"{name} audit exit 0", ec)
+            calls = [json.loads(line) for line in log.read_text().splitlines()]
+            self.assertEqual(calls, [
+                ["sim/digital-pnr/harness/pnr-and-verify.py", "--klt", str(bindir / "klt"),
+                 "--allow-tool-drift", "--request", f"{study_rel}/requests/{name}.json",
+                 "--out-dir", str(rdir / name)]
+                for name in names
+            ])
+            exits = (rdir / "exit-codes.txt").read_text().splitlines()
+            self.assertEqual(len(exits), len(names))
+            for name, rc, line in zip(names, (1, 0), exits):
+                self.assertRegex(line, rf"^{name} pnr-verify exit {rc} start \S+ end \S+$")
+                self.assertTrue((rdir / name / "stdout.md").is_file())
+                self.assertTrue((rdir / name / "stderr.log").is_file())
+                self.assertFalse((rdir / name / "audit-stdout.log").exists())
+                self.assertFalse((rdir / name / "audit-stderr.log").exists())
 
     def test_wrapper_routes_to_repaired_compaction(self):
-        self._stubbed_run("sim/digital-repaired-compaction/bin/run-study.sh",
-                          "sim/digital-repaired-compaction", "wrapper-selftest-658", "rep40-slew0531")
+        self._stubbed_run("sim/digital-repaired-compaction", ("rep40-slew0531", "rep55-slew0531"))
 
     def test_default_routes_to_electrical_repair(self):
-        self._stubbed_run("sim/digital-electrical-repair/bin/run-study.sh",
-                          "sim/digital-electrical-repair", "wrapper-selftest-658", "slew0531")
+        self._stubbed_run("sim/digital-electrical-repair", ("control", "slew0531"))
 
 
 if __name__ == "__main__":
