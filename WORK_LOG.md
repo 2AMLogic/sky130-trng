@@ -9,6 +9,11 @@ Chronological record of recently merged pull requests and closed issues.
 
 ## Entries
 
+### 2026-12-30
+
+- **PR #1019**: refactor: retire unused PEX CLI re-exports
+- **Issue #1017** (closed): Retire unused PEX CLI re-exports
+
 ### 2026-12-28
 
 - **PR #1016**: Place estimated per-instance digital loads in the whole-block static IR and solve the full stack (Part of #308)
@@ -647,10 +652,4 @@ Chronological record of recently merged pull requests and closed issues.
 
 - **PR #399**: feat: commit klt-minted 1.analog attestation and make netlist-check --check blocking
 - **PR #361**: feat(signoff): wire klt signoff --attest 1 for analog netlist freshness
-
-### 2026-10-30
-
-- **PR #393**: docs(sim): record fleet probe of bin-fixed whole-block netlist (past parse, timeout in analysis)
-- **Issue #386** (closed): Flat netlist fails ngspice model binning (sky130_fd_pr__nfet_01v8 L=0.15 W=0.36): blocks #307
-- **PR #391**: feat(sim): all-cards bin-coverage scan for whole-block netlist with pre-fix control
 
