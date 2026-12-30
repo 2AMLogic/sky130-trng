@@ -2,6 +2,12 @@
 
 Sections moved byte-for-byte from [WORK_LOG.md](../WORK_LOG.md) by `loom-daemon work-docs archive`.
 
+### 2026-10-30
+
+- **PR #393**: docs(sim): record fleet probe of bin-fixed whole-block netlist (past parse, timeout in analysis)
+- **Issue #386** (closed): Flat netlist fails ngspice model binning (sky130_fd_pr__nfet_01v8 L=0.15 W=0.36): blocks #307
+- **PR #391**: feat(sim): all-cards bin-coverage scan for whole-block netlist with pre-fix control
+
 ### 2026-10-29
 
 - **PR #389**: fix(sim): map sub-0.42um nFETs to special_nfet_01v8 in whole-block netlist
