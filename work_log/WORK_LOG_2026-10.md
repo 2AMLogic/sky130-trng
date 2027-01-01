@@ -2,6 +2,11 @@
 
 Sections moved byte-for-byte from [WORK_LOG.md](../WORK_LOG.md) by `loom-daemon work-docs archive`.
 
+### 2026-10-31
+
+- **PR #399**: feat: commit klt-minted 1.analog attestation and make netlist-check --check blocking
+- **PR #361**: feat(signoff): wire klt signoff --attest 1 for analog netlist freshness
+
 ### 2026-10-30
 
 - **PR #393**: docs(sim): record fleet probe of bin-fixed whole-block netlist (past parse, timeout in analysis)
