@@ -23,7 +23,6 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import gzip
-import importlib.util
 import json
 import shutil
 import subprocess
@@ -42,6 +41,7 @@ sys.path.insert(0, str(REPO / "sim/bin"))
 from active_power import COUPLED_MATRIX_RECORD, grade
 from evidence_paths import redact_sim_metadata
 from evidence_record import RESERVED_RECORD_KEYS, mint_record
+from loadmod import load_module
 from pvt_deck_map import deck_row, matrix_points
 from replay_equal import replay_equal
 
@@ -68,13 +68,6 @@ SCENARIOS = {
                                                             "digital": "leakage+switching", "optional": True},
 }
 DIGITAL_FILE = "digital-loads.json"
-
-
-def _load(name: str):
-    spec = importlib.util.spec_from_file_location(name, IR / f"{name}.py")
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
 
 
 def check_scenario(R, table: dict, summary: dict, ir_dir: Path, case: str, stack: str,
@@ -190,12 +183,12 @@ def verify_period_circuits(periods: list, source_record: dict, grid_dir: Path | 
     matrix = source_record["reduction"]
     corners = {(p["process"], p["temperature_c"], p["vdd_v"]): p for p in matrix["points"]}
     grid_hashes = {s["dir"]: s["netlist_sha256"] for s in matrix["sources"]}
-    active = _load("active-period")
+    active = load_module("active-period", IR / "active-period.py")
     with tempfile.TemporaryDirectory() as tmp:
         if grid_dir is None:
             grid_dir = Path(tmp)
             subprocess.run([sys.executable, str(BLOCK / "make-requests.py"), str(grid_dir),
-                            "--set", "grid", "--libs-ref", str(_load("digital-leakage").DEFAULT_LIBS)],
+                            "--set", "grid", "--libs-ref", str(load_module("digital-leakage", IR / "digital-leakage.py").DEFAULT_LIBS)],
                            check=True, stdout=subprocess.DEVNULL)
         for point in periods:
             corner = corners[point["process"], point["temp_c"], point["vdd_v"]]
@@ -417,7 +410,7 @@ def loaded_coverage(summaries: dict) -> str:
 
 def build(record_id: str | None = None, ts: str | None = None, ir_dir: Path = IR,
           grid_dir: Path | None = None) -> dict:
-    R = _load("run-ir")
+    R = load_module("run-ir", IR / "run-ir.py")
     table = json.loads((ir_dir / "measured-currents.json").read_text())
     src = json.loads(SOURCE_RECORD.read_text())
     period_file = ir_dir / "active-period.json"
@@ -435,7 +428,7 @@ def build(record_id: str | None = None, ts: str | None = None, ir_dir: Path = IR
 
     check_current_matrix(R, table, src)
     bridge = json.loads((ir_dir / "bridge-check.json").read_text())
-    _load("bridge-check").check_output_probe(bridge)
+    load_module("bridge-check", IR / "bridge-check.py").check_output_probe(bridge)
     contacts = contact_file(ir_dir)
     islands = json.loads(contacts.read_text())
     if any("mcon_centers_um" not in tie for tie in islands["islands"]):
@@ -448,7 +441,7 @@ def build(record_id: str | None = None, ts: str | None = None, ir_dir: Path = IR
     w2 = summaries["measured-loads.w2"]
     pads = summaries["pads-only.measured"]
     full_pads = summaries["pads-only.full-stack"]
-    _load("island-classify").verify_saved(islands, pads, full_pads, digests)
+    load_module("island-classify", IR / "island-classify.py").verify_saved(islands, pads, full_pads, digests)
     full_loads = summaries.get("measured-loads.full-stack")
     full_digital = {mode: summaries.get(f"measured-loads.digital-{mode}.full-stack") for mode in ("leakage", "leakage-switching")}
     full_coverage = [full_stack_em_note(s) for s in (full_loads, *full_digital.values()) if s is not None]
