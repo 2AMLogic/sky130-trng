@@ -48,7 +48,6 @@ from __future__ import annotations
 
 import argparse
 import collections
-import importlib.util
 import json
 import math
 import os
@@ -64,11 +63,13 @@ sys.path.insert(0, str(REPO / "sim/bin"))
 sys.path.insert(0, str(REPO / "sim/post-layout-whole-block"))
 import pvt_deck_map as pvt
 from _hashing import sha256_file, sha256_text
+from loadmod import load_module
 from pvt_deck_map import DeckMapError
 from replay_equal import replay_equal
 
 DEF = REPO / "layout" / "trng_digital" / "trng_digital.def"
 ROUTED_V = REPO / "layout" / "trng_digital" / "trng_digital.routed.v"
+SWITCHING_PY = Path(__file__).with_name("digital-switching.py")
 SWITCHING_JSON = Path(__file__).resolve().parent / "digital-switching.json"
 GDS = REPO / "layout" / "trng_whole" / "trng_whole.gds"
 IFACE = REPO / "layout" / "trng_whole" / "interface.json"
@@ -85,13 +86,6 @@ MODES = ("leakage", "leakage+switching")
 LEVEL = ("ESTIMATE: per-instance Liberty cell_leakage_power (static, state-independent) and Liberty pin "
          "energy x Icarus gate-level activity at the mapped view, placed at the DEF instance locations; "
          "not a measurement, not transistor level")
-
-
-def _load(name: str, path: Path | None = None):
-    spec = importlib.util.spec_from_file_location(name, path or Path(__file__).with_name(f"{name}.py"))
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
 
 
 # ---------------------------------------------------------------------- DEF parsing
@@ -374,7 +368,7 @@ def validated_load_rows(doc: dict, mode: str) -> list[dict]:
     """Bind the load inventory, placement and current totals to the routed design."""
     def_text, _, comp = placement_inputs()
     def_doc = parse_def(def_text)
-    instances, _ = _load("digital-switching").parse_netlist(ROUTED_V.read_text())
+    instances, _ = load_module("digital-switching", SWITCHING_PY).parse_netlist(ROUTED_V.read_text())
     matched, report = match_instances(def_doc["components"], instances)
     bbox = composed_bbox(def_doc, comp)
     rows = load_rows(doc, mode, bbox)
@@ -503,8 +497,8 @@ def load_correspondence(point: tuple[str, float, float], row: dict, window_ns) -
 
 
 def build(point: tuple[str, float, float], libs_ref: Path, gds: Path = GDS, raw_bit: int = 0) -> dict:
-    switching_mod = _load("digital-switching")
-    leak_mod = _load("liberty_leakage", REPO / "sim/digital-synthesis/harness/liberty_leakage.py")
+    switching_mod = load_module("digital-switching", SWITCHING_PY)
+    leak_mod = load_module("liberty_leakage", REPO / "sim/digital-synthesis/harness/liberty_leakage.py")
     row = pvt.deck_row(*point)
     view = row["liberty_corner"]
     def_text, floorplan, comp = placement_inputs()

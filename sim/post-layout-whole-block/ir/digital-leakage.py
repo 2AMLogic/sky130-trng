@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import argparse
 import collections
-import importlib.util
 import json
 import re
 import sys
@@ -23,9 +22,11 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / "layout" / "bin"))
+sys.path.insert(0, str(REPO / "sim/bin"))
 sys.path.insert(0, str(REPO / "sim/post-layout-whole-block"))
 import pvt_deck_map as pvt
 from _hashing import sha256_file  # noqa: E402
+from loadmod import load_module  # noqa: E402
 ROUTED_V = REPO / "layout" / "trng_digital" / "trng_digital.routed.v"
 DEFAULT_LIBS = Path.home() / ".ciel/sky130A/libs.ref"
 
@@ -36,9 +37,7 @@ def instance_counts(text: str) -> collections.Counter:
 
 
 def leakage_by_view(counts: collections.Counter, libs_ref: Path) -> dict:
-    spec = importlib.util.spec_from_file_location("liberty_leakage", REPO / "sim/digital-synthesis/harness/liberty_leakage.py")
-    ll = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(ll)
+    ll = load_module("liberty_leakage", REPO / "sim/digital-synthesis/harness/liberty_leakage.py")
     out = {}
     for deck, pin in pvt.DECK_SHA256.items():
         p = libs_ref / pvt.LIB_SUBDIR / deck

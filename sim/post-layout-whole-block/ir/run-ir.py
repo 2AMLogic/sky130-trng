@@ -55,7 +55,6 @@ from __future__ import annotations
 import argparse
 import glob
 import gzip
-import importlib.util
 import json
 import math
 import re
@@ -70,17 +69,11 @@ sys.path.insert(0, str(REPO / "sim/bin"))
 sys.path.insert(0, str(REPO / "sim/post-layout-whole-block"))
 from _hashing import sha256_bytes, sha256_file  # noqa: E402
 from evidence_paths import redact_sim_metadata  # noqa: E402
+from loadmod import load_module  # noqa: E402
 from pvt_deck_map import deck_corner, deck_row, format_point, parse_point  # noqa: E402
 
 
-def _sibling(name: str):
-    spec = importlib.util.spec_from_file_location(name, Path(__file__).with_name(f"{name}.py"))
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
-
-
-DIGITAL = _sibling("digital-loads")
+DIGITAL = load_module("digital-loads", Path(__file__).with_name("digital-loads.py"))
 GDS = REPO / "layout" / "trng_whole" / "trng_whole.gds"
 IFACE = REPO / "layout" / "trng_whole" / "interface.json"
 MEASURED = Path(__file__).resolve().parent / "measured-currents.json"
