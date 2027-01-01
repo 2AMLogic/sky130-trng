@@ -11,6 +11,8 @@ Chronological record of recently merged pull requests and closed issues.
 
 ### 2026-12-30
 
+- **PR #1020**: fix: use the P&R harness audit for electrical studies
+- **Issue #1008** (closed): Run the final-route electrical audit once per study request
 - **PR #1019**: refactor: retire unused PEX CLI re-exports
 - **Issue #1017** (closed): Retire unused PEX CLI re-exports
 
@@ -647,9 +649,4 @@ Chronological record of recently merged pull requests and closed issues.
 - **Issue #409** (closed): Use shared load_module in 16 remaining inline test loaders (follow-up to #342)
 - **PR #407**: sim: add 100 ns rate-probe variant; record that it still times out
 - **Issue #403** (closed): Whole-block fleet probe that finishes and reports simulated time reached (rate measurement; prerequisite of #307)
-
-### 2026-10-31
-
-- **PR #399**: feat: commit klt-minted 1.analog attestation and make netlist-check --check blocking
-- **PR #361**: feat(signoff): wire klt signoff --attest 1 for analog netlist freshness
 
