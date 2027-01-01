@@ -85,10 +85,6 @@ NOT_SIGNOFF = V.NOT_SIGNOFF
 # --------------------------------------------------------------------------
 
 
-def resolve_pdk_root(klt: str, env: dict[str, str]) -> str:
-    return klt_pdk_root("sky130A", env=env, klt=klt)
-
-
 def tool_pins(klt: str, env: dict[str, str], pdk_root: str) -> dict:
     pdk_json = load_json(REPO_ROOT / "layout" / "pdk.json")
     lef = Path(pdk_root) / LEF_REL
@@ -324,7 +320,7 @@ def run_drc(gds: Path, workdir: Path, *, klt: str, env: dict[str, str]) -> tuple
 def build_baseline(args, workdir: Path) -> dict:
     inp = Inputs()
     env = klt_env()
-    pdk_root = resolve_pdk_root(args.klt, env)
+    pdk_root = klt_pdk_root("sky130A", env=env, klt=args.klt)
     env["PDK_ROOT"] = pdk_root
     pins = tool_pins(args.klt, env, pdk_root)
     if pins["klt_version"] != pins["klt_pin_expected"]:
